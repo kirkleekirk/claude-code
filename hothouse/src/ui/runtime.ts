@@ -1,9 +1,12 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { NowPlaying } from '@/audio/api';
+import type { ShopId } from '@/content/ids';
 import type { SettingCategory } from '@/save';
+import type { MixResult } from '@/sim';
 import type {
-  BustedSpec, ConfirmSpec, DialogueResult, DialogueScript, FrontendScreen, HintSpec, LayerId, MinimapSource,
-  NextBestAction, PhoneAppDef, PhotoModeControls, QuickWheelSlot, RankUpSpec, ShiftReportSpec, TitleCardSpec, ToastSpec, UiApi, UiDeps,
+  BustedSpec, ConfirmSpec, DialogueResult, DialogueScript, FrontendScreen, HaggleResult, HaggleSpec, HintSpec, LayerId, MinimapSource,
+  MixChoice, MixSpec, NextBestAction, PhoneAppDef, PhotoModeControls, QuickWheelSlot, RankUpSpec, ShiftReportSpec, SnipResult, SnipSpec,
+  TitleCardSpec, ToastSpec, UiApi, UiDeps,
 } from './api';
 import { Ticker } from './core/context';
 import type { FocusManager } from './core/focus';
@@ -24,7 +27,13 @@ export type LayerEntry =
   | { id: number; kind: 'shiftReport'; spec: ShiftReportSpec; resolve: () => void }
   | { id: number; kind: 'busted'; spec: BustedSpec; resolve: () => void }
   | { id: number; kind: 'titleCard'; spec: TitleCardSpec; resolve: () => void }
-  | { id: number; kind: 'photoMode'; controls: PhotoModeControls };
+  | { id: number; kind: 'photoMode'; controls: PhotoModeControls }
+  | { id: number; kind: 'snipChain'; spec: SnipSpec; resolve: (v: SnipResult) => void }
+  | { id: number; kind: 'haggle'; spec: HaggleSpec; resolve: (v: HaggleResult) => void }
+  | { id: number; kind: 'mixing'; spec: MixSpec; resolve: (v: MixChoice) => void }
+  | { id: number; kind: 'mixReveal'; result: MixResult; resolve: () => void }
+  | { id: number; kind: 'shop'; shop: ShopId; resolve: () => void }
+  | { id: number; kind: 'brandEditor'; resolve: (saved: boolean) => void };
 
 type LayerKind = LayerEntry['kind'];
 
@@ -36,7 +45,10 @@ export interface ToastEntry {
   leaving: boolean;
 }
 
-const PAUSING: ReadonlySet<LayerKind> = new Set(['pause', 'settings', 'saveLoad', 'gallery', 'credits', 'confirm', 'rankUp', 'shiftReport', 'busted']);
+/** Menus stop the world; the snip chain and the haggle happen in it (cops keep walking). */
+const PAUSING: ReadonlySet<LayerKind> = new Set([
+  'pause', 'settings', 'saveLoad', 'gallery', 'credits', 'confirm', 'rankUp', 'shiftReport', 'busted', 'mixing', 'mixReveal', 'shop', 'brandEditor',
+]);
 const MAX_TOASTS = 3;
 const TOAST_EXIT = 0.24;
 const WHEEL_HOLD = 0.16;
@@ -344,6 +356,45 @@ export class UiRuntime implements UiApi {
     this.nowPlaying.value = info ? { info, id: ++this.seq } : null;
   }
 
+  // ── gameplay overlays ────────────────────────────────────────────────────
+
+  openSnipChain(spec: SnipSpec): Promise<SnipResult> {
+    this.closePhone();
+    return new Promise((resolve) => this.push({ id: ++this.seq, kind: 'snipChain', spec, resolve }));
+  }
+
+  openHaggle(spec: HaggleSpec): Promise<HaggleResult> {
+    this.closePhone();
+    return new Promise((resolve) => this.push({ id: ++this.seq, kind: 'haggle', spec, resolve }));
+  }
+
+  openMixing(spec: MixSpec): Promise<MixChoice> {
+    this.closePhone();
+    return new Promise((resolve) => this.push({ id: ++this.seq, kind: 'mixing', spec, resolve }));
+  }
+
+  mixReveal(result: MixResult): Promise<void> {
+    return new Promise((resolve) => this.push({ id: ++this.seq, kind: 'mixReveal', result, resolve }));
+  }
+
+  openShop(shop: ShopId): Promise<void> {
+    this.closePhone();
+    return new Promise((resolve) => this.push({ id: ++this.seq, kind: 'shop', shop, resolve }));
+  }
+
+  openBrandEditor(): Promise<boolean> {
+    this.closePhone();
+    const open = this.layers.peek().find((l) => l.kind === 'brandEditor');
+    if (open) return new Promise((resolve) => {
+      const prev = open.resolve;
+      open.resolve = (v) => {
+        prev(v);
+        resolve(v);
+      };
+    });
+    return new Promise((resolve) => this.push({ id: ++this.seq, kind: 'brandEditor', resolve }));
+  }
+
   /** Disable the pause / phone / map / wheel hotkeys (cutscenes, scripted moments). */
   setHotkeysEnabled(on: boolean): void {
     this.hotkeys.value = on;
@@ -430,6 +481,22 @@ export class UiRuntime implements UiApi {
         break;
       case 'photoMode':
         entry.controls.exit();
+        break;
+      case 'snipChain':
+        entry.resolve({ cancelled: true, plants: [], combo: entry.spec.combo ?? 0, method: 'snip' });
+        break;
+      case 'haggle':
+        entry.resolve({ kind: 'walkAway' });
+        break;
+      case 'mixing':
+        entry.resolve({ kind: 'cancel' });
+        break;
+      case 'mixReveal':
+      case 'shop':
+        entry.resolve();
+        break;
+      case 'brandEditor':
+        entry.resolve(false);
         break;
       default:
         break;
