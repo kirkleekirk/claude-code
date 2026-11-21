@@ -19,6 +19,10 @@ export const LOOKDEV_SHOTS: Record<string, { pos: [number, number, number]; look
   skyline: { pos: [-735, 14, -810], look: [0, 30, -480], fov: 48 },
   crown: { pos: [-112, 2.6, -336], look: [160, 40, -470], fov: 64 },
   aerial: { pos: [-1050, 160, 260], look: [-450, 0, -300], fov: 50 },
+  // Palmetto Flats.
+  flatsStreet: { pos: [62, 2.0, 244], look: [262, 3.0, 238], fov: 58 },
+  flatsSunset: { pos: [262, 1.9, 236], look: [40, 4.0, 241], fov: 58 },
+  flatsAerial: { pos: [140, 75, 520], look: [430, 0, 160], fov: 52 },
 };
 
 /**

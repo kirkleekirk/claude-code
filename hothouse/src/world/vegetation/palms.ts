@@ -57,6 +57,11 @@ const SHAPES: Record<PalmSpecies, Shape> = {
   },
 };
 
+/** Trunk radius at the base (metres, at scale 1): what a car hits. */
+export function palmTrunkRadius(species: PalmSpecies): number {
+  return SHAPES[species].trunkR[0];
+}
+
 const _c = new Color();
 const _base = new Color();
 const _tipC = new Color();

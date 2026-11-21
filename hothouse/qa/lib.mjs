@@ -1,7 +1,7 @@
 // Shared helpers for Playwright QA scripts: start a server, open the game with URL flags, wait for
 // the harness, capture screenshots, and collect console output. Software WebGL (SwiftShader) is
 // used so runs work headless; never trust absolute frame times from it.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -18,7 +18,9 @@ export async function startServer(mode = process.env.QA_SERVER ?? 'dev') {
     return { url, close: () => new Promise((r) => server.httpServer.close(() => r())) };
   }
   // No watcher and no HMR: edits made while a QA run is in flight must never reload the page.
-  const server = await createServer({ root: ROOT, server: { port: 5317, host: '127.0.0.1', strictPort: false, hmr: false, watch: null }, logLevel: 'silent' });
+  // node_modules may be a symlink (git worktrees): allow its real path so fonts and assets load.
+  const allow = [ROOT, realpathSync(resolve(ROOT, 'node_modules'))];
+  const server = await createServer({ root: ROOT, server: { port: 5317, host: '127.0.0.1', strictPort: false, hmr: false, watch: null, fs: { allow } }, logLevel: 'silent' });
   await server.listen();
   const url = server.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5317/';
   return { url, close: () => server.close() };

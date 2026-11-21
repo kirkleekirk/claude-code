@@ -7,11 +7,30 @@ import {
   awning, facade, ledge, neonLine, outward, parapetRoof, rectFootprint, roofClutter, roundedRect, slab, toWorld,
   type Band, type SignRequest,
 } from './kit';
+import type { GlowCard } from '../props/streetProps';
+import type { ShrubRequest } from '../vegetation/Shrubs';
+import { bungalow, stripMall } from './flatsStyles';
 import {
   aptPalette, BILLBOARDS, BLADE_NAMES, decoPalette, HOTEL_NAMES, medPalette, PARAPET_WORDS, SHOP_NAMES, shackPalette, towerPalette,
 } from './palettes';
 
-export type BuildingStyle = 'decoHotel' | 'decoSmall' | 'medRevival' | 'motel' | 'shack' | 'shopRow' | 'tower' | 'apartment';
+export type BuildingStyle = 'decoHotel' | 'decoSmall' | 'medRevival' | 'motel' | 'shack' | 'shopRow' | 'tower' | 'apartment' | 'bungalow' | 'stripMall';
+
+/**
+ * The lot around a house or shop strip, in the building's local frame (front at z = 0 facing
+ * −Z): x0…x1 across, z0 (the street edge, negative) … z1 (the back line).
+ */
+export interface LotFrame {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  /** Side of the house the carport and driveway are on (local x sign). */
+  drive: -1 | 1;
+  /** The lot's local −x / +x side line faces a side street (a corner lot). */
+  streetLeft: boolean;
+  streetRight: boolean;
+}
 
 export interface BuildingSpec {
   style: BuildingStyle;
@@ -27,6 +46,8 @@ export interface BuildingSpec {
   y: number;
   z: number;
   yaw: number;
+  /** Suburban styles plan their whole lot (driveway, fences, yard). */
+  lot?: LotFrame;
 }
 
 export interface LocalBox {
@@ -39,8 +60,15 @@ export interface LocalBox {
 }
 
 export interface BuildingResult {
+  /** Solid volumes that become box colliders (the building's mass). */
   boxes: LocalBox[];
+  /** Small solids folded into the static trimesh (fences, posts, poles). */
+  solids: LocalBox[];
   signs: SignRequest[];
+  /** Garden planting (world space). */
+  shrubs: ShrubRequest[];
+  /** Ground light pools (world space). */
+  glows: GlowCard[];
   height: number;
   name: string;
 }
@@ -56,7 +84,7 @@ interface Ctx {
 
 export function buildBuilding(b: MeshBuilder, spec: BuildingSpec): BuildingResult {
   const rng = new Rng(spec.seed);
-  const out: BuildingResult = { boxes: [], signs: [], height: 0, name: '' };
+  const out: BuildingResult = { boxes: [], solids: [], signs: [], shrubs: [], glows: [], height: 0, name: '' };
   b.pushTRS(spec.x, spec.y, spec.z, spec.yaw);
   const ctx: Ctx = { b, s: spec, rng, out };
   switch (spec.style) {
@@ -68,6 +96,8 @@ export function buildBuilding(b: MeshBuilder, spec: BuildingSpec): BuildingResul
     case 'shopRow': shopRow(ctx); break;
     case 'tower': tower(ctx); break;
     case 'apartment': apartment(ctx); break;
+    case 'bungalow': bungalow(ctx); break;
+    case 'stripMall': stripMall(ctx); break;
   }
   b.pop();
   b.noWindows();
