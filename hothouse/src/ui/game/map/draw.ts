@@ -166,14 +166,14 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, dpr
   ctx.stroke(p.land);
   if (marks.detail === 'map' || s > 0.6) {
     ctx.strokeStyle = MAP_COLORS.roadMinor;
-    ctx.lineWidth = Math.max((0.8 * dpr) / s, p.alleyWidth * 0.8);
+    ctx.lineWidth = Math.max((0.8 * dpr) / s, p.alleyWidth * 0.45);
     ctx.stroke(p.alley);
   }
   ctx.strokeStyle = MAP_COLORS.roadMinor;
-  ctx.lineWidth = Math.max((1.1 * dpr) / s, p.minorWidth * 0.8);
+  ctx.lineWidth = Math.max((1.1 * dpr) / s, p.minorWidth * 0.45);
   ctx.stroke(p.minor);
   ctx.strokeStyle = MAP_COLORS.road;
-  ctx.lineWidth = Math.max((1.8 * dpr) / s, p.majorWidth * 0.8);
+  ctx.lineWidth = Math.max((1.8 * dpr) / s, p.majorWidth * 0.5);
   ctx.stroke(p.major);
 
   const route = marks.route;

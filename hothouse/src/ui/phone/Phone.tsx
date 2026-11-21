@@ -178,7 +178,7 @@ function PhoneScreen({ closing }: { closing: boolean }) {
             <h1 class="hh-phone-title">{app?.title ?? tPhone('home')}</h1>
             <IconButton icon="close" label={tc('close')} size="sm" sound={null} onPress={() => ui.closePhone()} />
           </header>
-          <div class="hh-phone-body" key={`${route.app}`}>
+          <div class="hh-phone-body" key={`${route.app}:${JSON.stringify(route.params)}`}>
             <TabHostContext.Provider value={host}>
               {AppComponent ? (
                 <AppComponent

@@ -32,7 +32,8 @@ export const tApps = defineStrings('ui.game.apps', {
 /** Rev channels that can change the Next Best Action. */
 const NBA_CHANNELS = ['story', 'requests', 'messages', 'plants', 'upgrades', 'cash', 'missions', 'supplies', 'progression'] as const;
 
-function nextBest(ui: UiApi, sim: Sim, top: NextAction, actions: GameActions | null): NextBestAction {
+function nextBest(ui: UiApi, sim: Sim, action: NextAction, actions: GameActions | null): NextBestAction {
+  let top = action;
   const base = { icon: contentIcon(top.icon, 'star'), title: top.label, detail: top.detail || undefined };
   const pro = sim.query.prologue();
   const beat = top.id === 'prologue' ? pro.beat : null;
@@ -42,6 +43,13 @@ function nextBest(ui: UiApi, sim: Sim, top: NextAction, actions: GameActions | n
     const req = top.id.startsWith('reply-') ? sim.state.requests.find((r) => r.id === top.id.slice(6)) : sim.state.requests.find((r) => r.status === 'pending');
     const thread = req?.customer ?? (beat === 'valeText' ? 'vale' : null);
     return { ...base, cta: tApps('openMessages'), run: () => ui.openPhone('messages', thread ? { thread } : {}) };
+  }
+  // Objectives without a place (a mission's "meet Marisol"): follow the customer's request.
+  if (!top.place && (top.id === 'mission' || top.id === 'prologue')) {
+    const pending = sim.state.requests.find((r) => r.status === 'pending');
+    if (pending) return { ...base, cta: tApps('openMessages'), run: () => ui.openPhone('messages', { thread: pending.customer }) };
+    const accepted = sim.state.requests.find((r) => r.status === 'accepted');
+    if (accepted && actions) top = { ...top, place: accepted.place };
   }
   if (top.place && actions) {
     const place = top.place;

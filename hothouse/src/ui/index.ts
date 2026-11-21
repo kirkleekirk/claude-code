@@ -18,6 +18,7 @@ import './styles/menus.css';
 import './styles/cards.css';
 import './styles/hud.css';
 import './styles/phone.css';
+import './styles/game.css';
 
 export type { UiApi, UiDeps } from './api';
 export * from './api';

@@ -21,7 +21,9 @@ import '../styles/menus.css';
 import '../styles/cards.css';
 import '../styles/hud.css';
 import '../styles/phone.css';
+import '../styles/game.css';
 import './lab.css';
+import { createLabGame } from './game';
 import { createLabActions, createLabPhotos, labLog } from './mocks';
 import { openScreen, SCREENS, type LabContext, type ScreenId } from './scenarios';
 import { Showcase } from './Showcase';
@@ -53,8 +55,14 @@ input.attach(stage);
 const photos = createLabPhotos();
 let runtimeRef: UiRuntime | null = null;
 const actions = createLabActions(() => runtimeRef, saves);
+const game = createLabGame();
+const mockWaypoint = actions.setWaypoint.bind(actions);
+actions.setWaypoint = (t) => {
+  mockWaypoint(t);
+  game.setWaypoint(t);
+};
 const deps: UiDeps = {
-  input, settings, saves, actions, photos, version: 'lab',
+  input, settings, saves, actions, photos, version: 'lab', bridge: game.bridge,
   sound: { ui: (s) => labLog.entries.push(`sound:${s}`) },
   blip: () => undefined,
   applyGraphicsPreset: (p) => labLog.entries.push(`preset:${p}`),
@@ -92,7 +100,7 @@ const bg = params.get('bg') ?? 'art';
 stage.dataset.bg = bg;
 if (bg === 'art') render(h(SunsetArt, { dim: 0 }), stage);
 
-const ctx: LabContext = { ui, input, saves, photos, showcase };
+const ctx: LabContext = { ui, input, saves, photos, showcase, game };
 const forced = params.get('input');
 if (forced === 'gamepad') {
   input.device.value = 'gamepad';

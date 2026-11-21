@@ -118,7 +118,7 @@ export function MapApp({ params }: PhoneAppProps) {
       const focus = typeof params.place === 'string' ? data.places.find((pl) => pl.id === params.place) ?? null : null;
       const start = focus
         ? { cx: focus.x, cz: focus.z, scale: w / 500 }
-        : lastView && lastView.dpr === dpr ? lastView : { cx: p?.x ?? 0, cz: p?.z ?? 0, scale: w / 700 };
+        : lastView && lastView.dpr === dpr ? lastView : { cx: p?.x ?? 0, cz: p?.z ?? 0, scale: w / 1500 };
       view.current = clampView(start, limits());
       if (focus) setSelected(focus);
     }

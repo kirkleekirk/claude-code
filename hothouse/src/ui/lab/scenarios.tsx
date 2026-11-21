@@ -1,12 +1,12 @@
-import { signal, type Signal } from '@preact/signals-core';
+import type { Signal } from '@preact/signals-core';
 import { appearanceFromSeed } from '@/content/appearance';
 import type { Input } from '@/input';
 import type { SaveManager, SettingCategory } from '@/save';
 import type { PhotoStore } from '@/save/photos';
-import type { PhoneAppProps } from '../api';
-import { ListRow, ScrollArea } from '../components/display';
-import { Portrait } from '../portrait/Portrait';
+import { createMinimap } from '../game/map/minimap';
+import { registerGameApps } from '../game/register';
 import type { UiRuntime } from '../runtime';
+import type { LabGame, LabStage } from './game';
 import { createLabPhotoControls, labMinimap, seedPhotos, seedSaves } from './mocks';
 
 /** Every screen and state the lab can open, for QA and screenshots. */
@@ -18,6 +18,9 @@ export const SCREENS = [
   'hud', 'hud-vehicle', 'hud-hint', 'toasts', 'quickWheel',
   'phone', 'phone-settings', 'phone-help', 'phone-photos', 'phone-messages', 'phone-map',
   'photoMode', 'photoMode-camera', 'components', 'portraits',
+  // game apps (a real sim at a moment of the first ten minutes)
+  'hud-minimap', 'app-thread', 'app-thread-accepted', 'app-empire', 'app-upgrades', 'app-operations', 'app-forecast',
+  'app-notebook', 'app-page', 'app-products', 'app-rules', 'app-contacts', 'app-contact', 'app-stash', 'app-map', 'app-home',
 ] as const;
 
 export type ScreenId = (typeof SCREENS)[number];
@@ -28,63 +31,26 @@ export interface LabContext {
   saves: SaveManager;
   photos: PhotoStore;
   showcase: Signal<'components' | 'portraits' | null>;
+  game: LabGame;
 }
 
 const KIKI = appearanceFromSeed('kiki-valdes');
 const VALE = appearanceFromSeed('don-ignacio-vale');
 
-function MessagesApp({ open }: PhoneAppProps) {
-  const threads = [
-    { name: 'Kiki Valdés', text: 'skate party tonight!! bring the good stuff 🛼', a: KIKI, unread: true },
-    { name: 'I. Vale', text: 'We should talk about your grandmother’s debt.', a: VALE, unread: true },
-    { name: 'Mama Yoli', text: 'Your additives came in. Also eat something.', a: appearanceFromSeed('mama-yoli'), unread: false },
-  ];
-  return (
-    <ScrollArea>
-      {threads.map((t, i) => (
-        <ListRow
-          key={t.name}
-          leading={<Portrait appearance={t.a} framing="head" shape="circle" size="2.75rem" blink={false} />}
-          title={t.name}
-          subtitle={t.text}
-          autofocus={i === 0}
-          trailing={t.unread ? <span class="hh-badge">1</span> : undefined}
-          onPress={() => open('help')}
-        />
-      ))}
-    </ScrollArea>
-  );
-}
-
-function MapApp() {
-  return (
-    <div style={{ flex: 1, borderRadius: '18px', overflow: 'hidden', margin: '0 0 0.75rem', position: 'relative', background: '#123A5C' }}>
-      <canvas
-        ref={(c) => {
-          if (!c) return;
-          const r = c.getBoundingClientRect();
-          c.width = Math.max(1, Math.round(r.width));
-          c.height = Math.max(1, Math.round(r.height));
-          const ctx = c.getContext('2d');
-          if (ctx) labMinimap.draw(ctx, c.width, c.height, 1);
-        }}
-        style={{ width: '100%', height: '100%', display: 'block' }}
-      />
-    </div>
-  );
-}
-
 let appsRegistered = false;
-const unread = signal(2);
 
-function registerMockApps(ui: UiRuntime): void {
+function registerApps(c: LabContext): void {
   if (appsRegistered) return;
   appsRegistered = true;
-  ui.registerPhoneApp({ id: 'messages', title: 'Messages', icon: 'messages', color: '#17E0C8', order: 10, nav: true, badge: unread, component: MessagesApp });
-  ui.registerPhoneApp({ id: 'map', title: 'Map', icon: 'map', color: '#FFD166', order: 20, nav: true, layout: 'landscape', component: MapApp });
-  ui.registerPhoneApp({ id: 'empire', title: 'Empire', icon: 'crown', color: '#B8F54A', order: 30, nav: true, component: MessagesApp });
-  ui.registerPhoneApp({ id: 'products', title: 'Products', icon: 'jar', color: '#FF3D8B', order: 40, nav: true, component: MessagesApp });
-  ui.setNextBestAction(signal({ icon: 'route', title: 'Meet Kiki at the Boardwalk', detail: '6:52 PM · 0.8 mi', cta: 'Set route', run: () => ui.closePhone() }));
+  registerGameApps(c.ui, c.game.bridge);
+}
+
+/** Load the lab sim at a stage, unless it is already there. */
+let loadedStage: LabStage | null = null;
+function stage(c: LabContext, s: LabStage): void {
+  if (loadedStage === s) return;
+  loadedStage = s;
+  c.game.load(s);
 }
 
 function reset(c: LabContext): void {
@@ -112,6 +78,7 @@ function reset(c: LabContext): void {
 }
 
 function playing(c: LabContext): void {
+  if (c.game.current) c.ui.setMinimap(createMinimap(c.game.bridge));
   const hud = c.ui.hud;
   hud.visible.value = true;
   hud.clockHours.value = 18 + 40 / 60;
@@ -124,7 +91,7 @@ function playing(c: LabContext): void {
 export async function openScreen(c: LabContext, id: ScreenId): Promise<void> {
   const { ui } = c;
   reset(c);
-  registerMockApps(ui);
+  registerApps(c);
   switch (id) {
     case 'clickToStart':
       ui.started.value = false;
@@ -295,11 +262,48 @@ export async function openScreen(c: LabContext, id: ScreenId): Promise<void> {
     case 'phone-photos':
     case 'phone-messages':
     case 'phone-map': {
+      stage(c, 'named');
       playing(c);
       if (id === 'phone-photos' && (await c.photos.list()).length === 0) await seedPhotos(c.photos, 5);
       ui.phoneRoute.value = { app: 'home', params: {} };
       ui.openPhone();
       if (id !== 'phone') ui.navigatePhone(id.slice(6));
+      break;
+    }
+    case 'hud-minimap':
+      stage(c, 'kikiText');
+      playing(c);
+      ui.hud.objective.value = { icon: 'messages', text: 'Answer Kiki’s text', distance: null };
+      ui.setMinimap(createMinimap(c.game.bridge));
+      break;
+    case 'app-home':
+    case 'app-thread':
+    case 'app-thread-accepted':
+    case 'app-empire':
+    case 'app-upgrades':
+    case 'app-operations':
+    case 'app-forecast':
+    case 'app-notebook':
+    case 'app-page':
+    case 'app-products':
+    case 'app-rules':
+    case 'app-contacts':
+    case 'app-contact':
+    case 'app-stash':
+    case 'app-map': {
+      const want: LabStage = id === 'app-thread' ? 'kikiText' : id === 'app-thread-accepted' ? 'store' : id === 'app-upgrades' || id === 'app-empire' ? 'rank2'
+        : id === 'app-home' || id === 'app-map' ? 'named' : 'late';
+      stage(c, want);
+      playing(c);
+      ui.phoneRoute.value = { app: 'home', params: {} };
+      ui.openPhone();
+      const app = id.slice(4);
+      if (app === 'thread' || app === 'thread-accepted') ui.navigatePhone('messages', { thread: 'kiki' });
+      else if (app === 'upgrades' || app === 'operations' || app === 'forecast') ui.navigatePhone('empire', { tab: app });
+      else if (app === 'page') ui.navigatePhone('notebook', { page: 0 });
+      else if (app === 'products' || app === 'rules') ui.navigatePhone('notebook', { tab: app });
+      else if (app === 'contact') ui.navigatePhone('contacts', { customer: 'kiki' });
+      else if (app !== 'home') ui.navigatePhone(app);
       break;
     }
     case 'photoMode':
