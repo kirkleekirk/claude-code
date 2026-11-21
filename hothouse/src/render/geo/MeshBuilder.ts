@@ -243,6 +243,17 @@ export class MeshBuilder {
   }
 
   /** Set the sway weight of the most recent vertex. */
+  /** Set the sway weight of every vertex emitted since index `start`. */
+  fillSway(start: number, w: number): void {
+    if (!this.useSway) return;
+    for (let i = start; i < this.vertexCount; i++) this.swayA.data[i] = w;
+  }
+
+  /** Set the sway weight of one vertex. */
+  setSway(index: number, w: number): void {
+    if (this.useSway && index < this.vertexCount) this.swayA.data[index] = w;
+  }
+
   swayLast(w: number): void {
     if (this.useSway) this.swayA.data[this.swayA.length - 1] = w;
   }
