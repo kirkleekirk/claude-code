@@ -64,6 +64,8 @@ export function BrandEditor({ entry }: { entry: Extract<LayerEntry, { kind: 'bra
   const [pack, setPack] = useState(existing?.packaging ?? 0);
   const [error, setError] = useState<string | null>(null);
   const close = (saved: boolean) => ui.resolveLayer(entry.id, saved);
+  // A pad cannot type: start on the first picker and let the ideas fill the name.
+  const [pad] = useState(() => ui.focus.mode.peek() === 'gamepad');
   useFocusScope(ref, { name: 'brand', context: 'menu', onBack: () => close(false), onSecondary: () => setSeed((s) => s + 1) });
   if (!sim) return null;
 
@@ -110,7 +112,7 @@ export function BrandEditor({ entry }: { entry: Extract<LayerEntry, { kind: 'bra
               type="text"
               class="hh-input"
               data-focusable=""
-              data-autofocus=""
+              data-autofocus={pad ? undefined : ''}
               value={name}
               maxLength={24}
               placeholder={tBrand('namePlaceholder')}
@@ -140,7 +142,7 @@ export function BrandEditor({ entry }: { entry: Extract<LayerEntry, { kind: 'bra
             ))}
             <IconButton icon="refresh" size="sm" label={tBrand('shuffle')} onPress={() => setSeed((s) => s + 1)} />
           </div>
-          <Picker label={tBrand('shape')} onStep={step('shape', LOGO_SHAPES.length)}>{LOGO_SHAPES[logo.shape]!.name}</Picker>
+          <Picker label={tBrand('shape')} autofocus={pad} onStep={step('shape', LOGO_SHAPES.length)}>{LOGO_SHAPES[logo.shape]!.name}</Picker>
           <Picker label={tBrand('icon')} onStep={step('icon', LOGO_ICONS.length)}>
             <Icon name={contentIcon(LOGO_ICONS[logo.icon], 'leaf')} size="1.4rem" />
           </Picker>

@@ -117,9 +117,8 @@ export function MixingOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'm
   const ref = useRef<HTMLDivElement>(null);
   const prop = entry.spec.property;
   const bases = sim ? basesFor(sim, prop) : [];
-  const owned = sim
-    ? (Object.entries(sim.state.supplies) as Array<[string, number]>).filter(([k, n]) => k.startsWith('add:') && n > 0).map(([k]) => k.slice(4) as AdditiveId)
-    : [];
+  // Additives in hand, in the content's flavour order (citrus, sweet, spicy, buzz, briny, glow).
+  const owned = sim ? sim.content.additiveIds.filter((a) => (sim.state.supplies[`add:${a}`] ?? 0) > 0) : [];
   const [base, setBase] = useState<StackId | null>(bases[0]?.stack ?? null);
   const [slots, setSlots] = useState<Array<AdditiveId | null>>(() => [owned[0] ?? null, null, null]);
   const [qty, setQty] = useState(1);

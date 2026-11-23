@@ -32,11 +32,16 @@ export const tApps = defineStrings('ui.game.apps', {
 /** Rev channels that can change the Next Best Action. */
 const NBA_CHANNELS = ['story', 'requests', 'messages', 'plants', 'upgrades', 'cash', 'missions', 'supplies', 'progression'] as const;
 
-function nextBest(ui: UiApi, sim: Sim, action: NextAction, actions: GameActions | null): NextBestAction {
-  let top = action;
+/**
+ * Turn the sim's top suggestion into the phone's Next Best Action card. During the prologue the
+ * active mission mirrors the prologue step, so story suggestions use the step's beat and place:
+ * name the brand, buy Drip Irrigation, answer a text, or route to where the step happens.
+ */
+export function nextBest(ui: UiApi, sim: Sim, top: NextAction, actions: GameActions | null): NextBestAction {
   const base = { icon: contentIcon(top.icon, 'star'), title: top.label, detail: top.detail || undefined };
   const pro = sim.query.prologue();
-  const beat = top.id === 'prologue' ? pro.beat : null;
+  const story = top.id === 'prologue' || top.id === 'mission';
+  const beat = story && !pro.done ? pro.beat : null;
   if (beat === 'brandNamed') return { ...base, cta: tApps('nameBrand'), run: () => void ui.openBrandEditor() };
   if (beat === 'dripBought' || top.id.startsWith('upgrade-')) return { ...base, cta: tApps('openUpgrades'), run: () => ui.openPhone('empire', { tab: 'upgrades' }) };
   if (top.id.startsWith('reply-') || beat === 'kikiAccepted' || beat === 'secondAccepted' || beat === 'valeText') {
@@ -44,21 +49,21 @@ function nextBest(ui: UiApi, sim: Sim, action: NextAction, actions: GameActions 
     const thread = req?.customer ?? (beat === 'valeText' ? 'vale' : null);
     return { ...base, cta: tApps('openMessages'), run: () => ui.openPhone('messages', thread ? { thread } : {}) };
   }
+  let place: string | null = top.place ?? (beat ? pro.place : null);
   // Objectives without a place (a mission's "meet Marisol"): follow the customer's request.
-  if (!top.place && (top.id === 'mission' || top.id === 'prologue')) {
+  if (!place && story) {
     const pending = sim.state.requests.find((r) => r.status === 'pending');
     if (pending) return { ...base, cta: tApps('openMessages'), run: () => ui.openPhone('messages', { thread: pending.customer }) };
-    const accepted = sim.state.requests.find((r) => r.status === 'accepted');
-    if (accepted && actions) top = { ...top, place: accepted.place };
+    place = sim.state.requests.find((r) => r.status === 'accepted')?.place ?? null;
   }
-  if (top.place && actions) {
-    const place = top.place;
-    const name = sim.content.places[place]?.name ?? place;
+  if (place && actions) {
+    const target = place;
+    const name = sim.content.places[target as keyof typeof sim.content.places]?.name ?? target;
     return {
       ...base,
       cta: tApps('setRoute'),
       run: () => {
-        actions.setWaypoint(place);
+        actions.setWaypoint(target);
         ui.toast({ kind: 'info', icon: 'route', title: tApps('routeSet', { place: name }) });
         ui.closePhone();
       },
