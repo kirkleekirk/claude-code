@@ -21,6 +21,8 @@ export const SCREENS = [
   // game apps (a real sim at a moment of the first ten minutes)
   'hud-minimap', 'app-thread', 'app-thread-accepted', 'app-empire', 'app-upgrades', 'app-operations', 'app-forecast',
   'app-notebook', 'app-page', 'app-products', 'app-rules', 'app-contacts', 'app-contact', 'app-stash', 'app-map', 'app-home',
+  // gameplay overlays
+  'ov-snip', 'ov-haggle', 'ov-haggle-counter', 'ov-mixing', 'ov-reveal', 'ov-shop', 'ov-shop-yoli', 'ov-brand', 'ov-brand-edit',
 ] as const;
 
 export type ScreenId = (typeof SCREENS)[number];
@@ -47,8 +49,8 @@ function registerApps(c: LabContext): void {
 
 /** Load the lab sim at a stage, unless it is already there. */
 let loadedStage: LabStage | null = null;
-function stage(c: LabContext, s: LabStage): void {
-  if (loadedStage === s) return;
+function stage(c: LabContext, s: LabStage, fresh = false): void {
+  if (loadedStage === s && !fresh) return;
   loadedStage = s;
   c.game.load(s);
 }
@@ -318,6 +320,57 @@ export async function openScreen(c: LabContext, id: ScreenId): Promise<void> {
     case 'components':
     case 'portraits':
       c.showcase.value = id;
+      break;
+    case 'ov-snip': {
+      stage(c, 'fresh', true);
+      playing(c);
+      const sim = c.game.current!.sim;
+      const ripe = Object.values(sim.state.plants).filter((p) => p.growth >= 1);
+      const plants = (ripe.length ? ripe : Object.values(sim.state.plants).slice(0, 1)).map((p) => ({
+        id: p.id, name: sim.query.strainDef(p.strain)?.name ?? p.strain, color: sim.query.strainDef(p.strain)?.look.petal ?? '#FF7AAE', beats: 4,
+      }));
+      void ui.openSnipChain({ plants: [...plants, ...plants.map((p) => ({ ...p, beats: 3 }))], combo: 2 }).then((r) => c.game.log(`snip:${r.cancelled ? 'cancelled' : r.method}:${r.plants.map((p) => p.grades.join('+')).join('|')}`));
+      break;
+    }
+    case 'ov-haggle':
+    case 'ov-haggle-counter': {
+      stage(c, 'kikiDeal', true);
+      playing(c);
+      const { sim, deal } = c.game.current!;
+      if (!deal) break;
+      let line: string | undefined;
+      if (id === 'ov-haggle-counter') {
+        const stack = sim.query.bestStack(deal)!;
+        const band = sim.query.haggle(deal, stack, 2)!;
+        const out = sim.cmd.offer(deal, { stack, qty: 2, unitPrice: band.max });
+        if (out.ok) line = out.value.line;
+      }
+      void ui.openHaggle({ deal, line }).then((r) => c.game.log(`haggle:${JSON.stringify(r)}`));
+      break;
+    }
+    case 'ov-mixing':
+      stage(c, 'workbench', true);
+      playing(c);
+      void ui.openMixing({ property: 'ofelias' }).then((r) => c.game.log(`mix:${JSON.stringify(r)}`));
+      break;
+    case 'ov-reveal': {
+      stage(c, 'named');
+      playing(c);
+      const mix = c.game.current!.lastMix;
+      if (mix) void ui.mixReveal(mix).then(() => c.game.log('reveal:closed'));
+      break;
+    }
+    case 'ov-shop':
+    case 'ov-shop-yoli':
+      stage(c, id === 'ov-shop' ? 'store' : 'late', true);
+      playing(c);
+      void ui.openShop(id === 'ov-shop' ? 'sodAlmighty' : 'mamaYolis').then(() => c.game.log('shop:closed'));
+      break;
+    case 'ov-brand':
+    case 'ov-brand-edit':
+      stage(c, id === 'ov-brand' ? 'workbench' : 'named', true);
+      playing(c);
+      void ui.openBrandEditor().then((saved) => c.game.log(`brand:${saved}`));
       break;
   }
 }

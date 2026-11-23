@@ -133,6 +133,9 @@ export interface LabGame {
   load(stage: LabStage): Played;
   /** The `GameActions.setWaypoint` the lab wires in. */
   setWaypoint(target: Vec2 | string | null): void;
+  /** Overlay results land here (and in the lab log) for QA to read. */
+  log(entry: string): void;
+  readonly results: string[];
   readonly current: Played | null;
 }
 
@@ -143,6 +146,7 @@ export function createLabGame(): LabGame {
   const route = signal<RouteView | null>(null);
   const bridge: GameBridge = { sim, map, player, route };
   let current: Played | null = null;
+  const results: string[] = [];
 
   const routeTo = (target: PlaceId | Vec2 | null) => {
     const p = player.peek();
@@ -171,6 +175,10 @@ export function createLabGame(): LabGame {
       sim.value = current.sim;
       routeTo(current.sim.query.objective()?.place ?? null);
       return current;
+    },
+    results,
+    log(entry) {
+      results.push(entry);
     },
     setWaypoint(target) {
       if (typeof target === 'string' && !(target in PLACE_SPOTS)) return;

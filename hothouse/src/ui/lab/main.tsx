@@ -22,6 +22,7 @@ import '../styles/cards.css';
 import '../styles/hud.css';
 import '../styles/phone.css';
 import '../styles/game.css';
+import '../styles/overlays.css';
 import './lab.css';
 import { createLabGame } from './game';
 import { createLabActions, createLabPhotos, labLog } from './mocks';
