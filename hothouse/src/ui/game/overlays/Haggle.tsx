@@ -114,7 +114,7 @@ export function HaggleOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'h
             <span class="hh-label">{tHag('wants', { n: deal.wants.qty })}</span>
             {deal.wants.effects.length === 0 ? <span class="hh-small">{tHag('anything')}</span> : deal.wants.effects.map((e) => {
               const v = effectView(sim, e);
-              return <Chip key={e} icon={v.icon} class="hh-effect-chip"><span style={{ color: v.color }}>●</span> {v.name}</Chip>;
+              return <Chip key={e} icon={v.icon} class="hh-effect-chip"><i class="hh-effect-dot" style={{ background: v.color }} aria-hidden="true" />{v.name}</Chip>;
             })}
             {fit && <Chip tone={fit === 'loves' ? 'lime' : fit === 'fits' ? 'lagoon' : 'coral'}>{tHag(fit)}</Chip>}
           </div>

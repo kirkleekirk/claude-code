@@ -92,7 +92,7 @@ function PreviewCard({ sim, preview }: { sim: Sim; preview: MixPreview }) {
           const v = effectView(sim, e.effect);
           return (
             <Chip key={`${e.effect}-${i}`} icon={v.icon} class={`hh-effect-chip hh-mix-${e.source}`} tone={e.source === 'fused' ? 'gold' : 'neutral'}>
-              <span style={{ color: v.color }}>●</span> {v.name}
+              <i class="hh-effect-dot" style={{ background: v.color }} aria-hidden="true" />{v.name}
               {e.source === 'transformed' && e.from && <span class="hh-mix-from"> ← {effectView(sim, e.from).name}</span>}
               {e.source === 'added' && <span class="hh-mix-from"> +</span>}
             </Chip>
@@ -233,7 +233,7 @@ export function MixRevealCard({ entry }: { entry: Extract<LayerEntry, { kind: 'm
           <div class="hh-mix-effects hh-stagger">
             {r.effects.map((e) => {
               const v = effectView(sim, e);
-              return <Chip key={e} icon={v.icon} class="hh-effect-chip" tone={e === r.fused ? 'gold' : 'neutral'}><span style={{ color: v.color }}>●</span> {v.name}</Chip>;
+              return <Chip key={e} icon={v.icon} class="hh-effect-chip" tone={e === r.fused ? 'gold' : 'neutral'}><i class="hh-effect-dot" style={{ background: v.color }} aria-hidden="true" />{v.name}</Chip>;
             })}
           </div>
           {r.discoveries.length > 0 && (

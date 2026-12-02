@@ -9,7 +9,7 @@ import { useFocusable, useTick, useUi } from '../../core/context';
 import { useTabHost } from '../../core/tabhost';
 import { Icon } from '../../icons/Icon';
 import { useBridge } from '../context';
-import { drawMap, type MapPin } from '../map/draw';
+import { drawMap, MAP_COLORS, type MapPin } from '../map/draw';
 import { mapPins, PIN_COLORS } from '../map/pins';
 import { clampView, fitScale, panBy, pickNearest, zoomAt, type MapView, type ViewLimits } from '../map/view';
 
@@ -203,7 +203,7 @@ export function MapApp({ params }: PhoneAppProps) {
         <IconButton icon="compass" size="sm" variant="glass" label={tMap('center')} onPress={recenter} />
       </div>
       <ul class="hh-map-legend" aria-label="Legend">
-        <li><Icon name="route" style={{ color: '#B8F54A' }} /> {tMap('route')}</li>
+        <li><Icon name="route" style={{ color: MAP_COLORS.route }} /> {tMap('route')}</li>
         <li><span class="hh-map-key" style={{ background: PIN_COLORS.objective }} /> {tMap('objective')}</li>
         <li><span class="hh-map-key" style={{ background: PIN_COLORS.customer }} /> {tMap('customer')}</li>
         <li><span class="hh-map-key" style={{ background: PIN_COLORS.pending }} /> {tMap('asking')}</li>

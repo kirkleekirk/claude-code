@@ -88,9 +88,10 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1.5rem;
   width: min(56rem, 100%);
-  max-height: calc(100vh - 2 * var(--safe));
+  height: min(40rem, calc(100vh - 2 * var(--safe)));
   padding: 1.5rem;
 }
 
@@ -99,6 +100,8 @@
   flex-direction: column;
   align-items: center;
   gap: 0.9rem;
+  min-height: 0;
+  overflow: hidden;
   text-align: center;
 }
 
@@ -148,7 +151,7 @@
 .hh-ui .hh-shop-foot { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: var(--fs-xs); }
 
 @media (max-width: 760px) {
-  .hh-ui .hh-shop-panel { grid-template-columns: 1fr; }
+  .hh-ui .hh-shop-panel { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
   .hh-ui .hh-shop-keeper { flex-direction: row; text-align: left; }
 }
 
@@ -228,6 +231,7 @@
 .hh-ui .hh-haggle-product { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
 .hh-ui .hh-haggle-empty { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; color: var(--sun-gold); }
 .hh-ui .hh-haggle-tip { margin: 0; }
+.hh-ui .hh-haggle-panel .hh-field-desc { color: var(--cream-dim); }
 .hh-ui .hh-haggle-counter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .hh-ui .hh-haggle-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem; }
 

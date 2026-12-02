@@ -54,7 +54,7 @@ await ui.titleCard({ title: 'Palmetto Flats', subtitle: 'Day 1' });
 | `PhotoStore` | `deps.photos` | gallery and Photos app |
 | `PhotoModeControls` | `ui.openPhotoMode(controls)` | camera state signal, `set`, `mode`/`setMode`, `capture()`, `exit()` |
 | `MinimapSource` | `ui.setMinimap(source)` | `draw(ctx, w, h, dpr)` into the HUD minimap each frame |
-| `PhoneAppDef` | `ui.registerPhoneApp(def)` | game apps (Messages, Map, Empire, Products…); returns an unregister function |
+| `PhoneAppDef` | `ui.registerPhoneApp(def)` | extra phone apps; `registerGameApps` adds the game's six |
 | `NextBestAction` | `ui.setNextBestAction(signal)` | the phone home card |
 | `QuickWheelSlot[]` | `ui.setQuickWheel(slots)` | radial quick actions (hold the quick-wheel button) |
 
@@ -62,6 +62,33 @@ The HUD is `ui.hud`, a `HudModel` of signals the game writes: `visible`, `clean`
 `weather`, `cash`, `cleanCash`, `heat` (0–5), `heatSearching`, `objective`, `prompt`, `bag`,
 `vehicle` (speed in m/s; the UI converts units), `area` (banner on change) and `callout`
 (`showCallout(ui.hud, 'Perfect drift!', 'flow')`). Round per-frame values before writing.
+
+## Game apps and gameplay overlays
+
+```ts
+createUi(root, { ...deps, bridge: session.bridge });   // GameBridge: sim, map, player, route
+const undo = registerGameApps(ui, session.bridge);       // once, when the game starts
+```
+
+`registerGameApps` adds Messages, Map (landscape), Empire, Notebook, Contacts and Stash to the
+phone, sets the Next Best Action card (from `sim.query.nextActions`) and the HUD minimap
+(`createMinimap(bridge)`). Apps call `sim.cmd` for menu actions (reply, accept, buy upgrade,
+favorite, cook again) and `actions.setWaypoint` for routes. Deep links: `ui.openPhone('empire',
+{ tab: 'upgrades' })`, `ui.openPhone('messages', { thread: 'kiki' })`, `ui.openPhone('map', { place })`.
+
+The game opens world overlays at the moment they happen and applies the result:
+
+| Call | When | Then the game… |
+| --- | --- | --- |
+| `openSnipChain({ plants, combo })` | Interact on ripe plants | `sim.cmd.harvest(id, grades)` per plant in `result.plants`; nothing if `cancelled` and none finished |
+| `openHaggle({ deal, line? })` | meeting a customer, after `sim.cmd.openDeal` | `offer` / `autoPrice` / `acceptCounter` / `walkAway`; on a counter, open again with `line` |
+| `openMixing({ property })` | at the workbench | on `mix`: `sim.cmd.mix(property, base, additives, qty)`, the 3D shake, then `ui.mixReveal(result)` |
+| `mixReveal(result)` | after the shake | resolves when dismissed (the Notebook page shows on a discovery) |
+| `openShop(shopId)` | at a shop counter | nothing: the shop buys through `sim.cmd.buy`; resolves on leave |
+| `openBrandEditor()` | prologue “Name your brand”, Empire → Brand | nothing: saves through `createBrand` / `updateBrand`; resolves `true` when saved |
+
+Menus (workbench, reveal, shop, brand editor) set `ui.pausesWorld`; the snip chain and the
+haggle do not. The snip chain pushes the `minigame` input context (`mgPrimary`, `mgCancel`).
 
 ## What the UI handles itself
 

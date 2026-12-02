@@ -29,6 +29,17 @@
 }
 
 .hh-ui .hh-effect-chip { font-size: var(--fs-xs); }
+
+.hh-ui .hh-effect-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.3rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(20, 11, 51, 0.8);
+  vertical-align: 0.05em;
+}
 .hh-ui .hh-effect-dots,
 .hh-ui .hh-emp-chips {
   display: flex;
@@ -108,8 +119,8 @@
 .hh-ui .hh-bubble-time {
   display: block;
   margin-top: 0.2rem;
-  font-size: 0.75rem;
-  opacity: 0.75;
+  font-size: var(--fs-xs);
+  opacity: 0.8;
   text-align: right;
 }
 

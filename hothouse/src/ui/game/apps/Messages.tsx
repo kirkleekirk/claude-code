@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { Badge, Chip, EmptyState, ListRow, ScrollArea } from '../../components/display';
 import { useUi } from '../../core/context';
 import { Portrait } from '../../portrait/Portrait';
-import { useSim } from '../context';
+import { useRev, useSim } from '../context';
 import { effectView, personView, whenText } from '../content';
 
 export const tMsg = defineStrings('ui.game.messages', {
@@ -51,6 +51,7 @@ export function unreadCount(sim: Sim): number {
 }
 
 function ThreadList({ sim, onOpen }: { sim: Sim; onOpen: (id: ContactId) => void }) {
+  useRev(sim, 'messages');
   const { deps } = useUi();
   const threads = threadsOf(sim);
   if (threads.length === 0) return <EmptyState icon="messages" title={tMsg('empty')} body={tMsg('emptyBody')} />;
@@ -103,6 +104,7 @@ function statusLine(r: RequestState): { text: string; tone: 'lime' | 'neutral' |
 
 /** The order inside a request text: what they want, the offer, where and by when, and the chips. */
 function RequestCard({ sim, message, request }: { sim: Sim; message: Message; request: RequestState }) {
+  useRev(sim, 'requests', 'messages', 'inventory');
   const { deps, ui } = useUi();
   const place = sim.content.places[request.place]?.name ?? request.place;
   const by = request.byHours === null ? tMsg('anyTime') : tMsg('by', { time: fmt.clock(request.byHours, deps.settings.get('game.clock24')) });
@@ -129,7 +131,7 @@ function RequestCard({ sim, message, request }: { sim: Sim; message: Message; re
         ) : (
           request.wants.effects.map((e) => {
             const v = effectView(sim, e);
-            return <Chip key={e} icon={v.icon} class="hh-effect-chip" tone="neutral"><span style={{ color: v.color }}>●</span> {v.name}</Chip>;
+            return <Chip key={e} icon={v.icon} class="hh-effect-chip" tone="neutral"><i class="hh-effect-dot" style={{ background: v.color }} aria-hidden="true" />{v.name}</Chip>;
           })
         )}
         <span class="hh-small">{TIER[request.wants.tier] ?? request.wants.tier}{request.wants.minStars > 1 ? ` · ${tMsg('stars', { n: request.wants.minStars })}` : ''}</span>
@@ -159,6 +161,7 @@ function RequestCard({ sim, message, request }: { sim: Sim; message: Message; re
 }
 
 function ThreadView({ sim, id }: { sim: Sim; id: ContactId }) {
+  useRev(sim, 'messages', 'requests', 'deals');
   const { deps, ui } = useUi();
   const thread = sim.state.threads[id];
   const scroller = useRef<HTMLDivElement>(null);
