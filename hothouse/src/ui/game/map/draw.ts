@@ -16,7 +16,7 @@ export const MAP_COLORS = {
   landEdge: '#4A3A8C',
   road: 'rgba(255, 244, 227, 0.5)',
   roadMinor: 'rgba(255, 244, 227, 0.28)',
-  route: '#B8F54A',
+  route: '#17E0C8',
   ink: '#140B33',
   cream: '#FFF4E3',
   label: 'rgba(255, 244, 227, 0.78)',

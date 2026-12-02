@@ -8,7 +8,7 @@ export const PIN_COLORS = {
   objective: '#B8F54A',
   customer: '#FF3D8B',
   pending: '#FFD166',
-  property: '#17E0C8',
+  property: '#FF9A3C',
   waypoint: '#FFF4E3',
 } as const;
 
