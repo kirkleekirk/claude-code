@@ -44,6 +44,16 @@ export class Interiors {
 export const RESERVED: ReadonlyArray<{ readonly id: string; readonly rect: readonly [number, number, number, number] }> = [
   // Ofelia's Plants & Bait: the whole block east of Coconut Grove Lane on Sawgrass Trail.
   { id: 'ofelias', rect: [775, 360, 1000, 470] },
+  // Palmetto Flats landmarks (see world/landmarks/FlatsSites.ts).
+  { id: 'palmettoPlaza', rect: [550, 0, 775, 120] },
+  { id: 'sodAlmighty', rect: [550, 240, 640, 360] },
+  { id: 'mamaYolis', rect: [286, 120, 325, 166] },
+  { id: 'theLot', rect: [325, 360, 550, 470] },
+  { id: 'palmettoPark', rect: [25, 240, 175, 360] },
+  { id: 'gatorGolf', rect: [378, 120, 500, 240] },
+  { id: 'mangroveMart', rect: [-125, 405, -55, 470] },
+  { id: 'palmettoGarage', rect: [222, 405, 280, 470] },
+  { id: 'sudsyFlamingo', rect: [852, 0, 948, 75] },
 ];
 
 export function isReserved(x: number, z: number): boolean {

@@ -4,7 +4,15 @@ import { Rng } from '@/core/rng';
 import { SurfFlag, type MeshBuilder } from '@/render/geo/MeshBuilder';
 import type { ChunkGrid } from '../ChunkGrid';
 import { area } from '../geom';
+import { PLACE_SPOTS } from '../places';
 import type { RoadGraph } from '../roads/RoadGraph';
+import type { PoleSolid } from './solids';
+
+const SPOTS = Object.values(PLACE_SPOTS);
+/** Benches and shelters keep clear of the places people meet at (shop doors, gates). */
+function nearPlace(x: number, z: number): boolean {
+  return SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 11);
+}
 import { WALK_Y, type Block } from '../roads/RoadMesher';
 
 /** A pool of light on the ground under a lamp (additive card, night only). */
@@ -62,12 +70,15 @@ export interface StreetPropsResult {
   glows: GlowCard[];
   lenses: SignalLens[];
   lamps: number;
+  /** Poles, posts and hydrants a car must not pass through. */
+  poles: PoleSolid[];
 }
 
 export function placeStreetProps(graph: RoadGraph, blocks: readonly Block[], grid: ChunkGrid, seed: number): StreetPropsResult {
   const rng = new Rng(seed);
   const glows: GlowCard[] = [];
   const lenses: SignalLens[] = [];
+  const poles: PoleSolid[] = [];
   let lamps = 0;
   for (const block of blocks) {
     const style = STYLE_BY_DISTRICT[block.district] ?? 'cobra';
@@ -93,6 +104,7 @@ export function placeStreetProps(graph: RoadGraph, blocks: readonly Block[], gri
         const b = grid.at(px, pz, 'city');
         // The lamp head reaches out over the road (outward = −n).
         const head = lamp(b, style, px, pz, -nx, -nz);
+        poles.push({ x: px, z: pz, y: WALK_Y, h: 4, r: style === 'cobra' ? 0.17 : 0.15 });
         glows.push({ x: head.x, y: 0, z: head.z, radius: cfg.pool, color: cfg.color, intensity: cfg.intensity });
         lamps++;
         carry = 0;
@@ -101,9 +113,10 @@ export function placeStreetProps(graph: RoadGraph, blocks: readonly Block[], gri
       // Furniture at a slower rhythm, set back from the curb.
       for (let s = furniture; s < l - 4; s += rng.range(32, 70)) {
         const fx = a[0] + ux * s + nx * 2.0, fz = a[1] + uz * s + nz * 2.0;
+        if (nearPlace(fx, fz)) continue;
         const b = grid.at(fx, fz, 'city');
         const yaw = Math.atan2(-(-nx), -(-nz));
-        furnitureAt(b, rng, block.district, fx, fz, yaw);
+        furnitureAt(b, rng, block.district, fx, fz, yaw, poles);
         furniture = 0;
       }
       furniture = Math.max(0, furniture - l);
@@ -123,12 +136,13 @@ export function placeStreetProps(graph: RoadGraph, blocks: readonly Block[], gri
       const b = grid.at(px, pz, 'city');
       if (node.signal) {
         mastArm(b, px, pz, -rx, -rz, end.hw, end.dx, end.dz, lenses, nodeId, axis);
+        poles.push({ x: px, z: pz, y: WALK_Y, h: 4, r: 0.24 });
       } else {
         stopSign(b, px, pz, end.dx, end.dz);
       }
     }
   }
-  return { glows, lenses, lamps };
+  return { glows, lenses, lamps, poles };
 }
 
 /** Builds a lamp; returns the head position (for its light pool). */
@@ -209,7 +223,7 @@ function stopSign(b: MeshBuilder, x: number, z: number, fx: number, fz: number):
   b.pop();
 }
 
-function furnitureAt(b: MeshBuilder, rng: Rng, district: DistrictId, x: number, z: number, yaw: number): void {
+function furnitureAt(b: MeshBuilder, rng: Rng, district: DistrictId, x: number, z: number, yaw: number, poles: PoleSolid[]): void {
   const y = WALK_Y;
   const pick = rng.next();
   b.pushTRS(x, y, z, yaw);
@@ -229,6 +243,7 @@ function furnitureAt(b: MeshBuilder, rng: Rng, district: DistrictId, x: number, 
     b.cylinder(0.35, 0, 0, 0.3, 0.3, 0.95, 12, true);
   } else if (pick < 0.78) {
     // Fire hydrant.
+    poles.push({ x, z, y, h: 0.8, r: 0.16 });
     b.surface('#E8B23A', 0.5, 0.2, 0, SurfFlag.WET);
     b.cylinder(0, 0, 0, 0.13, 0.13, 0.62, 10, true);
     b.sphere(0, 0.66, 0, 0.13, 10, 6);
@@ -241,7 +256,9 @@ function furnitureAt(b: MeshBuilder, rng: Rng, district: DistrictId, x: number, 
       b.boxOn(-0.55 + k * 0.55, 0, 0, 0.48, 1.05, 0.45);
     }
   } else {
-    // Bus shelter with a glowing ad panel.
+    // Bus shelter with a glowing ad panel (its posts are solid).
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    for (const sx of [-1.8, 1.8]) poles.push({ x: x + sx * c + 0.6 * sn, z: z - sx * sn + 0.6 * c, y, h: 2.5, r: 0.07 });
     b.surface('#C9CDD2', 0.4, 0.7, 0, SurfFlag.WET);
     for (const sx of [-1.8, 1.8]) b.boxOn(sx, 0, 0.6, 0.08, 2.5, 0.08);
     b.box(0, 2.55, 0.2, 4, 0.1, 1.6);

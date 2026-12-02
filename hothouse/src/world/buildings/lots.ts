@@ -4,6 +4,8 @@ import { Rng } from '@/core/rng';
 import { area, distToPolyEdge, obb, pointInPoly, splitPoly, type Poly } from '../geom';
 import type { Block } from '../roads/RoadMesher';
 import { isReserved } from '../interiors';
+import type { RoadGraph } from '../roads/RoadGraph';
+import { planFlatsBlock, type SoundWall } from './flatsLots';
 import type { BuildingSpec, BuildingStyle } from './styles';
 
 /** Per-district urban form. */
@@ -38,11 +40,17 @@ const FORMS: Partial<Record<DistrictId, DistrictForm>> = {
     lotArea: [1500, 3000], front: [2, 6], side: 2, back: 4, maxDepth: 50, floors: [1, 2],
     styles: { shopRow: 1 },
   },
+  // Palmetto Flats: suburban lots planned by `planFlatsBlock` (double-loaded perimeter lots); these
+  // numbers document the form it follows.
+  flats: {
+    lotArea: [650, 900], front: [6, 9], side: 2, back: 8, maxDepth: 40, floors: [1, 1],
+    styles: { bungalow: 10, stripMall: 1 },
+  },
 };
 
 const MIN_SIZE: Record<BuildingStyle, [number, number]> = {
   decoHotel: [15, 13], decoSmall: [11, 10], medRevival: [12, 11], motel: [26, 24], shack: [8, 7],
-  shopRow: [10, 9], tower: [24, 24], apartment: [14, 11],
+  shopRow: [10, 9], tower: [24, 24], apartment: [14, 11], bungalow: [8, 8], stripMall: [24, 10],
 };
 
 export interface Lot {
@@ -54,10 +62,18 @@ export interface Lot {
 }
 
 /** Split blocks into lots and place a building on each street-facing lot. */
-export function planBuildings(blocks: readonly Block[], seed: number): { specs: BuildingSpec[]; lots: Lot[] } {
+export function planBuildings(blocks: readonly Block[], seed: number, graph?: RoadGraph): { specs: BuildingSpec[]; lots: Lot[]; walls: SoundWall[] } {
   const specs: BuildingSpec[] = [];
   const lots: Lot[] = [];
+  const walls: SoundWall[] = [];
   for (const block of blocks) {
+    if (block.district === 'flats' && graph) {
+      const plan = planFlatsBlock(block, graph, seed);
+      lots.push(...plan.lots);
+      specs.push(...plan.specs);
+      walls.push(...plan.walls);
+      continue;
+    }
     const form = FORMS[block.district];
     if (!form) continue;
     const rng = new Rng(seed ^ (block.id * 7919 + 17));
@@ -75,7 +91,7 @@ export function planBuildings(blocks: readonly Block[], seed: number): { specs: 
       if (spec) specs.push(spec);
     }
   }
-  return { specs, lots };
+  return { specs, lots, walls };
 }
 
 function subdivide(poly: Poly, target: number, rng: Rng, depth: number): Poly[] {

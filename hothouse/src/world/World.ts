@@ -25,6 +25,10 @@ import { buildOfelias } from './landmarks/Ofelias';
 import { buildTerrain, rapierHeights } from './terrain/TerrainMesh';
 import { Water } from './water/Water';
 import { Interiors } from './interiors';
+import { buildFlatsLandmarks, buildSoundWalls } from './landmarks/Flats';
+import { addBoxCollider, addPrismCollider } from './props/solids';
+import { palmTrunkRadius } from './vegetation/palms';
+import { ShrubField, type ShrubRequest } from './vegetation/Shrubs';
 
 export interface WorldBuildDeps {
   gfx: Gfx;
@@ -63,6 +67,7 @@ export class World {
   signs: SignRequest[] = [];
   water!: Water;
   vegetation!: Vegetation;
+  shrubs!: ShrubField;
   signage!: Signs;
   wheel!: FerrisWheel;
   /** Walk-in interiors (indoor ambience, camera, the sim's "inside property"). */
@@ -124,19 +129,27 @@ export class World {
     progress(0.6, 'Building the pier');
 
     // Buildings.
-    const { specs, lots } = planBuildings(w.blocks, 0x48414c43);
+    const { specs, lots, walls } = planBuildings(w.blocks, 0x48414c43, w.graph);
     w.lots = lots;
+    const shrubs: ShrubRequest[] = [];
     let built = 0;
     for (const spec of specs) {
       const b = grid.at(spec.x, spec.z, 'city');
       const res = buildBuilding(b, { ...spec, y: ROAD_Y + 0.15 });
+      // Local boxes → world: rotate the centre by yaw about the building origin.
+      const c = Math.cos(spec.yaw), s = Math.sin(spec.yaw);
       for (const box of res.boxes) {
-        // Local box → world: rotate the centre by yaw about the building origin.
-        const c = Math.cos(spec.yaw), s = Math.sin(spec.yaw);
         const wx = spec.x + box.cx * c + box.cz * s;
         const wz = spec.z - box.cx * s + box.cz * c;
         physics.addStaticBox(wx, ROAD_Y + 0.15 + box.cy, wz, box.hx, box.hy, box.hz, spec.yaw);
       }
+      for (const sd of res.solids) {
+        const wx = spec.x + sd.cx * c + sd.cz * s;
+        const wz = spec.z - sd.cx * s + sd.cz * c;
+        addBoxCollider(col, wx, ROAD_Y + 0.15 + sd.cy, wz, sd.hx, sd.hy, sd.hz, spec.yaw);
+      }
+      shrubs.push(...res.shrubs);
+      props.glows.push(...res.glows);
       w.signs.push(...res.signs);
       built++;
       if (built % 6 === 0) {
@@ -144,6 +157,18 @@ export class World {
         await slicer.breathe();
       }
     }
+
+    buildSoundWalls(grid, col, walls, shrubs);
+    const flats = buildFlatsLandmarks(grid, col, physics, w.interiors);
+    shrubs.push(...flats.shrubs);
+    props.glows.push(...flats.glows);
+    w.signs.push(...flats.signs);
+    // Cars stop at palm trunks, lamp posts, signal poles and hydrants: solid prisms in the trimesh.
+    for (const p of palms) addPrismCollider(col, p.x, p.z, p.y, p.y + 3, palmTrunkRadius(p.species) * p.scale);
+    for (const p of props.poles) addPrismCollider(col, p.x, p.z, p.y, p.y + p.h, p.r);
+    w.shrubs = new ShrubField(kit, shrubs);
+    w.materials.push(w.shrubs.material);
+    w.root.add(w.shrubs.group);
 
     const cityMat = kit.uber({ facade: true });
     const roadMat = createRoadMaterial(kit, gfx.reflection);
@@ -190,6 +215,7 @@ export class World {
     const cam = gfx.camera.position;
     this.water.update(gfx.env, gfx.camera);
     this.vegetation.update(gfx.camera, dt);
+    this.shrubs.update(gfx.camera, dt);
     this.wheel.update(dt);
     // The mirror sits at street level over land and at sea level over water.
     const overLand = this.hf.heightAt(cam.x, cam.z) > 0.25;
@@ -206,6 +232,7 @@ export class World {
     });
     this.water.dispose();
     this.vegetation.dispose();
+    this.shrubs.dispose();
     this.signage.dispose(this.deps.kit);
     this.wheel.dispose(this.deps.kit);
     for (const m of this.ownMaterials) m.dispose();
