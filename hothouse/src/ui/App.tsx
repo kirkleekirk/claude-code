@@ -19,6 +19,11 @@ import { PhotoModePanel } from './screens/PhotoMode';
 import { SaveLoad } from './screens/SaveLoad';
 import { SettingsScreen } from './screens/settings/SettingsScreen';
 import { TitleCard } from './screens/TitleCard';
+import { BrandEditor } from './game/overlays/BrandEditor';
+import { HaggleOverlay } from './game/overlays/Haggle';
+import { MixingOverlay, MixRevealCard } from './game/overlays/Mixing';
+import { ShopOverlay } from './game/overlays/Shop';
+import { SnipChain } from './game/overlays/SnipChain';
 import type { LayerEntry } from './runtime';
 
 function FrontendLayer() {
@@ -61,6 +66,18 @@ function Overlay({ entry }: { entry: LayerEntry }) {
       return <TitleCard entry={entry} />;
     case 'photoMode':
       return <PhotoModePanel entry={entry} />;
+    case 'snipChain':
+      return <SnipChain entry={entry} />;
+    case 'haggle':
+      return <HaggleOverlay entry={entry} />;
+    case 'mixing':
+      return <MixingOverlay entry={entry} />;
+    case 'mixReveal':
+      return <MixRevealCard entry={entry} />;
+    case 'shop':
+      return <ShopOverlay entry={entry} />;
+    case 'brandEditor':
+      return <BrandEditor entry={entry} />;
   }
 }
 

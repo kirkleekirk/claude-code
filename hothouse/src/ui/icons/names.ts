@@ -27,6 +27,13 @@ export const ICON_NAMES = [
   'grower', 'cook', 'packer', 'dealer', 'driver', 'guard', 'accountant', 'lookout',
   // vehicles
   'pickup', 'scooter', 'boat', 'helicopter', 'van',
+  // effects
+  'smile', 'disco', 'wave', 'couch', 'cassette', 'dolphin', 'sunset', 'galaxy', 'mermaid', 'jitter', 'stink',
+  // additives
+  'lime', 'soda', 'guava', 'honey', 'candy', 'sauce', 'pepper', 'coffee', 'salt', 'jelly', 'firefly', 'bait',
+  // logo marks and the grow room
+  'hibiscus', 'gator', 'pelican', 'shell', 'cherry', 'key', 'cactus', 'lighthouse', 'wateringCan', 'drip', 'bowl',
+  'skate', 'dna', 'curtain',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

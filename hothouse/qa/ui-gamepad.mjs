@@ -254,6 +254,107 @@ await press('photoHideUi');
 await wait(200);
 check('Y brings the panel back', (await lab(() => globalThis.__UILAB__.ui.layers.value[0].controls.mode.value)) === 'panel');
 
+// 13. The game apps and overlays, controller only, over the lab's real sim.
+const sim = () => lab(() => {
+  const s = globalThis.__UILAB__.game.current.sim.state;
+  return {
+    kiki: s.requests.find((r) => r.customer === 'kiki')?.status ?? null,
+    drip: s.upgrades.includes('dripIrrigation'),
+    seeds: s.supplies['seed:abuelasBlush'] ?? 0,
+    brand: s.brand?.name ?? null,
+  };
+});
+const results = () => lab(() => [...globalThis.__UILAB__.game.results]);
+const lastResult = async (prefix) => (await results()).filter((r) => r.startsWith(prefix)).pop() ?? null;
+
+await open('app-thread');
+await wait(400);
+check('Kiki’s request focuses its first chip', /On my way|Accept/.test(await focused()), await focused());
+await press('uiConfirm');
+await wait(250);
+check('A accepts the request', (await sim()).kiki === 'accepted', JSON.stringify(await sim()));
+check('Set route takes focus after accepting', (await focused()).includes('Set route'), await focused());
+await press('uiConfirm');
+await wait(250);
+check('A on Set route routes the GPS and closes the phone', await lab(() => !!globalThis.__UILAB__.game.bridge.route.value && !globalThis.__UILAB__.ui.phoneOpen.value));
+
+await open('app-upgrades');
+await wait(400);
+check('Upgrades focuses Drip Irrigation’s Buy', (await focused()).includes('240'), await focused());
+await press('uiConfirm');
+await wait(250);
+check('A buys Drip Irrigation', (await sim()).drip === true);
+
+await open('ov-shop');
+await wait(400);
+const seeds0 = (await sim()).seeds;
+check('the shop focuses the first open row', (await focused()).includes('Abuela'), await focused());
+await press('uiX', 1);
+await press('uiConfirm');
+await wait(250);
+check('right then A buys two packets of seeds', (await sim()).seeds === seeds0 + 2, `${seeds0} → ${(await sim()).seeds}`);
+await press('uiBack');
+await wait(250);
+check('B leaves the shop', (await lastResult('shop:')) === 'shop:closed');
+
+await open('ov-haggle');
+await wait(400);
+check('the haggle focuses the price', (await focused()).includes('Price'), await focused());
+await press('uiX', 1);
+await press('uiX', 1);
+await press('uiConfirm');
+await wait(250);
+const offer = JSON.parse((await lastResult('haggle:'))?.slice(7) ?? 'null');
+check('right, right, A offers above the safe price', offer?.kind === 'offer' && offer.unitPrice > 0, JSON.stringify(offer));
+await open('ov-haggle');
+await wait(400);
+await press('uiSecondary');
+await wait(250);
+check('X takes the auto-price', (await lastResult('haggle:'))?.includes('"auto"'));
+await open('ov-haggle-counter');
+await wait(400);
+await press('uiBack');
+await wait(250);
+check('B walks away', (await lastResult('haggle:'))?.includes('walkAway'));
+
+await open('ov-snip');
+await wait(300);
+await lab(() => globalThis.__UILAB__.input.inject('mgPrimary', 1));
+const snipStart = Date.now();
+while (Date.now() - snipStart < 4000 && !(await lastResult('snip:'))) await wait(50);
+await lab(() => globalThis.__UILAB__.input.inject('mgPrimary', null));
+check('holding A harvests the chain at Good', /^snip:hold:good\+good/.test((await lastResult('snip:')) ?? ''), await lastResult('snip:'));
+
+await open('ov-mixing');
+await wait(400);
+check('the workbench focuses the base', (await focused()).includes('Base'), await focused());
+check('stick reaches Mix', await navTo('Mix', 'uiY', 1, 8), await focused());
+await press('uiConfirm');
+await wait(250);
+check('A mixes the base with the first additive', (await lastResult('mix:'))?.includes('"kind":"mix"'), await lastResult('mix:'));
+
+await open('ov-brand');
+await wait(400);
+check('a pad starts the brand editor on the pickers', (await focused()).includes('Shape'), await focused());
+await press('uiX', 1);
+check('stick reaches Launch the brand', await navTo('Launch', 'uiY', 1, 8), await focused());
+await press('uiConfirm');
+await wait(300);
+check('A launches the brand', (await lastResult('brand:')) === 'brand:true' && !!(await sim()).brand, `${await lastResult('brand:')} ${(await sim()).brand}`);
+await snap('brand-launched');
+
+await open('app-map');
+await wait(500);
+check('the map takes focus', await lab(() => !!document.querySelector('.hh-map-canvas-wrap[data-focused]')));
+await lab(() => globalThis.__UILAB__.input.inject('uiX', 1));
+await wait(300);
+await lab(() => globalThis.__UILAB__.input.inject('uiX', null));
+await press('uiTabNext');
+await snap('map');
+await press('uiBack');
+await wait(250);
+check('B leaves the map for the phone home', await lab(() => globalThis.__UILAB__.ui.phoneRoute.value.app === 'home'));
+
 if (problems.length) {
   failed += problems.length;
   console.log(`✗ console problems:\n${problems.join('\n')}`);

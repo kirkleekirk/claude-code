@@ -5,6 +5,9 @@ import fraunces from '@fontsource-variable/fraunces/files/fraunces-latin-full-no
 import dyslexic700 from '@fontsource/opendyslexic/files/opendyslexic-latin-700-normal.woff2?url';
 import dyslexic400 from '@fontsource/opendyslexic/files/opendyslexic-latin-400-normal.woff2?url';
 import sacramento from '@fontsource/sacramento/files/sacramento-latin-400-normal.woff2?url';
+import alfaSlab from '@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2?url';
+import limelight from '@fontsource/limelight/files/limelight-latin-400-normal.woff2?url';
+import pacifico from '@fontsource/pacifico/files/pacifico-latin-400-normal.woff2?url';
 
 /**
  * Interface fonts (all SIL Open Font License, bundled locally; Latin subsets only, which cover
@@ -31,6 +34,10 @@ export function installFonts(doc: Document = document): void {
     face('Caveat', caveat, '400 700', 'normal', 'woff2-variations'),
     face('OpenDyslexic', dyslexic400, '400'),
     face('OpenDyslexic', dyslexic700, '700'),
+    // Brand logo type styles (content/brand.ts LOGO_TYPES); they only download when a logo uses them.
+    face('Limelight', limelight, '400'),
+    face('Alfa Slab One', alfaSlab, '400'),
+    face('Pacifico', pacifico, '400'),
   ].join('\n');
   const style = doc.createElement('style');
   style.id = 'hh-fonts';

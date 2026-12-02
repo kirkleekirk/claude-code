@@ -28,6 +28,11 @@ export interface FocusHandlers {
   onHoldComplete?(): void;
   onFocus?(): void;
   onBlur?(): void;
+  /**
+   * The element reads the stick and arrows itself while focused (the map pans with them), so
+   * navigation does not move focus away. Leave it with Back, the tab buttons or the pointer.
+   */
+  captureNav?: boolean;
 }
 
 export interface ScopeOptions {
@@ -214,7 +219,7 @@ export class FocusManager {
       }
     }
 
-    const nav = input.nav();
+    const nav = h?.captureNav ? { x: 0, y: 0 } : input.nav();
     if (nav.x !== 0 && focused && h?.onAdjust) {
       h.onAdjust(nav.x > 0 ? 1 : -1);
     } else if (nav.x !== 0 || nav.y !== 0) {

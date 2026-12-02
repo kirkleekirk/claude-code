@@ -1,8 +1,12 @@
 import type { ReadonlySignal } from '@preact/signals-core';
 import type { ComponentType } from 'preact';
 import type { NowPlaying, UiSound, VoiceProfile } from '@/audio/api';
+import type { AdditiveId } from '@/content/additives';
 import type { Appearance } from '@/content/appearance';
+import type { PropertyId, ShopId } from '@/content/ids';
 import type { GameActions } from '@/game/actions';
+import type { GameBridge } from '@/game/bridge';
+import type { DealId, MixResult, PlantId, SnipGrade, StackId } from '@/sim';
 import type { ActionId, Input } from '@/input';
 import type { SaveManager, SettingCategory, Settings } from '@/save';
 import type { PhotoStore } from '@/save/photos';
@@ -80,6 +84,12 @@ export interface UiDeps {
   onUserGesture?: () => void;
   /** Build identifier shown small in the main menu corner. */
   version?: string;
+  /**
+   * The running game for the game apps and overlays (`Session.bridge`): the sim, map data, player
+   * pose and GPS route. Menu-style actions (buy, upgrade, reply, accept, brand, favorite, cook
+   * again) go straight to `sim.cmd`; world actions go through `actions`.
+   */
+  bridge?: GameBridge | null;
 }
 
 // ── front end ────────────────────────────────────────────────────────────────
@@ -101,7 +111,8 @@ export interface TitleCardSpec {
 export type LayerId =
   | 'clickToStart' | 'loading' | 'mainMenu' | 'newGame' | 'goodbye' | 'titleCard'
   | 'pause' | 'settings' | 'saveLoad' | 'gallery' | 'credits' | 'confirm'
-  | 'phone' | 'dialogue' | 'rankUp' | 'shiftReport' | 'busted' | 'quickWheel' | 'photoMode' | 'custom';
+  | 'phone' | 'dialogue' | 'rankUp' | 'shiftReport' | 'busted' | 'quickWheel' | 'photoMode' | 'custom'
+  | 'snipChain' | 'haggle' | 'mixing' | 'mixReveal' | 'shop' | 'brandEditor';
 
 export type ToastKind = 'info' | 'money' | 'message' | 'event' | 'success' | 'warning' | 'danger' | 'xp';
 
@@ -258,6 +269,75 @@ export interface NextBestAction {
   run?(): void;
 }
 
+// ── gameplay overlays ────────────────────────────────────────────────────────
+// The game opens these with a spec at the moment the world calls for them and awaits the result;
+// the game then plays the world reaction and issues the sim command. Shop and brand editor are
+// menus: they call `sim.cmd` themselves through `UiDeps.bridge`.
+
+/** One ripe plant in a snip chain. */
+export interface SnipPlantSpec {
+  /** Echoed back in the result for `sim.cmd.harvest(id, grades)`. */
+  id: PlantId;
+  /** Display name, e.g. the strain ("Abuela’s Blush"). */
+  name: string;
+  /** Strain petal colour (CSS) for the stem art. */
+  color: string;
+  /** Snip points on this plant (3–5). */
+  beats: number;
+}
+
+export interface SnipSpec {
+  /** One or more ripe plants; the streak carries from plant to plant. */
+  plants: readonly SnipPlantSpec[];
+  /** Streak carried in from earlier snips (`progression.snipStreak`). */
+  combo?: number;
+}
+
+export interface SnipPlantResult {
+  id: PlantId;
+  /** One grade per snip point: pass straight to `sim.cmd.harvest(id, grades)`. */
+  grades: SnipGrade[];
+}
+
+export interface SnipResult {
+  /** True when the player backed out; `plants` still lists the plants finished before that. */
+  cancelled: boolean;
+  plants: SnipPlantResult[];
+  /** Streak after the chain. */
+  combo: number;
+  /** Timed snips, hold-to-harvest (all Good), or the auto-success timing setting. */
+  method: 'snip' | 'hold' | 'auto';
+}
+
+export interface HaggleSpec {
+  /** An open deal (`sim.cmd.openDeal`). The overlay reads customer, Go-Bag and band from the sim. */
+  deal: DealId;
+  /** The customer's latest line, e.g. the counter they just made (`DealOutcome.line`). */
+  line?: string;
+}
+
+/**
+ * The player's handoff choice. The game applies it: `offer` → `sim.cmd.offer(deal, {stack, qty,
+ * unitPrice, flow, witnessed})`, `auto` → `sim.cmd.autoPrice(deal, stack, qty, extras)`,
+ * `acceptCounter` → `sim.cmd.acceptCounter(deal, extras)`, `walkAway` → `sim.cmd.walkAway(deal)`.
+ * When an offer comes back as a counter, open the overlay again with the counter's `line`.
+ */
+export type HaggleResult =
+  | { kind: 'offer'; stack: StackId; qty: number; unitPrice: number }
+  | { kind: 'auto'; stack: StackId; qty: number }
+  | { kind: 'acceptCounter' }
+  | { kind: 'walkAway' };
+
+export interface MixSpec {
+  /** Whose workbench: bases come from the Go-Bag and this property's stash. */
+  property: PropertyId;
+}
+
+/** The recipe the player confirmed; the game calls `sim.cmd.mix(property, base, additives, qty)`. */
+export type MixChoice =
+  | { kind: 'mix'; base: StackId; additives: AdditiveId[]; qty: number }
+  | { kind: 'cancel' };
+
 // ── the API ──────────────────────────────────────────────────────────────────
 
 export interface UiApi {
@@ -319,6 +399,20 @@ export interface UiApi {
    * cutscenes and scripted moments.
    */
   setHotkeysEnabled(on: boolean): void;
+
+  // gameplay overlays (see the section above)
+  /** The harvest flourish: timed snips along the stems, ≤ 3 s a plant, or hold for Good. */
+  openSnipChain(spec: SnipSpec): Promise<SnipResult>;
+  /** The handoff: one price slider against the customer's mood meter, Auto-price, walk away. */
+  openHaggle(spec: HaggleSpec): Promise<HaggleResult>;
+  /** Pick a base and additives with a live preview; the game plays the shake, then `mixReveal`. */
+  openMixing(spec: MixSpec): Promise<MixChoice>;
+  /** The reveal card for `sim.cmd.mix`'s result, with a Notebook page on a discovery. */
+  mixReveal(result: MixResult): Promise<void>;
+  /** A shop counter: buys through `sim.cmd.buy`. Resolves when the player leaves. */
+  openShop(shop: ShopId): Promise<void>;
+  /** Name the brand and build the logo (`sim.cmd.createBrand` / `updateBrand`). True when saved. */
+  openBrandEditor(): Promise<boolean>;
 
   /** Per-frame: navigation, typewriters, count-ups, HUD animation, minimap. `dtReal` in seconds. */
   update(dtReal: number): void;
