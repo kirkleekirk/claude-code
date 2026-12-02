@@ -131,7 +131,7 @@ function RequestCard({ sim, message, request }: { sim: Sim; message: Message; re
         ) : (
           request.wants.effects.map((e) => {
             const v = effectView(sim, e);
-            return <Chip key={e} icon={v.icon} class="hh-effect-chip" tone="neutral"><span style={{ color: v.color }}>●</span> {v.name}</Chip>;
+            return <Chip key={e} icon={v.icon} class="hh-effect-chip" tone="neutral"><i class="hh-effect-dot" style={{ background: v.color }} aria-hidden="true" />{v.name}</Chip>;
           })
         )}
         <span class="hh-small">{TIER[request.wants.tier] ?? request.wants.tier}{request.wants.minStars > 1 ? ` · ${tMsg('stars', { n: request.wants.minStars })}` : ''}</span>

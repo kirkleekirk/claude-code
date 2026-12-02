@@ -49,7 +49,7 @@ function EffectDots({ sim, effects }: { sim: Sim; effects: readonly EffectId[] }
     <span class="hh-effect-dots">
       {effects.map((e) => {
         const v = effectView(sim, e);
-        return <Chip key={e} class="hh-effect-chip" icon={v.icon}><span style={{ color: v.color }}>●</span> {v.name}</Chip>;
+        return <Chip key={e} class="hh-effect-chip" icon={v.icon}><i class="hh-effect-dot" style={{ background: v.color }} aria-hidden="true" />{v.name}</Chip>;
       })}
     </span>
   );
@@ -139,9 +139,9 @@ function RulesTab({ sim }: { sim: Sim }) {
                 const to = rule?.to ? effectView(sim, rule.to) : null;
                 return (
                   <li key={e}>
-                    <span style={{ color: from.color }}>●</span> {from.name}
+                    <i class="hh-effect-dot" style={{ background: from.color }} aria-hidden="true" />{from.name}
                     <Icon name="chevronRight" class="hh-rule-arrow" />
-                    {rule ? (to ? <><span style={{ color: to.color }}>●</span> {to.name}</> : <em>{tNote('removes')}</em>) : <em>{tNote('nothing')}</em>}
+                    {rule ? (to ? <><i class="hh-effect-dot" style={{ background: to.color }} aria-hidden="true" />{to.name}</> : <em>{tNote('removes')}</em>) : <em>{tNote('nothing')}</em>}
                   </li>
                 );
               })}
