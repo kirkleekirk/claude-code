@@ -78,7 +78,7 @@ function shopWing(site: Site, len: number, depth: number, h: number, wall: strin
   b.surface('#F4F0E8', 0.75, 0, 0, SurfFlag.WET);
   slab(b, rect(w0, w1, -3.2, 0.05), 3.5, 3.72, true);
   b.surface(accent, 0.7, 0, 0, SurfFlag.WET);
-  b.box((w0 + w1) / 2, 4.1, -3.26, w1 - w0, 0.8, 0.12);
+  b.box((w0 + w1) / 2, 4.22, -3.26, w1 - w0, 1.04, 0.12);
   b.surface('#E8EBEF', 0.35, 0.6, 0, SurfFlag.WET);
   const posts = Math.max(2, Math.round((w1 - w0) / 6.5));
   for (let i = 0; i <= posts; i++) {
@@ -98,8 +98,8 @@ function shopWing(site: Site, len: number, depth: number, h: number, wall: strin
       const neonSign = u.kind === 'neon';
       sign(site, {
         text: u.name, kind: neonSign ? 'neon' : 'painted', font: u.font ?? (neonSign ? 'script' : 'slab'),
-        color: u.color ?? (neonSign ? '#FF3D8B' : '#FFF4E3'), accent, x: ux, y: 4.1, z: -3.34,
-        width: Math.min(u.w * 0.86, u.name.length * 0.44 + 0.6), height: 0.7,
+        color: u.color ?? (neonSign ? '#FF3D8B' : '#FFF4E3'), accent, x: ux, y: 4.22, z: -3.34,
+        width: Math.min(u.w * 0.9, u.name.length * 0.58 + 0.8), height: 0.92,
       });
       if (u.window) sign(site, { text: u.window, kind: 'painted', font: 'block', color: '#FFFFFF', accent: '#22303A', x: ux, y: 2.55, z: -0.07, width: Math.min(u.w * 0.7, u.window.length * 0.16 + 0.3), height: 0.3 });
     }
@@ -279,8 +279,8 @@ function sodAlmighty(site: Site): void {
     for (const lx of [x0 + 0.2, x1 - 0.2]) for (const lz of [1.65, 2.75]) b.boxOn(lx, 0, lz, 0.08, 0.76, 0.08);
     solid(site, (x0 + x1) / 2, 0, 2.2, x1 - x0, 0.82, 1.3);
     for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.9) {
-      potted(site, rng.pick(['croton', 'bougainvillea', 'shrub'] as const), x, 0.82, 1.85, 0.3);
-      potted(site, rng.pick(['croton', 'shrub'] as const), x + 0.4, 0.82, 2.55, 0.28);
+      potted(site, rng.pick(['croton', 'bougainvillea', 'shrub'] as const), x, 0.82, 1.85, 0.21);
+      potted(site, rng.pick(['croton', 'shrub'] as const), x + 0.4, 0.82, 2.55, 0.19);
     }
   }
   potted(site, 'seagrape', -2.3, 0, 1.4, 0.55);
@@ -307,7 +307,7 @@ function sodAlmighty(site: Site): void {
     b.boxOn((x0 + x1) / 2, 0.72, -3.6, x1 - x0, 0.06, 1.4);
     for (const lx of [x0 + 0.2, x1 - 0.2]) for (const lz of [-4.2, -3.0]) b.boxOn(lx, 0, lz, 0.08, 0.72, 0.08);
     solid(site, (x0 + x1) / 2, 0, -3.6, x1 - x0, 0.78, 1.4);
-    for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.8) potted(site, rng.pick(['croton', 'bougainvillea', 'shrub'] as const), x, 0.78, -3.6 + rng.range(-0.3, 0.3), 0.34);
+    for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.8) potted(site, rng.pick(['croton', 'bougainvillea', 'shrub'] as const), x, 0.78, -3.6 + rng.range(-0.3, 0.3), 0.26);
   }
   for (const x of [-12.4, 12.4]) {
     b.surface('#C9B79C', 0.85, 0, 0, SurfFlag.WET);
@@ -353,7 +353,7 @@ function sodAlmighty(site: Site): void {
     solid(site, x, 0, 12, 1.4, 0.76, 18);
     for (let z = 3.6; z < 20.6; z += 1.2) {
       const kind = rng.weighted([['croton', 3], ['shrub', 3], ['bougainvillea', 2], ['hedge', 0]] as const, ([, w]) => w)![0];
-      potted(site, kind, x + rng.range(-0.3, 0.3), 0.76, z, rng.range(0.32, 0.42));
+      potted(site, kind, x + rng.range(-0.3, 0.3), 0.76, z, rng.range(0.24, 0.32));
     }
   }
   // Trees in big pots along the back fence, bougainvillea climbing the west fence.

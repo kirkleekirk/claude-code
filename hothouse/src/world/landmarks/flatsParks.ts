@@ -370,7 +370,7 @@ function hole(site: Site, n: number, cx: number, cz: number): void {
   b.cylinder(ex, 0.1, ez, 0.02, 0.02, 1.5, 5, true);
   b.surface(FLAGS[n % FLAGS.length]!, 0.7, 0, 0.1, SurfFlag.WET);
   b.quad([ex, 1.2, ez], [ex + 0.55, 1.4, ez], [ex + 0.55, 1.4, ez], [ex, 1.6, ez]);
-  b.quad([ex + 0.55, 1.4, ez], [ex, 1.2, ez], [ex, 1.6, ez], [ex + 0.55, 1.4, ez]);
+  b.quad([ex, 1.6, ez], [ex + 0.55, 1.4, ez], [ex + 0.55, 1.4, ez], [ex, 1.2, ez]);
   sign(site, { text: `HOLE ${n}`, kind: 'painted', font: 'retro', color: '#FFFFFF', accent: '#2E7D32', x: tx, y: 0.55, z: tz - 1.0, width: 0.9, height: 0.3 });
   b.surface('#F4F4F2', 0.5, 0.3, 0, SurfFlag.WET);
   b.boxOn(tx, 0, tz - 1.0, 0.05, 0.4, 0.05);
@@ -416,8 +416,8 @@ function hole(site: Site, n: number, cx: number, cz: number): void {
   }
 }
 
-/** The enormous fiberglass gator lounging in its lagoon, head up, putter in claw. */
-function gator(site: Site): void {
+/** The enormous fiberglass gator lounging in its lagoon, head up, putter in claw (drawn at scale k). */
+function gator(site: Site, k: number): void {
   const { b } = site;
   const green = '#3E9B4F';
   const spine = [
@@ -485,9 +485,9 @@ function gator(site: Site): void {
   b.tube([claw.clone().add(new Vector3(0.3, 1.4, 0.3)), toe], 0.09, 6);
   b.boxOn(toe.x - 0.25, 0.32, toe.z, 0.9, 0.28, 0.3);
   // Colliders round the body and the raised head.
-  mass(site, 21, 0, 36, 14, 3.4, 5.6);
-  mass(site, 6, 0, 32.5, 16, 5.6, 6.6);
-  mass(site, -7, 0, 28.5, 7, 9.4, 6.4);
+  mass(site, 21, 0, 36, 14 * k, 3.4 * k, 5.6 * k);
+  mass(site, 6, 0, 32.5, 16 * k, 5.6 * k, 6.6 * k);
+  mass(site, -7, 0, 28.5, 7 * k, 9.4 * k, 6.4 * k);
   // Uplights at night.
   for (const [x, z] of [[-14, 18], [4, 24], [20, 28]] as const) glow(site, x, z, 9, '#C9FF9E', 0.55);
 }
@@ -515,8 +515,12 @@ function gatorGolf(site: Site): void {
   solid(site, 23, 0, -29.6, 74, 0.9, 0.35);
   plant(site, 'hedge', 23, -28.8, 72, 1.0, 0.9, 0);
   // The lagoon and its gator, a waterfall rock pile to the west.
-  pond(site, 8, 32, 26, 15, '#2A7B86');
-  gator(site);
+  pond(site, 8, 32, 31, 17.5, '#2A7B86');
+  // Scaled about the lagoon's centre so it towers over the rooftops.
+  const k = 1.35;
+  b.pushTRS(8 * (1 - k), 0, 32 * (1 - k), 0, k);
+  gator(site, k);
+  b.pop();
   b.surface('#8E9298', 0.95, 0, 0, SurfFlag.WET);
   for (let i = 0; i < 9; i++) {
     const x = -40 + rng.range(-3, 3), z = 38 + rng.range(-3, 3);
@@ -553,7 +557,7 @@ function gatorGolf(site: Site): void {
     }
   }
   // Planting round the edges.
-  for (let x = -54; x < 60; x += rng.range(9, 13)) plant(site, rng.pick(['seagrape', 'poinciana'] as const), x, 49.5, rng.range(0.9, 1.15));
+  for (let x = -54; x < 60; x += rng.range(9, 13)) plant(site, rng.pick(['seagrape', 'poinciana'] as const), x, 50.6, rng.range(0.9, 1.15));
   for (let z = -24; z < 46; z += rng.range(10, 14)) {
     plant(site, 'seagrape', -57.5, z, rng.range(0.9, 1.1));
     plant(site, rng.pick(['oak', 'poinciana'] as const), 62, z, rng.range(0.9, 1.1));

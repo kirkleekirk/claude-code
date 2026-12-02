@@ -246,7 +246,7 @@ void hhGround(vec2 uvm, vec4 win, out float tone, out float seam, out float roug
     paint = vec3(0.93, 0.9, 0.82);
     tone = 0.9 + 0.12 * h;
     if (win.w > 999.0) {
-      paintMask *= 0.28 + 0.3 * texture2D(uNoise, uvm * 0.13).r;
+      paintMask *= 0.12 + 0.26 * texture2D(uNoise, uvm * 0.13).r;
       seam = hhCracks(uvm, detail);
       tone = 0.86 + 0.24 * texture2D(uNoise, uvm * 0.045).g;
     }

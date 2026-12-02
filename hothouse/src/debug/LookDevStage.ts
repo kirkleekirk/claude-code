@@ -23,6 +23,13 @@ export const LOOKDEV_SHOTS: Record<string, { pos: [number, number, number]; look
   flatsStreet: { pos: [62, 2.0, 244], look: [262, 3.0, 238], fov: 58 },
   flatsSunset: { pos: [262, 1.9, 236], look: [40, 4.0, 241], fov: 58 },
   flatsAerial: { pos: [140, 75, 520], look: [430, 0, 160], fov: 52 },
+  plazaDusk: { pos: [626, 2.4, 44], look: [700, 4.5, 94], fov: 62 },
+  sodInterior: { pos: [574.5, 2.45, 310], look: [584, 2.0, 292], fov: 70 },
+  yoliInterior: { pos: [311.5, 2.45, 135.4], look: [302, 2.0, 140], fov: 70 },
+  yoliStreet: { pos: [328, 2.3, 117], look: [306, 2.8, 140], fov: 58 },
+  lotCar: { pos: [428, 1.9, 471.5], look: [437, 5.0, 395], fov: 62 },
+  gatorFar: { pos: [415, 2.4, 118], look: [440, 8.0, 205], fov: 52 },
+  parkView: { pos: [100, 2.4, 238], look: [80, 1.5, 300], fov: 60 },
 };
 
 /**

@@ -4,8 +4,15 @@ import { Rng } from '@/core/rng';
 import { SurfFlag, type MeshBuilder } from '@/render/geo/MeshBuilder';
 import type { ChunkGrid } from '../ChunkGrid';
 import { area } from '../geom';
+import { PLACE_SPOTS } from '../places';
 import type { RoadGraph } from '../roads/RoadGraph';
 import type { PoleSolid } from './solids';
+
+const SPOTS = Object.values(PLACE_SPOTS);
+/** Benches and shelters keep clear of the places people meet at (shop doors, gates). */
+function nearPlace(x: number, z: number): boolean {
+  return SPOTS.some((p) => Math.hypot(p.x - x, p.z - z) < 11);
+}
 import { WALK_Y, type Block } from '../roads/RoadMesher';
 
 /** A pool of light on the ground under a lamp (additive card, night only). */
@@ -106,6 +113,7 @@ export function placeStreetProps(graph: RoadGraph, blocks: readonly Block[], gri
       // Furniture at a slower rhythm, set back from the curb.
       for (let s = furniture; s < l - 4; s += rng.range(32, 70)) {
         const fx = a[0] + ux * s + nx * 2.0, fz = a[1] + uz * s + nz * 2.0;
+        if (nearPlace(fx, fz)) continue;
         const b = grid.at(fx, fz, 'city');
         const yaw = Math.atan2(-(-nx), -(-nz));
         furnitureAt(b, rng, block.district, fx, fz, yaw, poles);
