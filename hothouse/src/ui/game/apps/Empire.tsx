@@ -10,7 +10,7 @@ import { cycleTab, Tabs, type TabDef } from '../../components/Tabs';
 import { useUi } from '../../core/context';
 import { useTabHost } from '../../core/tabhost';
 import { Icon } from '../../icons/Icon';
-import { useSim } from '../context';
+import { useRev, useSim } from '../context';
 import { contentIcon } from '../content';
 import { Logo } from '../Logo';
 
@@ -67,6 +67,7 @@ const TABS: readonly TabDef<Tab>[] = [
 ];
 
 function BrandCard({ sim }: { sim: Sim }) {
+  useRev(sim, 'brand');
   const { ui } = useUi();
   const b = sim.state.brand;
   return (
@@ -85,6 +86,7 @@ function BrandCard({ sim }: { sim: Sim }) {
 }
 
 function TodayTab({ sim }: { sim: Sim }) {
+  useRev(sim, 'cash', 'progression', 'brand');
   const m = sim.state.money;
   const rank = sim.query.rank();
   const day = sim.query.today();
@@ -123,6 +125,7 @@ function TodayTab({ sim }: { sim: Sim }) {
 }
 
 function UpgradeRow({ sim, u, autofocus, tip }: { sim: Sim; u: UpgradeListing; autofocus: boolean; tip: boolean }) {
+  useRev(sim, 'upgrades', 'cash');
   const { ui } = useUi();
   const buy = () => {
     const res = sim.cmd.buyUpgrade(u.id as UpgradeId);
@@ -150,6 +153,7 @@ function UpgradeRow({ sim, u, autofocus, tip }: { sim: Sim; u: UpgradeListing; a
 }
 
 function UpgradesTab({ sim }: { sim: Sim }) {
+  useRev(sim, 'upgrades', 'cash', 'story', 'progression');
   const list = sim.query.upgrades();
   const pro = sim.query.prologue();
   const dripStep = !pro.done && pro.beat === 'dripBought';
@@ -162,6 +166,7 @@ function UpgradesTab({ sim }: { sim: Sim }) {
 }
 
 function OperationsTab({ sim }: { sim: Sim }) {
+  useRev(sim, 'properties', 'plants', 'jobs', 'inventory');
   const ops = sim.query.operations().sort((a, b) => Number(b.owned) - Number(a.owned));
   if (!ops.some((o) => o.owned)) return <EmptyState icon="house" title={tEmp('noProps')} />;
   return (

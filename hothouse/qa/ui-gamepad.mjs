@@ -31,7 +31,14 @@ const state = () => lab(() => {
 const logHas = (text) => lab((t) => globalThis.__UILAB__.log.some((e) => e.includes(t)), text);
 const focusedIn = (sel) => lab((s) => !!document.querySelector('[data-focused]')?.closest(s), sel);
 const wait = (ms) => page.waitForTimeout(ms);
-const snap = async (name) => page.screenshot({ path: resolve(dir, `${String(++shot).padStart(2, '0')}-${name}.png`) });
+// A busy machine can stall a screenshot; a missing picture must not end the walkthrough.
+const snap = async (name) => {
+  try {
+    await page.screenshot({ path: resolve(dir, `${String(++shot).padStart(2, '0')}-${name}.png`), timeout: 90000 });
+  } catch (e) {
+    console.log(`(screenshot ${name} skipped: ${String(e.message).split('\n')[0]})`);
+  }
+};
 
 function check(name, ok, detail = '') {
   if (ok) passed++;
@@ -157,7 +164,8 @@ await press('phone');
 await wait(400);
 check('Phone opens from play', (await state()).phone === true);
 await snap('phone-home');
-check('stick reaches the Help app', await navTo('Help', 'uiY', 1, 12));
+// Help sits at the end of the app grid: down to the last row, then right along it.
+check('stick reaches the Help app', (await navTo('Help', 'uiY', 1, 12)) || (await navTo('Help', 'uiX', 1, 3)), await focused());
 await press('uiConfirm');
 await wait(300);
 check('A opens Help', (await state()).route === 'help');
@@ -265,10 +273,15 @@ const sim = () => lab(() => {
   };
 });
 const results = () => lab(() => [...globalThis.__UILAB__.game.results]);
+/** Open a game scenario and wait (up to 15 s on a busy machine) for focus to land inside `sel`. */
+const openIn = async (id, sel) => {
+  await open(id);
+  await page.waitForFunction((s) => !!document.querySelector(`${s} [data-focused], ${s}[data-focused]`), sel, { timeout: 15000 }).catch(() => undefined);
+  await wait(150);
+};
 const lastResult = async (prefix) => (await results()).filter((r) => r.startsWith(prefix)).pop() ?? null;
 
-await open('app-thread');
-await wait(400);
+await openIn('app-thread', '.hh-phone');
 check('Kiki’s request focuses its first chip', /On my way|Accept/.test(await focused()), await focused());
 await press('uiConfirm');
 await wait(250);
@@ -278,15 +291,13 @@ await press('uiConfirm');
 await wait(250);
 check('A on Set route routes the GPS and closes the phone', await lab(() => !!globalThis.__UILAB__.game.bridge.route.value && !globalThis.__UILAB__.ui.phoneOpen.value));
 
-await open('app-upgrades');
-await wait(400);
+await openIn('app-upgrades', '.hh-phone');
 check('Upgrades focuses Drip Irrigation’s Buy', (await focused()).includes('240'), await focused());
 await press('uiConfirm');
 await wait(250);
 check('A buys Drip Irrigation', (await sim()).drip === true);
 
-await open('ov-shop');
-await wait(400);
+await openIn('ov-shop', '.hh-shop-panel');
 const seeds0 = (await sim()).seeds;
 check('the shop focuses the first open row', (await focused()).includes('Abuela'), await focused());
 await press('uiX', 1);
@@ -297,8 +308,7 @@ await press('uiBack');
 await wait(250);
 check('B leaves the shop', (await lastResult('shop:')) === 'shop:closed');
 
-await open('ov-haggle');
-await wait(400);
+await openIn('ov-haggle', '.hh-haggle-panel');
 check('the haggle focuses the price', (await focused()).includes('Price'), await focused());
 await press('uiX', 1);
 await press('uiX', 1);
@@ -306,13 +316,11 @@ await press('uiConfirm');
 await wait(250);
 const offer = JSON.parse((await lastResult('haggle:'))?.slice(7) ?? 'null');
 check('right, right, A offers above the safe price', offer?.kind === 'offer' && offer.unitPrice > 0, JSON.stringify(offer));
-await open('ov-haggle');
-await wait(400);
+await openIn('ov-haggle', '.hh-haggle-panel');
 await press('uiSecondary');
 await wait(250);
 check('X takes the auto-price', (await lastResult('haggle:'))?.includes('"auto"'));
-await open('ov-haggle-counter');
-await wait(400);
+await openIn('ov-haggle-counter', '.hh-haggle-panel');
 await press('uiBack');
 await wait(250);
 check('B walks away', (await lastResult('haggle:'))?.includes('walkAway'));
@@ -325,19 +333,17 @@ while (Date.now() - snipStart < 4000 && !(await lastResult('snip:'))) await wait
 await lab(() => globalThis.__UILAB__.input.inject('mgPrimary', null));
 check('holding A harvests the chain at Good', /^snip:hold:good\+good/.test((await lastResult('snip:')) ?? ''), await lastResult('snip:'));
 
-await open('ov-mixing');
-await wait(400);
+await openIn('ov-mixing', '.hh-mix-panel');
 check('the workbench focuses the base', (await focused()).includes('Base'), await focused());
-check('stick reaches Mix', await navTo('Mix', 'uiY', 1, 8), await focused());
+check('stick reaches Mix', (await navTo('Step away', 'uiY', 1, 8)) && (await navTo('Mix', 'uiX', 1, 2)), await focused());
 await press('uiConfirm');
 await wait(250);
 check('A mixes the base with the first additive', (await lastResult('mix:'))?.includes('"kind":"mix"'), await lastResult('mix:'));
 
-await open('ov-brand');
-await wait(400);
+await openIn('ov-brand', '.hh-brand-panel');
 check('a pad starts the brand editor on the pickers', (await focused()).includes('Shape'), await focused());
 await press('uiX', 1);
-check('stick reaches Launch the brand', await navTo('Launch', 'uiY', 1, 8), await focused());
+check('stick reaches Launch the brand', (await navTo('Not now', 'uiY', 1, 8)) && (await navTo('Launch', 'uiX', 1, 2)), await focused());
 await press('uiConfirm');
 await wait(300);
 check('A launches the brand', (await lastResult('brand:')) === 'brand:true' && !!(await sim()).brand, `${await lastResult('brand:')} ${(await sim()).brand}`);

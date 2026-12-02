@@ -6,7 +6,7 @@ import type { Sim, StackId } from '@/sim';
 import type { PhoneAppProps } from '../../api';
 import { Card, EmptyState, ScrollArea, Stars } from '../../components/display';
 import { Icon } from '../../icons/Icon';
-import { useSim } from '../context';
+import { useRev, useSim } from '../context';
 import { contentIcon, stackView } from '../content';
 
 export const tStash = defineStrings('ui.game.stash', {
@@ -24,6 +24,7 @@ export const tStash = defineStrings('ui.game.stash', {
 });
 
 function StackRows({ sim, stacks }: { sim: Sim; stacks: Readonly<Record<StackId, number>> }) {
+  useRev(sim, 'inventory', 'properties');
   const rows = Object.entries(stacks).filter(([, n]) => n > 0);
   return (
     <>

@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { Chip, EmptyState, ListRow, Meter, ScrollArea } from '../../components/display';
 import { useUi } from '../../core/context';
 import { Portrait } from '../../portrait/Portrait';
-import { useSim } from '../context';
+import { useRev, useSim } from '../context';
 import { appearanceOf, effectView, LEVEL_TONE, levelProgress } from '../content';
 
 export const tCon = defineStrings('ui.game.contacts', {
@@ -52,6 +52,7 @@ function hours(from: number, to: number, clock24: boolean): string {
 }
 
 function Detail({ sim, id }: { sim: Sim; id: CustomerId }) {
+  useRev(sim, 'customers', 'messages');
   const { deps, ui } = useUi();
   const def = sim.content.customers[id];
   const st = sim.state.customers[id];

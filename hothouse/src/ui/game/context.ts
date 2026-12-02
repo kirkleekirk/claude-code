@@ -25,3 +25,12 @@ export function useSim(...channels: RevChannel[]): Sim | null {
   if (sim) for (const c of channels) void sim.rev[c].value;
   return sim;
 }
+
+/**
+ * Subscribe a child component that was handed `sim` as a prop. Preact's signals integration skips
+ * re-rendering a signal-reading child whose props did not change, so a child that shows sim state
+ * must read the channels it depends on itself or it keeps showing the old state.
+ */
+export function useRev(sim: Sim, ...channels: RevChannel[]): void {
+  for (const c of channels) void sim.rev[c].value;
+}

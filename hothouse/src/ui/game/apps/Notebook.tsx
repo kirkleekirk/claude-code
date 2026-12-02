@@ -10,7 +10,7 @@ import { cycleTab, Tabs, type TabDef } from '../../components/Tabs';
 import { useUi } from '../../core/context';
 import { useTabHost } from '../../core/tabhost';
 import { Icon } from '../../icons/Icon';
-import { useSim } from '../context';
+import { useRev, useSim } from '../context';
 import { contentIcon, effectView } from '../content';
 import { doodleIcon, NotebookPage, tPage } from '../NotebookPage';
 
@@ -56,6 +56,7 @@ function EffectDots({ sim, effects }: { sim: Sim; effects: readonly EffectId[] }
 }
 
 function PagesTab({ sim, open }: { sim: Sim; open: (index: number) => void }) {
+  useRev(sim, 'notebook');
   const pages = [...sim.state.notebook].reverse();
   if (pages.length === 0) return <EmptyState icon="notebook" title={tNote('noPages')} body={tNote('noPagesBody')} />;
   return (
@@ -75,6 +76,7 @@ function PagesTab({ sim, open }: { sim: Sim; open: (index: number) => void }) {
 }
 
 function ProductRow({ sim, p, autofocus }: { sim: Sim; p: ProductState; autofocus: boolean }) {
+  useRev(sim, 'products');
   const { ui } = useUi();
   const cook = () => {
     const res = sim.cmd.cookAgain(p.id, COOK_QTY);
@@ -104,6 +106,7 @@ function ProductRow({ sim, p, autofocus }: { sim: Sim; p: ProductState; autofocu
 }
 
 function ProductsTab({ sim }: { sim: Sim }) {
+  useRev(sim, 'products');
   const list = Object.values(sim.state.products).filter((p): p is ProductState => !!p)
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.discoveredAt - a.discoveredAt);
   if (list.length === 0) return <EmptyState icon="jar" title={tNote('noProducts')} body={tNote('noPagesBody')} />;
@@ -111,6 +114,7 @@ function ProductsTab({ sim }: { sim: Sim }) {
 }
 
 function RulesTab({ sim }: { sim: Sim }) {
+  useRev(sim, 'notebook');
   const byAdditive = new Map<AdditiveId, EffectId[]>();
   for (const pair of sim.state.knowledge.rules) {
     const [a, e] = pair.split(':') as [AdditiveId, EffectId];
