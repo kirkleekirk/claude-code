@@ -253,10 +253,12 @@ export function bungalow(ctx: FlatsCtx): void {
 
   // Backyard pool for a few.
   const yard = lot.z1 - D;
+  let pool: [number, number] | null = null;
   if (yard >= 11 && rng.chance(0.3)) {
     const pw = rng.range(3.4, 4.6), pl = rng.range(6, 8);
     const pz0 = D + 2.4;
     const px = rng.range(-W / 2 + pw / 2 + 1, W / 2 - pw / 2 - 1);
+    pool = [px - pw / 2 - 1.6, px + pw / 2 + 1.6];
     b.surface('#EDE6DA', 0.85, 0, 0, SurfFlag.WET).windows(0.6, 0.6, WinStyle.PAVERS, 8);
     slab(b, rect(px - pw / 2 - 1.2, px + pw / 2 + 1.2, pz0 - 1.2, pz0 + pl + 1.2), 0, 0.05);
     b.surface('#3FD8E0', 0.06, 0, 0.3, SurfFlag.NIGHT).windows(0.25, 0.25, WinStyle.POOL, 9);
@@ -278,12 +280,21 @@ export function bungalow(ctx: FlatsCtx): void {
     const len = hx1 - hx0;
     if (len > 2) plant(ctx, 'hedge', (hx0 + hx1) / 2, lot.z0 + 0.7, 0, len, rng.range(0.8, 1.05), 0.9);
   }
-  if (rng.chance(0.48)) {
+  if (rng.chance(0.72)) {
     const tx = drive > 0 ? lot.x0 + rng.range(3, 4.5) : lot.x1 - rng.range(3, 4.5);
     const kind = rng.weighted([['poinciana', 3], ['oak', 2], ['seagrape', 2]] as const, ([, w]) => w)![0];
     plant(ctx, kind, tx, lot.z0 + (-lot.z0) * rng.range(0.35, 0.6), rng.range(0, 6.28), rng.range(0.85, 1.15));
   }
-  if (rng.chance(0.25)) plant(ctx, 'bougainvillea', lot.x0 + 1.0, backZ - 1.0, rng.range(0, 6.28), rng.range(0.8, 1.1));
+  // Back yards: a shade tree over the fence line and shrubs against it.
+  if (yard >= 8 && rng.chance(0.55)) {
+    const kind = rng.weighted([['oak', 3], ['seagrape', 2], ['poinciana', 1]] as const, ([, w]) => w)![0];
+    const tx = rng.range(lot.x0 + 2.5, lot.x1 - 2.5);
+    if (!pool || tx < pool[0] || tx > pool[1]) plant(ctx, kind, tx, backZ - rng.range(2.2, 3.2), rng.range(0, 6.28), rng.range(0.8, 1.1));
+  }
+  for (let x = lot.x0 + 1.6; x < lot.x1 - 1.6; x += rng.range(3.5, 6)) {
+    if (rng.chance(0.45)) plant(ctx, rng.chance(0.25) ? 'croton' : 'shrub', x, backZ - 0.9, rng.range(0, 6.28), rng.range(0.9, 1.3));
+  }
+  if (rng.chance(0.4)) plant(ctx, 'bougainvillea', lot.x0 + 1.0, backZ - 1.0, rng.range(0, 6.28), rng.range(0.8, 1.1));
   if (hasCarport && rng.chance(0.2)) plant(ctx, 'bougainvillea', drive * (W / 2 + cw), 6.9, 0, 0.9);
 }
 

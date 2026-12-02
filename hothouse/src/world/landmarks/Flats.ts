@@ -1,9 +1,37 @@
+import type { PhysicsWorld } from '@/physics';
 import { SurfFlag } from '@/render/geo/MeshBuilder';
 import type { ChunkGrid, TrimeshAccumulator } from '../ChunkGrid';
+import type { SignRequest } from '../buildings/kit';
 import type { SoundWall } from '../buildings/flatsLots';
+import type { Interiors } from '../interiors';
+import type { GlowCard } from '../props/streetProps';
 import { addBoxCollider } from '../props/solids';
 import { WALK_Y } from '../roads/RoadMesher';
 import type { ShrubRequest } from '../vegetation/Shrubs';
+import { siteOutput } from './flatsKit';
+import { buildFlatsParks } from './flatsParks';
+import { buildFlatsShops } from './flatsShops';
+
+export interface FlatsLandmarks {
+  signs: SignRequest[];
+  shrubs: ShrubRequest[];
+  glows: GlowCard[];
+}
+
+/**
+ * Palmetto Flats' landmarks: the plaza, the garden centre and the bodega (both walk-in), the dead
+ * mall's car park, the park, mini golf and the corner businesses. Walls and masses become box
+ * colliders, small solids join the city trimesh, rooms register with the interiors.
+ */
+export function buildFlatsLandmarks(grid: ChunkGrid, col: TrimeshAccumulator, physics: PhysicsWorld, interiors: Interiors): FlatsLandmarks {
+  const out = siteOutput();
+  buildFlatsShops(grid, out);
+  buildFlatsParks(grid, out);
+  for (const bx of out.boxes) physics.addStaticBox(bx.x, bx.y, bx.z, bx.hx, bx.hy, bx.hz, bx.yaw);
+  for (const s of out.solids) addBoxCollider(col, s.x, s.y, s.z, s.hx, s.hy, s.hz, s.yaw);
+  for (const r of out.rooms) interiors.add(r);
+  return { signs: out.signs, shrubs: out.shrubs, glows: out.glows };
+}
 
 /** Stucco sound walls where Flats back yards meet Route 9, with a hedge on the highway side. */
 export function buildSoundWalls(grid: ChunkGrid, col: TrimeshAccumulator, walls: readonly SoundWall[], shrubs: ShrubRequest[]): void {

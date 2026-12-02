@@ -12,10 +12,11 @@ export const CURB_H = 0.15;
 export const WALK_Y = ROAD_Y + CURB_H;
 
 /** Sidewalk and curb looks per district (sRGB). */
-const WALK_STYLE: Record<DistrictId, { walk: string; curb: string; lot: string; pattern: number; cell: number }> = {
+const WALK_STYLE: Record<DistrictId, { walk: string; curb: string; lot: string; pattern: number; cell: number; lawn?: boolean }> = {
   strand: { walk: '#E7C9A8', curb: '#F07C68', lot: '#D9C3A2', pattern: WinStyle.PAVERS, cell: 0.6 },
   deco: { walk: '#E8DDD0', curb: '#D9CFC4', lot: '#CFC3B4', pattern: WinStyle.PAVERS, cell: 0.75 },
-  flats: { walk: '#D8D1C4', curb: '#C9C1B4', lot: '#9EA86A', pattern: WinStyle.CONCRETE, cell: 1.5 },
+  // The Flats' lot ground is mown lawn: yards, verges and the ground under the houses.
+  flats: { walk: '#D8D1C4', curb: '#C9C1B4', lot: '#7FA651', pattern: WinStyle.CONCRETE, cell: 1.5, lawn: true },
   crown: { walk: '#CFCBC6', curb: '#BDB8B2', lot: '#C2BDB6', pattern: WinStyle.CONCRETE, cell: 1.8 },
   harbor: { walk: '#BDB6AA', curb: '#B0A99D', lot: '#9F988C', pattern: WinStyle.CONCRETE, cell: 2.4 },
   sawgrass: { walk: '#C4B79E', curb: '#B2A68C', lot: '#8E9A5E', pattern: WinStyle.CONCRETE, cell: 1.5 },
@@ -156,7 +157,8 @@ export async function meshBlocks(graph: RoadGraph, grid: ChunkGrid, col: Trimesh
     const b = grid.at(cx, cz, 'city');
     meshSidewalkRing(b, curb, inner, w, style);
     // Lot ground (under buildings, lawns and parking).
-    b.surface(style.lot, 0.92, 0, 0, 8).windows(1, 1, WinStyle.PLAIN, id);
+    if (style.lawn) b.surface(style.lot, 0.95, 0, 0, 8).windows(1.8, 1.8, WinStyle.LAWN, id);
+    else b.surface(style.lot, 0.92, 0, 0, 8).windows(1, 1, WinStyle.PLAIN, id);
     b.cap(inner, WALK_Y, 1);
     // Colliders: curb faces, ring top, lot cap.
     const ring = area(curb) > 0 ? curb.slice().reverse() : curb;

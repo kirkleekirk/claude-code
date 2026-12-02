@@ -24,7 +24,7 @@ import { buildCauseway } from './landmarks/Causeway';
 import { buildTerrain, rapierHeights } from './terrain/TerrainMesh';
 import { Water } from './water/Water';
 import { Interiors } from './interiors';
-import { buildSoundWalls } from './landmarks/Flats';
+import { buildFlatsLandmarks, buildSoundWalls } from './landmarks/Flats';
 import { addBoxCollider, addPrismCollider } from './props/solids';
 import { palmTrunkRadius } from './vegetation/palms';
 import { ShrubField, type ShrubRequest } from './vegetation/Shrubs';
@@ -154,6 +154,10 @@ export class World {
     }
 
     buildSoundWalls(grid, col, walls, shrubs);
+    const flats = buildFlatsLandmarks(grid, col, physics, w.interiors);
+    shrubs.push(...flats.shrubs);
+    props.glows.push(...flats.glows);
+    w.signs.push(...flats.signs);
     // Cars stop at palm trunks, lamp posts, signal poles and hydrants: solid prisms in the trimesh.
     for (const p of palms) addPrismCollider(col, p.x, p.z, p.y, p.y + 3, palmTrunkRadius(p.species) * p.scale);
     for (const p of props.poles) addPrismCollider(col, p.x, p.z, p.y, p.y + p.h, p.r);

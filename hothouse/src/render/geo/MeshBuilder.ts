@@ -102,6 +102,7 @@ export const WinStyle = {
   GRAVEL: 30,
   METAL_ROOF: 31,
   STRIPES: 32,
+  CRACKED: 33, // sun-bleached asphalt with meandering cracks
 } as const;
 
 const _v = new Vector3();

@@ -103,9 +103,16 @@ export function planFlatsBlock(block: Block, graph: RoadGraph, seed: number): Fl
     const pt = (a: number, n: number): P2 => (s.along === 'u' ? at(a, n) : at(n, a));
     if (s.kind === 'highway') {
       // Houses back onto a stucco sound wall instead of facing the highway.
+      // Reserved ground (Ofelia's block) is someone else's: the wall stops at it.
       const edge = s.n1 > 0 ? s.n1 - 1.2 : s.n0 + 1.2;
-      const p0 = pt(s.a0 + 0.5, edge), p1 = pt(s.a1 - 0.5, edge);
-      plan.walls.push({ x0: p0[0], z0: p0[1], x1: p1[0], z1: p1[1], nx: s.nx, nz: s.nz });
+      for (const [f0, f1] of freeIntervals(s.a0, s.a1, (a) => {
+        const p = pt(a, edge);
+        return isReserved(p[0], p[1]);
+      })) {
+        if (f1 - f0 < 6) continue;
+        const p0 = pt(f0 + 0.5, edge), p1 = pt(f1 - 0.5, edge);
+        plan.walls.push({ x0: p0[0], z0: p0[1], x1: p1[0], z1: p1[1], nx: s.nx, nz: s.nz });
+      }
       continue;
     }
     // Free stretches along the side (reserved ground is someone else's).

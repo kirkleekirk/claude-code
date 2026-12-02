@@ -188,8 +188,18 @@ vec3 hhInterior(vec2 uv, vec3 rayT, float seed, vec2 cellId, float lightOn, floa
  *   20 concrete slabs · 21 square pavers · 22 brick running bond · 23 deck planks
  *   24 parking stalls · 25 pool tiles · 26 lawn stripes · 27 plain/noise
  *   28 barrel roof tiles · 29 shingles · 30 gravel roof · 31 standing-seam metal
+ *   32 awning stripes · 33 cracked asphalt (parking with a seed ≥ 1000 is faded and cracked too)
  */
 export const GROUND_GLSL = /* glsl */ `
+// Meandering cracks: iso-lines of two noise octaves, thin and antialiased.
+float hhCracks(vec2 uvm, float detail) {
+  float n = texture2D(uNoise, uvm * 0.021).b;
+  float m = texture2D(uNoise, uvm * 0.057 + 0.37).r;
+  float c1 = 1.0 - smoothstep(0.0, 0.010 + fwidth(n) * 1.5, abs(n - 0.5));
+  float c2 = 1.0 - smoothstep(0.0, 0.008 + fwidth(m) * 1.5, abs(m - 0.5));
+  return max(c1, c2 * 0.7) * detail;
+}
+
 float hhGrout(vec2 f, vec2 aa, float w) {
   vec2 d = min(f, 1.0 - f);
   vec2 l = 1.0 - smoothstep(vec2(w) - aa, vec2(w) + aa, d);
@@ -235,6 +245,11 @@ void hhGround(vec2 uvm, vec4 win, out float tone, out float seam, out float roug
     paintMask = max(sx * step(0.0, uvm.y) * step(uvm.y, cell.y), sy) * detail;
     paint = vec3(0.93, 0.9, 0.82);
     tone = 0.9 + 0.12 * h;
+    if (win.w > 999.0) {
+      paintMask *= 0.28 + 0.3 * texture2D(uNoise, uvm * 0.13).r;
+      seam = hhCracks(uvm, detail);
+      tone = 0.86 + 0.24 * texture2D(uNoise, uvm * 0.045).g;
+    }
   } else if (style == 25.0) {
     seam = hhGrout(f, fw, 0.06) * detail;
     tone = 0.92 + 0.12 * h;
@@ -265,6 +280,10 @@ void hhGround(vec2 uvm, vec4 win, out float tone, out float seam, out float roug
     float st = smoothstep(0.5 - fw.x, 0.5 + fw.x, fract(g.x));
     paintMask = st * detail + 0.5 * (1.0 - detail);
     paint = vec3(0.95, 0.92, 0.86);
+  } else if (style == 33.0) {
+    tone = 0.86 + 0.24 * texture2D(uNoise, uvm * 0.045).g;
+    seam = hhCracks(uvm, detail);
+    roughAdd = 0.06;
   } else {
     tone = 0.9 + 0.2 * texture2D(uNoise, uvm * 0.07).g;
   }
