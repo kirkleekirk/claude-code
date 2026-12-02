@@ -21,6 +21,20 @@ import { Interactions } from './Interactions';
 
 type Mode = 'foot' | 'vehicle' | 'entering' | 'exiting';
 
+/** Where play begins: on foot or at a wheel, plus cars parked around the world. */
+export interface PlayStart {
+  kind: 'foot' | 'vehicle';
+  /** The car for a `vehicle` start. */
+  id?: VehicleId;
+  x: number;
+  z: number;
+  yaw: number;
+  parked?: ReadonlyArray<{ id: VehicleId; x: number; z: number; yaw: number }>;
+}
+
+/** Automated runs and sandboxes start at the wheel of the Palmera on the Strand. */
+const DEFAULT_START: PlayStart = { kind: 'vehicle', id: 'palmera', x: -768, z: 210, yaw: 0 };
+
 /** Seconds to swing in once at the door (the walk to it scales with distance). */
 const SEAT_TIME = 0.5;
 const EXIT_TIME = 0.5;
@@ -94,6 +108,7 @@ export class PlayStage implements Stage {
     private readonly world: World,
     characters: CharacterFactory | null = null,
     readonly appearance: Appearance = appearanceFromSeed('player'),
+    start: PlayStart = DEFAULT_START,
   ) {
     this.footCam = new ThirdPersonCamera(ctx.physics);
     this.flow = new FlowMeter(ctx.physics);
@@ -115,8 +130,9 @@ export class PlayStage implements Stage {
     ctx.audio.radio.setStation(station === 'off' ? null : (station as StationId));
     ctx.audio.score.setMood('silent');
     this.skid = ctx.audio.loop('skid');
-    // Start at the wheel of the Palmera on the Strand.
-    this.takeWheel(this.spawnCar('palmera', -768, 210, 0), -1);
+    for (const p of start.parked ?? []) this.park(p.id, p.x, p.z, p.yaw);
+    if (start.kind === 'vehicle') this.takeWheel(this.spawnCar(start.id ?? 'palmera', start.x, start.z, start.yaw), -1);
+    else this.putOnFoot(start.x, this.ctx.physics.groundHeight(start.x, start.z, 60, ROAD_Y) + 0.05, start.z, start.yaw);
     this.installHarness();
   }
 
@@ -274,21 +290,6 @@ export class PlayStage implements Stage {
     this.mode = 'foot';
     this.ctx.input.setBaseContext('foot');
     this.footCam.snap(yaw);
-  }
-
-  /**
-   * Put the player back where a save left them: at the wheel of the car they were driving, or on
-   * foot. `flow` restores the banked Flow.
-   */
-  restore(player: { x: number; y: number; z: number; yaw: number }, vehicle: { id: VehicleId; x: number; z: number; yaw: number } | null, flow: number): void {
-    if (this.vehicle) this.disposeVehicle(this.vehicle);
-    this.vehicle = null;
-    this.flow.value = Math.min(1, Math.max(0, flow));
-    if (vehicle && VEHICLES[vehicle.id]) {
-      this.takeWheel(this.spawnCar(vehicle.id, vehicle.x, vehicle.z, vehicle.yaw), -1);
-      return;
-    }
-    this.putOnFoot(player.x, player.y, player.z, player.yaw);
   }
 
   /** After a bust or a fall: back on foot beside the last car, or where the player stands. */

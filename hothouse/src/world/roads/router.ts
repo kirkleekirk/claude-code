@@ -5,6 +5,11 @@ export type RoutePoint = readonly [number, number];
 export interface Route {
   /** Polyline along road centrelines from the start's snap point to the goal's. */
   readonly points: RoutePoint[];
+  /**
+   * Per point: metres from the centreline to the middle of the inner travel lane, to the right of
+   * the direction of travel (the GPS ground line drives in it; maps draw the centreline).
+   */
+  readonly lanes: number[];
   /** Metres along the route. */
   readonly length: number;
   /** Estimated seconds at each road's design speed. */
@@ -74,7 +79,7 @@ export class Router {
     // Same edge: walk straight along it.
     if (s.edge === g.edge) {
       const pts = this.slice(s.edge, s, g);
-      return this.finish(pts, Math.abs(g.along - s.along) / this.speed[s.edge]!);
+      return this.finish(pts, pts.map(() => this.lane(s.edge)), Math.abs(g.along - s.along) / this.speed[s.edge]!);
     }
     const se = graph.edges[s.edge]!, ge = graph.edges[g.edge]!;
     const sv = this.speed[s.edge]!, gv = this.speed[g.edge]!;
@@ -134,19 +139,33 @@ export class Router {
     nodes.reverse();
     edges.reverse();
     const pts: RoutePoint[] = [];
+    const lanes: number[] = [];
     // Start: from the snap point along the start edge to the first node.
     const first = nodes[0]!;
-    pts.push(...this.slice(s.edge, s, first === se.a ? 'a' : 'b'));
+    for (const p of this.slice(s.edge, s, first === se.a ? 'a' : 'b')) {
+      pts.push(p);
+      lanes.push(this.lane(s.edge));
+    }
     for (let i = 1; i < nodes.length; i++) {
-      const e = graph.edges[edges[i]!]!;
+      const id = edges[i]!;
+      const e = graph.edges[id]!;
       const forward = e.a === nodes[i - 1];
       const line = forward ? e.points : [...e.points].reverse();
-      for (let k = 1; k < line.length; k++) pts.push([line[k]![0], line[k]![1]]);
+      // The junction point takes the lane of the road being turned onto.
+      lanes[lanes.length - 1] = this.lane(id);
+      for (let k = 1; k < line.length; k++) {
+        pts.push([line[k]![0], line[k]![1]]);
+        lanes.push(this.lane(id));
+      }
     }
     // Goal: from the last node along the goal edge to the snap point.
     const tail = this.slice(g.edge, bestEnd === ge.a ? 'a' : 'b', g);
-    for (let k = 1; k < tail.length; k++) pts.push(tail[k]!);
-    return this.finish(pts, bestCost);
+    if (tail.length > 1) lanes[lanes.length - 1] = this.lane(g.edge);
+    for (let k = 1; k < tail.length; k++) {
+      pts.push(tail[k]!);
+      lanes.push(this.lane(g.edge));
+    }
+    return this.finish(pts, lanes, bestCost);
   }
 
   /** Points along an edge between two positions (a snap or an end node), in travel order. */
@@ -166,15 +185,25 @@ export class Router {
     return out;
   }
 
-  private finish(pts: RoutePoint[], seconds: number): Route {
+  /** Centreline to the middle of the inner travel lane on an edge. */
+  private lane(edgeId: number): number {
+    const p = PROFILES[this.graph.edges[edgeId]!.kind];
+    return p.median / 2 + p.laneWidth / 2;
+  }
+
+  private finish(pts: RoutePoint[], lanes: number[], seconds: number): Route {
     // Drop consecutive duplicates (node joins).
     const clean: RoutePoint[] = [];
-    for (const p of pts) {
+    const cleanLanes: number[] = [];
+    pts.forEach((p, i) => {
       const q = clean[clean.length - 1];
-      if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.01) clean.push(p);
-    }
+      if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.01) {
+        clean.push(p);
+        cleanLanes.push(lanes[i] ?? 0);
+      }
+    });
     let length = 0;
     for (let i = 1; i < clean.length; i++) length += Math.hypot(clean[i]![0] - clean[i - 1]![0], clean[i]![1] - clean[i - 1]![1]);
-    return { points: clean, length, seconds };
+    return { points: clean, lanes: cleanLanes, length, seconds };
   }
 }

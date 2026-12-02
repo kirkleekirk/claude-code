@@ -22,7 +22,12 @@ import type { Game, GameSystem } from './Game';
 import { HudBridge } from './HudBridge';
 import { MenuStage } from './MenuStage';
 import { PhotoMode } from './PhotoMode';
-import { PlayStage } from './PlayStage';
+import { PlayStage, type PlayStart } from './PlayStage';
+import { GpsLine } from './GpsLine';
+import { PropertyController } from './PropertyController';
+import { OFELIAS } from '@/world/landmarks/Ofelias';
+import { placeAt } from '@/world/places';
+import { PROPERTY_IDS, type PropertyId } from '@/content/ids';
 
 /** World-side state that goes into a save next to the sim. */
 interface WorldSave {
@@ -69,6 +74,8 @@ export class Session implements GameActions, GameSystem {
   private ui: UiApi | null = null;
   private hud: HudBridge | null = null;
   private photo: PhotoMode | null = null;
+  private property: PropertyController | null = null;
+  private gps: GpsLine | null = null;
   private simAcc = 0;
   private autosaveAcc = 0;
   private readonly simWorld: SimWorldInput = {
@@ -121,11 +128,37 @@ export class Session implements GameActions, GameSystem {
         return r.ok ? { ok: true, location: r.value.location, thumb: (r.value.thumb ?? '').length } : { ok: false, error: r.error };
       },
       load: (slot: SlotId) => this.loadSlot(slot),
+      simPeek: () => {
+        const sim = this.sim;
+        if (!sim) return null;
+        const st = sim.state;
+        return {
+          cash: st.money.dirty, clean: st.money.clean, rank: st.progression.rank, xp: st.progression.xp,
+          plants: Object.values(st.plants).map((p) => ({ id: p.id, pot: p.pot, strain: p.strain, growth: Math.round(p.growth * 100) / 100, water: Math.round(p.water * 100) / 100, food: Math.round(p.food * 100) / 100 })),
+          supplies: st.supplies, stash: st.properties.ofelias.stash, bag: st.bag, prologue: sim.query.prologue(), objective: sim.query.objective(),
+        };
+      },
+      simCmd: (name: string, ...args: unknown[]) => (this.sim?.cmd as unknown as Record<string, (...a: unknown[]) => unknown>)[name]?.(...args),
+      simDev: (name: string, ...args: unknown[]) => (this.sim?.dev as unknown as Record<string, (...a: unknown[]) => unknown>)[name]?.(...args),
+      setWaypoint: (t: Vec2 | string | null) => this.setWaypoint(t),
+      gps: () => {
+        const r = this.routeSig.peek();
+        const a = r?.points[0], b = r?.points[Math.min(1, (r?.points.length ?? 1) - 1)];
+        return {
+          route: r && a && b ? { label: r.label, remaining: Math.round(r.remaining), points: r.points.length, start: { x: a[0], z: a[1], yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) } } : null,
+          visible: this.gps?.mesh.visible ?? false,
+          revealing: this.gps?.isRevealing ?? false,
+        };
+      },
     });
   }
 
   /** Show the attract camera behind the main menu. */
   enterMenu(): void {
+    this.property?.dispose();
+    this.property = null;
+    this.gps?.dispose();
+    this.gps = null;
     this.play = null;
     this.sim = null;
     this.game.setStage(new MenuStage(this.game.ctx, this.requireWorld()));
@@ -152,6 +185,9 @@ export class Session implements GameActions, GameSystem {
     w.weather = game.weather;
     const p = play.mode === 'vehicle' && play.vehicle ? play.vehicle.position : play.player.position;
     w.district = districtAt(p.x, p.z);
+    const inside = this.world?.interiors.at(p.x, p.y + 0.5, p.z) ?? null;
+    w.insideProperty = inside && (PROPERTY_IDS as readonly string[]).includes(inside.place) ? (inside.place as PropertyId) : null;
+    w.place = inside?.place ?? placeAt(p.x, p.z);
     w.inVehicle = play.mode === 'vehicle';
     w.busy = play.mode === 'entering' || play.mode === 'exiting';
     try {
@@ -178,7 +214,16 @@ export class Session implements GameActions, GameSystem {
         if (!res.ok) log.warn('save', `autosave skipped: ${res.error}`);
       }
     }
+    if (this.property && this.sim) this.property.update(dt);
     this.updateNavigation(dtReal);
+    const gps = this.gps, play = this.play;
+    if (gps && play) {
+      const route = this.routeSig.peek();
+      const at = play.mode === 'vehicle' && play.vehicle ? play.vehicle.position : play.player.position;
+      gps.setRoute(route?.points ?? null, route?.lanes ?? null, route ? targetKey(route.target) : '', at);
+      gps.suppressed = photo;
+      gps.update(dtReal, at);
+    }
     this.hud?.update(dtReal, this.play, this.sim, this.routeSig.peek());
   }
 
@@ -225,7 +270,7 @@ export class Session implements GameActions, GameSystem {
       this.routeTarget = target;
       const r = this.router?.route(p.x, p.z, goalX, goalZ) ?? null;
       const label = typeof target === 'string' ? PLACES[target as PlaceId]?.name ?? 'Waypoint' : 'Waypoint';
-      this.routeSig.value = r ? { target, label, points: r.points, remaining: r.length } : null;
+      this.routeSig.value = r ? { target, label, points: r.points, lanes: r.lanes, remaining: r.length } : null;
     } else if (route) {
       const remaining = remainingAlong(p.x, p.z, route.points);
       if (Math.abs(remaining - route.remaining) > 5) this.routeSig.value = { ...route, remaining };
@@ -239,7 +284,8 @@ export class Session implements GameActions, GameSystem {
     const appearance: Appearance = { ...look.base, outfit: look.outfits[options.palette] ?? look.outfits[0] };
     const seed = (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0;
     this.sim = createSim({ seed, difficulty: options.difficulty, bus: this.game.ctx.bus });
-    this.game.setTime(18 + 40 / 60);
+    // The story opens at 6:40 PM; the `time` URL flag overrides it for look reviews.
+    this.game.setTime(this.game.ctx.flags.time ?? 18 + 40 / 60);
     this.game.clock.day = 1;
     this.game.setWeather('clear');
     this.playtime = 0;
@@ -428,12 +474,27 @@ export class Session implements GameActions, GameSystem {
   // ── internals ──────────────────────────────────────────────────────────────
 
   private startPlay(appearance: Appearance, restore: WorldSave | null): void {
-    const play = new PlayStage(this.game.ctx, this.requireWorld(), this.characters, appearance);
+    this.property?.dispose();
+    this.property = null;
+    // New games begin in Ofelia's greenhouse beside the ripe plant, the Gator out front; loads
+    // resume where the save left off (the Gator waits at home unless it is the car in use).
+    const gator = { id: 'gator' as VehicleId, ...OFELIAS.gator };
+    const start: PlayStart = restore
+      ? restore.vehicle
+        ? { kind: 'vehicle', id: restore.vehicle.id, x: restore.vehicle.x, z: restore.vehicle.z, yaw: restore.vehicle.yaw, parked: restore.vehicle.id === 'gator' ? [] : [gator] }
+        : { kind: 'foot', x: restore.player.x, z: restore.player.z, yaw: restore.player.yaw, parked: [gator] }
+      : { kind: 'foot', x: OFELIAS.spawn.x, z: OFELIAS.spawn.z, yaw: OFELIAS.spawn.yaw, parked: [gator] };
+    const play = new PlayStage(this.game.ctx, this.requireWorld(), this.characters, appearance, start);
     this.game.setStage(play);
     this.play = play;
     this.simAcc = 0;
     this.autosaveAcc = 0;
-    if (restore) play.restore(restore.player, restore.vehicle, restore.flow);
+    if (restore) play.flow.value = Math.min(1, Math.max(0, restore.flow));
+    const sim = this.sim;
+    if (sim) this.property = new PropertyController(this.game.ctx, play, sim, this.ui);
+    this.gps?.dispose();
+    this.gps = new GpsLine(this.game.ctx.physics, this.game.ctx.gfx.shared);
+    this.game.ctx.gfx.scene.add(this.gps.mesh);
     this.hud?.bind(play);
     const ui = this.ui;
     if (ui) {
@@ -458,6 +519,11 @@ async function timeFrames(gfx: { render(dt: number): void }, n: number): Promise
   const t0 = performance.now();
   for (let i = 0; i < n; i++) gfx.render(1 / 60);
   return (performance.now() - t0) / n;
+}
+
+/** A stable key for a GPS destination (a place id, or a waypoint rounded to the metre). */
+function targetKey(t: PlaceId | Vec2): string {
+  return typeof t === 'string' ? t : `${Math.round(t.x)},${Math.round(t.z)}`;
 }
 
 function sameTarget(a: PlaceId | Vec2 | null, b: PlaceId | Vec2 | null): boolean {

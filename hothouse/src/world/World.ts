@@ -21,6 +21,7 @@ import { placeStreetProps } from './props/streetProps';
 import { buildBeachfront } from './landmarks/Beachfront';
 import { buildPier, FerrisWheel } from './landmarks/Pier';
 import { buildCauseway } from './landmarks/Causeway';
+import { buildOfelias } from './landmarks/Ofelias';
 import { buildTerrain, rapierHeights } from './terrain/TerrainMesh';
 import { Water } from './water/Water';
 import { Interiors } from './interiors';
@@ -112,8 +113,12 @@ export class World {
     const beachfront = buildBeachfront(grid, col, w.hf, 0x42454143);
     const pier = buildPier(grid, col, 0x50494552);
     const causeway = buildCauseway(w.graph, grid, col);
+    const ofelias = buildOfelias(grid, col, physics, kit, w.interiors);
+    w.signs.push(...ofelias.signs);
+    w.root.add(ofelias.glass);
+    w.materials.push(...ofelias.materials);
     w.signs.push(...beachfront.signs, ...pier.signs);
-    props.glows.push(...beachfront.glows, ...pier.glows, ...causeway.glows);
+    props.glows.push(...beachfront.glows, ...pier.glows, ...causeway.glows, ...ofelias.glows);
     w.wheel = new FerrisWheel(kit, gfx.shared, grid);
     w.root.add(w.wheel.group);
     progress(0.6, 'Building the pier');
@@ -158,6 +163,8 @@ export class World {
     w.root.add(w.signage.group);
     progress(0.94, 'Filling the bay');
 
+    // Static colliders become queryable on the next physics step: take it now, before spawns.
+    physics.settle();
     w.water = new Water(w.hf, gfx.shared, gfx.reflection);
     w.root.add(w.water.mesh);
     gfx.scene.add(w.root);
