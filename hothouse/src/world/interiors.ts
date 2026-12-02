@@ -42,8 +42,9 @@ export class Interiors {
  * (minX, minZ, maxX, maxZ in world metres, inside the surrounding streets' curbs).
  */
 export const RESERVED: ReadonlyArray<{ readonly id: string; readonly rect: readonly [number, number, number, number] }> = [
-  // Ofelia's Plants & Bait: the whole block east of Coconut Grove Lane on Sawgrass Trail.
-  { id: 'ofelias', rect: [775, 360, 1000, 470] },
+  // Ofelia's Plants & Bait on Sawgrass Trail: the shop, yard and back lot; neighbours fill the rest
+  // of the block.
+  { id: 'ofelias', rect: [812, 418, 935, 472] },
   // Palmetto Flats landmarks (see world/landmarks/FlatsSites.ts).
   { id: 'palmettoPlaza', rect: [550, 0, 775, 120] },
   { id: 'sodAlmighty', rect: [550, 240, 640, 360] },

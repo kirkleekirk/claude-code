@@ -72,7 +72,7 @@ export function buildOfelias(grid: ChunkGrid, col: TrimeshAccumulator, physics: 
     b.noWindows();
     // Tufts of lawn either side of the gravel.
     b.surface('#6F8F4E', 0.95, 0, 0, SurfFlag.WET).windows(1, 1, WinStyle.LAWN, 12);
-    b.quad([800, GROUND + 0.006, 452.2], [836, GROUND + 0.006, 452.2], [836, GROUND + 0.006, 430], [800, GROUND + 0.006, 430]);
+    b.quad([814, GROUND + 0.006, 452.2], [836, GROUND + 0.006, 452.2], [836, GROUND + 0.006, 430], [814, GROUND + 0.006, 430]);
     b.quad([892, GROUND + 0.006, 452.2], [930, GROUND + 0.006, 452.2], [930, GROUND + 0.006, 430], [892, GROUND + 0.006, 430]);
     b.noWindows();
     // Roadside sign: two weathered posts and a hand-painted board.
