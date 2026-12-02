@@ -158,7 +158,7 @@ export function createLabGame(): LabGame {
     const goal = typeof target === 'string' ? PLACE_SPOTS[target] : target;
     const res = goal ? r.route(p.x, p.z, goal.x, goal.z) : null;
     const label = typeof target === 'string' ? (sim.peek()?.content.places[target]?.name ?? target) : 'Waypoint';
-    route.value = res ? { target, label, points: res.points, remaining: res.length } : null;
+    route.value = res ? { target, label, points: res.points, lanes: res.lanes, remaining: res.length } : null;
   };
 
   return {
