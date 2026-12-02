@@ -136,6 +136,8 @@ const lab = {
   settings,
   saves,
   focus,
+  /** The lab's real sim (stage, bridge, overlay results). */
+  game,
   log: labLog.entries,
   open,
   /** Simulate a press: hold an action for a couple of frames, then release. */
