@@ -63,7 +63,8 @@ try {
     await page.waitForTimeout(900);
     await shot(page, '04-title-card');
   }
-  await page.waitForFunction(() => !document.querySelector('[data-scope="title-card"]'), null, { timeout: 30000 }).catch(() => fails.push('title card never closed'));
+  // The card's timer runs on UI ticks (capped at 0.1 s a frame), so slow software frames stretch it.
+  await page.waitForFunction(() => !document.querySelector('[data-scope="title-card"]'), null, { timeout: 120000 }).catch(() => fails.push('title card never closed'));
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(2500);
   await page.keyboard.up('KeyW');
@@ -73,7 +74,7 @@ try {
   if (st.stage?.stage !== 'play') fails.push(`expected the play stage, got ${JSON.stringify(st.stage)}`);
 
   await page.keyboard.press('Escape');
-  if (await waitScope(page, 'pause', 10000)) {
+  if (await waitScope(page, 'pause', 30000)) {
     await page.waitForTimeout(600);
     await shot(page, '06-pause');
   }

@@ -27,6 +27,11 @@ export interface PatchOptions {
   wind?: WindMode;
   /** Soft rim light on silhouettes (characters, vehicles). 0 = off. */
   rim?: number;
+  /**
+   * Sunlight through thin surfaces (leaves, petals): a glow strongest when looking toward the sun
+   * plus a soft wrap so the shade side keeps its colour. 0 = off.
+   */
+  translucency?: number;
   /** Multiplies emissive by the night factor so signs and windows switch on at dusk. */
   nightEmissive?: boolean;
   /**
@@ -69,7 +74,7 @@ export interface ShaderExtension {
 export interface KitStandardParams extends MeshStandardMaterialParameters, PatchOptions {}
 export interface KitPhysicalParams extends MeshPhysicalMaterialParameters, PatchOptions {}
 
-const PATCH_KEYS: ReadonlyArray<keyof PatchOptions> = ['fogMode', 'wet', 'wind', 'rim', 'nightEmissive', 'surfAttr', 'facade', 'weathering', 'extend'];
+const PATCH_KEYS: ReadonlyArray<keyof PatchOptions> = ['fogMode', 'wet', 'wind', 'rim', 'translucency', 'nightEmissive', 'surfAttr', 'facade', 'weathering', 'extend'];
 
 function split<T extends PatchOptions>(params: T): [Omit<T, keyof PatchOptions>, PatchOptions] {
   const p: Record<string, unknown> = { ...(params as Record<string, unknown>) };
@@ -267,6 +272,7 @@ export class MaterialKit {
     const wet = opts.wet ?? false;
     const wind: WindMode = opts.wind ?? 'none';
     const rim = opts.rim ?? 0;
+    const trans = opts.translucency ?? 0;
     const nightEmissive = opts.nightEmissive ?? false;
     const facade = opts.facade ?? false;
     const surf = (opts.surfAttr ?? false) || facade;
@@ -274,13 +280,14 @@ export class MaterialKit {
     const ext = opts.extend;
     const shared = this.shared;
     material.fog = false; // our fog replaces Three's
-    const key = `hh|${fog}|${+wet}|${wind}|${rim}|${+nightEmissive}|${+surf}|${+facade}|${+weathering}|${ext?.key ?? ''}`;
+    const key = `hh|${fog}|${+wet}|${wind}|${rim}|${trans}|${+nightEmissive}|${+surf}|${+facade}|${+weathering}|${ext?.key ?? ''}`;
     const base = material.customProgramCacheKey.bind(material);
     material.customProgramCacheKey = () => `${base()}|${key}`;
 
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
       shared.attach(shader.uniforms);
       shader.uniforms.uRim = { value: rim };
+      shader.uniforms.uTrans = { value: trans };
       if (ext?.uniforms) Object.assign(shader.uniforms, ext.uniforms);
 
       // ── vertex ──────────────────────────────────────────────────────────
@@ -341,7 +348,7 @@ export class MaterialKit {
       let fs = shader.fragmentShader;
       fs = fs.replace(
         '#include <common>',
-        `#include <common>\n${SHARED_PARS}\n${FRAG_PARS}\nuniform float uRim;\n${ATMOSPHERE_GLSL}\n${surf ? SURF_FRAG_PARS : ''}\n${facade ? WIN_FRAG_PARS + FACADE_GLSL + GROUND_GLSL : ''}\n${ext?.fragmentPars ?? ''}`,
+        `#include <common>\n${SHARED_PARS}\n${FRAG_PARS}\nuniform float uRim;\nuniform float uTrans;\n${ATMOSPHERE_GLSL}\n${surf ? SURF_FRAG_PARS : ''}\n${facade ? WIN_FRAG_PARS + FACADE_GLSL + GROUND_GLSL : ''}\n${ext?.fragmentPars ?? ''}`,
       );
       // Base colour snapshot (emissive surfaces glow in their own colour).
       let colorChunk = '#include <color_fragment>\nvec3 hhBaseColor = diffuseColor.rgb;';
@@ -394,6 +401,19 @@ export class MaterialKit {
             float hhFres = pow(1.0 - clamp(dot(normalize(vHHWorldNormal), hhView), 0.0, 1.0), 3.0);
             float hhSunSide = clamp(dot(normalize(vHHWorldNormal), uSunDir) * 0.5 + 0.6, 0.0, 1.0);
             reflectedLight.indirectDiffuse += uSunGlow * hhFres * hhSunSide * uRim + uZenith * hhFres * uRim * 0.25;
+          }`,
+        );
+      }
+      if (trans > 0) {
+        fs = fs.replace(
+          '#include <lights_fragment_end>',
+          /* glsl */ `#include <lights_fragment_end>
+          {
+            vec3 hhView = normalize(cameraPosition - vHHWorld);
+            float hhDay = smoothstep(-0.04, 0.14, uSunDir.y);
+            float hhBack = pow(clamp(dot(-hhView, uSunDir), 0.0, 1.0), 4.0);
+            float hhWrap = clamp(dot(-normalize(vHHWorldNormal), uSunDir) * 0.5 + 0.5, 0.0, 1.0);
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunGlow * (hhBack * 1.1 + hhWrap * 0.3) * uTrans * hhDay;
           }`,
         );
       }

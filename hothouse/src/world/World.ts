@@ -163,6 +163,8 @@ export class World {
     w.root.add(w.signage.group);
     progress(0.94, 'Filling the bay');
 
+    // Static colliders become queryable on the next physics step: take it now, before spawns.
+    physics.settle();
     w.water = new Water(w.hf, gfx.shared, gfx.reflection);
     w.root.add(w.water.mesh);
     gfx.scene.add(w.root);

@@ -20,6 +20,8 @@ export interface RouteView {
   /** Display name of the destination. */
   readonly label: string;
   readonly points: readonly RoutePoint[];
+  /** Per point: offset to the inner travel lane, right of the direction of travel (m). */
+  readonly lanes: readonly number[];
   /** Metres remaining along the route. */
   readonly remaining: number;
 }

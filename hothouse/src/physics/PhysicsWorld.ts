@@ -101,6 +101,16 @@ export class PhysicsWorld {
   }
 
   /** Advance one fixed step and dispatch contact-force callbacks. */
+  /**
+   * Colliders join ray and shape queries at the next step. After building static geometry (and
+   * before anything spawns or probes the ground) run one empty step so queries see it all.
+   */
+  settle(): void {
+    this.world.timestep = 1 / 60;
+    this.world.step(this.events);
+    this.events.clear();
+  }
+
   step(dt: number): void {
     this.world.timestep = dt;
     this.world.step(this.events);

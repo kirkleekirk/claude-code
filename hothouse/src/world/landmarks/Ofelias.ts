@@ -33,7 +33,7 @@ export const OFELIAS = {
   floor: OFELIAS_FLOOR,
   shopDoor: { x: 857, z: SHOP.z1 },
   /** Where the player starts a new game: in the greenhouse, facing the ripe plant. */
-  spawn: { x: 857, z: 442.4, yaw: Math.PI / 2 },
+  spawn: { x: 855.9, z: 442.5, yaw: Math.PI / 2 },
   /** The Gator's spot in the gravel yard, nose west toward the sunset drive. */
   gator: { x: 878, z: 459, yaw: Math.PI / 2 },
   counter: { x: 852, z: 447.2, yaw: Math.PI },
@@ -139,6 +139,13 @@ export function buildOfelias(grid: ChunkGrid, col: TrimeshAccumulator, physics: 
     wall(b, SHOP.x0, SHOP.z0, 856, SHOP.z0 + t, F, F + H);
     wall(b, 858, SHOP.z0, SHOP.x1, SHOP.z0 + t, F, F + H);
     wall(b, 856, SHOP.z0, 858, SHOP.z0 + t, yD1, F + H, false);
+    // Inside: cream plaster over cedar wainscot with a chair rail, softly lit (baked warmth).
+    const gapsFront: Gap[] = [[849.5, 854.5, yW0, yW1], [856, 858, F, yD1], [859.5, 864.5, yW0, yW1]];
+    const gapsBack: Gap[] = [[856, 858, F, yD1]];
+    interiorFace(b, 'z', SHOP.z1 - t - 0.006, SHOP.x0 + t, SHOP.x1 - t, F, F + H, -1, gapsFront);
+    interiorFace(b, 'z', SHOP.z0 + t + 0.006, SHOP.x0 + t, SHOP.x1 - t, F, F + H, 1, gapsBack);
+    interiorFace(b, 'x', SHOP.x0 + t + 0.006, SHOP.z0 + t, SHOP.z1 - t, F, F + H, 1, []);
+    interiorFace(b, 'x', SHOP.x1 - t - 0.006, SHOP.z0 + t, SHOP.z1 - t, F, F + H, -1, []);
     // A shallow hip roof in faded terracotta, and a ceiling inside.
     b.surface('#C9785A', 0.85, 0, 0, SurfFlag.WET).windows(1, 1, WinStyle.BARREL_TILE, 13);
     const ry = F + H, rp = 1.25;
@@ -204,53 +211,61 @@ export function buildOfelias(grid: ChunkGrid, col: TrimeshAccumulator, physics: 
     const F = OFELIAS_FLOOR;
     // Slab and floor (sealed concrete), shared by greenhouse and back room.
     b.surface('#C9BBA6', 0.9, 0, 0, 0);
-    b.box(857, (GROUND + F) / 2, 439, 6.4, F - GROUND, 10.2);
+    b.box(857, (GROUND + F) / 2, 438.9, 6.6, F - GROUND, 10.4);
     b.surface('#B9B3A8', 0.8, 0, 0, 0);
     b.quad([WING.x0, F + 0.004, WING.z1], [WING.x1, F + 0.004, WING.z1], [WING.x1, F + 0.004, WING.z0], [WING.x0, F + 0.004, WING.z0]);
     col.addQuad([WING.x0, F, WING.z1], [WING.x1, F, WING.z1], [WING.x1, F, WING.z0], [WING.x0, F, WING.z0]);
     // Greenhouse: stucco knee walls, white-painted mullions, dusty glass above, a glass gable roof.
     const knee = F + 0.7;
     b.surface('#E8DCC6', 0.92, 0, 0, SurfFlag.WET);
-    wall(b, WING.x0, GLASS_Z, WING.x0 + 0.18, WING.z1, F, knee);
-    wall(b, WING.x1 - 0.18, GLASS_Z, WING.x1, WING.z1, F, knee);
+    wall(b, WING.x0 - 0.18, GLASS_Z, WING.x0, WING.z1, F, knee);
+    wall(b, WING.x1, GLASS_Z, WING.x1 + 0.18, WING.z1, F, knee);
     b.surface('#F6F3EC', 0.7, 0, 0, SurfFlag.WET);
     for (let z = GLASS_Z; z <= WING.z1 + 0.01; z += 1) {
-      for (const x of [WING.x0 + 0.09, WING.x1 - 0.09]) b.box(x, (knee + F + EAVE) / 2, z, 0.08, F + EAVE - knee, 0.08);
+      for (const x of [WING.x0 - 0.09, WING.x1 + 0.09]) b.box(x, (knee + F + EAVE) / 2, z, 0.08, F + EAVE - knee, 0.08);
       // Rafters up to the ridge.
-      b.tube([new Vector3(WING.x0 + 0.09, F + EAVE, z), new Vector3(857, F + RIDGE, z), new Vector3(WING.x1 - 0.09, F + EAVE, z)], 0.045, 4);
+      b.tube([new Vector3(WING.x0 - 0.09, F + EAVE, z), new Vector3(857, F + RIDGE, z), new Vector3(WING.x1 + 0.09, F + EAVE, z)], 0.045, 4);
     }
-    b.box(WING.x0 + 0.09, F + EAVE, (GLASS_Z + WING.z1) / 2, 0.1, 0.1, WING.z1 - GLASS_Z);
-    b.box(WING.x1 - 0.09, F + EAVE, (GLASS_Z + WING.z1) / 2, 0.1, 0.1, WING.z1 - GLASS_Z);
+    b.box(WING.x0 - 0.09, F + EAVE, (GLASS_Z + WING.z1) / 2, 0.1, 0.1, WING.z1 - GLASS_Z);
+    b.box(WING.x1 + 0.09, F + EAVE, (GLASS_Z + WING.z1) / 2, 0.1, 0.1, WING.z1 - GLASS_Z);
     b.box(857, F + RIDGE, (GLASS_Z + WING.z1) / 2, 0.12, 0.12, WING.z1 - GLASS_Z);
     glassB.surface('#C6D4CF', 0.35, 0, 0, SurfFlag.GLASS);
-    for (const x of [WING.x0 + 0.09, WING.x1 - 0.09]) glassB.box(x, (knee + F + EAVE) / 2, (GLASS_Z + WING.z1) / 2, 0.02, F + EAVE - knee, WING.z1 - GLASS_Z);
+    for (const x of [WING.x0 - 0.09, WING.x1 + 0.09]) glassB.box(x, (knee + F + EAVE) / 2, (GLASS_Z + WING.z1) / 2, 0.02, F + EAVE - knee, WING.z1 - GLASS_Z);
     for (const sx of [-1, 1]) {
-      const xe = sx < 0 ? WING.x0 + 0.09 : WING.x1 - 0.09;
+      const xe = sx < 0 ? WING.x0 - 0.09 : WING.x1 + 0.09;
       glassB.quad([xe, F + EAVE, WING.z1], [857, F + RIDGE, WING.z1], [857, F + RIDGE, GLASS_Z], [xe, F + EAVE, GLASS_Z]);
       glassB.quad([857, F + RIDGE, WING.z1], [xe, F + EAVE, WING.z1], [xe, F + EAVE, GLASS_Z], [857, F + RIDGE, GLASS_Z]);
     }
-    physics.addStaticBox(WING.x0 + 0.09, F + EAVE / 2, (GLASS_Z + WING.z1) / 2, 0.06, EAVE / 2, (WING.z1 - GLASS_Z) / 2, 0);
-    physics.addStaticBox(WING.x1 - 0.09, F + EAVE / 2, (GLASS_Z + WING.z1) / 2, 0.06, EAVE / 2, (WING.z1 - GLASS_Z) / 2, 0);
+    physics.addStaticBox(WING.x0 - 0.09, F + EAVE / 2, (GLASS_Z + WING.z1) / 2, 0.06, EAVE / 2, (WING.z1 - GLASS_Z) / 2, 0);
+    physics.addStaticBox(WING.x1 + 0.09, F + EAVE / 2, (GLASS_Z + WING.z1) / 2, 0.06, EAVE / 2, (WING.z1 - GLASS_Z) / 2, 0);
     // Divider with the doorway at grid y 2–3, then the back room's solid walls and flat roof.
     b.surface('#E3C9A8', 0.92, 0, 0, SurfFlag.WET);
     wall(b, WING.x0, DIVIDER_Z - 0.1, 856, DIVIDER_Z + 0.1, F, F + 3.0);
     wall(b, 858, DIVIDER_Z - 0.1, WING.x1, DIVIDER_Z + 0.1, F, F + 3.0);
     wall(b, 856, DIVIDER_Z - 0.1, 858, DIVIDER_Z + 0.1, F + 2.3, F + 3.0, false);
     glassB.surface('#C6D4CF', 0.35, 0, 0, SurfFlag.GLASS);
-    glassB.quad([WING.x0 + 0.09, F + 3.0, DIVIDER_Z + 0.11], [WING.x1 - 0.09, F + 3.0, DIVIDER_Z + 0.11], [WING.x1 - 0.09, F + EAVE, DIVIDER_Z + 0.11], [WING.x0 + 0.09, F + EAVE, DIVIDER_Z + 0.11]);
+    glassB.quad([WING.x0 - 0.09, F + 3.0, DIVIDER_Z + 0.11], [WING.x1 + 0.09, F + 3.0, DIVIDER_Z + 0.11], [WING.x1 + 0.09, F + EAVE, DIVIDER_Z + 0.11], [WING.x0 - 0.09, F + EAVE, DIVIDER_Z + 0.11]);
     b.surface('#E3C9A8', 0.92, 0, 0, SurfFlag.WET);
-    wall(b, WING.x0, WING.z0, WING.x0 + 0.2, DIVIDER_Z, F, F + 3.0);
-    wall(b, WING.x1 - 0.2, WING.z0, WING.x1 - 0.2 + 0.2, 435.2, F, F + 3.0);
-    wall(b, WING.x1 - 0.2, 436.4, WING.x1, DIVIDER_Z, F, F + 3.0);
-    wall(b, WING.x1 - 0.2, 435.2, WING.x1, 436.4, F, F + 1.1);
-    wall(b, WING.x1 - 0.2, 435.2, WING.x1, 436.4, F + 2.1, F + 3.0, false);
+    wall(b, WING.x0 - 0.2, WING.z0 - 0.2, WING.x0, DIVIDER_Z, F, F + 3.0);
+    wall(b, WING.x1, WING.z0 - 0.2, WING.x1 + 0.2, 435.2, F, F + 3.0);
+    wall(b, WING.x1, 436.4, WING.x1 + 0.2, DIVIDER_Z, F, F + 3.0);
+    wall(b, WING.x1, 435.2, WING.x1 + 0.2, 436.4, F, F + 1.1);
+    wall(b, WING.x1, 435.2, WING.x1 + 0.2, 436.4, F + 2.1, F + 3.0, false);
     glassB.surface('#9FB7BC', 0.08, 0, 0, SurfFlag.GLASS);
-    glassB.box(WING.x1 - 0.1, F + 1.6, 435.8, 0.03, 1.0, 1.2);
-    wall(b, WING.x0, WING.z0, WING.x1, WING.z0 + 0.2, F, F + 3.0);
+    glassB.box(WING.x1 + 0.1, F + 1.6, 435.8, 0.03, 1.0, 1.2);
+    wall(b, WING.x0 - 0.2, WING.z0 - 0.2, WING.x1 + 0.2, WING.z0, F, F + 3.0);
     b.surface('#7C6C62', 0.9, 0, 0, SurfFlag.WET);
-    b.box(857, F + 3.05, (WING.z0 + DIVIDER_Z) / 2, 6.5, 0.12, DIVIDER_Z - WING.z0 + 0.4);
+    b.box(857, F + 3.05, (WING.z0 - 0.2 + DIVIDER_Z) / 2, 6.8, 0.12, DIVIDER_Z - WING.z0 + 0.6);
     b.surface('#EDE4D2', 0.95, 0, 0, 0);
     b.quad([WING.x0, F + 2.98, WING.z0], [WING.x1, F + 2.98, WING.z0], [WING.x1, F + 2.98, DIVIDER_Z], [WING.x0, F + 2.98, DIVIDER_Z]);
+    // Inside faces: the back room in warm plaster, the greenhouse knee walls and divider too.
+    interiorFace(b, 'x', WING.x0 + 0.006, WING.z0, DIVIDER_Z - 0.1, F, F + 3.0, 1, []);
+    interiorFace(b, 'x', WING.x1 - 0.006, WING.z0, DIVIDER_Z - 0.1, F, F + 3.0, -1, [[435.2, 436.4, F + 1.1, F + 2.1]]);
+    interiorFace(b, 'z', WING.z0 + 0.006, WING.x0, WING.x1, F, F + 3.0, 1, []);
+    interiorFace(b, 'z', DIVIDER_Z - 0.106, WING.x0, WING.x1, F, F + 3.0, -1, [[856, 858, F, F + 2.3]]);
+    interiorFace(b, 'z', DIVIDER_Z + 0.106, WING.x0, WING.x1, F, F + 3.0, 1, [[856, 858, F, F + 2.3]], 0.7);
+    interiorFace(b, 'x', WING.x0 + 0.006, GLASS_Z, WING.z1, F, knee, 1, [], 0.7);
+    interiorFace(b, 'x', WING.x1 - 0.006, GLASS_Z, WING.z1, F, knee, -1, [], 0.7);
     // A bare bulb in the back room; dappled light pools in the greenhouse.
     b.surface('#FFE9C4', 0.2, 0, 3.2, 0);
     b.sphere(857, F + 2.7, 435.8, 0.09, 8, 6);
@@ -311,4 +326,55 @@ function flamingo(b: MeshBuilder, x: number, floor: number, z: number): void {
   b.sphere(x, floor + 1.17, z - 0.06, 0.06, 8, 6);
   b.surface('#1F1F1F', 0.5, 0, 0, 0);
   b.tube([new Vector3(x, floor + 1.16, z), new Vector3(x, floor + 1.1, z + 0.06)], 0.018, 4);
+}
+
+/** An opening in an interior face: [from, to] along the face, [bottom, top] in height. */
+type Gap = readonly [number, number, number, number];
+
+/**
+ * The room-side skin of a wall: cedar wainscot to `rail` and cream plaster above, with openings
+ * cut out. `axis` is the wall's normal axis ('z' runs along x at constant z), `dir` the side the
+ * room is on. The plaster carries a little baked warmth so rooms read lit, not sky-tinted.
+ */
+function interiorFace(b: MeshBuilder, axis: 'x' | 'z', at: number, from: number, to: number, y0: number, y1: number, dir: 1 | -1, gaps: readonly Gap[], warmth = 1): void {
+  const rail = y0 + 0.95;
+  const cuts = new Set<number>([from, to]);
+  for (const g of gaps) {
+    cuts.add(Math.max(from, Math.min(to, g[0])));
+    cuts.add(Math.max(from, Math.min(to, g[1])));
+  }
+  const xs = [...cuts].sort((p, q) => p - q);
+  const rect = (u0: number, u1: number, v0: number, v1: number) => {
+    if (u1 - u0 < 0.01 || v1 - v0 < 0.01) return;
+    const P = (u: number, v: number): [number, number, number] => (axis === 'z' ? [u, v, at] : [at, v, u]);
+    // Wind the quad so its normal points into the room.
+    const flip = axis === 'z' ? dir > 0 : dir < 0;
+    if (flip) b.quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1));
+    else b.quad(P(u1, v0), P(u0, v0), P(u0, v1), P(u1, v1));
+  };
+  for (let i = 0; i < xs.length - 1; i++) {
+    const u0 = xs[i]!, u1 = xs[i + 1]!, mid = (u0 + u1) / 2;
+    // Vertical spans of this column not covered by an opening.
+    let spans: Array<[number, number]> = [[y0, y1]];
+    for (const g of gaps) {
+      if (mid <= g[0] || mid >= g[1]) continue;
+      const next: Array<[number, number]> = [];
+      for (const [a, c] of spans) {
+        if (g[3] <= a || g[2] >= c) next.push([a, c]);
+        else {
+          if (g[2] > a) next.push([a, g[2]]);
+          if (g[3] < c) next.push([g[3], c]);
+        }
+      }
+      spans = next;
+    }
+    for (const [a, c] of spans) {
+      b.surface('#9A6A47', 0.8, 0, 0.05 * warmth, 0);
+      rect(u0, u1, a, Math.min(c, rail));
+      b.surface('#F3E6CF', 0.92, 0, 0.15 * warmth, 0);
+      rect(u0, u1, Math.max(a, rail + 0.04), c);
+      b.surface('#6C4A33', 0.7, 0, 0.04 * warmth, 0);
+      rect(u0, u1, Math.max(a, rail), Math.min(c, rail + 0.04));
+    }
+  }
 }
