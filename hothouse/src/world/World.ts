@@ -25,6 +25,7 @@ import { buildTerrain, rapierHeights } from './terrain/TerrainMesh';
 import { Water } from './water/Water';
 import { Interiors } from './interiors';
 import { buildFlatsLandmarks, buildSoundWalls } from './landmarks/Flats';
+import { placeSidewalkPlanters, plantFlatsMedians } from './props/planters';
 import { addBoxCollider, addPrismCollider } from './props/solids';
 import { palmTrunkRadius } from './vegetation/palms';
 import { ShrubField, type ShrubRequest } from './vegetation/Shrubs';
@@ -158,6 +159,8 @@ export class World {
     shrubs.push(...flats.shrubs);
     props.glows.push(...flats.glows);
     w.signs.push(...flats.signs);
+    placeSidewalkPlanters(w.blocks, [...palms, ...props.poles], grid, col, shrubs, 0x504c4e54);
+    plantFlatsMedians(w.medians, shrubs, 0x4d454449);
     // Cars stop at palm trunks, lamp posts, signal poles and hydrants: solid prisms in the trimesh.
     for (const p of palms) addPrismCollider(col, p.x, p.z, p.y, p.y + 3, palmTrunkRadius(p.species) * p.scale);
     for (const p of props.poles) addPrismCollider(col, p.x, p.z, p.y, p.y + p.h, p.r);
