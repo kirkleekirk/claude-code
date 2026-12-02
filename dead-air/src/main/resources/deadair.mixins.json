@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.deadair.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "deadair.refmap.json",
+  "mixins": [
+    "MobAccessor",
+    "MobMixin",
+    "ZombieMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

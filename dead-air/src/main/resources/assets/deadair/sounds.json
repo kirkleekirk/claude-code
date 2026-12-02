@@ -1,0 +1,51 @@
+{
+  "zombie.alert": {
+    "subtitle": "subtitles.deadair.zombie.alert",
+    "sounds": [
+      {"name": "minecraft:mob/zombie/say1", "pitch": 0.75},
+      {"name": "minecraft:mob/zombie/say2", "pitch": 0.75},
+      {"name": "minecraft:mob/zombie/say3", "pitch": 0.75},
+      {"name": "minecraft:mob/zombie/hurt1", "pitch": 0.6},
+      {"name": "minecraft:mob/zombie/hurt2", "pitch": 0.6}
+    ]
+  },
+  "zombie.wake": {
+    "subtitle": "subtitles.deadair.zombie.wake",
+    "sounds": [
+      {"name": "minecraft:mob/zombie/hurt1", "pitch": 0.55, "volume": 0.8},
+      {"name": "minecraft:mob/zombie/hurt2", "pitch": 0.55, "volume": 0.8}
+    ]
+  },
+  "zombie.distant": {
+    "subtitle": "subtitles.deadair.zombie.distant",
+    "sounds": [
+      {"name": "minecraft:mob/zombie/say1", "pitch": 0.6, "attenuation_distance": 48},
+      {"name": "minecraft:mob/zombie/say2", "pitch": 0.6, "attenuation_distance": 48},
+      {"name": "minecraft:mob/zombie/say3", "pitch": 0.6, "attenuation_distance": 48}
+    ]
+  },
+  "zombie.rise": {
+    "subtitle": "subtitles.deadair.zombie.rise",
+    "sounds": [
+      {"name": "minecraft:mob/zombie/infect", "pitch": 0.6},
+      {"name": "minecraft:mob/zombie/unfect", "pitch": 0.5}
+    ]
+  },
+  "heartbeat": {
+    "subtitle": "subtitles.deadair.heartbeat",
+    "sounds": [
+      "minecraft:mob/warden/heartbeat_1",
+      "minecraft:mob/warden/heartbeat_2",
+      "minecraft:mob/warden/heartbeat_3",
+      "minecraft:mob/warden/heartbeat_4"
+    ]
+  },
+  "bite": {
+    "subtitle": "subtitles.deadair.bite",
+    "sounds": [
+      {"name": "minecraft:mob/fox/bite1", "pitch": 0.7},
+      {"name": "minecraft:mob/fox/bite2", "pitch": 0.7},
+      {"name": "minecraft:mob/fox/bite3", "pitch": 0.7}
+    ]
+  }
+}
