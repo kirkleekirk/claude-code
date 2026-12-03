@@ -27,6 +27,8 @@ const NEON_HOURS = 19.75;
 const DUSK_RATE = 2.2;
 /** The boardwalk patrol starts its pass once the player is this close to the boardwalk (m). */
 const PASS_TRIGGER = 120;
+/** The Lot's asphalt with Sawgrass Trail in front of it (world x0, z0, x1, z1): Ofelia points it out here. */
+const LOT_NUDGE: readonly [number, number, number, number] = [325, 360, 552, 482];
 
 export interface DirectorDeps {
   readonly patrols: Patrols | null;
@@ -61,6 +63,7 @@ export class PrologueDirector {
   private hintId: string | null = null;
   private drifted: boolean;
   private flowHinted = false;
+  private lotHinted = false;
   private duskSeen: boolean;
   private shower: PassingShower | null = null;
   private showerDue = false;
@@ -122,6 +125,15 @@ export class PrologueDirector {
     if (!this.flowHinted && !this.drifted && this.play.mode === 'vehicle') {
       this.flowHinted = true;
       this.ui?.hint({ id: 'flow', text: HINTS.flow!, action: 'handbrake', priority: 1 });
+    }
+    // Driving up to the Lot without a slide yet: the empty asphalt is the invitation.
+    if (!this.lotHinted && !this.drifted && this.play.mode === 'vehicle') {
+      const p = this.at;
+      const [x0, z0, x1, z1] = LOT_NUDGE;
+      if (p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1) {
+        this.lotHinted = true;
+        this.ui?.hint({ id: 'lot', text: HINTS.lot!, action: 'handbrake', priority: 2, duration: 12 });
+      }
     }
     this.updatePass(pro.beat);
     this.updateNearMiss(dt, pro.beat);
@@ -275,6 +287,7 @@ export class PrologueDirector {
     this.drifted = true;
     this.sim.cmd.worldBeat('firstDrift');
     this.ui?.learnHint('flow');
+    this.ui?.learnHint('lot');
     if (this.ui) showCallout(this.ui.hud, 'First drift', 'flow');
   }
 

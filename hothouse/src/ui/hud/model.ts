@@ -14,6 +14,8 @@ export interface ObjectiveHud {
   text: string;
   /** Metres to the target; null hides the distance. */
   distance?: number | null;
+  /** Changes when the banner should open up again after collapsing (idle, arrival, a menu closing). */
+  reveal?: number;
 }
 
 export interface PromptHud {

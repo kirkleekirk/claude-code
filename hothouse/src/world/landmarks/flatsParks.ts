@@ -1,5 +1,5 @@
-import { Vector3 } from 'three';
-import { curve } from '@/core/math';
+import { Color, Vector3 } from 'three';
+import { curve, smoothstep } from '@/core/math';
 import { SurfFlag, WinStyle } from '@/render/geo/MeshBuilder';
 import type { ChunkGrid } from '../ChunkGrid';
 import type { Poly } from '../geom';
@@ -63,10 +63,109 @@ function cart(site: Site, x: number, z: number, yawLocal: number): void {
 
 // ── The Lot ────────────────────────────────────────────────────────────────
 
+type Path = (t: number) => readonly [number, number];
+const RUBBER = new Color('#18151B');
+const _ink = new Color();
+
+/**
+ * One flat mark on the asphalt along `path` (local x, z for t in 0…1), `width` wide and `length`
+ * metres long, laid just over the stall paint. Its colour runs from `base` toward `ink` by
+ * `alpha`, fading in and out at the ends and breathing along the way like worn rubber or paint.
+ */
+function mark(site: Site, path: Path, length: number, width: number, alpha: number, base: Color, ink: Color, offset = 0): void {
+  const { b, rng } = site;
+  const n = Math.max(8, Math.ceil(length / 0.6));
+  const phase = rng.range(0, 60);
+  const wobble = rng.range(0.25, 0.45);
+  b.surface(base, 0.92, 0, 0, SurfFlag.WET).noWindows();
+  let prev = -1;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const [x, z] = path(t);
+    const [ax, az] = path(Math.max(0, t - 0.5 / n));
+    const [bx, bz] = path(Math.min(1, t + 0.5 / n));
+    const tl = Math.hypot(bx - ax, bz - az) || 1;
+    // The side vector (−tz, tx): a strip from +side to −side faces up with this winding.
+    const sx = -(bz - az) / tl, sz = (bx - ax) / tl;
+    const cx = x + sx * offset, cz = z + sz * offset;
+    const d = t * length;
+    const breathe = 0.8 + 0.12 * Math.sin(d * 0.21 + phase) + 0.08 * Math.sin(d * 0.83 + phase * 1.7);
+    const ends = smoothstep(0, 0.07, t) * smoothstep(1, 0.8, t);
+    _ink.copy(base).lerp(ink, Math.min(1, alpha * ends * breathe));
+    const w = width * (1 + wobble * 0.3 * Math.sin(d * 0.5 + phase));
+    const a = b.vertex(cx + sx * w * 0.5, 0.05, cz + sz * w * 0.5, 0, 1, 0, 0, d);
+    b.tintLast(_ink.r, _ink.g, _ink.b);
+    const c = b.vertex(cx - sx * w * 0.5, 0.05, cz - sz * w * 0.5, 0, 1, 0, 1, d);
+    b.tintLast(_ink.r, _ink.g, _ink.b);
+    if (prev >= 0) b.quadIdx(prev, a, c, prev + 1);
+    prev = a;
+  }
+}
+
+/** A pair of tyre tracks a truck's width apart. */
+function skid(site: Site, path: Path, length: number, alpha: number, base: Color): void {
+  for (const side of [-0.85, 0.85]) mark(site, path, length, site.rng.range(0.3, 0.38), alpha * site.rng.range(0.85, 1), base, RUBBER, side);
+}
+
+/** Donuts: `loops` turns of a slowly wandering circle, the way a slide spins out. */
+function donut(site: Site, cx: number, cz: number, r: number, loops: number, alpha: number, base: Color): void {
+  const a0 = site.rng.range(0, Math.PI * 2);
+  const dr = site.rng.range(-0.6, 0.9);
+  const wx = site.rng.range(-1.6, 1.6), wz = site.rng.range(-1.2, 1.2);
+  const path: Path = (t) => {
+    const a = a0 + t * loops * Math.PI * 2;
+    const rr = r + dr * t;
+    return [cx + wx * t + Math.cos(a) * rr, cz + wz * t + Math.sin(a) * rr];
+  };
+  skid(site, path, loops * Math.PI * 2 * r, alpha, base);
+}
+
+/** A cubic Bézier through four local points. */
+function bezier(p0: readonly [number, number], p1: readonly [number, number], p2: readonly [number, number], p3: readonly [number, number]): Path {
+  return (t) => {
+    const u = 1 - t;
+    const k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
+    return [k0 * p0[0] + k1 * p1[0] + k2 * p2[0] + k3 * p3[0], k0 * p0[1] + k1 * p1[1] + k2 * p2[1] + k3 * p3[1]];
+  };
+}
+
+/**
+ * The Lot is where the Flats slides after dark: donuts burned into the old stalls, long arcs
+ * between them, a spray-painted circle round the favourite spot and chevrons from the gate by the
+ * booth, so from Sawgrass Trail it reads as a place to drift before anyone says so.
+ */
+function driftMarks(site: Site, asphalt: string): void {
+  const base = new Color(asphalt);
+  // The circle by the gate: fresh, deep, several sessions on top of each other.
+  donut(site, -30, -36, 4.8, 2.2, 0.85, base);
+  donut(site, -28.6, -35.2, 5.4, 1.6, 0.7, base);
+  donut(site, -31.2, -37, 4.3, 1.3, 0.55, base);
+  // Older ones further in.
+  donut(site, 16, -20, 5.0, 1.7, 0.5, base);
+  donut(site, -58, -6, 4.6, 1.4, 0.42, base);
+  donut(site, 52, -38, 5.2, 1.2, 0.35, base);
+  // Long arcs: entries from the gate, a figure through the middle, an exit toward the trail.
+  skid(site, bezier([-86, -41], [-66, -47], [-46, -46], [-35, -40]), 54, 0.6, base);
+  skid(site, bezier([-24, -30], [-6, -14], [8, -30], [12, -24]), 44, 0.45, base);
+  skid(site, bezier([22, -16], [40, -2], [70, -6], [80, -26]), 70, 0.4, base);
+  skid(site, bezier([-50, -2], [-30, 8], [-6, 2], [6, -12]), 56, 0.35, base);
+  // The painted circle (dashed, sun-faded pink) and three cyan chevrons from the gate.
+  const pink = new Color('#E86FA0');
+  const dashes = 22;
+  for (let i = 0; i < dashes; i++) {
+    const a0 = (i / dashes) * Math.PI * 2, a1 = a0 + (Math.PI * 2 / dashes) * 0.62;
+    mark(site, (t) => [-30 + Math.cos(a0 + (a1 - a0) * t) * 10.5, -36 + Math.sin(a0 + (a1 - a0) * t) * 10.5], 1.9, 0.5, 0.85, base, pink);
+  }
+  const cyan = new Color('#4FC9E0');
+  for (const x of [-80, -71, -62]) {
+    for (const s of [-1, 1]) mark(site, (t) => [x - 1.6 + 2.4 * t, -42 + s * 2.2 * (1 - t)], 3.3, 0.55, 0.8, base, cyan);
+  }
+}
+
 function theLot(site: Site): void {
   const { b, rng } = site;
-  const asphalt = '#57525C';
-  // The car park: cracked, faded, wide open in the middle.
+  const asphalt = '#68626D';
+  // The car park: cracked, sun-bleached, wide open in the middle.
   ground(site, -100.3, 103.5, -50.2, 12.4, 0.015, asphalt, WinStyle.CRACKED, 1, 1001);
   stalls(site, -92, 92, 12.2, -1, 1002, 0.034, asphalt);
   stalls(site, -95, 95, -49.6, 1, 1002, 0.034, asphalt);
@@ -74,6 +173,7 @@ function theLot(site: Site): void {
     stalls(site, -78, 78, zb, 1, 1003, 0.034, asphalt);
     stalls(site, -78, 78, zb, -1, 1003, 0.034, asphalt);
   }
+  driftMarks(site, asphalt);
   // The walk along the shell, with its curb.
   b.surface('#BDB4A6', 0.88, 0, 0, SurfFlag.WET).windows(1.8, 1.8, WinStyle.CONCRETE, 7);
   slab(b, rect(-96, 96, 12.4, 18), 0, 0.15);
@@ -158,6 +258,17 @@ function theLot(site: Site): void {
   b.surface('#A9A49C', 0.9, 0, 0, SurfFlag.WET);
   slab(b, rect(-91.5, -88.5, -45.5, -42.5), 2.6, 2.8, true);
   sign(site, { text: 'SECURITY', kind: 'painted', font: 'block', color: '#8A8F98', accent: '#D9CDBC', x: -90, y: 2.2, z: -45.14, width: 1.8, height: 0.32 });
+  // By the gate, facing the trail: the management's last order, obeyed by nobody.
+  b.surface('#9AA0A8', 0.5, 0.6, 0, SurfFlag.WET);
+  for (const x of [-83.4, -80.6]) {
+    b.cylinder(x, 0, -47.6, 0.06, 0.06, 3.3, 6, true);
+    solid(site, x, 0, -47.6, 0.14, 3.3, 0.14);
+  }
+  b.surface('#F2EEE6', 0.7, 0, 0, SurfFlag.WET);
+  b.boxOn(-82, 1.9, -47.52, 3.4, 1.5, 0.06);
+  solid(site, -82, 1.9, -47.55, 3.4, 1.5, 0.12);
+  sign(site, { text: 'NO DRIFTING', kind: 'painted', font: 'block', color: '#C8312B', accent: '#F2EEE6', x: -82, y: 2.95, z: -47.58, width: 3.1, height: 0.62 });
+  sign(site, { text: 'BY ORDER OF SUNCOAST GALLERIA MGMT', kind: 'painted', font: 'block', color: '#3A3D44', accent: '#F2EEE6', x: -82, y: 2.25, z: -47.58, width: 3.0, height: 0.3 });
 }
 
 // ── Palmetto Park ──────────────────────────────────────────────────────────

@@ -111,7 +111,7 @@ export function HeatGauge() {
 export function ObjectiveBanner() {
   const { ui, deps } = useUi();
   const obj = ui.hud.objective.value;
-  const since = useSince(obj?.text);
+  const since = useSince(obj ? `${obj.text}|${obj.reveal ?? 0}` : null);
   if (!obj) return null;
   const compact = since > 8;
   const imperial = deps.settings.get('game.units') === 'mph';

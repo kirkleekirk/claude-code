@@ -74,6 +74,7 @@ export const HINTS: Readonly<Record<string, string>> = {
   fusion: 'When two of the same family collide, they fuse into something better. Chase that.',
   haggle: 'Watch their face. Push until the smile gets thin, then stop.',
   flow: 'That truck slides like a church lady on a wet floor. Drifts and near misses fill the Flow meter; full Flow is a boost.',
+  lot: 'The old Galleria lot. Nobody has parked there since the mall died. Turn in, pull the handbrake through the turn and let her dance.',
   heat: 'If the police get curious, be boring. Boring people go home.',
   patrol: 'Police here drive slow and look at everything. Hand off after they pass, never in front of them.',
   bag: 'What you carry, you can lose. Pack what you will sell today.',

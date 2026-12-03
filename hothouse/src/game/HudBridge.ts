@@ -19,6 +19,11 @@ export function iconFor(name: string): IconName {
   return ICON_ALIASES[name] ?? 'star';
 }
 
+/** Seconds standing still before the objective banner opens up again. */
+const IDLE_REVEAL = 6;
+/** Within this many metres of the objective the banner opens up again, once. */
+const ARRIVE_REVEAL = 120;
+
 const CALLOUTS: Partial<Record<FlowEvent, string>> = {
   nearMiss: 'Near miss',
   air: 'Big air',
@@ -35,6 +40,11 @@ export class HudBridge {
   private time = 0;
   private bagRev = -1;
   private bagSim: Sim | null = null;
+  /** Bumped to re-open the collapsed objective banner. */
+  private reveal = 0;
+  private idle = 0;
+  private layerOpen = false;
+  private arrivedFor: string | null = null;
 
   constructor(private readonly ui: UiApi, private readonly game: Game) {}
 
@@ -69,10 +79,11 @@ export class HudBridge {
       const cur = hud.objective.value;
       // Distance to the objective's place when the GPS is routing there, in 10 m steps.
       const distance = obj?.place && route && route.target === obj.place ? Math.round(route.remaining / 10) * 10 : null;
+      if (obj) this.revealTriggers(dtReal, play, obj.text, distance);
       if (!obj) {
         if (cur) hud.objective.value = null;
-      } else if (!cur || cur.text !== obj.text || cur.icon !== iconFor(obj.icon) || cur.distance !== distance) {
-        hud.objective.value = { icon: iconFor(obj.icon), text: obj.text, distance };
+      } else if (!cur || cur.text !== obj.text || cur.icon !== iconFor(obj.icon) || cur.distance !== distance || cur.reveal !== this.reveal) {
+        hud.objective.value = { icon: iconFor(obj.icon), text: obj.text, distance, reveal: this.reveal };
       }
     }
 
@@ -94,6 +105,28 @@ export class HudBridge {
     const p = v ? v.position : play.player.position;
     const area = DISTRICTS[districtAt(p.x, p.z)].name;
     if (hud.area.value !== area) hud.area.value = area;
+  }
+
+  /**
+   * The objective banner collapses to its icon a few seconds after it changes. It opens up again
+   * when the player stops to think (six idle seconds), closes a menu or the phone, or gets close.
+   */
+  private revealTriggers(dt: number, play: PlayStage | null, text: string, distance: number | null): void {
+    const open = this.ui.top.peek() !== null;
+    if (this.layerOpen && !open) this.reveal++;
+    this.layerOpen = open;
+    if (open) return;
+    const speed = !play ? 0 : play.mode === 'vehicle' && play.vehicle ? Math.abs(play.vehicle.speed) : Math.hypot(play.player.velocity.x, play.player.velocity.z);
+    if (speed > 0.4) this.idle = 0;
+    else {
+      const before = this.idle;
+      this.idle += dt;
+      if (before < IDLE_REVEAL && this.idle >= IDLE_REVEAL) this.reveal++;
+    }
+    if (distance !== null && distance <= ARRIVE_REVEAL && this.arrivedFor !== text) {
+      this.arrivedFor = text;
+      this.reveal++;
+    }
   }
 
   /** The Go-Bag strip: one chip per product (stars merged), most units first. */
