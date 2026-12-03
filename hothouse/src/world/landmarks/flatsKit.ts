@@ -302,8 +302,9 @@ function bakedPlane(b: MeshBuilder, r: RoomSpec, color: string, o: readonly [num
 }
 
 /**
- * A walk-in room: four walls (thin box colliders, gaps for doors), glazed windows, a baked-light
- * floor, walls and ceiling, emissive fixtures and a parapet roof. Never a solid footprint.
+ * A walk-in room: four walls (thin box colliders, gaps for doors), glazed windows (solid, so the
+ * camera and people stop at the glass), a baked-light floor, walls and ceiling, emissive fixtures
+ * and a parapet roof. Never a solid footprint.
  */
 export function roomShell(site: Site, r: RoomSpec): void {
   const { b } = site;
@@ -326,7 +327,10 @@ export function roomShell(site: Site, r: RoomSpec): void {
         if (ic > ia) { b.surface(r.inside, 0.85, 0, 0.32, 0); bakedPlane(b, r, r.inside, [ia, ya, z0], [1, 0, 0], [0, 1, 0], ic - ia, yb - ya, 1.4); }
         mass(site, (a + c) / 2, ya, z0 - t / 2, c - a, yb - ya, t);
       },
-      pane: (a, c, ya, yb) => b.box((a + c) / 2, (ya + yb) / 2, z0 - t / 2, c - a, yb - ya, 0.05),
+      pane: (a, c, ya, yb) => {
+        b.box((a + c) / 2, (ya + yb) / 2, z0 - t / 2, c - a, yb - ya, 0.05);
+        mass(site, (a + c) / 2, ya, z0 - t / 2, c - a, yb - ya, t);
+      },
     },
     {
       a0: z0, a1: z1,
@@ -337,7 +341,10 @@ export function roomShell(site: Site, r: RoomSpec): void {
         bakedPlane(b, r, r.inside, [x1, ya, a], [0, 0, 1], [0, 1, 0], c - a, yb - ya, 1.4);
         mass(site, x1 + t / 2, ya, (a + c) / 2, t, yb - ya, c - a);
       },
-      pane: (a, c, ya, yb) => b.box(x1 + t / 2, (ya + yb) / 2, (a + c) / 2, 0.05, yb - ya, c - a),
+      pane: (a, c, ya, yb) => {
+        b.box(x1 + t / 2, (ya + yb) / 2, (a + c) / 2, 0.05, yb - ya, c - a);
+        mass(site, x1 + t / 2, ya, (a + c) / 2, t, yb - ya, c - a);
+      },
     },
     {
       a0: x0 - t, a1: x1 + t,
@@ -348,7 +355,10 @@ export function roomShell(site: Site, r: RoomSpec): void {
         if (ic > ia) { b.surface(r.inside, 0.85, 0, 0.32, 0); bakedPlane(b, r, r.inside, [ic, ya, z1], [-1, 0, 0], [0, 1, 0], ic - ia, yb - ya, 1.4); }
         mass(site, (a + c) / 2, ya, z1 + t / 2, c - a, yb - ya, t);
       },
-      pane: (a, c, ya, yb) => b.box((a + c) / 2, (ya + yb) / 2, z1 + t / 2, c - a, yb - ya, 0.05),
+      pane: (a, c, ya, yb) => {
+        b.box((a + c) / 2, (ya + yb) / 2, z1 + t / 2, c - a, yb - ya, 0.05);
+        mass(site, (a + c) / 2, ya, z1 + t / 2, c - a, yb - ya, t);
+      },
     },
     {
       a0: z0, a1: z1,
@@ -359,7 +369,10 @@ export function roomShell(site: Site, r: RoomSpec): void {
         bakedPlane(b, r, r.inside, [x0, ya, c], [0, 0, -1], [0, 1, 0], c - a, yb - ya, 1.4);
         mass(site, x0 - t / 2, ya, (a + c) / 2, t, yb - ya, c - a);
       },
-      pane: (a, c, ya, yb) => b.box(x0 - t / 2, (ya + yb) / 2, (a + c) / 2, 0.05, yb - ya, c - a),
+      pane: (a, c, ya, yb) => {
+        b.box(x0 - t / 2, (ya + yb) / 2, (a + c) / 2, 0.05, yb - ya, c - a);
+        mass(site, x0 - t / 2, ya, (a + c) / 2, t, yb - ya, c - a);
+      },
     },
   ];
   sides.forEach((side, i) => {
