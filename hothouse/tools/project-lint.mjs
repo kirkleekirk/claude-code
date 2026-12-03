@@ -23,14 +23,16 @@ const BANNED = [
 
 /** module → modules it must not import from (by top-level folder under src/). */
 const FORBIDDEN_IMPORTS = {
-  core: ['input', 'physics', 'save', 'render', 'world', 'vehicles', 'characters', 'ai', 'sim', 'content', 'audio', 'ui', 'game', 'debug'],
-  sim: ['input', 'physics', 'render', 'world', 'vehicles', 'characters', 'ai', 'audio', 'ui', 'game', 'debug'],
-  content: ['input', 'physics', 'render', 'world', 'vehicles', 'characters', 'ai', 'sim', 'audio', 'ui', 'game', 'debug'],
-  render: ['sim', 'ui', 'game', 'ai', 'audio'],
+  core: ['input', 'physics', 'save', 'render', 'world', 'vehicles', 'characters', 'ai', 'combat', 'sim', 'content', 'audio', 'ui', 'game', 'debug'],
+  sim: ['input', 'physics', 'render', 'world', 'vehicles', 'characters', 'ai', 'combat', 'audio', 'ui', 'game', 'debug'],
+  content: ['input', 'physics', 'render', 'world', 'vehicles', 'characters', 'ai', 'combat', 'sim', 'audio', 'ui', 'game', 'debug'],
+  render: ['sim', 'ui', 'game', 'ai', 'combat', 'audio'],
   audio: ['render', 'world', 'vehicles', 'characters', 'ai', 'sim', 'ui', 'game'],
   save: ['render', 'world', 'vehicles', 'characters', 'ai', 'sim', 'ui', 'game', 'audio'],
   input: ['render', 'world', 'vehicles', 'characters', 'ai', 'sim', 'ui', 'game', 'audio', 'save'],
   physics: ['render', 'world', 'vehicles', 'characters', 'ai', 'sim', 'ui', 'game', 'audio', 'save', 'input'],
+  combat: ['ai', 'sim', 'ui', 'game', 'debug', 'save', 'audio'],
+  ai: ['sim', 'ui', 'game', 'debug', 'save', 'audio'],
 };
 
 function walk(dir, out = []) {

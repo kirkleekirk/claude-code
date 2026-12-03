@@ -30,7 +30,8 @@ src/
   world/       map data, road graph, lots, buildings, props, landmarks, interiors, chunks, nav
   vehicles/    defs, physics model, mesh builder, chase camera, Flow, damage, boats
   characters/  human builder, animation, appearance, player controller, cameras, portraits
-  ai/          traffic, pedestrians, police, wildlife, rival agents
+  combat/      weapons runtime, damage, combatants, shot resolution, player aiming, hit reactions
+  ai/          traffic, pedestrians, witnesses, police response and pursuit, rival agents
   sim/         the empire simulation: pure TypeScript, no DOM, no Three (headless-testable)
   content/     typed data: strains, effects, additives, rules, customers, crew, missions, events, radio, strings
   audio/       engine, synths, sfx, radio and score, ambience, mixer
@@ -108,6 +109,13 @@ requestAnimationFrame
   expression), `PlayerController`, `ThirdPersonCamera`, `portraitSvg()`.
 - **ai** — traffic (lane following, signals, yielding, deadlock recovery), pedestrians (archetypes,
   schedules, reactions), police (patrol, pursuit tiers, search), wildlife.
+- **combat** — `CombatWorld` (`combat/api.ts`): one registry of `Combatant`s (player, cops, gangs,
+  guards, clerks, pedestrians: capsules, no physics bodies), `fire()` / `swing()` / `ray()` / `sees()`,
+  `CombatEvent`s for audio, effects, perception and the HUD; `Loadout`; `PlayerCombatView`. Weapon
+  data is shared with the sim in `content/weapons.ts`. Imports never reach ai, sim, ui, game, audio.
+- **ai** — `ai/api.ts`: `Stimulus` (what the street notices), `CrimeReport`, `StreetHeat` (levels 0–5,
+  search circle, escape), agent and unit views. Pedestrians, witnesses, clerks and police are agents
+  that fight through `combat/`. Crimes reach the sim's Notoriety through the game, never directly.
 - **sim** — `Sim`: `state`, `content`, `tick()`, `cmd`, `query`, `skipTime()`, `serialize()`.
 - **audio** — `AudioApi`: `unlock`, `sfx`, `ui`, loops, `engine()` voices, `radio`, `score`,
   `ambience`, bus volumes and ducking, listener.

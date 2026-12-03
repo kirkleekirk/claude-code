@@ -23,7 +23,15 @@ Decisions made where the brief was open. Each one was chosen for polish first, t
 | A12 | The prologue **pins the clock** to golden hour until the scripted dusk at ~8:00. | The brief's first ten minutes need dusk on cue. |
 | A13 | Sidewalk curbs are real colliders (low, beveled). | Wheels thump over them and feet step up; nothing floats or clips. |
 | A14 | Saves and settings are in `localStorage` (atomic write with backup); the photo gallery is in IndexedDB. | Synchronous small saves are simplest to make atomic; photos need blob storage. |
-| A15 | Combat ships as a tight, optional layer and is the first Tier-1/2 system to be trimmed if polish demands it; avoidance is always viable. | Brief: "crisp, readable, not the star". |
+| A15 | **Revised (Dec 2026, player direction):** combat and the police are a **core pillar** of the come-up (§15), not an optional layer. Every encounter can still be avoided, outrun or talked down, and violence stays stylized and non-gory. | The player asked for police and NPCs that are "realistic to fight, challenging but manageable", and for a ladder from stickups to bank jobs. |
+| A16 | Every hustle pays in its own **kind of value** (dirty cash, marked bills, jewelry, electronics, rival product, gold, stolen cars), and every kind has its own road back to spendable money (fences, the Mint, fronts, wires). | That routing *is* the depth of the come-up: what to steal, who buys it, how to clean it. |
+| A17 | Rival and stolen product lines are **fictional**: Vale Imports' **Pearl** bricks, the Mudflaps' **Gator Tears**, Zenith's **Aura Drops**. | Same rule as A3 and §20: invented names and slang, nothing real or instructional. |
+| A18 | Fences will not deal while you carry Street Heat ≥ 2. | Forces the escape before the payday, which is the satisfying order. |
+| A19 | Legit sellers take dirty cash up to $2,000 per purchase; above that they want clean money or the purchase adds Notoriety. | Laundering matters without blocking small, fun purchases. |
+| A20 | Masks stop a crime from adding **Notoriety** (identification), not **Street Heat** (the cops still come). | One clear rule the player can plan around. |
+| A21 | Friends' businesses (Mama Yoli's, Sod Almighty, Casa Vale) cannot be robbed; the aim is refused with a line. | Keeps the warm-hearted tone and the cast intact. |
+| A22 | Police **arrest first** and escalate only when the player is armed and resisting; their first shots go wide and every attack is telegraphed. | "Challenging but manageable": real threat, no cheap deaths. |
+| A23 | Marked bills **cool** into ordinary dirty cash after three in-game days in a stash. | Gives patience a value against the Mint's cut; raids keep it risky. |
 
 ## 1. The game in one page
 
@@ -43,6 +51,9 @@ in your life, and reinvest until the coast is yours.
 - **Micro (10–60 s):** tend a row, snip a harvest, shake a mix, read a haggle, hold a drift.
 - **Meso (3–8 min):** plant → harvest → mix → drive → deal, with one real decision at each step.
 - **Macro (30–60 min):** a new property, a hire, a turf, a product tier, a story beat.
+- **The come-up (§15)** runs beside the empire: stickups and rip-offs early, burglaries and
+  boosting next, stash raids and armored cars, then bank jobs and big heists. Every hustle pays in
+  its own kind of value, moved through fences, washes and wires, and spent on cars, mods and looks.
 
 ## 2. Halcyon Bay
 
@@ -270,13 +281,13 @@ chemistry.
 | Rank | Title | Headline unlocks |
 |---|---|---|
 | 1 | Seedling | Ofelia's, workbench, Go-Bag, the Gator |
-| 2 | Greenthumb | upgrades (drip irrigation), Market app, second strain |
-| 3 | Hustler | first hire (Pilar), auto-restock, more planters, free samples |
-| 4 | Operator | Palmetto garage, Cold Still (Dew), dealers and turf, 4-effect cap |
-| 5 | Supplier | Breeding Cabinet, first front, chauffeur |
-| 6 | Wholesaler | Harbor warehouse, Sun Press (Halos), dock wholesale |
-| 7 | Boss | Sawgrass stilt-house, guards, boats, 5-effect cap |
-| 8 | Mogul | nightclub front, billboards, yacht VIPs |
+| 2 | Greenthumb | upgrades (drip irrigation), Market app, second strain · **Juno's truck, Ofelia's .38, stickups, rip-offs, boosting, Benny's pawn, Lalo's chop shop** |
+| 3 | Hustler | first hire (Pilar), auto-restock, more planters, free samples · **burglary, Sy's wires, Dex's mod shop** |
+| 4 | Operator | Palmetto garage, Cold Still (Dew), dealers and turf, 4-effect cap · **truck hijacks, Bayline Motors** |
+| 5 | Supplier | Breeding Cabinet, first front, chauffeur · **stash-house raids, the Mint, Skipper Moss** |
+| 6 | Wholesaler | Harbor warehouse, Sun Press (Halos), dock wholesale · **armored cars, smash-and-grab, Madame Coral** |
+| 7 | Boss | Sawgrass stilt-house, guards, boats, 5-effect cap · **heists (First Pelican Savings), heist crew** |
+| 8 | Mogul | nightclub front, billboards, yacht VIPs · **the Yacht Club gala job, crews run contracts for you** |
 | 9 | Kingpin | Isla Dorada penthouse, hurricane watch begins |
 | 10 | Coast Royalty | finale and the ending choice; sandbox |
 
@@ -368,13 +379,185 @@ per milestone in `PROGRESS.md`.
 | Supply | order / subscribe | cart chip, drop-box thump | buy in store (cheaper) or deliver | 5 s | auto-restock (Rank 3) | shortage event raises price | never stalls production |
 | Time skip | wait / sleep | sky sweep, Shift Report | when to skip | 3 s | — | — | never forced |
 | Phone | open, glance, act | slide-up, world slows | which app | ≤ 2 inputs to anything | Next Best Action | — | remembers last app |
-| Combat (optional) | aim, fire, cover | hit-marker, recoil, stagger | fight or flee | 20–60 s | Guards | wasted: same as busted | every fight can be avoided |
+| Combat | aim, fire, cover, melee | hit-marker, recoil kick, stagger, knockdown, radio bark | fight, flee, comply or bluff | 20–60 s | Guards, Muscle crew | wasted: hospital fee, keep the rest | every fight can be avoided; first shots miss; telegraphed attacks |
+| Stickup | draw, bark, hold | clerk and crowd react at once, Nerve meter, register drawer pops | case it or rush, stop the 911 caller or run | 20–40 s | crews take stickup contracts (Rank 8) | brave clerk, dye pack, fast response | ≤ 6 s of waiting at the register; stores remember you |
+| Police response | evade, hide, fight, surrender | sirens, light wash, search circle, subtitled chatter | run, swap cars, respray, water, pay, comply | 30–120 s | Lookout crew, Dex's respray, Sy | busted: fee + part of the Go-Bag | arrest-first; never a game over |
+| Fence sale | offer, haggle | per-piece offer, patience meter, cash flick | which fence, sell now or hold | ≤ 10 s | crews deliver loot (Driver) | fence walks if pushed: −goodwill | one screen; Heat ≥ 2 blocks the door and says why |
+| Wire / cool / wash | slide, confirm | bar fills, clean counter ticks next morning | speed (wire) vs cut (fronts) vs patience (cooling) | 3 s | Accountant | flagged wire: frozen 2 days, recovered via Sy | one bar, one decision |
+| Boosting | break in, drive, deliver | alarm chirp or silence, boost-list tick, payout | keep it or chop it | 1–3 min | crews boost to order | owner fights back, alarm brings heat | hold-to-break ≤ 2 s; no hotwire chores |
+| Burglary | sneak, crack, loot | noise ring, safe dial clicks, loot pops | how greedy before the owner wakes | 2–4 min | — | owner wakes, alarm | loot spots glint; one-button cracking |
+| Stash raid / armored car / smash | plan, hit, run | set-piece beats, loot counter, rival barks | quiet or loud, which exit | 3–6 min | crews (Rank 8) | retreat keeps what you carried | checkpointed; never the same template twice in a row |
+| Heist | scope, prep, choose, execute, split | phone-camera notes, prep chips, cut slider, vault reveal | approach, crew, getaway | 15–25 min over several sessions | prep can be delegated | a failed heist keeps its prep | every stage checkpointed and retryable |
+| Mod shop / wardrobe | pick, preview, buy | live turntable, engine note, mirror pose | performance vs stealth vs drip | ≤ 30 s | — | — | instant preview; no grind for cosmetics |
 | Photo Mode | frame, grade | instant | composition | free | — | — | pure delight |
 
 ## 14. Scope tiers and cut order
 
 Tier 0 → Tier 1 are non-negotiable and ship polished. Tier 2 ships at the same bar or not at all.
 Cut order when budget binds: collectibles and mini-golf → cosmetics and achievements → extra
-cinematics → Saltwater Keys → boats beyond the airboat mission → weapons beyond three → story
+cinematics → Saltwater Keys → boats beyond the airboat mission → heist approaches beyond Quiet and
+Loud → weapons beyond four → story
 missions from the middle of Act II (never the opening or the finale). Every cut is logged in
 `PROGRESS.md` and listed in the final report.
+
+## 15. The Come-Up
+
+> Player direction (Dec 2026): many in-depth ways to make money: grow and deal, stickups, stolen
+> goods sold to fences, rival gangs robbed of their product, up to bank robberies and big jobs.
+> Clean the money, wire it. Spend it on cars, upgrades and looks. Police and NPCs that are
+> responsive, reactive and realistic to fight, challenging but manageable.
+
+**The principle.** Every hustle pays in a different *kind* of value, and every kind has its own
+road back to money you can spend. The come-up is learning which hustles pay, who buys what they pay
+in, how to clean it, and what to spend it on. Each rung adds a verb, a kind of loot, a buyer or a
+wash, and a bigger kind of heat. Growing never stops mattering: product is the steady income and
+the reason fronts, crews and turf exist; jobs are spikes of cash with spikes of heat. The economy
+simulator keeps both paths viable and neither dominant (`BALANCE.md`).
+
+### 15.1 The ladder
+
+| Rung | Opens | Hustles | Pays in | Heat |
+|---|---|---|---|---|
+| **1 Corner** | Rank 2 (right after the prologue) and a piece | grow and deal · **stickups** (corner stores, gas stations, liquor stores) · **rip-offs** (rob rival street dealers) · **boosting** to order | dirty cash, rival product, stolen cars | 1–2, local |
+| **2 Crew** | Rank 3–4 | **burglary** at night (Palmetto, Deco Row) · **truck hijacks** on delivery routes · bigger boost lists | jewelry, electronics, safe cash, cargo | 2–3 |
+| **3 Scores** | Rank 5–6 | **stash-house raids** (Mudflaps, Zenith, Vale) · **armored cars** · **smash-and-grab** at Glimmer & Vault (Isla Dorada) | rival product bricks, marked bills, jewelry | 3–4, plus rival retaliation |
+| **4 Big jobs** | Rank 7+ | **heists**: First Pelican Savings (Crown Point), the Yacht Club gala, the Port (*Container Night*) | marked bills, gold, bonds, safe-deposit surprises | 5, Notoriety spike |
+| **5 Crown** | Rank 9–10 | crews run contracts for you; the finale | everything | — |
+
+### 15.2 Kinds of value
+
+All are counts in the Go-Bag or a property Stash (A10: no weight, no Tetris).
+
+| Kind | From | Turns into money through | Notes |
+|---|---|---|---|
+| Dirty cash | deals, registers, safes, dealers, armored cars | spending on the street, fronts, wires | the default |
+| **Marked bills** | vaults, armored cars, dye packs in registers | **the Mint** (55–72 %), or **cooling** three days in a stash (100 %) | shops refuse them; spending them adds Notoriety |
+| **Jewelry and watches** | burglary, smash-and-grab, VIP safes | **Golden Hour Pawn** (40–55 %), **Madame Coral** (60–78 %) | named pieces with list values (the *Oyster Royale* watch); you can also wear them |
+| **Electronics** | burglary, hijacked trucks | Golden Hour Pawn | volume goods |
+| **Rival product** | rip-offs, stash raids, the Port | **Skipper Moss** wholesale, or rebagged under your brand at a quality penalty | Pearl, Gator Tears, Aura Drops (A17) |
+| **Gold and bonds** | bank vault, yacht safe | Madame Coral only | rare, large |
+| **Stolen cars** | boosting, carjacking | **Lalo's Pick-n-Pull** for cash, or keep: Dex's respray and plates make it yours | a hot car draws police looks until resprayed |
+
+### 15.3 Fences: people, not menus
+
+Each fence has a place, hours, a buy list, a rate, a daily cap and a relationship (Stranger →
+Known → Trusted → Family) that lifts both. Nobody buys while you carry Street Heat ≥ 2 ("Not with
+that noise outside, cariño"). A sale is one screen: each piece with today's offer and the reused
+deal **Haggle** (one slider, the fence's patience meter). Done in under ten seconds.
+
+- **Benny Oro, Golden Hour Pawn** (Palmetto Flats strip mall). Jewelry and electronics; small caps;
+  never asks questions; tells the same three jokes.
+- **Lalo, Lalo's Pick-n-Pull** (Cobalt Harbor). Stolen cars by class and condition; posts **boost
+  lists** on the phone (wanted models, bonus for a clean car before midnight).
+- **Penny Marquette, the Mint** (Flamingo Court motel, room 9). A retired bank teller who washes
+  marked bills and grades your counting.
+- **Madame Coral, Coral & Co. Antiques** (Isla Dorada). Jewelry, gold, bonds, the odd painting.
+  Rank 6 and a dress code (Drip 40).
+- **Skipper Moss** (Saltwater Keys bait shack). Rival product, wholesale, at night, by boat. Best
+  price, worst hours.
+
+### 15.4 Three ways to clean money
+
+One bar and one decision each; no spreadsheets.
+
+- **Fronts** (§9): cheap and slow, capped per day, audit risk past the cap.
+- **Wires**: through **Sy Pinkerton's "client trust account"** from Rung 2, later offshore through
+  the **Accountant** crew role. Dirty becomes clean in one move for a 22 % fee (down to 12 % with the
+  Accountant's stars and Sy's goodwill), up to a per-wire limit set by trust, landing next morning.
+  At Notoriety ≥ 65 a wire can be **flagged**: frozen for two days, then recovered through Sy for a
+  fee. Never lost.
+- **Cooling** marked bills: patience instead of a cut, while a raid could find them.
+
+**Why clean money matters.** Cars at Bayline Motors, Dex's premium parts, properties, fronts and
+boutique fashion take clean money. The street takes either: Juno's guns, Lalo's parts, motel rooms,
+bribes, wages, supplies. Legit sellers accept up to $2,000 in dirty cash per purchase (A19).
+
+### 15.5 Spending: cars, upgrades, looks
+
+- **Bayline Motors** (Crown Point): the ten land vehicles, test drives from the lot; boats at the
+  Isla Dorada marina. Owned cars park in property garages and come when called from the phone.
+- **Dex's Wrench & Wax**: engine, brakes, tires and suspension in three tiers; **armor plating** and
+  **run-flat tires**; a bigger **Flow tank**; paint, wheels, plates; **respray** (clears a hot car,
+  and pulling in out of sight ends a pursuit at Heat ≤ 3); **stash compartments** (the Go-Bag
+  survives a bust).
+- **Looks**: **Drip Tide** (Deco Row), **Thrift Tide** (Palmetto), **Maison Isla** (Isla Dorada) and
+  **Fadez** barbershop. Outfits, hats, shades, chains, watches. **Drip** (0–100) lifts tips and opens
+  dress-coded doors (Madame Coral, the Yacht Club). **Masks** (bandana, ski mask, the gator head,
+  the flamingo head) keep a crime off your record (A20).
+
+### 15.6 Stickups
+
+1. **Case it** (optional): through the window the HUD reads the clerk's temperament (calm, nervous,
+   brave), the customers inside, and any camera.
+2. **Draw** inside. Everyone reacts at once: customers drop and cover, the clerk freezes.
+3. **Intimidate**: aim at the clerk and bark (Interact) to fill a **Nerve** meter. A calm clerk
+   empties the register into a bag in 3–6 s; a nervous one fumbles and drops bills to scoop up; a
+   brave one stalls, then reaches under the counter. That reach is **telegraphed** (eyes down, hand
+   moving, a two-beat sting) so you can bark, disarm with a shot (stylized), or walk.
+4. **Witnesses**: anyone who slips out, or sees through the glass, can **call 911** (phone up, 5 s).
+   Stop them with a bark or let the response come faster. Some go live on their phones instead
+   ("bodega robbery happening RIGHT NOW 😱").
+5. **Leave**: Street Heat 2 at the door (1 if nobody called). Police dispatch to the store and the
+   escape is a pursuit (§15.8).
+
+$250–$1,200 dirty, sometimes a dye pack (marked bills). Stores **remember**: hit again within a few
+days, the clerk has a bat, then a guard. Friends' stores refuse (A21).
+
+### 15.7 Jobs and heists
+
+- **Contracts** arrive by text (fences, Lalo's boost lists, the Tipster, crew) with a pin, an
+  estimate, a heat rating and **mutators** (rain, a night window, extra guards, a VIP on site, a
+  rival crew on the same job). Ten templates: stickup, rip-off, boost, burglary, truck hijack, stash
+  raid, armored car, smash-and-grab, heist, escort. Never the same template twice in a row.
+- **Heists** (Rung 4): **Scope** with the phone camera (cameras, guards, vault and exits become map
+  notes) → **Prep** (two of: getaway car stash, gear, an inside badge, uniforms, a boat) → **Crew**
+  (Driver, Hacker, Muscle: each takes a cut and changes the plan) → **Approach** (Quiet: disguises
+  and the badge; Loud: takeover, crowd control, shootout; Clever: one bespoke trick per heist) →
+  **Execute** → **Getaway** → **Split**. Every stage checkpoints; a failed heist keeps its prep.
+- **First Pelican Savings** is the flagship; *Container Night* and the Yacht Club gala are the story
+  heists (§11, missions 9 and 10 become heist set-pieces).
+
+### 15.8 The police and the reactive street
+
+The cops are the opponent you meet most, so they get the most care.
+
+- **Crimes need witnesses.** Cops, cameras and civilians see; an unseen crime brings no heat. A
+  witness reports after a short delay, and the 911 call can be stopped. Masks and a car swap break
+  identification.
+- **Street Heat 1–5** (§8), with a clear search circle once line of sight breaks.
+- **Escalation of force.** Police try to **arrest** first: unarmed and not fighting, you hear
+  "Hands where I can see them", tasers come out, cuffs follow. You can comply (a cheaper bust) or
+  run. Draw on them or shoot and they answer with force, call backup and climb the heat ladder.
+- **Cop AI** takes cover, flanks in pairs, suppresses, falls back when hurt, sets perimeters,
+  searches the last known position, and talks: subtitled radio ("Suspect on foot, northbound on
+  Flamingo, wearing a gator head").
+- **Fair.** First shots go wide (accuracy ramps with time on target); every attack is telegraphed
+  (a glint and a click before a cop fires); aim assist; body armor from Juno; health regenerates to
+  half out of combat; Busted and Wasted are soft (§8).
+- **Civilians** flee gunfire, cower, call 911, or film; drivers bail out of their cars; a few are
+  brave (security guards, and on *Sweaty* the odd off-duty cop).
+- **Difficulty.** *Chill* cops escalate slowly and miss more; *Sweaty* cops flank harder and call
+  the helicopter sooner.
+
+### 15.9 Weapons
+
+From **Juno's Frozen Treats**, an ice-cream truck with a very particular freezer, on a schedule the
+phone forecasts. **Ofelia's .38** (revolver, found in the bait freezer: the first piece), **Palm
+Nine** (pistol), **Buzzsaw** (compact SMG), **Gulf Pump** (shotgun), **Marsh Carbine** (rifle) and
+the **Slugger** (bat), plus fists, body armor and ammo. Stylized: no blood; hit reactions and
+knockdowns; people "go down" (§20).
+
+### 15.10 How it fits
+
+Crews take contracts you would rather not run (delegation, Fun Law 4). Fronts and wires feed the
+Bank app. Notoriety from jobs drives raids. Rivals hit back when you hit them (ambushes, turf
+pushes). XP and Rank come from all of it, so a player who never grows a plant and a player who
+never fires a shot both climb.
+
+### 15.11 Build order
+
+| Milestone | Come-up content |
+|---|---|
+| **M4 Open city** | pedestrians and traffic that react; police response, pursuit and search (Heat 1–5); combat core (aim, fire, cover, melee, hit reactions; .38, Palm Nine, Slugger); **stickups** end to end; Benny's pawn and Lalo's chop shop; boosting |
+| **M5 Empire systems** | loot kinds, all fences, the Mint, wires, cooling; burglary, hijacks, rip-offs, stash raids, armored cars, smash-and-grab; Bayline Motors, Dex's mod shop, wardrobe and masks; the remaining weapons; contracts with mutators |
+| **M6 Story and content** | the heist framework and First Pelican Savings; *Container Night* and the Yacht Club gala as heists; crews running contracts |
