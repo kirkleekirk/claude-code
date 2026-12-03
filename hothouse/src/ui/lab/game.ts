@@ -2,7 +2,7 @@ import { signal } from '@preact/signals-core';
 import type { AdditiveId } from '@/content/additives';
 import type { PlaceId } from '@/content/places';
 import type { Vec2 } from '@/core/types';
-import type { GameBridge, PlayerPose, RouteView } from '@/game/bridge';
+import type { GameBridge, PatrolMark, PlayerPose, RouteView } from '@/game/bridge';
 import { buildMapData, type MapData } from '@/game/mapData';
 import { createSim, type DealId, type MixResult, type Sim, type SimWorldInput } from '@/sim';
 import { buildCityGraph } from '@/world/plan/cityPlan';
@@ -144,7 +144,8 @@ export function createLabGame(): LabGame {
   const map = signal<MapData | null>(null);
   const player = signal<PlayerPose | null>(null);
   const route = signal<RouteView | null>(null);
-  const bridge: GameBridge = { sim, map, player, route };
+  const police = signal<readonly PatrolMark[]>([]);
+  const bridge: GameBridge = { sim, map, player, route, police };
   let current: Played | null = null;
   const results: string[] = [];
 

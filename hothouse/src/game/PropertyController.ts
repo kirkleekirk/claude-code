@@ -288,11 +288,16 @@ export class PropertyController {
   }
 
   /** Plants (with pot positions) and the bench, for the test harness. */
-  debugState(): { busy: boolean; bench: number[] | null; plants: Array<{ id: string; growth: number; at: number[] | null }> } {
+  debugState(): {
+    busy: boolean; bench: number[] | null; pots: Array<{ id: string; at: number[]; plant: string | null }>; plants: Array<{ id: string; growth: number; at: number[] | null }>;
+  } {
     const bench = this.view.benchPosition();
+    const planted = new Map<string, string>();
+    for (const st of Object.values(this.sim.state.plants) as PlantState[]) planted.set(st.pot, st.id);
     return {
       busy: this.busy,
       bench: bench ? [bench.x, bench.y, bench.z] : null,
+      pots: this.view.potEntries().map(([id, at]) => ({ id, at: [at.x, at.y, at.z], plant: planted.get(id) ?? null })),
       plants: (Object.values(this.sim.state.plants) as PlantState[]).map((st) => {
         const at = this.view.potPosition(st.pot);
         return { id: st.id, growth: Math.round(st.growth * 100) / 100, at: at ? [at.x, at.y, at.z] : null };

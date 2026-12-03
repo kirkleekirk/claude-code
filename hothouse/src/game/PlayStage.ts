@@ -18,6 +18,7 @@ import { ROAD_Y } from '@/world/roads/RoadMesher';
 import type { World } from '@/world/World';
 import type { GameContext, Stage } from './Game';
 import { Interactions } from './Interactions';
+import type { Driver } from './traffic/Driver';
 
 type Mode = 'foot' | 'vehicle' | 'entering' | 'exiting';
 
@@ -55,7 +56,7 @@ export function seatLocal(def: VehicleDef, side: -1 | 1, out: Vector3): Vector3 
 }
 
 /** Where a person stands to use a door (car local space): beside the seat, clear of the body. */
-function doorLocal(def: VehicleDef, side: -1 | 1, out: Vector3): Vector3 {
+export function doorLocal(def: VehicleDef, side: -1 | 1, out: Vector3): Vector3 {
   const b = def.body;
   return out.set(side * (b.width / 2 + 0.5), 0, seatPoint(b).z);
 }
@@ -85,6 +86,10 @@ export class PlayStage implements Stage {
   readonly footCam: ThirdPersonCamera;
   readonly chase: ChaseCamera;
   private readonly parked = new Map<Vehicle, Parked>();
+  /** AI-driven cars: each one's driver writes its controls before every physics step. */
+  private readonly driven = new Map<Vehicle, (dt: number) => void>();
+  /** Test harness: an AI at the wheel of the player's own car (QA drives routes with it). */
+  autopilot: Driver | null = null;
   private readonly look = { x: 0, y: 0 };
   private readonly intent: FootIntent = { moveX: 0, moveY: 0, sprint: false, jump: false, crouch: false, cameraYaw: 0 };
   private engine: EngineVoice | null = null;
@@ -143,6 +148,24 @@ export class PlayStage implements Stage {
     const v = new Vehicle(this.ctx.physics, this.ctx.kit, def, { x, y: y ?? ROAD_Y + 0.4, z, yaw }, def.paints[0]!);
     this.ctx.gfx.scene.add(v.group);
     return v;
+  }
+
+  /**
+   * Put an AI-driven car on the road at (x, z) facing `yaw`. `drive` writes its controls every
+   * fixed step (see traffic/Driver). Remove it with `removeDriven`.
+   */
+  addDriven(id: VehicleId, x: number, z: number, yaw: number, drive: (dt: number) => void, paint?: string): Vehicle {
+    const def = VEHICLES[id]!;
+    const y = this.ctx.physics.groundHeight(x, z, ROAD_Y + 6, ROAD_Y) + 0.4;
+    const v = new Vehicle(this.ctx.physics, this.ctx.kit, def, { x, y, z, yaw }, paint ?? def.paints[0]!);
+    this.ctx.gfx.scene.add(v.group);
+    this.driven.set(v, drive);
+    return v;
+  }
+
+  removeDriven(v: Vehicle): void {
+    if (!this.driven.delete(v)) return;
+    this.disposeVehicle(v);
   }
 
   /** Leave a car in the world that the player can get into. */
@@ -255,6 +278,7 @@ export class PlayStage implements Stage {
     this.exitTo.y = this.ctx.physics.groundHeight(this.exitTo.x, this.exitTo.z, this.exitTo.y + 2.5, this.exitTo.y);
     this.mode = 'exiting';
     this.transitionT = 0;
+    this.interactions.clear();
     v.controls.throttle = 0;
     v.controls.brake = 0;
     v.controls.steer = 0;
@@ -346,7 +370,8 @@ export class PlayStage implements Stage {
     const input = this.ctx.input;
     const s = this.ctx.settings;
     for (const v of this.allVehicles()) {
-      if (v === this.vehicle && this.mode === 'vehicle') {
+      if (v === this.vehicle && this.mode === 'vehicle' && this.autopilot?.vehicle === v) this.autopilot.fixed(dt);
+      else if (v === this.vehicle && this.mode === 'vehicle') {
         const c = v.controls;
         c.throttle = clamp(input.value('throttle'), 0, 1);
         c.brake = clamp(input.value('brake'), 0, 1);
@@ -356,7 +381,7 @@ export class PlayStage implements Stage {
         v.assists.traction = s.peek('game.assistTraction');
         v.assists.steering = s.peek('game.assistSteering');
         v.assists.countersteer = s.peek('game.assistCountersteer');
-      }
+      } else this.driven.get(v)?.(dt);
       v.fixed(dt);
       if (v === this.vehicle && this.mode === 'vehicle') {
         this.flow.fixed(dt, v, input.down('boost'));
@@ -366,6 +391,12 @@ export class PlayStage implements Stage {
 
     if (this.mode === 'vehicle') {
       if (input.pressedFixed('exitVehicle') && this.actor) this.beginExit();
+      else {
+        // Things offered at the wheel: a customer waiting for a window deal.
+        const v = this.vehicle!;
+        const p = v.position;
+        this.interactions.update(dt, p.x, p.y, p.z, v.yaw, input, 'vehicle');
+      }
     } else if (this.mode === 'foot') {
       const it = this.intent;
       it.moveX = input.value('moveX');
@@ -399,7 +430,7 @@ export class PlayStage implements Stage {
     const night = smoothstep(0.25, 0.6, ctx.gfx.env.night) + ctx.gfx.env.storm * 0.8;
     for (const v of this.allVehicles()) {
       v.update(alpha, dt);
-      v.setHeadlights(v === this.vehicle && this.mode === 'vehicle' ? night : 0);
+      v.setHeadlights((v === this.vehicle && this.mode === 'vehicle') || this.driven.has(v) ? night : 0);
     }
     this.player.update(alpha);
     ctx.input.look(this.look, dtReal, {
@@ -534,6 +565,7 @@ export class PlayStage implements Stage {
   private *allVehicles(): IterableIterator<Vehicle> {
     if (this.vehicle) yield this.vehicle;
     for (const v of this.parked.keys()) if (v !== this.vehicle) yield v;
+    for (const v of this.driven.keys()) if (v !== this.vehicle) yield v;
   }
 
   // ── harness ────────────────────────────────────────────────────────────────
@@ -611,6 +643,7 @@ export class PlayStage implements Stage {
   }
 
   private disposeVehicle(v: Vehicle): void {
+    this.driven.delete(v);
     const parked = this.parked.get(v);
     if (parked) {
       parked.remove();

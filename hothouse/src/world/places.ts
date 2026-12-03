@@ -26,7 +26,8 @@ export const PLACE_SPOTS: Readonly<Record<PlaceId, PlaceSpot>> = {
   sodAlmighty: { x: 566, z: 300, yaw: W, radius: 20 },
   mamaYolis: { x: 305, z: 131, yaw: N, radius: 12 },
   mangroveMart: { x: -110, z: 455, yaw: S, radius: 14 },
-  palmettoPlaza: { x: 660, z: 60, yaw: N, radius: 40 },
+  // At the end of a stall row, facing the drive aisle (window deals pull up beside her).
+  palmettoPlaza: { x: 660, z: 59.4, yaw: S, radius: 40 },
   palmettoPark: { x: 100, z: 300, yaw: N, radius: 45 },
   gatorGolf: { x: 437, z: 180, yaw: N, radius: 45 },
   starlite: { x: 1080, z: 200, yaw: W, radius: 60 },

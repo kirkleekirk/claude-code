@@ -14,6 +14,18 @@ export interface PlayerPose {
   inVehicle: boolean;
 }
 
+/** A patrol car as the maps show it: where it is, where it looks and how curious it is. */
+export interface PatrolMark {
+  x: number;
+  z: number;
+  yaw: number;
+  /** 0–1 interest in the player (the cone warms from blue to red). */
+  interest: number;
+  /** Sight range (m) and half-angle of the view cone (radians). */
+  range: number;
+  fov: number;
+}
+
 /** The active GPS route. */
 export interface RouteView {
   readonly target: PlaceId | Vec2;
@@ -39,4 +51,6 @@ export interface GameBridge {
   /** About ten updates a second during play. */
   readonly player: ReadonlySignal<PlayerPose | null>;
   readonly route: ReadonlySignal<RouteView | null>;
+  /** Patrol cars on the road (about five updates a second). */
+  readonly police: ReadonlySignal<readonly PatrolMark[]>;
 }

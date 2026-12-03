@@ -21,6 +21,8 @@ export interface Interactable {
   priority?: number;
   /** Offered only while this returns true. */
   when?: () => boolean;
+  /** On foot (default) or from the driver's seat (a window deal, a drive-through). */
+  mode?: 'foot' | 'vehicle';
   /** A reason to show the prompt greyed out (e.g. "Bag is empty"), or null when available. */
   blocked?: () => string | null;
   run: () => void;
@@ -65,9 +67,10 @@ export class Interactions {
 
   /**
    * Choose a target for a player at (x, y, z) facing `yaw`, handle the button, and refresh
-   * `prompt`. Call once per fixed step while the player can interact.
+   * `prompt`. Call once per fixed step while the player can interact; `mode` says whether they are
+   * on foot or at a wheel, and only the things meant for that are offered.
    */
-  update(dt: number, x: number, y: number, z: number, yaw: number, input: Input): void {
+  update(dt: number, x: number, y: number, z: number, yaw: number, input: Input, mode: 'foot' | 'vehicle' = 'foot'): void {
     if (!this.enabled) {
       this.current = null;
       this.setPrompt(null);
@@ -78,6 +81,7 @@ export class Interactions {
     let bestScore = Infinity;
     let currentScore = Infinity;
     for (const it of this.items.values()) {
+      if ((it.mode ?? 'foot') !== mode) continue;
       if (it.when && !it.when()) continue;
       const dx = it.x - x, dz = it.z - z;
       if (Math.abs(it.y - y) > VERTICAL_REACH + it.radius * 0.5) continue;

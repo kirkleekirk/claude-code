@@ -136,6 +136,7 @@ export function MapApp({ params }: PhoneAppProps) {
     if (!ctx) return;
     drawMap(ctx, w, h, dpr, data, view.current, {
       detail: 'map', player: bridge?.player.peek() ?? null, route: route?.points ?? null, pins, selected: selected?.id ?? null,
+      police: bridge?.police.peek() ?? [],
     });
   }, !!data);
 

@@ -1,4 +1,4 @@
-import type { PlayerPose } from '@/game/bridge';
+import type { PatrolMark, PlayerPose } from '@/game/bridge';
 import type { MapData, MapRoad } from '@/game/mapData';
 import { ICON_PATHS } from '../../icons/paths';
 import type { IconName } from '../../icons/names';
@@ -35,6 +35,8 @@ export interface MapMarks {
   player?: PlayerPose | null;
   route?: ReadonlyArray<readonly [number, number]> | null;
   pins?: readonly MapPin[];
+  /** Patrol cars with their view cones. */
+  police?: readonly PatrolMark[];
   /** Pin or place id drawn larger with its name. */
   selected?: string | null;
   /** `map` adds place icons, district labels and names; `minimap` keeps it to roads and marks. */
@@ -119,6 +121,37 @@ function drawPin(ctx: CanvasRenderingContext2D, x: number, y: number, size: numb
   ctx.stroke();
   const img = iconImage(icon, MAP_COLORS.ink);
   if (img) ctx.drawImage(img, -r * 0.62, -r * 2.37, r * 1.24, r * 1.24);
+  ctx.restore();
+}
+
+/** A patrol: its view cone (blue when idle, warming to red as it grows curious) and the car. */
+function drawPatrol(ctx: CanvasRenderingContext2D, x: number, y: number, p: PatrolMark, pxPerM: number, dpr: number, blink: boolean): void {
+  const r = p.range * pxPerM;
+  const k = Math.max(0, Math.min(1, p.interest));
+  const rgb = `${Math.round(110 + 145 * k)}, ${Math.round(160 - 90 * k)}, ${Math.round(255 - 165 * k)}`;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(headingAngle(p.yaw));
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  g.addColorStop(0, `rgba(${rgb}, ${0.38 + 0.2 * k})`);
+  g.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, r, -Math.PI / 2 - p.fov, -Math.PI / 2 + p.fov);
+  ctx.closePath();
+  ctx.fillStyle = g;
+  ctx.fill();
+  // The car: a small rounded body with a lightbar that blinks red/blue once curious.
+  const L = 9 * dpr, W = 5.2 * dpr;
+  ctx.beginPath();
+  ctx.roundRect(-W / 2, -L / 2, W, L, 1.8 * dpr);
+  ctx.fillStyle = '#F4F0EA';
+  ctx.fill();
+  ctx.lineWidth = 1.5 * dpr;
+  ctx.strokeStyle = MAP_COLORS.ink;
+  ctx.stroke();
+  ctx.fillStyle = k > 0.3 ? (blink ? '#FF3B4E' : '#3B7BFF') : '#2B3F78';
+  ctx.fillRect(-W / 2 + 0.8 * dpr, -1.2 * dpr, W - 1.6 * dpr, 2.4 * dpr);
   ctx.restore();
 }
 
@@ -242,6 +275,15 @@ export function drawMap(ctx: CanvasRenderingContext2D, w: number, h: number, dpr
       ctx.strokeText(pin.label, x, y + 12 * dpr);
       ctx.fillStyle = MAP_COLORS.cream;
       ctx.fillText(pin.label, x, y + 12 * dpr);
+    }
+  }
+  if (marks.police?.length) {
+    const blink = Math.floor(performance.now() / 380) % 2 === 0;
+    for (const p of marks.police) {
+      const [x, y] = at(p.x, p.z);
+      const reach = p.range * s + 12 * dpr;
+      if (x < -reach || y < -reach || x > w + reach || y > h + reach) continue;
+      drawPatrol(ctx, x, y, p, s, dpr, blink);
     }
   }
   const pl = marks.player;

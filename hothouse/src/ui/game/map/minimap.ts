@@ -51,6 +51,7 @@ export function createMinimap(bridge: GameBridge): MinimapSource {
         player: p ? { ...p, x: shown.x, z: shown.z, yaw: shown.yaw } : null,
         route: route?.points ?? null,
         pins,
+        police: bridge.police.peek(),
       });
     },
   };

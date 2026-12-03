@@ -102,6 +102,11 @@ export class PropertyView {
     return this.potAt.get(pot) ?? null;
   }
 
+  /** Every pot in the layout with its soil position. */
+  potEntries(): Array<[PotId, Vector3]> {
+    return [...this.potAt.entries()];
+  }
+
   /** Floor-level centre of the first workbench in the layout, if there is one. */
   benchPosition(): Vector3 | null {
     for (const p of this.placed.values()) if (p.item === 'workbench') return p.root.position;

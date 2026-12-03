@@ -2,6 +2,7 @@ import { AgXToneMapping, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, 
 import { log } from '@/core/log';
 import type { EnvState, QualityProfile, RenderStats } from './api';
 import { Environment } from './env/Environment';
+import { Rain } from './fx/Rain';
 import { SkyProbe } from './env/SkyProbe';
 import { LAYER_MAIN_ONLY } from './layers';
 import { PostStack } from './post/PostStack';
@@ -38,6 +39,7 @@ export class Gfx {
   readonly probe: SkyProbe;
   readonly reflection: PlanarReflection;
   readonly post: PostStack;
+  readonly rain: Rain;
   quality: QualityProfile;
   /** Seconds of render time (drives shader animation). */
   time = 0;
@@ -77,6 +79,9 @@ export class Gfx {
     this.environment.applyQuality(quality);
     this.sky = new SkyDome(this.shared);
     this.scene.add(this.sky.mesh);
+    this.rain = new Rain(this.shared);
+    this.rain.density = quality.effectsDensity;
+    this.scene.add(this.rain.mesh);
     this.probe = new SkyProbe(this.renderer, this.sky);
     this.reflection = new PlanarReflection(this.renderer);
     this.reflection.setScale(quality.reflectionScale);
@@ -106,6 +111,7 @@ export class Gfx {
     this.quality = q;
     this.renderer.toneMapping = q.post ? NoToneMapping : AgXToneMapping;
     this.environment.applyQuality(q);
+    this.rain.density = q.effectsDensity;
     this.reflection.setScale(q.reflectionScale);
     this.reflection.everyOther = q.tier === 'low' || q.tier === 'medium';
     this.post.applyQuality(q);
@@ -150,6 +156,7 @@ export class Gfx {
     this.environment.update(dt);
     this.sky.update(this.environment.state, dt);
     this.post.update(this.environment.state, this.time);
+    this.rain.update(this.environment.state, this.camera);
     for (let i = 0; i < this.frameHooks.length; i++) this.frameHooks[i]!(dt);
   }
 
@@ -224,6 +231,7 @@ export class Gfx {
     this.canvas.removeEventListener('webglcontextlost', this.handleLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleRestored);
     this.sky.dispose();
+    this.rain.dispose();
     this.probe.dispose();
     this.reflection.dispose();
     this.post.dispose();

@@ -72,6 +72,17 @@ export class Router {
     return best;
   }
 
+  /** Nearest point on any road to (x, z) and the road's direction there (unit, along the edge). */
+  snapHeading(x: number, z: number): { x: number; z: number; dx: number; dz: number } | null {
+    const s = this.snap(x, z);
+    if (!s) return null;
+    const pts = this.graph.edges[s.edge]!.points;
+    const a = pts[s.seg]!, b = pts[s.seg + 1] ?? a;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return { x: s.x, z: s.z, dx: dx / l, dz: dz / l };
+  }
+
   route(fromX: number, fromZ: number, toX: number, toZ: number): Route | null {
     const s = this.snap(fromX, fromZ), g = this.snap(toX, toZ);
     if (!s || !g) return null;

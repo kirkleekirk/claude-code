@@ -4,7 +4,7 @@ import { DISTRICTS, PLACES, type PlaceId } from '@/content/places';
 import { signal } from '@preact/signals-core';
 import { PLACE_SPOTS } from '@/world/places';
 import { Router, type RoutePoint } from '@/world/roads/router';
-import type { GameBridge, PlayerPose, RouteView } from './bridge';
+import type { GameBridge, PatrolMark, PlayerPose, RouteView } from './bridge';
 import { buildMapData, type MapData } from './mapData';
 import { clockHours, dayTFromHours } from '@/core/clock';
 import { log } from '@/core/log';
@@ -27,6 +27,8 @@ import { GpsLine } from './GpsLine';
 import { PropertyController } from './PropertyController';
 import { Meetups } from './Meetups';
 import { Npcs } from './Npcs';
+import { PATROL_FOV, PATROL_SIGHT, Patrols } from './police/Patrols';
+import { Driver, lanePath } from './traffic/Driver';
 import { PrologueDirector } from './PrologueDirector';
 import { ShopCounters } from './ShopCounters';
 import { SimFeedback } from './SimFeedback';
@@ -62,8 +64,9 @@ export class Session implements GameActions, GameSystem {
   private readonly mapSig = signal<MapData | null>(null);
   private readonly playerSig = signal<PlayerPose | null>(null);
   private readonly routeSig = signal<RouteView | null>(null);
+  private readonly policeSig = signal<readonly PatrolMark[]>([]);
   /** What the interface's game apps read (see `bridge.ts`). */
-  readonly bridge: GameBridge = { sim: this.simSig, map: this.mapSig, player: this.playerSig, route: this.routeSig };
+  readonly bridge: GameBridge = { sim: this.simSig, map: this.mapSig, player: this.playerSig, route: this.routeSig, police: this.policeSig };
   /** A waypoint the player set by hand; it wins over the objective's place until cleared. */
   private manualTarget: PlaceId | Vec2 | null = null;
   /** The target the GPS currently routes to (manual, or the objective's place). */
@@ -86,6 +89,8 @@ export class Session implements GameActions, GameSystem {
   private npcs: Npcs | null = null;
   private shops: ShopCounters | null = null;
   private meetups: Meetups | null = null;
+  private patrols: Patrols | null = null;
+  private policeAcc = 0;
   private gps: GpsLine | null = null;
   /** The player is thumbing the phone (the actor plays the texting loop). */
   private texting = false;
@@ -162,6 +167,22 @@ export class Session implements GameActions, GameSystem {
       },
       /** Customers waiting at meetups. */
       meetups: () => this.meetups?.debugState() ?? [],
+      /** Patrol cars on the road, and the prologue's scripted scenes. */
+      patrols: () => this.patrols?.debugState() ?? [],
+      director: () => this.director?.debugState() ?? null,
+      /** QA: let an AI drive the player's car along the GPS route at `speed` m/s (0 hands back). */
+      autopilot: (speed: number) => {
+        const play = this.play, route = this.routeSig.peek();
+        if (!play) return false;
+        play.autopilot = null;
+        if (speed <= 0 || play.mode !== 'vehicle' || !play.vehicle || !route) return false;
+        play.autopilot = new Driver(play.vehicle, lanePath(route.points, route.lanes), speed);
+        return true;
+      },
+      autopilotState: () => {
+        const d = this.play?.autopilot;
+        return d ? { progress: Math.round(d.progress), length: Math.round(d.length), done: d.done } : null;
+      },
       /** A place's meeting spot. */
       placeSpot: (id: PlaceId) => PLACE_SPOTS[id] ?? null,
       /** Shop counter, clerk and door spots in the Flats. */
@@ -240,10 +261,11 @@ export class Session implements GameActions, GameSystem {
     }
     this.feedback?.update(dtReal);
     if (this.property && this.sim) this.property.update(dt);
-    this.director?.update();
+    this.director?.update(dt);
     if (this.play) this.shops?.update(this.play.player.position);
     this.meetups?.update(dt);
     this.npcs?.update(dt, this.game.ctx.gfx.camera.position);
+    this.updatePolice(dt, dtReal);
     this.updateTexting();
     this.updateNavigation(dtReal);
     const gps = this.gps, play = this.play;
@@ -256,6 +278,24 @@ export class Session implements GameActions, GameSystem {
       gps.update(dtReal, at);
     }
     this.hud?.update(dtReal, this.play, this.sim, this.routeSig.peek());
+  }
+
+  /** Patrol cars: drive them, show them on the maps (5 Hz) and their curiosity on the heat dial. */
+  private updatePolice(dt: number, dtReal: number): void {
+    const patrols = this.patrols;
+    if (!patrols) {
+      if (this.policeSig.peek().length) this.policeSig.value = [];
+      return;
+    }
+    patrols.update(dt, this.game.ctx.gfx.camera.position);
+    this.policeAcc += dtReal;
+    if (this.policeAcc >= 0.2 || (patrols.all.length === 0) !== (this.policeSig.peek().length === 0)) {
+      this.policeAcc = 0;
+      this.policeSig.value = patrols.poses().map((p) => ({ ...p, range: PATROL_SIGHT, fov: PATROL_FOV }));
+    }
+    const hud = this.ui?.hud;
+    const heat = Math.round(patrols.curiosity * 20) / 20;
+    if (hud && hud.heat.peek() !== heat) hud.heat.value = heat;
   }
 
   /** Player pose for the maps (10 Hz) and the GPS: follow the objective, re-route when strayed. */
@@ -520,6 +560,10 @@ export class Session implements GameActions, GameSystem {
     this.director = null;
     this.meetups?.dispose();
     this.meetups = null;
+    this.patrols?.dispose();
+    this.patrols = null;
+    this.policeSig.value = [];
+    if (this.ui) this.ui.hud.heat.value = 0;
     this.shops?.dispose();
     this.shops = null;
     this.npcs?.dispose();
@@ -554,12 +598,33 @@ export class Session implements GameActions, GameSystem {
     if (sim) this.property = new PropertyController(this.game.ctx, play, sim, this.ui, this.feedback);
     this.npcs = new Npcs(this.game.ctx.gfx.scene, this.game.ctx.physics, this.characters);
     if (sim) this.shops = new ShopCounters(this.game.ctx, sim, this.ui, play.interactions, this.npcs);
-    if (sim) this.meetups = new Meetups(this.game.ctx, play, sim, this.ui, this.npcs);
+    const patrols = new Patrols(this.game.ctx, play, this.characters);
+    this.patrols = patrols;
+    if (sim) {
+      const meetups = new Meetups(this.game.ctx, play, sim, this.ui, this.npcs);
+      // Patrols care about deals in sight; a witnessed sale makes the witness curious outright.
+      meetups.witness = (x, y, z) => !!patrols.witnesses(x, y, z);
+      meetups.onStreetHeat = (_amount, x, y, z) => {
+        const w = patrols.witnesses(x, y, z);
+        if (w) patrols.notice(w, 1, 1);
+      };
+      patrols.dealing = () => meetups.dealing;
+      this.meetups = meetups;
+    }
     this.gps = new GpsLine(this.game.ctx.physics, this.game.ctx.gfx.shared);
     this.game.ctx.gfx.scene.add(this.gps.mesh);
     this.hud?.bind(play);
     // After the HUD binds: the director chains onto its Flow callouts.
-    if (sim) this.director = new PrologueDirector(this.game, play, sim, this.ui);
+    const world = this.requireWorld();
+    if (sim) {
+      this.director = new PrologueDirector(this.game, play, sim, this.ui, {
+        patrols, router: this.router, route: () => this.routeSig.peek(),
+        indoors: () => {
+          const c = this.game.ctx.gfx.camera.position;
+          return world.interiors.at(c.x, c.y, c.z) !== null;
+        },
+      });
+    }
     const ui = this.ui;
     if (ui) {
       ui.showFrontend('none');

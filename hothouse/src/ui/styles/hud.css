@@ -61,6 +61,19 @@
 
 .hh-ui .hh-hud-money.is-idle { opacity: 0.86; }
 .hh-ui .hh-hud-dirty { font-weight: 850; }
+/* The HUD's cash change slides in beside the amount (floating up would cover the clock). */
+.hh-ui .hh-hud-dirty .hh-moneytext-pop {
+  right: calc(100% + 0.3em);
+  top: 0.12em;
+  animation-name: hh-money-pop-side;
+}
+@keyframes hh-money-pop-side {
+  0% { opacity: 0; transform: translateX(0.6em) scale(0.9); }
+  15% { opacity: 1; transform: translateX(0) scale(1.06); }
+  75% { opacity: 1; transform: translateX(-0.2em); }
+  100% { opacity: 0; transform: translateX(-0.45em); }
+}
+.hh-ui[data-motion='reduced'] .hh-hud-dirty .hh-moneytext-pop { animation-name: hh-fade-out; transform: none; }
 
 .hh-ui .hh-hud-clean {
   font-size: var(--fs-sm);

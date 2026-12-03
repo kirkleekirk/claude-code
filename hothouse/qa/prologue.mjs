@@ -187,6 +187,31 @@ try {
   const fx = -Math.sin(bw.yaw), fz = -Math.cos(bw.yaw);
   await hh(page, 'footSpawn', bw.x + fx * 2.2, bw.z + fz * 2.2, bw.yaw + Math.PI);
   await tick(page, 2);
+  // A patrol cruises past on the Strand (no heat): wait for it to come by.
+  report.patrolSpawn = await hh(page, 'patrols');
+  if (!report.patrolSpawn.length) fails.push('no patrol car cruised past the boardwalk');
+  let closest = Infinity;
+  const passTrack = [];
+  for (let t = 0; t < 40 && report.patrolSpawn.length; t += 0.5) {
+    await tick(page, 0.5);
+    const pats = await hh(page, 'patrols');
+    if (!pats.length) break;
+    const f = await hh(page, 'footState');
+    const d = Math.hypot(pats[0].at[0] - f.x, pats[0].at[2] - f.z);
+    passTrack.push({ t, d: Math.round(d), speed: pats[0].speed, progress: pats[0].progress, interest: pats[0].interest });
+    if (d < closest) {
+      closest = d;
+      if (d < 45 && !report.patrolShot) {
+        report.patrolShot = true;
+        await shot(page, '12a-patrol-pass');
+      }
+    }
+    if (closest < 60 && d > closest + 40) break;
+  }
+  report.patrolPass = { closest: Math.round(closest), track: passTrack.filter((_, i) => i % 4 === 0) };
+  if (report.patrolSpawn.length && closest > 60) fails.push(`the patrol never came near the boardwalk (closest ${Math.round(closest)} m)`);
+  if (passTrack.length && Math.max(...passTrack.map((p) => p.speed)) < 5) fails.push('the patrol car never got moving');
+  if (await hh(page, 'simGet', 'story', 'beats', 'policeNearMiss')) fails.push('the boardwalk pass raised heat');
   report.meetups = await hh(page, 'meetups');
   if (!report.meetups.some((m) => m.customer === 'kiki')) fails.push('Kiki is not waiting at the boardwalk');
   foot = await hh(page, 'footState');
@@ -209,6 +234,176 @@ try {
   if (!report.afterDeal.kikiDelivered) fails.push('the boardwalk sale did not complete Kiki’s story beat');
   await tick(page, 4);
   report.meetupsAfter = await hh(page, 'meetups');
+
+  // ── 6:00 back home: plant the new seeds and tend the seedling ──
+  const home = await hh(page, 'property');
+  const empty = home.pots.find((p) => !p.plant);
+  if (!empty) fails.push('no empty pot at Ofelia’s');
+  else {
+    await hh(page, 'footSpawn', home.bench[0] + 1.2, home.bench[2], Math.PI / 2);
+    await tick(page, 0.5);
+    await standBy(page, empty.at, 0.85);
+    foot = await hh(page, 'footState');
+    report.plantPrompt = foot.prompt;
+    if (foot.prompt?.verb !== 'Plant') fails.push(`prompt at the empty pot is ${JSON.stringify(foot.prompt)}`);
+    await press(page, 'interact');
+    await tick(page, 0.8);
+    await shot(page, '15-planted');
+    foot = await hh(page, 'footState');
+    report.tendPrompt = foot.prompt;
+    if (foot.prompt?.verb !== 'Tend') fails.push(`the new seedling does not ask to be tended (${JSON.stringify(foot.prompt)})`);
+    await hh(page, 'input', 'interact', 1);
+    await tick(page, 1);
+    await hh(page, 'input', 'interact', null);
+    await tick(page, 0.4);
+  }
+  peek = await hh(page, 'simPeek');
+  report.afterTend = { beat: peek.prologue.beat, objective: peek.objective?.text ?? null };
+  if (peek.prologue.beat !== 'brandNamed') fails.push(`after planting and tending the story is at ${peek.prologue.beat}`);
+
+  // ── 7:00 name the brand: the mix came earlier, so from the phone's next-best card ──
+  await tick(page, 2.5);
+  report.brandHint = await page.evaluate(() => document.querySelector('.hh-hint-text')?.textContent?.trim() ?? null);
+  if (!report.brandHint?.includes('brand')) fails.push(`no brand hint (hint: ${report.brandHint})`);
+  await press(page, 'phone');
+  if (await waitScope(page, 'phone')) {
+    await tick(page, 0.6);
+    await shot(page, '16-phone-next-best');
+    const nameIt = page.getByRole('button', { name: 'Name it' }).first();
+    if (await nameIt.count()) {
+      await nameIt.click();
+      if (await waitScope(page, 'brand')) {
+        await tick(page, 0.4);
+        await page.locator('[data-scope="brand"] input').first().fill('Abuela Botanica');
+        await tick(page, 0.3);
+        await shot(page, '17-brand');
+        await page.getByRole('button', { name: 'Launch the brand' }).first().click();
+        await waitGone(page, 'brand');
+      }
+    } else fails.push('no "Name it" on the phone’s next-best card');
+    await closePhone(page);
+  }
+  const brand = await hh(page, 'simGet', 'brand');
+  report.brand = brand?.name ?? null;
+  if (!brand) fails.push('the brand was not named');
+
+  // ── 8:00 dusk falls with a passing shower; Marisol texts ──
+  const yard = await hh(page, 'placeSpot', 'ofelias');
+  await hh(page, 'footSpawn', yard.x, yard.z, yard.yaw);
+  await tick(page, 3);
+  report.dusk = { director: await hh(page, 'director'), hours: (await hh(page, 'getState')).hours ?? null };
+  if (report.dusk.director?.shower == null) fails.push('no shower as dusk fell');
+  let marisolReply = null;
+  for (let t = 0; t < 25 && !marisolReply; t += 0.5) {
+    await tick(page, 0.5);
+    const b = page.locator('.hh-toast', { hasText: 'Marisol' }).locator('button', { hasText: 'Reply' }).first();
+    if (await b.count()) marisolReply = b;
+  }
+  if (!marisolReply) fails.push('no notification for Marisol’s text');
+  else {
+    await shot(page, '18-dusk-marisol');
+    await marisolReply.click();
+    await tick(page, 0.6);
+    const chip = page.getByRole('button', { name: 'On my way' }).first();
+    if (await chip.count()) await chip.click();
+    else fails.push('no "On my way" chip in Marisol’s thread');
+    await tick(page, 0.4);
+    await closePhone(page);
+  }
+  peek = await hh(page, 'simPeek');
+  if (peek.prologue.beat !== 'secondDelivered') fails.push(`after Marisol’s reply the story is at ${peek.prologue.beat}`);
+
+  // ── the drive to Palmetto Plaza: a patrol comes the other way ──
+  await tick(page, 0.5);
+  const route = (await hh(page, 'gps')).route;
+  if (!route) fails.push('no GPS route to Palmetto Plaza');
+  else {
+    await hh(page, 'spawnVehicle', 'gator', route.start.x, route.start.z, route.start.yaw);
+    await tick(page, 1);
+    if (!(await hh(page, 'autopilot', 13))) fails.push('the autopilot would not take the wheel');
+    let missClosest = Infinity, peakInterest = 0, shotMiss = false;
+    const missTrack = [];
+    for (let t = 0; t < 120; t += 0.5) {
+      await tick(page, 0.5);
+      const pats = await hh(page, 'patrols');
+      const v = await hh(page, 'vehicleState');
+      for (const q of pats) {
+        const d = Math.hypot(q.at[0] - v.x, q.at[2] - v.z);
+        missClosest = Math.min(missClosest, d);
+        peakInterest = Math.max(peakInterest, q.interest);
+        if (q.interest > 0.3 && !shotMiss) {
+          shotMiss = true;
+          await shot(page, '19-near-miss');
+        }
+      }
+      if (pats.length && t % 2 === 0) missTrack.push({ t, n: pats.length, d: Math.round(Math.min(...pats.map((q) => Math.hypot(q.at[0] - v.x, q.at[2] - v.z)))), interest: pats[0].interest, speed: Math.round(v.speed) });
+      const ap = await hh(page, 'autopilotState');
+      if (!ap || ap.done) break;
+    }
+    await hh(page, 'autopilot', 0);
+    const nm = await hh(page, 'simGet', 'story', 'beats', 'policeNearMiss');
+    report.nearMiss = { closest: Math.round(missClosest), peakInterest, beat: nm !== null, track: missTrack.slice(0, 30) };
+    if (!Number.isFinite(missClosest)) fails.push('no patrol came the other way on the drive to Marisol');
+    else if (peakInterest < 0.3) fails.push(`the oncoming patrol never got curious (closest ${Math.round(missClosest)} m)`);
+  }
+  // Let any curious patrol cool off and record the near miss.
+  for (let t = 0; t < 20 && (await hh(page, 'simGet', 'story', 'beats', 'policeNearMiss')) === null; t += 0.5) await tick(page, 0.5);
+  if ((await hh(page, 'simGet', 'story', 'beats', 'policeNearMiss')) === null) fails.push('the near miss was never recorded');
+
+  // ── the window deal: pull up beside Marisol and honk ──
+  const plaza = await hh(page, 'placeSpot', 'palmettoPlaza');
+  await hh(page, 'spawnVehicle', 'gator', plaza.x - 2, plaza.z + 4.1, -Math.PI / 2);
+  await tick(page, 2.5);
+  report.marisol = await hh(page, 'meetups');
+  foot = await hh(page, 'footState');
+  report.honkPrompt = foot.prompt;
+  if (foot.prompt?.verb !== 'Honk') fails.push(`prompt beside Marisol is ${JSON.stringify(foot.prompt)}`);
+  await shot(page, '20-plaza');
+  await press(page, 'horn');
+  if (await waitScope(page, 'haggle', 8)) {
+    await tick(page, 0.4);
+    await shot(page, '21-window-haggle');
+    await page.getByRole('button', { name: /^Auto-price/ }).first().click();
+    await waitGone(page, 'haggle');
+    await tick(page, 1.5);
+    await shot(page, '22-window-handoff');
+  }
+  const beats3 = await hh(page, 'simGet', 'story', 'beats');
+  peek = await hh(page, 'simPeek');
+  report.afterMarisol = { secondDelivered: beats3.secondDelivered !== undefined, rank: peek.rank, beat: peek.prologue.beat, cash: peek.cash };
+  if (!report.afterMarisol.secondDelivered) fails.push('the window deal did not complete Marisol’s beat');
+  if (peek.rank < 2) fails.push(`no Rank 2 after Marisol (rank ${peek.rank})`);
+
+  // ── 10:00 Rank 2, the drip upgrade, then Vale ──
+  if (await waitScope(page, 'rank-up', 4)) {
+    await tick(page, 0.6);
+    await shot(page, '23-rank-up');
+    await page.keyboard.press('Escape');
+    await waitGone(page, 'rank-up');
+  }
+  await tick(page, 2);
+  await press(page, 'phone');
+  if (await waitScope(page, 'phone')) {
+    await tick(page, 0.8);
+    report.dripLink = await page.evaluate(() => document.querySelector('[data-scope="phone"]')?.textContent?.includes('Drip Irrigation') ?? false);
+    if (!report.dripLink) fails.push('the phone did not open on the drip upgrade');
+    await shot(page, '24-drip');
+    const buy = page.locator('[data-scope="phone"] button', { hasText: 'Buy' }).first();
+    if (await buy.count()) await buy.click();
+    await tick(page, 0.5);
+    await closePhone(page);
+  }
+  if ((await hh(page, 'simGet', 'story', 'beats', 'dripBought')) === null) fails.push('drip irrigation was not bought');
+  let vale = false;
+  for (let t = 0; t < 15 && !vale; t += 0.5) {
+    await tick(page, 0.5);
+    vale = (await toasts(page)).some((x) => x.includes('Vale') || x.includes('grandmother'));
+  }
+  if (!vale) fails.push('no text from Vale');
+  await shot(page, '25-vale');
+  peek = await hh(page, 'simPeek');
+  report.end = { done: peek.prologue.done, objective: peek.objective?.text ?? null, cash: peek.cash, rank: peek.rank };
+  if (!peek.prologue.done) fails.push('the prologue did not finish');
   report.final = await hh(page, 'getState');
   const problems = [...logs, ...report.final.problems];
   if (problems.length) fails.push(...problems);

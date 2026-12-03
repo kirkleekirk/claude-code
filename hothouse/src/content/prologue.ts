@@ -38,7 +38,7 @@ export const PROLOGUE: readonly PrologueStepDef[] = [
   { beat: 'firstTend', objective: 'Tend the greenhouse', place: 'ofelias', hint: HINTS.tend!, icon: 'water', pinned: true },
   { beat: 'firstMix', objective: 'Mix something new at the workbench', place: 'ofelias', hint: HINTS.mix!, icon: 'bowl', pinned: true },
   // 7:00 — brand
-  { beat: 'brandNamed', objective: 'Name your brand', place: null, hint: null, icon: 'tag', pinned: true },
+  { beat: 'brandNamed', objective: 'Name your brand', place: null, hint: HINTS.brand!, icon: 'tag', pinned: true },
   // 8:00 — dusk falls, second customer
   { beat: 'secondAccepted', objective: 'Answer Marisol’s text', place: null, hint: null, icon: 'chat', pinned: false },
   { beat: 'secondDelivered', objective: 'Meet Marisol at Palmetto Plaza', place: 'palmettoPlaza', hint: null, icon: 'chat', pinned: false },
