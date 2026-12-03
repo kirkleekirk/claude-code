@@ -180,6 +180,35 @@ try {
   }
   peek = await hh(page, 'simPeek');
   report.afterMix = { beat: peek.prologue.beat, products: Object.keys(await hh(page, 'simGet', 'products')).length };
+
+  // ── 3:00 the boardwalk handoff (played after the bench here; the story takes either order) ──
+  const bw = await hh(page, 'placeSpot', 'boardwalk');
+  // Stand where the waiting customer looks, two metres off.
+  const fx = -Math.sin(bw.yaw), fz = -Math.cos(bw.yaw);
+  await hh(page, 'footSpawn', bw.x + fx * 2.2, bw.z + fz * 2.2, bw.yaw + Math.PI);
+  await tick(page, 2);
+  report.meetups = await hh(page, 'meetups');
+  if (!report.meetups.some((m) => m.customer === 'kiki')) fails.push('Kiki is not waiting at the boardwalk');
+  foot = await hh(page, 'footState');
+  report.handoffPrompt = foot.prompt;
+  if (foot.prompt?.verb !== 'Hand off') fails.push(`prompt beside Kiki is ${JSON.stringify(foot.prompt)}`);
+  await shot(page, '12-boardwalk');
+  await press(page, 'interact');
+  if (await waitScope(page, 'haggle')) {
+    await tick(page, 0.5);
+    await shot(page, '13-haggle');
+    await page.getByRole('button', { name: /^Auto-price/ }).first().click();
+    await waitGone(page, 'haggle');
+    await tick(page, 1.2);
+    await shot(page, '14-handoff');
+    report.dealToasts = await toasts(page);
+  }
+  const beats2 = await hh(page, 'simGet', 'story', 'beats');
+  peek = await hh(page, 'simPeek');
+  report.afterDeal = { kikiDelivered: beats2.kikiDelivered !== undefined, boardwalkArrived: beats2.boardwalkArrived !== undefined, beat: peek.prologue.beat, cash: peek.cash };
+  if (!report.afterDeal.kikiDelivered) fails.push('the boardwalk sale did not complete Kiki’s story beat');
+  await tick(page, 4);
+  report.meetupsAfter = await hh(page, 'meetups');
   report.final = await hh(page, 'getState');
   const problems = [...logs, ...report.final.problems];
   if (problems.length) fails.push(...problems);

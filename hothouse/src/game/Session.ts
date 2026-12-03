@@ -25,6 +25,7 @@ import { PhotoMode } from './PhotoMode';
 import { PlayStage, type PlayStart } from './PlayStage';
 import { GpsLine } from './GpsLine';
 import { PropertyController } from './PropertyController';
+import { Meetups } from './Meetups';
 import { Npcs } from './Npcs';
 import { PrologueDirector } from './PrologueDirector';
 import { ShopCounters } from './ShopCounters';
@@ -84,6 +85,7 @@ export class Session implements GameActions, GameSystem {
   private director: PrologueDirector | null = null;
   private npcs: Npcs | null = null;
   private shops: ShopCounters | null = null;
+  private meetups: Meetups | null = null;
   private gps: GpsLine | null = null;
   /** The player is thumbing the phone (the actor plays the texting loop). */
   private texting = false;
@@ -158,6 +160,10 @@ export class Session implements GameActions, GameSystem {
         for (const k of path) v = (v as Record<string, unknown> | undefined)?.[k];
         return v === undefined ? null : JSON.parse(JSON.stringify(v));
       },
+      /** Customers waiting at meetups. */
+      meetups: () => this.meetups?.debugState() ?? [],
+      /** A place's meeting spot. */
+      placeSpot: (id: PlaceId) => PLACE_SPOTS[id] ?? null,
       /** Shop counter, clerk and door spots in the Flats. */
       shopSpots: () => ({ sodAlmighty: SOD_ALMIGHTY_SPOTS, mamaYolis: MAMA_YOLIS_SPOTS }),
       /** Where Ofelia's pots and bench are, for QA to walk up to them. */
@@ -236,6 +242,7 @@ export class Session implements GameActions, GameSystem {
     if (this.property && this.sim) this.property.update(dt);
     this.director?.update();
     if (this.play) this.shops?.update(this.play.player.position);
+    this.meetups?.update(dt);
     this.npcs?.update(dt, this.game.ctx.gfx.camera.position);
     this.updateTexting();
     this.updateNavigation(dtReal);
@@ -511,6 +518,8 @@ export class Session implements GameActions, GameSystem {
   private endPlay(): void {
     this.director?.dispose();
     this.director = null;
+    this.meetups?.dispose();
+    this.meetups = null;
     this.shops?.dispose();
     this.shops = null;
     this.npcs?.dispose();
@@ -545,6 +554,7 @@ export class Session implements GameActions, GameSystem {
     if (sim) this.property = new PropertyController(this.game.ctx, play, sim, this.ui, this.feedback);
     this.npcs = new Npcs(this.game.ctx.gfx.scene, this.game.ctx.physics, this.characters);
     if (sim) this.shops = new ShopCounters(this.game.ctx, sim, this.ui, play.interactions, this.npcs);
+    if (sim) this.meetups = new Meetups(this.game.ctx, play, sim, this.ui, this.npcs);
     this.gps = new GpsLine(this.game.ctx.physics, this.game.ctx.gfx.shared);
     this.game.ctx.gfx.scene.add(this.gps.mesh);
     this.hud?.bind(play);
