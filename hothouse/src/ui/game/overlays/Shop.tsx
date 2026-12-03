@@ -130,7 +130,7 @@ export function ShopOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'sho
     }
   };
   return (
-    <div class="hh-overlay hh-shop">
+    <div class="hh-overlay hh-shop hh-interactive">
       <div class="hh-scrim" onClick={leave} />
       <div ref={ref} class="hh-shop-panel hh-glass hh-enter" role="dialog" aria-modal="true" aria-label={def.name}>
         <div class="hh-shop-keeper">

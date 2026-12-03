@@ -72,6 +72,7 @@ export const HINTS: Readonly<Record<string, string>> = {
   unknown: 'A question mark means you have not tried it. Try it. That is how I learned everything.',
   fusion: 'When two of the same family collide, they fuse into something better. Chase that.',
   haggle: 'Watch their face. Push until the smile gets thin, then stop.',
+  flow: 'That truck slides like a church lady on a wet floor. Drifts and near misses fill the Flow meter; full Flow is a boost.',
   heat: 'If the police get curious, be boring. Boring people go home.',
   bag: 'What you carry, you can lose. Pack what you will sell today.',
   drip: 'Drip irrigation. Buy it. I wasted a decade with a watering can.',

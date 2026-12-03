@@ -2,7 +2,7 @@ import { DISTRICTS } from '@/content/places';
 import { clockHours } from '@/core/clock';
 import type { Sim } from '@/sim';
 import type { UiApi } from '@/ui/api';
-import { showCallout, type WeatherIcon } from '@/ui/hud/model';
+import { showCallout, type BagItemHud, type WeatherIcon } from '@/ui/hud/model';
 import { ICON_NAMES, type IconName } from '@/ui/icons/names';
 import type { FlowEvent } from '@/vehicles/FlowMeter';
 import { districtAt } from '@/world/plan/districts';
@@ -33,6 +33,8 @@ const CALLOUTS: Partial<Record<FlowEvent, string>> = {
 export class HudBridge {
   private lastCalloutAt = -10;
   private time = 0;
+  private bagRev = -1;
+  private bagSim: Sim | null = null;
 
   constructor(private readonly ui: UiApi, private readonly game: Game) {}
 
@@ -62,6 +64,7 @@ export class HudBridge {
       const dirty = Math.round(m.dirty), clean = Math.round(m.clean);
       if (hud.cash.value !== dirty) hud.cash.value = dirty;
       if (hud.cleanCash.value !== clean) hud.cleanCash.value = clean;
+      this.updateBag(sim);
       const obj = sim.query.objective();
       const cur = hud.objective.value;
       // Distance to the objective's place when the GPS is routing there, in 10 m steps.
@@ -91,5 +94,28 @@ export class HudBridge {
     const p = v ? v.position : play.player.position;
     const area = DISTRICTS[districtAt(p.x, p.z)].name;
     if (hud.area.value !== area) hud.area.value = area;
+  }
+
+  /** The Go-Bag strip: one chip per product (stars merged), most units first. */
+  private updateBag(sim: Sim): void {
+    const rev = sim.rev.inventory.peek();
+    if (sim === this.bagSim && rev === this.bagRev) return;
+    this.bagSim = sim;
+    this.bagRev = rev;
+    const byProduct = new Map<string, BagItemHud>();
+    for (const [stack, count] of Object.entries(sim.state.bag)) {
+      if (!count) continue;
+      const parsed = sim.query.parseStack(stack as keyof typeof sim.state.bag);
+      if (!parsed) continue;
+      const product = sim.state.products[parsed.product];
+      const prev = byProduct.get(parsed.product);
+      if (prev) {
+        prev.count += count;
+        continue;
+      }
+      const strain = product ? sim.query.strainDef(product.strain) : null;
+      byProduct.set(parsed.product, { id: parsed.product, label: product?.name ?? parsed.product, count, color: strain?.look.petal ?? '#FF3D8B' });
+    }
+    this.ui.hud.bag.value = [...byProduct.values()].sort((a, b) => b.count - a.count);
   }
 }

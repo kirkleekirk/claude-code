@@ -149,10 +149,11 @@ function nextActions(ctx: SimCtx, limit = 3): NextAction[] {
 }
 
 function objective(ctx: SimCtx): ObjectiveInfo | null {
-  const mission = objectiveText(ctx);
-  if (mission) return { text: mission.text, place: mission.place as PlaceId | null, icon: 'star', source: 'mission' };
+  // The prologue's steps are finer than the Inheritance mission's and carry their places.
   const pro = prologueStatus(ctx);
   if (!pro.done && pro.objective) return { text: pro.objective, place: pro.place, icon: 'star', source: 'prologue' };
+  const mission = objectiveText(ctx);
+  if (mission) return { text: mission.text, place: mission.place as PlaceId | null, icon: 'star', source: 'mission' };
   const r = ctx.state.requests.find((x) => x.status === 'accepted');
   if (r) return { text: `Meet ${customerDef(ctx, r.customer).short} at ${ctx.content.places[r.place].name}`, place: r.place, icon: 'handshake', source: 'request' };
   const top = nextActions(ctx, 1)[0];

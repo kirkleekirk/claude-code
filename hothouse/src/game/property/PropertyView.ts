@@ -102,6 +102,12 @@ export class PropertyView {
     return this.potAt.get(pot) ?? null;
   }
 
+  /** Floor-level centre of the first workbench in the layout, if there is one. */
+  benchPosition(): Vector3 | null {
+    for (const p of this.placed.values()) if (p.item === 'workbench') return p.root.position;
+    return null;
+  }
+
   /** Refresh from the sim when its layout or plants changed. Cheap when nothing did. */
   sync(sim: Sim): void {
     const pr = sim.rev.properties.peek();

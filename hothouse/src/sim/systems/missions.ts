@@ -318,7 +318,10 @@ export function objectiveText(ctx: SimCtx): { text: string; place: string | null
   const p = prog(ctx, id);
   const obj = MISSIONS[id].objectives[p.objective];
   if (!obj) return null;
-  const place = 'place' in obj ? obj.place : null;
+  // A delivery happens wherever the customer asked to meet.
+  const place = 'place' in obj ? obj.place
+    : obj.kind === 'deliver' ? ctx.state.requests.find((r) => r.customer === obj.customer && (r.status === 'accepted' || r.status === 'pending'))?.place ?? null
+      : null;
   const counter = (obj.kind === 'deliver' || obj.kind === 'harvest') && obj.qty > 1 ? ` (${p.counter}/${obj.qty})` : '';
   return { text: `${obj.text}${counter}`, place };
 }

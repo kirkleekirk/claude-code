@@ -91,6 +91,11 @@ export class GpsLine {
   private wanted = false;
   /** Hidden by the caller (Photo Mode, cutscenes) without losing the route. */
   suppressed = false;
+  /**
+   * Hold a pending draw-on (while the phone covers the view): the line waits at the player and
+   * draws itself out once released, so a route set from the phone is seen landing on the road.
+   */
+  holdReveal = false;
 
   constructor(private readonly physics: PhysicsWorld, shared: SharedUniforms) {
     const uniforms: Record<string, IUniform> = {
@@ -145,7 +150,9 @@ export class GpsLine {
     if (!this.mesh.visible) return;
     this.u.uOpacity.value = this.opacity;
     this.u.uStart.value = this.project(at.x, at.z);
-    if (this.revealing) {
+    if (this.revealing && this.holdReveal) {
+      this.u.uReveal.value = this.u.uStart.value;
+    } else if (this.revealing) {
       const r = Math.max(this.u.uReveal.value, this.u.uStart.value) + REVEAL_SPEED * dt;
       // Done once it reaches the far fade: the rest is beyond sight anyway.
       if (r >= Math.min(this.al[this.n - 1]!, this.u.uStart.value + FAR_FADE)) {

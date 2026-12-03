@@ -133,7 +133,7 @@ export function SnipChain({ entry }: { entry: Extract<LayerEntry, { kind: 'snipC
   const hold = Math.min(1, holdT.current / HOLD_TO_HARVEST);
   return (
     <div
-      class="hh-overlay hh-snip"
+      class="hh-overlay hh-snip hh-interactive"
       onPointerDown={(e) => {
         e.preventDefault();
         pointer.current = { down: true, pressed: true };

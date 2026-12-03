@@ -102,7 +102,7 @@ export function HaggleOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'h
   const fit = info ? (info.match >= 0.7 ? 'loves' : info.match >= 0.4 ? 'fits' : 'misses') : null;
   const line = entry.spec.line ?? info?.line ?? '';
   return (
-    <div class="hh-overlay hh-haggle">
+    <div class="hh-overlay hh-haggle hh-interactive">
       <div ref={ref} class="hh-haggle-panel hh-glass hh-enter" role="dialog" aria-modal="true" aria-label={def?.name}>
         <div class="hh-haggle-who">
           <Portrait appearance={appearanceOf(def?.appearance ?? deal.customer)} framing="bust" shape="rounded" size="8rem" expression={counter !== null && !price ? 'smug' : EXPRESSION[mood]} />
@@ -174,7 +174,7 @@ export function HaggleOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'h
           <footer class="hh-haggle-foot">
             <Button variant="ghost" onPress={() => done({ kind: 'walkAway' })}>{tHag('walk')}</Button>
             {info && <Button variant="secondary" glyph="uiSecondary" onPress={auto}>{tHag('auto', { price: fmt.money(info.safe) })}</Button>}
-            {info && <Button icon="handshake" onPress={offer}>{tHag('offer', { price: fmt.money(p) })}</Button>}
+            {info && <Button variant="primary" icon="handshake" onPress={offer}>{tHag('offer', { price: fmt.money(p) })}</Button>}
           </footer>
           <div class="hh-overlay-hints">
             <ActionHint action="uiX" size="sm">{tHag('price')}</ActionHint>

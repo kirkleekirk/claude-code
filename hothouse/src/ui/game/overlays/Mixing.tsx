@@ -152,7 +152,7 @@ export function MixingOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'm
 
   const empty = bases.length === 0 ? 'base' : owned.length === 0 ? 'add' : null;
   return (
-    <div class="hh-overlay hh-mixing">
+    <div class="hh-overlay hh-mixing hh-interactive">
       <div class="hh-scrim" onClick={cancel} />
       <div ref={ref} class="hh-mix-panel hh-glass hh-enter" role="dialog" aria-modal="true" aria-label={tMix('title')}>
         <header class="hh-mix-head">
@@ -204,7 +204,7 @@ export function MixingOverlay({ entry }: { entry: Extract<LayerEntry, { kind: 'm
             <ActionHint action="uiX" size="sm">{tMix('additive', { n: '' }).trim()}</ActionHint>
             <span class="hh-spacer" />
             <Button variant="ghost" onPress={cancel}>{tMix('cancel')}</Button>
-            <Button icon="bowl" disabled={chosen.length === 0 ? tMix('pickOne') : false} onPress={mix}>{tMix('mix', { n })}</Button>
+            <Button variant="primary" icon="bowl" disabled={chosen.length === 0 ? tMix('pickOne') : false} onPress={mix}>{tMix('mix', { n })}</Button>
           </footer>
         )}
       </div>
@@ -224,7 +224,7 @@ export function MixRevealCard({ entry }: { entry: Extract<LayerEntry, { kind: 'm
   const product = sim.state.products[r.product];
   const DISCOVERY_ICON = { product: 'sparkles', rule: 'beaker', effect: 'star', harmony: 'sparkles', apex: 'crown' } as const;
   return (
-    <div class="hh-overlay hh-reveal">
+    <div class="hh-overlay hh-reveal hh-interactive">
       <div class="hh-scrim" onClick={close} />
       <div ref={ref} class={`hh-reveal-layout${r.page ? ' has-page' : ''}`} role="dialog" aria-modal="true" aria-label={product?.name}>
         <div class="hh-reveal-card hh-glass hh-enter">
@@ -248,7 +248,7 @@ export function MixRevealCard({ entry }: { entry: Extract<LayerEntry, { kind: 'm
             <strong class="hh-num hh-money">{tMix('value', { price: fmt.money(r.value) })}</strong>
             {r.xp > 0 && <span class="hh-num hh-reveal-xp">{tMix('xp', { n: r.xp })}</span>}
           </div>
-          <Button icon="check" autofocus onPress={close}>{tMix('nice')}</Button>
+          <Button variant="primary" icon="check" autofocus onPress={close}>{tMix('nice')}</Button>
         </div>
         {r.page && (
           <div class="hh-reveal-page">

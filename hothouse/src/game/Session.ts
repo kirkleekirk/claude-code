@@ -25,7 +25,12 @@ import { PhotoMode } from './PhotoMode';
 import { PlayStage, type PlayStart } from './PlayStage';
 import { GpsLine } from './GpsLine';
 import { PropertyController } from './PropertyController';
+import { Npcs } from './Npcs';
+import { PrologueDirector } from './PrologueDirector';
+import { ShopCounters } from './ShopCounters';
+import { SimFeedback } from './SimFeedback';
 import { OFELIAS } from '@/world/landmarks/Ofelias';
+import { MAMA_YOLIS_SPOTS, SOD_ALMIGHTY_SPOTS } from '@/world/landmarks/FlatsSites';
 import { placeAt } from '@/world/places';
 import { PROPERTY_IDS, type PropertyId } from '@/content/ids';
 
@@ -75,7 +80,13 @@ export class Session implements GameActions, GameSystem {
   private hud: HudBridge | null = null;
   private photo: PhotoMode | null = null;
   private property: PropertyController | null = null;
+  private feedback: SimFeedback | null = null;
+  private director: PrologueDirector | null = null;
+  private npcs: Npcs | null = null;
+  private shops: ShopCounters | null = null;
   private gps: GpsLine | null = null;
+  /** The player is thumbing the phone (the actor plays the texting loop). */
+  private texting = false;
   private simAcc = 0;
   private autosaveAcc = 0;
   private readonly simWorld: SimWorldInput = {
@@ -141,6 +152,16 @@ export class Session implements GameActions, GameSystem {
       simCmd: (name: string, ...args: unknown[]) => (this.sim?.cmd as unknown as Record<string, (...a: unknown[]) => unknown>)[name]?.(...args),
       simDev: (name: string, ...args: unknown[]) => (this.sim?.dev as unknown as Record<string, (...a: unknown[]) => unknown>)[name]?.(...args),
       setWaypoint: (t: Vec2 | string | null) => this.setWaypoint(t),
+      /** A JSON copy of part of the sim state, e.g. simGet('requests') or simGet('story', 'beats'). */
+      simGet: (...path: string[]) => {
+        let v: unknown = this.sim?.state;
+        for (const k of path) v = (v as Record<string, unknown> | undefined)?.[k];
+        return v === undefined ? null : JSON.parse(JSON.stringify(v));
+      },
+      /** Shop counter, clerk and door spots in the Flats. */
+      shopSpots: () => ({ sodAlmighty: SOD_ALMIGHTY_SPOTS, mamaYolis: MAMA_YOLIS_SPOTS }),
+      /** Where Ofelia's pots and bench are, for QA to walk up to them. */
+      property: () => this.property?.debugState() ?? null,
       gps: () => {
         const r = this.routeSig.peek();
         const a = r?.points[0], b = r?.points[Math.min(1, (r?.points.length ?? 1) - 1)];
@@ -155,10 +176,7 @@ export class Session implements GameActions, GameSystem {
 
   /** Show the attract camera behind the main menu. */
   enterMenu(): void {
-    this.property?.dispose();
-    this.property = null;
-    this.gps?.dispose();
-    this.gps = null;
+    this.endPlay();
     this.play = null;
     this.sim = null;
     this.game.setStage(new MenuStage(this.game.ctx, this.requireWorld()));
@@ -214,7 +232,12 @@ export class Session implements GameActions, GameSystem {
         if (!res.ok) log.warn('save', `autosave skipped: ${res.error}`);
       }
     }
+    this.feedback?.update(dtReal);
     if (this.property && this.sim) this.property.update(dt);
+    this.director?.update();
+    if (this.play) this.shops?.update(this.play.player.position);
+    this.npcs?.update(dt, this.game.ctx.gfx.camera.position);
+    this.updateTexting();
     this.updateNavigation(dtReal);
     const gps = this.gps, play = this.play;
     if (gps && play) {
@@ -222,6 +245,7 @@ export class Session implements GameActions, GameSystem {
       const at = play.mode === 'vehicle' && play.vehicle ? play.vehicle.position : play.player.position;
       gps.setRoute(route?.points ?? null, route?.lanes ?? null, route ? targetKey(route.target) : '', at);
       gps.suppressed = photo;
+      gps.holdReveal = ui.top.value === 'phone';
       gps.update(dtReal, at);
     }
     this.hud?.update(dtReal, this.play, this.sim, this.routeSig.peek());
@@ -473,9 +497,35 @@ export class Session implements GameActions, GameSystem {
 
   // ── internals ──────────────────────────────────────────────────────────────
 
-  private startPlay(appearance: Appearance, restore: WorldSave | null): void {
+  /** The actor thumbs the phone while it is open on foot. */
+  private updateTexting(): void {
+    const play = this.play, actor = play?.actor;
+    const want = !!actor && play!.mode === 'foot' && this.ui?.top.value === 'phone';
+    if (want === this.texting) return;
+    this.texting = want;
+    if (want) actor!.play('phoneText', { loop: true, fadeIn: 0.2 });
+    else actor?.stop('phoneText', 0.25);
+  }
+
+  /** Tear down everything that belongs to one game in play. */
+  private endPlay(): void {
+    this.director?.dispose();
+    this.director = null;
+    this.shops?.dispose();
+    this.shops = null;
+    this.npcs?.dispose();
+    this.npcs = null;
     this.property?.dispose();
     this.property = null;
+    this.feedback?.dispose();
+    this.feedback = null;
+    this.gps?.dispose();
+    this.gps = null;
+    this.texting = false;
+  }
+
+  private startPlay(appearance: Appearance, restore: WorldSave | null): void {
+    this.endPlay();
     // New games begin in Ofelia's greenhouse beside the ripe plant, the Gator out front; loads
     // resume where the save left off (the Gator waits at home unless it is the car in use).
     const gator = { id: 'gator' as VehicleId, ...OFELIAS.gator };
@@ -491,11 +541,15 @@ export class Session implements GameActions, GameSystem {
     this.autosaveAcc = 0;
     if (restore) play.flow.value = Math.min(1, Math.max(0, restore.flow));
     const sim = this.sim;
-    if (sim) this.property = new PropertyController(this.game.ctx, play, sim, this.ui);
-    this.gps?.dispose();
+    if (sim && this.ui) this.feedback = new SimFeedback(this.game.ctx.bus, sim, this.ui);
+    if (sim) this.property = new PropertyController(this.game.ctx, play, sim, this.ui, this.feedback);
+    this.npcs = new Npcs(this.game.ctx.gfx.scene, this.game.ctx.physics, this.characters);
+    if (sim) this.shops = new ShopCounters(this.game.ctx, sim, this.ui, play.interactions, this.npcs);
     this.gps = new GpsLine(this.game.ctx.physics, this.game.ctx.gfx.shared);
     this.game.ctx.gfx.scene.add(this.gps.mesh);
     this.hud?.bind(play);
+    // After the HUD binds: the director chains onto its Flow callouts.
+    if (sim) this.director = new PrologueDirector(this.game, play, sim, this.ui);
     const ui = this.ui;
     if (ui) {
       ui.showFrontend('none');

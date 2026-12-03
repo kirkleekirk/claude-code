@@ -93,7 +93,7 @@ export function BrandEditor({ entry }: { entry: Extract<LayerEntry, { kind: 'bra
   const type = LOGO_TYPES[logo.type]!;
   const packDef = PACKAGING[pack]!;
   return (
-    <div class="hh-overlay hh-brand">
+    <div class="hh-overlay hh-brand hh-interactive">
       <div class="hh-scrim" onClick={() => close(false)} />
       <div ref={ref} class="hh-brand-panel hh-glass hh-enter" role="dialog" aria-modal="true" aria-label={existing ? tBrand('title') : tBrand('titleNew')}>
         <div class="hh-brand-preview">
@@ -159,7 +159,7 @@ export function BrandEditor({ entry }: { entry: Extract<LayerEntry, { kind: 'bra
           {error && <p class="hh-brand-error" role="alert"><Icon name="warning" /> {error}</p>}
           <footer class="hh-brand-foot">
             <Button variant="ghost" onPress={() => close(false)}>{tBrand('cancel')}</Button>
-            <Button icon="tag" onPress={save}>{existing ? tBrand('save') : tBrand('saveNew')}</Button>
+            <Button variant="primary" icon="tag" onPress={save}>{existing ? tBrand('save') : tBrand('saveNew')}</Button>
           </footer>
         </div>
       </div>
