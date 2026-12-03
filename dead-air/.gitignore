@@ -1,0 +1,22 @@
+# gradle
+build/
+.gradle/
+
+# dev runs
+run/
+run-gametest/
+run-data/
+
+# IDEs
+out/
+bin/
+*.ipr
+*.iws
+*.iml
+.idea/
+.settings/
+.metadata/
+.classpath
+.project
+*.launch
+eclipse/

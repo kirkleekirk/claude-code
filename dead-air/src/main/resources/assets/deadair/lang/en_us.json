@@ -1,0 +1,29 @@
+{
+  "subtitles.deadair.zombie.alert": "Zombie cries out",
+  "subtitles.deadair.zombie.wake": "Something stirs",
+  "subtitles.deadair.zombie.distant": "Distant moaning",
+  "subtitles.deadair.zombie.rise": "A body gets up",
+  "subtitles.deadair.heartbeat": "Heart pounds",
+  "subtitles.deadair.bite": "Bite",
+
+  "death.attack.deadair.infection": "%1$s succumbed to the infection",
+  "death.attack.deadair.infection.player": "%1$s succumbed to the infection",
+
+  "deadair.bite": "You've been bitten.",
+  "deadair.infection.stage1": "You're burning up.",
+  "deadair.infection.stage2": "Your hands won't stop shaking.",
+  "deadair.infection.stage3": "You don't have long.",
+  "deadair.cure": "The fever breaks.",
+  "deadair.cure.too_late": "It's too far gone for that.",
+  "deadair.no_sleep": "You can't sleep. Not tonight.",
+
+  "commands.deadair.horde": "Sent a horde of %s",
+  "commands.deadair.infect": "Infected %s player(s)",
+  "commands.deadair.cure": "Cured %s player(s)",
+  "commands.deadair.status": "%s: %s. Zombies within 48 blocks: %s. Day %s. Horde tonight: %s",
+  "commands.deadair.status.infected": "infected (%s%%)",
+  "commands.deadair.status.healthy": "not infected",
+  "commands.deadair.spawn.unknown": "Unknown kind. Try one of: %s",
+  "commands.deadair.spawn.blocked": "There's no room for one there",
+  "commands.deadair.noise": "Made a noise that carries %s blocks"
+}
