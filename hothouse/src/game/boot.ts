@@ -21,7 +21,7 @@ import type { BusId } from '@/audio/api';
 import { MenuStage } from './MenuStage';
 import { Session } from './Session';
 import { createCharacters } from '@/characters';
-import { createUi } from '@/ui';
+import { createUi, registerGameApps } from '@/ui';
 import { openPhotoStore } from '@/save/photos';
 
 const isDev = import.meta.env.DEV;
@@ -140,8 +140,10 @@ export async function boot(): Promise<void> {
     applyGraphicsPreset: (preset) => applyPreset(settings, preset),
     onUserGesture: () => void audio.unlock(),
     version: __BUILD_TIME__,
+    bridge: session.bridge,
   });
   session.attachUi(ui);
+  registerGameApps(ui, session.bridge);
   game.systems.push(session, { update: (_dt, _alpha, dtReal) => ui.update(dtReal) });
   splash.remove();
   ui.showFrontend('clickToStart');
