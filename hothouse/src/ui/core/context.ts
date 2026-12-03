@@ -89,6 +89,8 @@ export function useFocusScope(ref: RefObject<HTMLElement | null>, opts: ScopeOpt
     return () => {
       focus.remove(scope);
       scopeRef.current = null;
+      // A closing layer (still animating out) is no longer a scope: drop the marker with it.
+      if (el.getAttribute('data-scope') === opts.name) el.removeAttribute('data-scope');
     };
   }, [focus, active]);
   return scopeRef;

@@ -18,6 +18,8 @@ describe('the first ten minutes', () => {
     expect(sim.query.prologue().done).toBe(true);
     expect(sim.query.prologue().clockPinned).toBe(false);
     expect(sim.state.missions.progress.paella.status).toBe('available');
+    // The hook is set: Vale's breakfast is the headline objective (brief §3, 10:00).
+    expect(sim.query.objective()).toMatchObject({ text: 'Meet Don Vale at Cobalt Harbor, 9 AM', source: 'invite' });
     expect(sim.state.customers.gus.unlocked).toBe(true);
     expect(sim.state.notebook.length).toBeGreaterThanOrEqual(2);
     const mixed = Object.values(sim.state.products).find((p) => p.effects.includes('mellowTide') && p.effects.includes('sunkissed'));

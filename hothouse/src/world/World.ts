@@ -1,5 +1,5 @@
-import { Group, type Material } from 'three';
-import { damp } from '@/core/math';
+import { Group, type Material, type Vector2 } from 'three';
+import { clamp, damp } from '@/core/math';
 import { log } from '@/core/log';
 import type { TimeSlicer } from '@/core/slicer';
 import { Collide, RAPIER, type PhysicsWorld } from '@/physics';
@@ -22,13 +22,14 @@ import { buildBeachfront } from './landmarks/Beachfront';
 import { buildPier, FerrisWheel } from './landmarks/Pier';
 import { buildCauseway } from './landmarks/Causeway';
 import { buildOfelias } from './landmarks/Ofelias';
-import { buildTerrain, rapierHeights } from './terrain/TerrainMesh';
+import { buildTerrain, marshGround, rapierHeights } from './terrain/TerrainMesh';
 import { Water } from './water/Water';
 import { Interiors } from './interiors';
 import { buildFlatsLandmarks, buildSoundWalls } from './landmarks/Flats';
 import { placeSidewalkPlanters, plantFlatsMedians } from './props/planters';
 import { addBoxCollider, addPrismCollider } from './props/solids';
 import { palmTrunkRadius } from './vegetation/palms';
+import { MarshField, planMarsh } from './vegetation/Marsh';
 import { ShrubField, type ShrubRequest } from './vegetation/Shrubs';
 
 export interface WorldBuildDeps {
@@ -69,6 +70,9 @@ export class World {
   water!: Water;
   vegetation!: Vegetation;
   shrubs!: ShrubField;
+  marsh!: MarshField;
+  /** Where the marsh ground's wet peat fades out (start, end metres from the camera). */
+  private marshUnder!: Vector2;
   signage!: Signs;
   wheel!: FerrisWheel;
   /** Walk-in interiors (indoor ambience, camera, the sim's "inside property"). */
@@ -94,7 +98,9 @@ export class World {
     await w.hf.build(slicer, stage(0, 0.35, 'Pouring the bay'));
     const r1 = w.hf.res + 1;
     physics.addHeightfield(0, 0, w.hf.res, w.hf.res, rapierHeights(w.hf), w.hf.size, w.hf.size);
-    const terrainMat = kit.uber();
+    const ground = marshGround();
+    w.marshUnder = ground.under;
+    const terrainMat = kit.uber({ extend: ground.extension });
     w.materials.push(terrainMat);
     const terrain = await buildTerrain(w.hf, terrainMat, slicer);
     w.root.add(terrain);
@@ -111,6 +117,8 @@ export class World {
     progress(0.56, 'Laying the sidewalks');
     const beach: Array<[[number, number], [number, number]]> = [[[-850, -312], [-850, -24]], [[-850, 24], [-850, 432]]];
     const palms = placePalms(w.medians, w.blocks, grid, beach, 0x50414c4d);
+    const marsh = planMarsh(w.hf, w.graph, 0x4d415253);
+    palms.push(...marsh.palms);
     w.vegetation = new Vegetation(kit, palms);
     w.materials.push(w.vegetation.material);
     w.root.add(w.vegetation.group);
@@ -132,7 +140,7 @@ export class World {
     // Buildings.
     const { specs, lots, walls } = planBuildings(w.blocks, 0x48414c43, w.graph);
     w.lots = lots;
-    const shrubs: ShrubRequest[] = [];
+    const shrubs: ShrubRequest[] = [...marsh.shrubs];
     let built = 0;
     for (const spec of specs) {
       const b = grid.at(spec.x, spec.z, 'city');
@@ -169,9 +177,16 @@ export class World {
     // Cars stop at palm trunks, lamp posts, signal poles and hydrants: solid prisms in the trimesh.
     for (const p of palms) addPrismCollider(col, p.x, p.z, p.y, p.y + 3, palmTrunkRadius(p.species) * p.scale);
     for (const p of props.poles) addPrismCollider(col, p.x, p.z, p.y, p.y + p.h, p.r);
+    for (const [x, z, r, h] of marsh.trunks) {
+      const y = w.hf.heightAt(x, z);
+      addPrismCollider(col, x, z, y - 0.6, y + h, r);
+    }
     w.shrubs = new ShrubField(kit, shrubs);
     w.materials.push(w.shrubs.material);
     w.root.add(w.shrubs.group);
+    w.marsh = new MarshField(kit, marsh);
+    w.materials.push(w.marsh.material);
+    w.root.add(w.marsh.group);
 
     const cityMat = kit.uber({ facade: true });
     const roadMat = createRoadMaterial(kit, gfx.reflection);
@@ -219,6 +234,11 @@ export class World {
     this.water.update(gfx.env, gfx.camera);
     this.vegetation.update(gfx.camera, dt);
     this.shrubs.update(gfx.camera, dt);
+    this.marsh.density = gfx.quality.effectsDensity;
+    this.marsh.reach = clamp(gfx.quality.detailDistance / 360, 0.5, 1);
+    this.marsh.update(gfx.camera, dt);
+    const grass = this.marsh.grassFar;
+    this.marshUnder.set(grass * 0.3, grass * 0.85);
     this.wheel.update(dt);
     // The mirror sits at street level over land and at sea level over water.
     const overLand = this.hf.heightAt(cam.x, cam.z) > 0.25;
@@ -236,6 +256,7 @@ export class World {
     this.water.dispose();
     this.vegetation.dispose();
     this.shrubs.dispose();
+    this.marsh.dispose();
     this.signage.dispose(this.deps.kit);
     this.wheel.dispose(this.deps.kit);
     for (const m of this.ownMaterials) m.dispose();

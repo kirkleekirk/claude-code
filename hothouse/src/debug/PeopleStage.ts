@@ -1,7 +1,7 @@
 import {
   BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Color, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Material, type Object3D,
 } from 'three';
-import { BUILDS, HAIR_STYLES, OUTFITS, PLAYER_LOOKS, randomAppearance, type Appearance } from '@/content/appearance';
+import { appearanceFromSeed, BUILDS, CAST_SEEDS, castOutfit, HAIR_STYLES, OUTFITS, PLAYER_LOOKS, randomAppearance, type Appearance } from '@/content/appearance';
 import { damp } from '@/core/math';
 import { Rng } from '@/core/rng';
 import { createCharacters, type ActorImpl, type CharacterFactoryImpl, type ClipId, type FaceExpression } from '@/characters';
@@ -293,6 +293,18 @@ export class PeopleStage implements Stage {
         });
         this.settle(1.0);
         this.look(S.x - 5.2, S.y + 1.35, S.z, S.x, S.y + 1.05, S.z, 44);
+        break;
+      }
+      case 'cast': {
+        // The named cast in their designed looks, then a patrol officer for scale.
+        const officer = { ...this.person('officer'), outfit: castOutfit('Police uniform'), hair: 1, glasses: 1, jewelry: 0, phone: false, bag: 0 };
+        const cast = [...CAST_SEEDS.map((seed) => appearanceFromSeed(seed)), officer];
+        cast.forEach((a, i) => {
+          const actor = this.place(a, S.x, S.y, S.z + (i - (cast.length - 1) / 2) * 0.8, FACE_WEST);
+          actor.setExpression(i % 3 === 1 ? 'smug' : 'happy');
+        });
+        this.settle(1.0);
+        this.look(S.x - 8.8, S.y + 1.25, S.z, S.x, S.y + 0.95, S.z, 46);
         break;
       }
       default:

@@ -156,6 +156,9 @@ function objective(ctx: SimCtx): ObjectiveInfo | null {
   if (mission) return { text: mission.text, place: mission.place as PlaceId | null, icon: 'star', source: 'mission' };
   const r = ctx.state.requests.find((x) => x.status === 'accepted');
   if (r) return { text: `Meet ${customerDef(ctx, r.customer).short} at ${ctx.content.places[r.place].name}`, place: r.place, icon: 'handshake', source: 'request' };
+  // The story's open invitation (Vale's breakfast) stays the headline until it is taken up.
+  const invited = (Object.keys(MISSIONS) as Array<keyof typeof MISSIONS>).find((id) => ctx.state.missions.progress[id].status === 'available' && MISSIONS[id].invite);
+  if (invited) return { text: MISSIONS[invited].invite!, place: null, icon: 'star', source: 'invite' };
   const top = nextActions(ctx, 1)[0];
   return top ? { text: top.label, place: top.place, icon: top.icon, source: 'suggestion' } : null;
 }

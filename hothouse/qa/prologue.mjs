@@ -3,11 +3,14 @@
 // Ofelia's bench through the shake and the reveal into the brand editor. Page screenshots land in
 // qa/out/prologue/. Fails on console errors or warnings, a missing overlay or a story step that
 // does not advance.
-// Usage: node qa/prologue.mjs
+// Usage: node qa/prologue.mjs [quality]   (potato by default; e.g. `high` for a look review in
+// qa/out/prologue-high/: the run only renders at its screenshots, so it costs little more)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { hh, launchBrowser, openGame, out, pageShot, startServer } from './lib.mjs';
 
-mkdirSync(out('prologue'), { recursive: true });
+const gfx = process.argv[2] ?? 'potato';
+const dir = gfx === 'potato' ? 'prologue' : `prologue-${gfx}`;
+mkdirSync(out(dir), { recursive: true });
 const fails = [];
 const report = {};
 const server = await startServer();
@@ -27,7 +30,7 @@ async function press(page, action, hold = 0.1) {
 async function shot(page, name) {
   // A zero-length advance renders nothing: step one short frame with rendering on.
   await hh(page, 'advance', 0.02, true);
-  await pageShot(page, out('prologue', `${name}.png`));
+  await pageShot(page, out(dir, `${name}.png`));
 }
 const hasScope = (page, name) => page.evaluate((n) => !!document.querySelector(`[data-scope="${n}"]`), name);
 async function waitScope(page, name, seconds = 4) {
@@ -68,7 +71,7 @@ async function standBy(page, at, gap = 0.95) {
 }
 
 try {
-  const { page, logs } = await openGame(browser, server.url, 'test=1&gfx=potato');
+  const { page, logs } = await openGame(browser, server.url, `test=1&gfx=${gfx}`);
   await hh(page, 'setSetting', 'gfx.uiBlur', false);
   await tick(page, 1.5);
 
@@ -414,6 +417,6 @@ try {
   await server.close();
 }
 report.fails = fails;
-writeFileSync(out('prologue', 'report.json'), JSON.stringify(report, null, 2));
+writeFileSync(out(dir, 'report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 process.exit(fails.length ? 1 : 0);

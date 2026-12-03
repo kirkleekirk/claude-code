@@ -50,6 +50,8 @@ export interface MissionDef {
   readonly unlock: MissionUnlock;
   /** Clock window when it can be started, if any. */
   readonly window?: readonly [number, number];
+  /** The HUD objective while the mission waits to be started: the hook the story leaves the player with. */
+  readonly invite?: string;
   readonly briefing: readonly string[];
   readonly objectives: readonly ObjectiveDef[];
   /** Objective indices that act as checkpoints for instant retry. */
@@ -74,6 +76,7 @@ export const MISSIONS: Readonly<Record<MissionId, MissionDef>> = {
   }),
   paella: m({
     id: 'paella', act: 1, title: 'Paella with the Don', giver: 'vale', window: [8, 11],
+    invite: 'Meet Don Vale at Cobalt Harbor, 9 AM',
     blurb: 'Don Vale wants to talk about the debt. Over breakfast. At his place.',
     unlock: { after: ['inheritance'] },
     briefing: ['Nine o’clock, Casa Vale, Cobalt Harbor. Come hungry. Come alone. Mostly the first one. — I.V.'],

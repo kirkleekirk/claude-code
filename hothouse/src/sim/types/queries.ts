@@ -117,7 +117,7 @@ export interface ObjectiveInfo {
   text: string;
   place: PlaceId | null;
   icon: string;
-  source: 'mission' | 'prologue' | 'request' | 'suggestion';
+  source: 'mission' | 'prologue' | 'request' | 'invite' | 'suggestion';
 }
 
 export interface WalkUpCandidate {

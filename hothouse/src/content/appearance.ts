@@ -26,7 +26,7 @@ export interface Appearance {
   /** Brow weight 0–1 and eye spacing 0–1 for expression variety. */
   brow: number;
   eyes: number;
-  /** Index into OUTFITS (generated, 76 entries). */
+  /** Index into OUTFITS (76 generated entries, then the cast's own). */
   outfit: number;
   /** Accessories. */
   glasses: number; // 0 none, 1 aviators, 2 round, 3 cat-eye, 4 sport wrap, 5 readers
@@ -182,7 +182,30 @@ const OUTFIT_SHAPES: ReadonlyArray<readonly [string, TopStyle, BottomStyle, Shoe
   ['Work apron', 'apron', 'jeans', 'boots', 'plain'],
 ];
 
-/** 76 outfits: every one of the 19 shapes crossed with four palettes chosen deterministically. */
+/**
+ * Uniforms and signature outfits for the named cast, each in its own colours. They follow the
+ * generated outfits and are never handed out at random, so nobody in a crowd wears Sy's pink suit.
+ */
+const CAST_OUTFITS: ReadonlyArray<readonly [string, TopStyle, BottomStyle, ShoeStyle, PrintStyle, readonly [string, string, string, string]]> = [
+  ['Police uniform', 'buttonDown', 'chinos', 'boots', 'plain', ['#24314F', '#D4B04A', '#1B2233', '#16171C']],
+  ['Scrubs', 'tee', 'linen', 'sneakers', 'plain', ['#4BAFA5', '#2F8C83', '#4BAFA5', '#F4F0E8']],
+  ['Skate coach', 'crop', 'shorts', 'skates', 'stripes', ['#FF4F9A', '#FFFFFF', '#2EC4B6', '#FFFFFF']],
+  ['Garden clerk', 'apron', 'chinos', 'boots', 'plain', ['#3E7D4F', '#F3E9D2', '#C2A878', '#6B4430']],
+  ['Linen suit', 'blazer', 'linen', 'loafers', 'plain', ['#EFE6D2', '#2B2433', '#EFE6D2', '#5A3A22']],
+  ['Pink suit', 'blazer', 'chinos', 'loafers', 'plain', ['#FF8FB8', '#FFFFFF', '#FF8FB8', '#F4F0E8']],
+  ['Field botanist', 'linenShirt', 'cargo', 'boots', 'plain', ['#8A9A5B', '#F9E7A8', '#C9B08A', '#6B4430']],
+  ['Baker', 'apron', 'jeans', 'sneakers', 'plain', ['#F6F1E7', '#6A4FC2', '#2B3F78', '#FFFFFF']],
+  ['Grease monkey', 'tank', 'cargo', 'boots', 'plain', ['#5B6472', '#FF9A3C', '#3B4250', '#2A2220']],
+  ['Detective', 'blazer', 'chinos', 'boots', 'plain', ['#3A3F4B', '#E9E6E2', '#2E2A3A', '#2A2220']],
+  ['Wellness white', 'linenShirt', 'linen', 'sneakers', 'plain', ['#F7F4EC', '#B8F54A', '#F7F4EC', '#FFFFFF']],
+  ['Swamp royalty', 'windbreaker', 'cargo', 'boots', 'chevron', ['#1E2B22', '#C9A227', '#4E5A3A', '#3A2418']],
+  ['Bodega Sunday', 'sundress', 'none', 'sandals', 'hibiscus', ['#FF6B5E', '#FFD166', '#FF6B5E', '#D9C3A0']],
+];
+
+/** How many outfits random people choose from (the cast's own come after these). */
+export const GENERATED_OUTFITS = OUTFIT_SHAPES.length * 4;
+
+/** 76 generated outfits (every one of the 19 shapes in four palettes), then the cast's own. */
 export const OUTFITS: readonly Outfit[] = (() => {
   const list: Outfit[] = [];
   const rng = new Rng('hothouse-outfits');
@@ -193,6 +216,7 @@ export const OUTFITS: readonly Outfit[] = (() => {
       list.push({ id: id++, name: shape[0], top: shape[1], bottom: shape[2], shoes: shape[3], print: shape[4], colors: OUTFIT_PALETTES[p]! });
     }
   }
+  for (const [name, top, bottom, shoes, print, colors] of CAST_OUTFITS) list.push({ id: id++, name, top, bottom, shoes, print, colors });
   return list;
 })();
 
@@ -214,7 +238,7 @@ export function randomAppearance(rng: Rng): Appearance {
     face: rng.int(0, 5),
     brow: rng.next(),
     eyes: rng.next(),
-    outfit: rng.int(0, OUTFITS.length - 1),
+    outfit: rng.int(0, GENERATED_OUTFITS - 1),
     glasses: rng.chance(0.35) ? rng.int(1, 5) : 0,
     jewelry: rng.chance(0.4) ? rng.int(1, 4) : 0,
     phone: rng.chance(0.3),
@@ -222,9 +246,9 @@ export function randomAppearance(rng: Rng): Appearance {
   };
 }
 
-/** Appearance from a string seed (named characters). */
+/** Appearance from a string seed: the cast's designed look, or a person generated from the seed. */
 export function appearanceFromSeed(seed: string): Appearance {
-  return randomAppearance(new Rng(seed));
+  return CAST_LOOKS[seed] ?? randomAppearance(new Rng(seed));
 }
 
 export interface PlayerLook {
@@ -277,3 +301,35 @@ export const PLAYER_LOOKS: readonly PlayerLook[] = [
     outfits: [outfitOf('Clubhouse polo', 0), outfitOf('Miami blazer', 1), outfitOf('Aloha Friday', 0), outfitOf('Office escape', 1)],
   },
 ];
+
+/** The id of one of the cast's outfits by name. */
+export function castOutfit(name: string): number {
+  return OUTFITS.findIndex((o) => o.id >= GENERATED_OUTFITS && o.name === name);
+}
+
+const cast = (outfit: string, a: Partial<Appearance> & Pick<Appearance, 'build' | 'skin' | 'hair' | 'hairColor'>): Appearance =>
+  look({ ...a, outfit: castOutfit(outfit) });
+
+/**
+ * Designed looks for the named cast, keyed by their appearance seed. Everyone a story beat puts in
+ * front of the player is recognisable at a glance and dressed for who they are.
+ */
+const CAST_LOOKS: Readonly<Record<string, Appearance>> = {
+  // The first ten minutes
+  'kiki-valdes': cast('Skate coach', { build: 4, skin: 7, hair: 17, hairColor: 11, height: 0.42, face: 1, brow: 0.35, eyes: 0.7, jewelry: 2, phone: true }),
+  'marisol-ortega': cast('Scrubs', { build: 3, skin: 9, hair: 15, hairColor: 1, height: 0.38, face: 4, brow: 0.6, eyes: 0.4, glasses: 5, jewelry: 3, bag: 1 }),
+  'wade-pruitt': cast('Garden clerk', { build: 9, skin: 2, hair: 31, hairColor: 4, height: 0.82, face: 5, brow: 0.3, eyes: 0.55, facialHair: 2, glasses: 2 }),
+  'sy-pinkerton': cast('Pink suit', { build: 7, skin: 3, hair: 3, hairColor: 7, height: 0.5, face: 3, brow: 0.45, eyes: 0.8, jewelry: 3, phone: true }),
+  'ignacio-vale': cast('Linen suit', { build: 5, skin: 8, hair: 22, hairColor: 10, height: 0.66, face: 5, brow: 0.85, eyes: 0.2, facialHair: 2, jewelry: 3 }),
+  // Act I–III
+  'pilar-quintero': cast('Field botanist', { build: 1, skin: 11, hair: 29, hairColor: 2, height: 0.3, face: 0, brow: 0.4, eyes: 0.75, glasses: 2, bag: 3 }),
+  'tank-banks': cast('Baker', { build: 5, skin: 17, hair: 0, hairColor: 0, height: 1, face: 2, brow: 0.5, eyes: 0.35, facialHair: 3 }),
+  'dex-moreno': cast('Grease monkey', { build: 4, skin: 10, hair: 24, hairColor: 0, height: 0.55, face: 3, brow: 0.7, eyes: 0.5, facialHair: 1, jewelry: 3 }),
+  'imani-reyes': cast('Detective', { build: 10, skin: 15, hair: 8, hairColor: 1, height: 0.6, face: 1, brow: 0.75, eyes: 0.3, jewelry: 2, phone: true }),
+  'chase-montrose': cast('Wellness white', { build: 4, skin: 4, hair: 20, hairColor: 7, height: 0.72, face: 2, brow: 0.2, eyes: 0.9, glasses: 4, jewelry: 4, phone: true }),
+  'delphine-arceneaux': cast('Swamp royalty', { build: 10, skin: 13, hair: 23, hairColor: 9, height: 0.62, face: 4, brow: 0.9, eyes: 0.25, jewelry: 1 }),
+  'mama-yoli': cast('Bodega Sunday', { build: 8, skin: 11, hair: 25, hairColor: 9, height: 0.15, face: 4, brow: 0.55, eyes: 0.45, glasses: 5, jewelry: 4 }),
+};
+
+/** Appearance seeds of everyone with a designed look. */
+export const CAST_SEEDS: readonly string[] = Object.keys(CAST_LOOKS);

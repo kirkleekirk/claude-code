@@ -74,6 +74,8 @@ export const SurfFlag = {
   GLASS: 4,
   /** Receives rain wetness. */
   WET: 8,
+  /** Marsh ground: darkens to wet peat under the sawgrass near the camera (terrain). */
+  MARSH: 16,
 } as const;
 
 /** Window styles understood by the facade shader (`win.z`). */

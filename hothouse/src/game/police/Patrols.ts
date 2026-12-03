@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { EngineFrame, EngineVoice } from '@/audio/api';
 import type { Actor, CharacterFactory } from '@/characters/api';
-import { appearanceFromSeed, OUTFITS, type Appearance } from '@/content/appearance';
+import { appearanceFromSeed, castOutfit, type Appearance } from '@/content/appearance';
 import { clamp, smoothstep } from '@/core/math';
 import { Query } from '@/physics';
 import type { Vehicle } from '@/vehicles/Vehicle';
@@ -64,12 +64,10 @@ interface Entry extends Patrol {
   unseen: number;
 }
 
-/** A uniformed officer: navy shirt, short hair, aviators, from a seed. */
+/** A uniformed officer: the department's navy and gold, short hair, aviators, from a seed. */
 export function officerLook(seed: string): Appearance {
   const base = appearanceFromSeed(seed);
-  const navy = OUTFITS.findIndex((o) => o.top === 'buttonDown' && o.colors[0] === '#1F2937');
-  const shirt = navy >= 0 ? navy : OUTFITS.findIndex((o) => o.top === 'buttonDown');
-  return { ...base, outfit: Math.max(0, shirt), hair: base.hair % 3, glasses: 1, jewelry: 0, phone: false, bag: 0 };
+  return { ...base, outfit: castOutfit('Police uniform'), hair: base.hair % 3, glasses: 1, jewelry: 0, phone: false, bag: 0 };
 }
 
 const _head = new Vector3();

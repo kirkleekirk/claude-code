@@ -31,6 +31,7 @@ varying vec3 vWorld;
 varying vec3 vWaveN;
 varying float vDepth;
 varying float vCrest;
+varying float vSwamp;
 
 vec3 gerstner(vec2 p, vec2 dir, float wavelength, float steep, float amp, float speed, inout vec3 tangent, inout vec3 binormal) {
   float k = 6.2831853 / wavelength;
@@ -54,6 +55,9 @@ void main() {
   float amp = uSea.x * (0.25 + 0.75 * smoothstep(1.0, 14.0, depth));
   // Far vertices are sparse: flatten them so camera-following never pops.
   amp *= 1.0 - smoothstep(180.0, 700.0, length(w.xz - cameraPosition.xz));
+  // The Sawgrass channels (south of the trail) lie still: black-tea water that mirrors the sky.
+  vSwamp = smoothstep(472.0, 494.0, w.z) * smoothstep(-790.0, -745.0, w.x);
+  amp *= 1.0 - vSwamp * 0.92;
   vec3 t = vec3(1.0, 0.0, 0.0);
   vec3 b = vec3(0.0, 0.0, 1.0);
   vec2 wind = normalize(vec2(uWind.x, uWind.y) + vec2(0.6, 0.15));
@@ -87,6 +91,7 @@ varying vec3 vWorld;
 varying vec3 vWaveN;
 varying float vDepth;
 varying float vCrest;
+varying float vSwamp;
 
 vec2 noiseGrad(vec2 uv, float e) {
   float c = texture2D(uNoise, uv).g;
@@ -119,7 +124,7 @@ void main() {
   vec2 g1 = noiseGrad(vWorld.xz * 0.021 + wind * uTime * 0.018, 1.0 / 256.0);
   vec2 g2 = noiseGrad(vWorld.xz * 0.073 - vec2(wind.y, -wind.x) * uTime * 0.024, 1.0 / 256.0);
   vec2 g3 = noiseGrad(vWorld.xz * 0.19 + wind * uTime * 0.05, 1.0 / 256.0);
-  vec2 slope = (g1 * 1.6 + g2 * 1.1 + g3 * 0.6) * uLook.x * (0.55 + uWind.z * 0.9) * fade;
+  vec2 slope = (g1 * 1.6 + g2 * 1.1 + g3 * 0.6) * uLook.x * (0.55 + uWind.z * 0.9) * fade * (1.0 - vSwamp * 0.65);
   if (uWeather.y > 0.01) {
     float rr = ripples(vWorld.xz * 0.7, uTime) * uWeather.y * fade;
     slope += vec2(rr * 0.05, -rr * 0.04);
@@ -131,6 +136,8 @@ void main() {
   float d = vDepth;
   vec3 body = mix(uWaterShallow, uWaterMid, smoothstep(0.3, 3.5, d));
   body = mix(body, uWaterDeep, smoothstep(3.0, 11.0, d));
+  // Swamp water is tannin-dark: the colour comes from what it mirrors.
+  body = mix(body, vec3(0.034, 0.036, 0.016), vSwamp);
   vec3 ambient = mix(uHorizon, uZenith, 0.5) * 0.55;
   float sunUp = clamp(uKeyDir.y * 4.0, 0.0, 1.0);
   vec3 lit = body * (ambient + uKeyColor * 0.22 * sunUp);
@@ -161,7 +168,7 @@ void main() {
   float bands = 0.5 + 0.5 * sin(d * 7.0 - uTime * 1.4 + fn * 5.0);
   float foam = shore * smoothstep(0.45, 0.8, bands * (0.6 + fn * 0.6) + shore * 0.35);
   foam += smoothstep(0.75, 1.15, vCrest) * uWind.z * 0.35 * fn;
-  foam = clamp(foam * uLook.w, 0.0, 1.0);
+  foam = clamp(foam * uLook.w * (1.0 - vSwamp), 0.0, 1.0);
   vec3 foamCol = (uZenith * 0.5 + uHorizon * 0.5 + uKeyColor * 0.35 * sunUp) * 0.95;
   col = mix(col, foamCol, foam * 0.85);
 

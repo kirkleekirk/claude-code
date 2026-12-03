@@ -1,8 +1,10 @@
-import { BufferAttribute, BufferGeometry, Color, Group, Mesh, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, Vector2, type Material } from 'three';
 import { clamp, smoothstep } from '@/core/math';
 import { fbm2 } from '@/core/noise';
 import type { TimeSlicer } from '@/core/slicer';
 import { LAYER_REFLECTED } from '@/render/layers';
+import { SurfFlag } from '@/render/geo/MeshBuilder';
+import type { ShaderExtension } from '@/render/materials/MaterialKit';
 import { PLATEAU } from '../plan/coast';
 import type { Heightfield } from './Heightfield';
 
@@ -16,6 +18,10 @@ const GRASS = new Color('#8FA25C');
 const GRASS_DRY = new Color('#B4AC72');
 const MUD = new Color('#6E5C45');
 const GROUND = new Color('#A79A7C');
+/** The Sawgrass: olive-gold marsh, darker where it is wetter, black mud at the channel banks. */
+const MARSH = new Color('#9A9150');
+const MARSH_DARK = new Color('#5F6634');
+const MARSH_MUD = new Color('#4A3F2E');
 
 const _c = new Color();
 
@@ -31,7 +37,12 @@ function surfaceAt(hf: Heightfield, k: number, x: number, z: number, out: Color)
     return 0.9;
   }
   if (kind === 2) {
-    out.copy(MUD).lerp(GRASS, smoothstep(6, 40, sd) * 0.55 * n);
+    // Ridge and slough: bands of sun-bleached sawgrass stretched along the slow southward flow,
+    // darker wet sloughs between, broken up by clump-sized mottling.
+    const ridge = fbm2(x * 0.016, z * 0.0045, 3, 57);
+    const fine = fbm2(x * 0.07, z * 0.07, 2, 58);
+    out.copy(MARSH_DARK).lerp(MARSH, clamp(0.55 + 2.4 * (ridge - 0.5) + 0.6 * (fine - 0.5) + 0.3 * (n - 0.5), 0, 1));
+    out.lerp(MARSH_MUD, 1 - smoothstep(1, 10, sd));
     return h < 0.15 ? 0.45 : 0.85;
   }
   if (kind === 0 && sd < 120) {
@@ -45,6 +56,32 @@ function surfaceAt(hf: Heightfield, k: number, x: number, z: number, out: Color)
   // Inland ground: mostly under the city; sandy turf in open areas.
   out.copy(GROUND).lerp(GRASS, 0.35 + 0.4 * n);
   return 0.92;
+}
+
+const MARSH_GROUND_GLSL = /* glsl */ `
+if (hhFlag(vSurf.w, 16.0) > 0.5) {
+  float mD = distance(vHHWorld.xz, cameraPosition.xz);
+  float mUnder = 1.0 - smoothstep(uMarshUnder.x, uMarshUnder.y, mD);
+  float mS = texture2D(uNoise, vHHWorld.xz * vec2(0.13, 0.04)).g;
+  float mF = texture2D(uNoise, vHHWorld.xz * 0.55).b;
+  float mLift = clamp(mS * 0.75 + mF * 0.45 - 0.1, 0.0, 1.0);
+  vec3 mPeat = diffuseColor.rgb * mix(vec3(0.38, 0.40, 0.33), vec3(0.8, 0.78, 0.62), mLift);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mPeat, mUnder);
+}
+`;
+
+/**
+ * Marsh ground for the terrain material. Inside the sawgrass draw distance the ground between the
+ * tufts is dark wet peat streaked along the flow; it lifts to the stand's gold where the tufts thin
+ * out, so up close the marsh reads as a dense stand and the far field as a sea of grass. `under`
+ * holds the fade (start, end) in metres from the camera.
+ */
+export function marshGround(): { extension: ShaderExtension; under: Vector2 } {
+  const under = new Vector2(60, 180);
+  return {
+    under,
+    extension: { key: 'marsh-ground', uniforms: { uMarshUnder: { value: under } }, fragmentPars: 'uniform vec2 uMarshUnder;', fragmentColor: MARSH_GROUND_GLSL },
+  };
 }
 
 /**
@@ -142,7 +179,7 @@ function gridChunk(hf: Heightfield, i0: number, j0: number, i1: number, j1: numb
       uv[v * 2] = x;
       uv[v * 2 + 1] = z;
       surf[v * 4] = rough;
-      surf[v * 4 + 3] = 8; // wet-capable
+      surf[v * 4 + 3] = SurfFlag.WET | (hf.shore[k] === 2 && H[k]! >= -0.02 ? SurfFlag.MARSH : 0);
     }
   }
   const idx = new Uint16Array((w - 1) * (h - 1) * 6);

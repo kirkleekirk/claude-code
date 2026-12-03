@@ -36,7 +36,7 @@ const _b = new Color();
  * A lumpy leaf mass: a UV sphere with deterministic per-vertex bumps, coloured from `base` at the
  * bottom to `tip` on top with speckles of `flower`, and wind weight rising with height.
  */
-function lump(
+export function lump(
   b: MeshBuilder, rng: Rng, cx: number, cy: number, cz: number, r: number, sy: number, seg: number,
   base: string, tip: string, flower: string | null, flowerShare: number, plantH: number, swayMax: number,
 ): void {
