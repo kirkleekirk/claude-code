@@ -15,6 +15,11 @@ export interface InteriorVolume {
   readonly maxX: number;
   readonly maxY: number;
   readonly maxZ: number;
+  /**
+   * Glass-roofed (the greenhouse): the sky lights it as it lights the street. Other rooms take the
+   * indoor light, so a box should run to the outer faces of its walls.
+   */
+  readonly skylit?: boolean;
 }
 
 export class Interiors {

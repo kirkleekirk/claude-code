@@ -208,14 +208,86 @@ function palmettoPlaza(site: Site): void {
 const POTS = ['#B5653F', '#C9773F', '#8E5A3C', '#E8E1D2', '#5B7F4A', '#2E6E8E', '#D9B76A'];
 const SEEDS = ['#FF6B5E', '#FFD166', '#7CC36E', '#B48BFF', '#FF9F43', '#4FC1E9', '#F78FB3', '#A0D468'];
 
+/**
+ * Sod Almighty's fittings beyond the counter and the shelves: green trusses with baskets hanging
+ * from them, a pegboard of tools, the honey stand, end caps of watering cans and a tiered table of
+ * this week's plants in the middle of the floor.
+ */
+function sodFixtures(site: Site): void {
+  const { b, rng } = site;
+  const R = SOD_ROOM;
+  b.surface('#2F5D3A', 0.6, 0.3, 0.12, 0);
+  for (const z of [5.6, 10.6, 15.6]) b.box(0, R.h - 0.32, z, R.x1 - R.x0, 0.22, 0.16);
+  for (const z of [5.6, 10.6, 15.6]) {
+    for (const x of [-9.6, -3.2, 3.4, 10.2]) {
+      // Keep the PAY HERE board over the counter in view.
+      if (z < 6 && x > 3) continue;
+      const y = R.h - 1.45 - rng.range(0, 0.3);
+      b.surface('#6B6F76', 0.5, 0.6, 0.1, 0);
+      b.cylinder(x, y + 0.3, z, 0.012, 0.012, R.h - 0.43 - (y + 0.3), 4, false);
+      b.surface('#5E7F4A', 0.85, 0, 0.16, 0);
+      b.cylinder(x, y - 0.05, z, 0.16, 0.24, 0.24, 8, true);
+      plant(site, rng.pick(['bougainvillea', 'croton', 'shrub'] as const), x, z, 0.26, 0.3, 0.26, rng.range(0, 6.28), y + 0.12);
+    }
+  }
+  // The tool wall: a pegboard between the side door and the back corner.
+  b.surface('#C8A97A', 0.9, 0, 0.22, 0).windows(0.1, 0.1, WinStyle.PUNCHED, 21);
+  b.box(R.x0 + 0.03, 1.65, 14.8, 0.04, 1.7, 2.9);
+  b.noWindows();
+  for (let i = 0; i < 6; i++) {
+    const z = 13.6 + i * 0.47;
+    b.surface('#B48A5A', 0.8, 0, 0.2, 0);
+    b.cylinder(R.x0 + 0.12, 0.75, z, 0.018, 0.018, 1.45, 5, true);
+    b.surface(i % 3 === 0 ? '#2F7D4A' : i % 3 === 1 ? '#9AA0A8' : '#C0392B', 0.5, 0.5, 0.2, 0);
+    if (i % 3 === 0) b.box(R.x0 + 0.12, 0.72, z, 0.05, 0.08, 0.36); // rake
+    else if (i % 3 === 1) b.box(R.x0 + 0.12, 0.62, z, 0.03, 0.3, 0.22); // spade
+    else b.box(R.x0 + 0.14, 0.7, z, 0.1, 0.05, 0.16); // hoe
+  }
+  sign(site, { text: 'TOOLS OF THE TRADE', kind: 'painted', font: 'block', color: '#2F5D3A', accent: '#F4E7B8', x: R.x0 + 0.06, y: 2.8, z: 14.8, width: 2.6, height: 0.36, yawLocal: -HALF_PI });
+  // The honey stand by the counter: jars stacked in a little pyramid.
+  b.surface('#7A5A3E', 0.85, 0, 0.26, 0);
+  b.boxOn(2.6, 0, 6.2, 1.8, 0.86, 0.8);
+  solid(site, 2.6, 0, 6.2, 1.8, 0.9, 0.8);
+  for (let row = 0; row < 3; row++) {
+    for (let k = 0; k < 4 - row; k++) {
+      const x = 2.6 + (k - (3 - row) / 2) * 0.24;
+      b.surface('#E8A33A', 0.25, 0, 0.4, 0);
+      b.cylinder(x, 0.86 + row * 0.19, 6.2, 0.08, 0.08, 0.15, 8, false);
+      b.surface('#F4E7B8', 0.7, 0, 0.3, 0);
+      b.cylinder(x, 1.0 + row * 0.19, 6.2, 0.085, 0.085, 0.035, 8, true);
+    }
+  }
+  sign(site, { text: 'LOCAL HONEY · BLESSED BY BEES', kind: 'painted', font: 'block', color: '#7A4A12', accent: '#F4E7B8', x: 2.6, y: 0.55, z: 5.79, width: 1.6, height: 0.3 });
+  // End caps facing the door: watering cans.
+  for (const x of [-8.4, -4.2]) {
+    b.surface('#C9CDD3', 0.5, 0.4, 0.24, 0);
+    b.boxOn(x, 0, 5.55, 0.9, 0.5, 0.7);
+    solid(site, x, 0, 5.55, 0.9, 0.5, 0.7);
+    for (const [dx, dz] of [[-0.22, -0.15], [0.22, -0.15], [0, 0.15]] as const) {
+      b.surface(rng.pick(['#2E6E8E', '#5B7F4A', '#E86F4E', '#D9B76A']), 0.45, 0.3, 0.28, 0);
+      b.cylinder(x + dx, 0.5, 5.55 + dz, 0.11, 0.11, 0.24, 8, true);
+      b.box(x + dx + 0.13, 0.66, 5.55 + dz, 0.16, 0.03, 0.03);
+    }
+  }
+  // This week's plants, on a three-step table in the middle of the floor.
+  b.surface('#7A5A3E', 0.85, 0, 0.26, 0);
+  // Lowest step toward the door so every row shows.
+  for (const [i, h] of [0.45, 0.8, 1.15].entries()) b.boxOn(6, 0, 9.95 + i * 0.9, 4.6, h, 0.9);
+  solid(site, 6, 0, 10.85, 4.6, 1.15, 2.7);
+  for (const [i, h] of [0.45, 0.8, 1.15].entries()) {
+    for (let x = 4.1; x <= 7.9; x += 0.76) potted(site, rng.pick(['croton', 'bougainvillea', 'shrub'] as const), x + rng.range(-0.08, 0.08), h, 9.95 + i * 0.9, 0.24);
+  }
+  sign(site, { text: 'THIS WEEK’S MIRACLES', kind: 'painted', font: 'serif', color: '#2F5D3A', accent: '#F4E7B8', x: 6, y: 0.28, z: 9.48, width: 2.6, height: 0.34 });
+}
+
 function sodAlmighty(site: Site): void {
   const { b, rng } = site;
   const R = SOD_ROOM, t = 0.25;
   // ── The shop floor ──
   roomShell(site, {
     x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1, h: R.h, t,
-    outside: '#B9D7B4', inside: '#F3EFE3', floor: '#B8B2A6', floorStyle: WinStyle.CONCRETE, floorCell: 2.4, ceiling: '#EEEDE8',
-    lamps: [-8, 0, 8].flatMap((x) => [4, 9.5, 15].map((z) => ({ x, z, k: 0.55, r: 3.2 }))), ambient: 0.62,
+    outside: '#B9D7B4', inside: '#DDE3CB', floor: '#A3998A', floorStyle: WinStyle.CONCRETE, floorCell: 2.4, ceiling: '#DAD8CE',
+    lamps: [-8, 0, 8].flatMap((x) => [4, 9.5, 15].map((z) => ({ x, z, k: 0.4, r: 3.0 }))), ambient: 0.44,
     openings: [
       { side: 0, c: 0, w: 2.4, y0: 0, y1: 2.8 },
       { side: 0, c: -7.4, w: 9, y0: 0.6, y1: 3.3, glass: true },
@@ -285,6 +357,7 @@ function sodAlmighty(site: Site): void {
   }
   potted(site, 'seagrape', -2.3, 0, 1.4, 0.55);
   solid(site, -2.3, 0, 1.4, 0.6, 0.9, 0.6);
+  sodFixtures(site);
 
   // ── Front: sign band, halo, awnings, displays on the apron ──
   b.surface('#2F5D3A', 0.8, 0, 0, SurfFlag.WET);

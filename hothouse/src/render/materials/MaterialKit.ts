@@ -160,6 +160,34 @@ const SURF_FRAGMENT = /* glsl */ `
 }
 `;
 
+/**
+ * Inside a roofed room (`hhIndoorAt`): the sky's ambient and image light keep their brightness, so
+ * a shop still darkens at night, but turn a warm neutral and reach the ceiling too; reflections of
+ * the sky fade. The baked room light carries the colour of the place. Glass keeps reflecting the
+ * street.
+ */
+function interiorFragment(surf: boolean): string {
+  return /* glsl */ `
+if (hhIndoorAt(vHHWorld) > 0.5${surf ? ' && hhFlag(vSurf.w, 4.0) < 0.5' : ''}) {
+  const vec3 hhLum = vec3(0.2126, 0.7152, 0.0722);
+  const vec3 hhIndoor = vec3(1.0, 0.95, 0.88);
+  float hhAmb = dot(irradiance, hhLum);
+  #if ( NUM_HEMI_LIGHTS > 0 )
+  // Light indoors has bounced off the floor too: ceilings get most of the average.
+  hhAmb = max(hhAmb, 0.4 * dot(hemisphereLights[0].skyColor + hemisphereLights[0].groundColor, hhLum));
+  #endif
+  irradiance = hhIndoor * hhAmb;
+  float hhIbl = dot(iblIrradiance, hhLum);
+  #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+  vec3 hhUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  hhIbl = max(hhIbl, 0.4 * dot(getIBLIrradiance(hhUp) + getIBLIrradiance(-hhUp), hhLum) * uIbl.x);
+  #endif
+  iblIrradiance = hhIndoor * hhIbl;
+  radiance = hhIndoor * dot(radiance, hhLum) * 0.3;
+}
+`;
+}
+
 const FACADE_FRAGMENT = /* glsl */ `
 if (vWin.z > 19.5) {
   float gTone, gSeam, gRough, gPaintMask;
@@ -392,6 +420,7 @@ export class MaterialKit {
       fs = fs.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * uIbl.x;');
       fs = fs.replace('radiance += iblRadiance;', 'radiance += iblRadiance * uIbl.y;');
 
+      fs = fs.replace('#include <lights_fragment_end>', `${interiorFragment(surf)}\n#include <lights_fragment_end>`);
       if (rim > 0) {
         fs = fs.replace(
           '#include <lights_fragment_end>',

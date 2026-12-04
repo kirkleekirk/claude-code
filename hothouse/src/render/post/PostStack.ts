@@ -1,5 +1,6 @@
 import { BlendFunction, BloomEffect, EffectComposer, EffectPass, RenderPass, type Effect, type Pass } from 'postprocessing';
 import { HalfFloatType, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { lerp } from '@/core/math';
 import { tunables } from '@/core/tunables';
 import type { EnvState, QualityProfile } from '../api';
 import { GradeEffect } from './GradeEffect';
@@ -28,6 +29,11 @@ export class PostStack {
   private extraEffects: Effect[] = [];
   /** Multiplies exposure on top of the environment (eye adaptation, fades, photo mode). */
   exposureScale = 1;
+  /**
+   * 0 outdoors … 1 with the camera inside a building: the time-of-day split tone and saturation
+   * ease toward neutral, so a shop at dusk keeps its own colours instead of the sky's purple.
+   */
+  indoor = 0;
 
   constructor(
     renderer: WebGLRenderer,
@@ -61,11 +67,11 @@ export class PostStack {
     this.grade.set(
       {
         exposure: env.exposure * this.exposureScale,
-        contrast: env.grade.contrast * cfg.baseContrast,
-        saturation: env.grade.saturation * cfg.baseSaturation,
+        contrast: lerp(env.grade.contrast, 1, 0.5 * this.indoor) * cfg.baseContrast,
+        saturation: lerp(env.grade.saturation, 1, 0.6 * this.indoor) * cfg.baseSaturation,
         shadowTint: env.grade.shadowTint,
         highTint: env.grade.highTint,
-        tint: env.grade.tint,
+        tint: env.grade.tint * (1 - 0.75 * this.indoor),
         vignette: cfg.vignette,
         grain: this.quality.filmGrain ? cfg.grain : 0,
       },

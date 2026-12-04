@@ -157,7 +157,7 @@ export function buildOfelias(grid: ChunkGrid, col: TrimeshAccumulator, physics: 
     b.quad([ox0, ry, oz0], [ox0, ry, oz1], [...r0], [...r0]);
     b.quad([ox1, ry, oz1], [ox1, ry, oz0], [...r1], [...r1]);
     b.noWindows();
-    b.surface('#EFE6D3', 0.95, 0, 0, 0);
+    b.surface('#EFE6D3', 0.95, 0, 0.12, 0);
     b.quad([SHOP.x0, ry - 0.02, SHOP.z0], [SHOP.x1, ry - 0.02, SHOP.z0], [SHOP.x1, ry - 0.02, SHOP.z1], [SHOP.x0, ry - 0.02, SHOP.z1]);
     // Porch: a deck, four posts and a shed roof.
     b.surface('#9C7C5E', 0.9, 0, 0, SurfFlag.WET).windows(0.25, 0.25, WinStyle.DECK, 5);
@@ -256,7 +256,7 @@ export function buildOfelias(grid: ChunkGrid, col: TrimeshAccumulator, physics: 
     wall(b, WING.x0 - 0.2, WING.z0 - 0.2, WING.x1 + 0.2, WING.z0, F, F + 3.0);
     b.surface('#7C6C62', 0.9, 0, 0, SurfFlag.WET);
     b.box(857, F + 3.05, (WING.z0 - 0.2 + DIVIDER_Z) / 2, 6.8, 0.12, DIVIDER_Z - WING.z0 + 0.6);
-    b.surface('#EDE4D2', 0.95, 0, 0, 0);
+    b.surface('#EDE4D2', 0.95, 0, 0.12, 0);
     b.quad([WING.x0, F + 2.98, WING.z0], [WING.x1, F + 2.98, WING.z0], [WING.x1, F + 2.98, DIVIDER_Z], [WING.x0, F + 2.98, DIVIDER_Z]);
     // Inside faces: the back room in warm plaster, the greenhouse knee walls and divider too.
     interiorFace(b, 'x', WING.x0 + 0.006, WING.z0, DIVIDER_Z - 0.1, F, F + 3.0, 1, []);
@@ -271,8 +271,9 @@ export function buildOfelias(grid: ChunkGrid, col: TrimeshAccumulator, physics: 
     b.sphere(857, F + 2.7, 435.8, 0.09, 8, 6);
     glows.push({ x: 857, y: F, z: 435.8, radius: 3.4, color: '#FFE0A8', intensity: 0.5 });
     glows.push({ x: 857, y: F, z: 441, radius: 4.5, color: '#FFF0C8', intensity: 0.18 });
-    interiors.add({ place: 'ofelias', room: 'greenhouse', minX: WING.x0, minY: F - 0.2, minZ: GLASS_Z, maxX: WING.x1, maxY: F + RIDGE, maxZ: WING.z1 });
-    interiors.add({ place: 'ofelias', room: 'back room', minX: WING.x0, minY: F - 0.2, minZ: WING.z0, maxX: WING.x1, maxY: F + 3, maxZ: GLASS_Z });
+    interiors.add({ place: 'ofelias', room: 'greenhouse', minX: WING.x0, minY: F - 0.2, minZ: DIVIDER_Z + 0.1, maxX: WING.x1, maxY: F + RIDGE, maxZ: WING.z1, skylit: true });
+    // The back room's box runs to the outside of its 0.2 m walls and the greenhouse face of the divider.
+    interiors.add({ place: 'ofelias', room: 'back room', minX: WING.x0 - 0.2, minY: F - 0.2, minZ: WING.z0 - 0.2, maxX: WING.x1 + 0.2, maxY: F + 3, maxZ: DIVIDER_Z + 0.1 });
   }
 
   // Glass: one translucent mesh, receives shadows but casts none so sunlight pours through.

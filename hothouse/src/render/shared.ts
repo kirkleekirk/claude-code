@@ -1,4 +1,7 @@
-import { Color, Vector3, Vector4, type IUniform, type Texture } from 'three';
+import { Color, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three';
+
+/** Rooms the shaders test against (the nearest to the camera; matches the GLSL arrays). */
+export const MAX_ROOMS = 8;
 
 /**
  * Uniforms shared by every HOTHOUSE shader (sky, fog, water, wet roads, vegetation…).
@@ -28,6 +31,12 @@ export class SharedUniforms {
   readonly uNoise: IUniform<Texture | null> = { value: null };
   /** Image-based lighting scales: x diffuse (sky irradiance), y specular (reflections). */
   readonly uIbl: IUniform<Vector4> = { value: new Vector4(0.35, 1, 0, 0) };
+  /**
+   * The roofed rooms nearest the camera (`MAX_ROOMS`): xz box (minX, minZ, maxX, maxZ) and y range.
+   * Inside one, the sky's light keeps its brightness but loses its colour. Unused slots are empty.
+   */
+  readonly uRoomXZ: IUniform<Vector4[]> = { value: Array.from({ length: MAX_ROOMS }, () => new Vector4(1, 1, 0, 0)) };
+  readonly uRoomY: IUniform<Vector2[]> = { value: Array.from({ length: MAX_ROOMS }, () => new Vector2(1, 0)) };
 
   /** Attach all shared uniforms to a shader's uniform table (inside `onBeforeCompile`). */
   attach(uniforms: Record<string, IUniform>): void {
@@ -44,6 +53,8 @@ export class SharedUniforms {
     uniforms.uWind = this.uWind;
     uniforms.uNoise = this.uNoise;
     uniforms.uIbl = this.uIbl;
+    uniforms.uRoomXZ = this.uRoomXZ;
+    uniforms.uRoomY = this.uRoomY;
   }
 }
 
@@ -62,6 +73,20 @@ uniform vec4 uWeather;
 uniform vec4 uWind;
 uniform sampler2D uNoise;
 uniform vec4 uIbl;
+uniform vec4 uRoomXZ[8];
+uniform vec2 uRoomY[8];
+
+// 1 inside a roofed room. Strictly inside: a shell's outer faces and its roof lie on its box
+// and stay outdoors.
+float hhIndoorAt(vec3 p) {
+  float inside = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec4 r = uRoomXZ[i];
+    vec2 y = uRoomY[i];
+    if (p.x > r.x + 0.06 && p.x < r.z - 0.06 && p.z > r.y + 0.06 && p.z < r.w - 0.06 && p.y > y.x - 0.5 && p.y < y.y) inside = 1.0;
+  }
+  return inside;
+}
 `;
 
 /**

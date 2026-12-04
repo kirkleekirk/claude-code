@@ -7,6 +7,7 @@ import { Router, type RoutePoint } from '@/world/roads/router';
 import type { GameBridge, PatrolMark, PlayerPose, RouteView } from './bridge';
 import { buildMapData, type MapData } from './mapData';
 import { clockHours, dayTFromHours } from '@/core/clock';
+import { damp } from '@/core/math';
 import { log } from '@/core/log';
 import { done, fail, type Result, type Vec2 } from '@/core/types';
 import { applyPreset, profileForTier, type QualityTier } from '@/render';
@@ -276,6 +277,11 @@ export class Session implements GameActions, GameSystem {
       gps.suppressed = photo;
       gps.holdReveal = ui.top.value === 'phone';
       gps.update(dtReal, at);
+    }
+    const world = this.world, post = this.game.ctx.gfx.post;
+    if (world) {
+      const c = this.game.ctx.gfx.camera.position;
+      post.indoor = damp(post.indoor, world.interiors.at(c.x, c.y, c.z) ? 1 : 0, 5, dtReal);
     }
     this.hud?.update(dtReal, this.play, this.sim, this.routeSig.peek());
   }

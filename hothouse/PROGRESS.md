@@ -170,3 +170,86 @@ five weakest things, and the fixes. Newest entries at the bottom.
   automated runs skip it.
 - Cars used to collide with kinematic people as immovable poles; vehicles no longer collide with
   people in the solver.
+
+---
+
+## M3 — Core-loop slice and the first ten minutes
+
+**Built**
+- **Ofelia's Plants & Bait** as the home base:
+  - the shop, greenhouse and back room are walk-in interiors with no loading;
+  - procedural plants grow through their stages in pots;
+  - the workbench, the stash and the neighbours' block around them.
+- **The first ten minutes**, played as the brief scripts them:
+  - 0:45 harvest the ripe Abuela's Blush with the snip chain;
+  - 1:30 Kiki texts; reply chips; the GPS ground line lays the route;
+  - 2:00 the Gator: Ofelia introduces the Flow meter, and the Lot invites the first drift;
+  - Sod Almighty for seeds and honey at the counter, then the bench mix and its reveal;
+  - 3:00 the boardwalk handoff through the haggle, while a lenient patrol cruises past and
+    teaches awareness;
+  - planting, tending and naming the brand;
+  - dusk with a passing shower, Marisol's text, a curious patrol on the way (Heat 1, "Close
+    one"), and her window deal by honk;
+  - Rank 2, drip irrigation through the phone, then Vale's text and invitation.
+- **Palmetto Flats** (Workstream E):
+  - landmarks, walk-in shops (Sod Almighty, Mama Yoli's), strip malls, bungalows and lawns;
+  - the Lot, Gator Golf and Palmetto Park;
+  - Sawgrass marsh south of the trail.
+- **Phone apps and gameplay overlays** (Workstream F):
+  - Messages, Empire, Map with routes, Notebook, Contacts and Stash, plus Next Best Action;
+  - overlays for the snip chain, the workbench and reveal, the brand editor, the haggle and the
+    shop counter.
+- **People:** the player's body, drivers in their cabins, and the named cast in designed outfits.
+- **Police and traffic:** patrols with sight cones and curiosity on a lane-keeping Driver
+  (pure-pursuit steering, braking for obstacles), also used by the QA autopilot.
+- **Weather:** the passing shower; streets that mirror the neon and dry over four minutes.
+- **Indoor light:** inside a roofed room the sky's light keeps its brightness but loses its
+  colour, and the time-of-day grade eases toward neutral, so shops keep their own colours at dusk.
+
+**Evidence**
+- `npm test`: 197 tests and 4 sim tests passing; typecheck and project lint clean.
+- `qa/prologue.mjs` plays the whole first ten minutes from a new game with a bot:
+  - It drives, walks, harvests, buys, mixes, sells, plants, tends, names the brand and buys the
+    upgrade.
+  - 49 gates cover every beat, prompt, notification, route, patrol pass, near miss, window deal
+    and story step. Any console error is a failure.
+  - Result: `"fails": []`, with screenshots `01-greenhouse` to `25-vale` in `qa/out/prologue/`.
+
+**Fun Audit (the loop in the first ten minutes)**
+
+| Feature | What the audit checked | Verdict and tuning |
+|---|---|---|
+| Harvest | snip on the beat, combo counter, petal burst, Go-Bag pop | passes; one plant takes about 3 s |
+| Mixing and discovery | exact previews for known rules, "?" for unknowns, reveal flash, Notebook page | passes; "Some of this is a guess. Try it." keeps unknowns inviting |
+| Branding | live turntable, suggestions, one screen | passes; well under 45 s |
+| Deal handoff | haggle mood meter, cash flick, portrait reaction; window deal from the car | passes; the honk window deal removes the walk |
+| Messages | reply chips, the GPS line appears at once | passes; no typing anywhere |
+| Driving and Flow | Ofelia's note on first entering a vehicle, the Lot's nudge, the "First drift" callout | passes after staging the Lot (below) |
+| Police awareness | sight cone on the minimap, curiosity on the heat dial, "Act natural" | passes; the first patrol never raises heat |
+| Shop counter | prompt at the counter, buy with quantity, clerk line | passes; one screen |
+
+**Critique (five weakest things) → action**
+1. **The plain south of Ofelia's was barren.** The first drive looked at nothing.
+   - Fix: it became Sawgrass marsh (sawgrass, cattails, a red-mangrove fringe, cypress domes),
+     instanced with levels of detail and scaled by the settings, on ground that reads as ridge and
+     slough.
+2. **Closing the phone could open the pause menu.** It made the QA flaky. A layer still animating
+   out kept its focus-scope marker, so a second Escape fell through.
+   - Fix: the marker drops when the scope closes.
+3. **The objective chip collapsed to a lone star** after any menu.
+   - Fix: it re-expands when a menu closes, after six idle seconds, and on arrival.
+4. **The Lot did not read as a place to drift.**
+   - Fix: sun-bleached asphalt, donuts and long arcs burned into the stalls, a spray-painted circle
+     with chevrons from the gate, and a "NO DRIFTING" board facing the trail.
+   - Driving up to it before the first slide brings Ofelia's nudge to use the handbrake there.
+5. **Sod Almighty was over-bright, sparse, and pink at dusk.**
+   - Fix: dimmer baked light and a sage, terracotta and wood palette, plus trusses with hanging
+     baskets, a tool wall, a honey stand, watering-can end caps and a tiered table of this week's
+     plants.
+   - Indoor light now applies to every room, including Mama Yoli's and Ofelia's (her ceilings
+     gained baked warmth).
+
+**Also fixed on the way**
+- Named characters wore random outfits; they now wear designed looks that pedestrians never draw.
+- After the prologue the objective was a chore; it is now Vale's invitation.
+- Shop windows are solid, so the camera and people stop at the glass.

@@ -3,7 +3,7 @@ import { clamp, damp } from '@/core/math';
 import { log } from '@/core/log';
 import type { TimeSlicer } from '@/core/slicer';
 import { Collide, RAPIER, type PhysicsWorld } from '@/physics';
-import type { Gfx, MaterialKit } from '@/render';
+import { MAX_ROOMS, type Gfx, type MaterialKit } from '@/render';
 import { ChunkGrid, TrimeshAccumulator } from './ChunkGrid';
 import { planBuildings, type Lot } from './buildings/lots';
 import type { SignRequest } from './buildings/kit';
@@ -24,7 +24,7 @@ import { buildCauseway } from './landmarks/Causeway';
 import { buildOfelias } from './landmarks/Ofelias';
 import { buildTerrain, marshGround, rapierHeights } from './terrain/TerrainMesh';
 import { Water } from './water/Water';
-import { Interiors } from './interiors';
+import { Interiors, type InteriorVolume } from './interiors';
 import { buildFlatsLandmarks, buildSoundWalls } from './landmarks/Flats';
 import { placeSidewalkPlanters, plantFlatsMedians } from './props/planters';
 import { addBoxCollider, addPrismCollider } from './props/solids';
@@ -73,6 +73,7 @@ export class World {
   marsh!: MarshField;
   /** Where the marsh ground's wet peat fades out (start, end metres from the camera). */
   private marshUnder!: Vector2;
+  private readonly roomScratch: InteriorVolume[] = [];
   signage!: Signs;
   wheel!: FerrisWheel;
   /** Walk-in interiors (indoor ambience, camera, the sim's "inside property"). */
@@ -245,6 +246,29 @@ export class World {
     const target = overLand ? ROAD_Y : 0;
     this.mirrorY = dt > 0 ? damp(this.mirrorY, target, 2.5, dt) : target;
     gfx.reflection.height = this.mirrorY;
+    this.updateRooms(cam.x, cam.z);
+  }
+
+  /** Hand the shaders the roofed rooms nearest the camera, for indoor light (`hhIndoorAt`). */
+  private updateRooms(x: number, z: number): void {
+    const shared = this.deps.gfx.shared;
+    const near = this.roomScratch;
+    near.length = 0;
+    for (const v of this.interiors.all()) if (!v.skylit) near.push(v);
+    if (near.length > MAX_ROOMS) {
+      const d = (v: InteriorVolume): number => Math.hypot(clamp(x, v.minX, v.maxX) - x, clamp(z, v.minZ, v.maxZ) - z);
+      near.sort((a, b) => d(a) - d(b));
+    }
+    for (let i = 0; i < MAX_ROOMS; i++) {
+      const v = near[i];
+      if (v) {
+        shared.uRoomXZ.value[i]!.set(v.minX, v.minZ, v.maxX, v.maxZ);
+        shared.uRoomY.value[i]!.set(v.minY, v.maxY);
+      } else {
+        shared.uRoomXZ.value[i]!.set(1, 1, 0, 0);
+        shared.uRoomY.value[i]!.set(1, 0);
+      }
+    }
   }
 
   dispose(): void {

@@ -32,6 +32,14 @@ Decisions made where the brief was open. Each one was chosen for polish first, t
 | A21 | Friends' businesses (Mama Yoli's, Sod Almighty, Casa Vale) cannot be robbed; the aim is refused with a line. | Keeps the warm-hearted tone and the cast intact. |
 | A22 | Police **arrest first** and escalate only when the player is armed and resisting; their first shots go wide and every attack is telegraphed. | "Challenging but manageable": real threat, no cheap deaths. |
 | A23 | Marked bills **cool** into ordinary dirty cash after three in-game days in a stash. | Gives patience a value against the Mint's cut; raids keep it risky. |
+| A24 | The first patrol is **lenient**: it cruises past the boardwalk during Kiki's handoff to teach awareness (sight cone, Ofelia's note) and never raises heat. | Teach the threat before it can hurt; the first ten minutes stay warm. |
+| A25 | Street Heat 1 means **curious**: a patrol slows and looks. With no crime in sight, acting natural lets it pass ("Close one"). | A readable, low-stakes first brush with the law. |
+| A26 | Dusk in the prologue brings a **passing shower** that soaks the streets and dries over four minutes. | The brief's neon-mirror moment arrives on cue, and the weather hands control back to the climate. |
+| A27 | **Window deals:** pull up beside a customer and honk; they walk to the car and the haggle runs from the driver's seat. | Delivery without leaving the car; the anti-tedium rule for handoffs. |
+| A28 | After the prologue the objective is **Vale's invitation**, not a chore. | The story's hook is what pulls the player into hour two. |
+| A29 | Named characters wear **designed outfits** that random pedestrians never draw. | The cast stays recognisable in a crowd. |
+| A30 | The plain south of Sawgrass Trail is **marsh** (sawgrass, cattails, mangrove fringe, cypress domes), not open field. | The first drive needs something to look at, and it sells Florida. |
+| A31 | **Indoor light:** inside a roofed room the sky's light keeps its brightness but not its colour, and the time-of-day grade eases toward neutral. Glass-roofed rooms (the greenhouse) stay sky-lit. | Shops keep their own colours at golden hour; this matters for every stickup interior. |
 
 ## 1. The game in one page
 
