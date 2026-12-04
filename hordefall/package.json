@@ -1,0 +1,19 @@
+{
+  "name": "hordefall",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hordefall - top-down 3D zombie wave survival shooter (Android / web)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs",
+    "serve": "node scripts/serve.mjs",
+    "apk": "python3 android/build_apk.py",
+    "icons": "node android/icon/make-icons.cjs"
+  },
+  "devDependencies": {
+    "@fontsource/bebas-neue": "^5.3.0",
+    "@fontsource/oswald": "^5.3.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

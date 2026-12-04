@@ -1,0 +1,83 @@
+// Wave director: endless scaling waves, a boss every 5th wave, short breathers.
+import { G } from './state.js';
+import { waveMix } from './data.js';
+import { weightedPick, chance, rand } from './util.js';
+
+export function createWaves() {
+  const W = {
+    wave: 0, state: 'idle', toSpawn: 0, spawned: 0, total: 0, spawnT: 0, breakT: 0, bossPending: false, bossT: 0, quietT: 0,
+    scale: { hp: 1, dmg: 1, spd: 1 },
+    get remaining() { return W.toSpawn + G.zombies.alive; },
+    get isBoss() { return W.wave % 5 === 0; },
+    start() { W.wave = 0; W.next(); },
+    next() {
+      W.wave++;
+      const w = W.wave, k = w - 1;
+      W.scale = { hp: 1 + 0.2 * k + 0.012 * k * k, dmg: 1 + 0.07 * k, spd: 1 + Math.min(0.3, 0.015 * k) };
+      let total = Math.round(12 + 6 * w + Math.pow(w, 1.5));
+      W.bossPending = W.isBoss; W.bossT = 2.5;
+      if (W.isBoss) total = Math.round(total * 0.55);
+      W.total = total + (W.isBoss ? 1 : 0); W.toSpawn = total; W.spawned = 0;
+      W.spawnT = 1.4; W.state = 'active';
+      if (G.run) G.run.wave = w;
+      if (G.ui) {
+        if (W.isBoss) G.ui.banner(`WAVE ${w}`, 'Something big is coming...', 2.6, true);
+        else G.ui.banner(`WAVE ${w}`, w === 1 ? 'Survive the night' : `${total} undead approaching`, 2.2);
+      }
+      if (G.audio) G.audio.play(W.isBoss ? 'bossWave' : 'wave');
+      if (G.audio) G.audio.setIntensity(W.isBoss ? 2 : 1);
+    },
+    update(dt) {
+      if (W.state === 'active') {
+        const p = G.player;
+        const cap = Math.min(150, 26 + W.wave * 7);
+        W.spawnT -= dt;
+        if (W.toSpawn > 0 && W.spawnT <= 0 && G.zombies.alive < cap) {
+          W.spawnT = Math.max(0.16, 1.05 - W.wave * 0.05) * rand(0.7, 1.3);
+          const group = chance(0.22) ? Math.min(W.toSpawn, 3 + ((Math.random() * 4) | 0)) : 1;
+          const [gx, gz] = G.zombies.findSpawn(p.x, p.z, 13, 20);
+          const mix = waveMix(W.wave), types = Object.keys(mix);
+          for (let i = 0; i < group; i++) {
+            const type = weightedPick(types, (t) => mix[t]);
+            const elite = W.wave >= 5 && chance(Math.min(0.08, (W.wave - 4) * 0.007));
+            const x = gx + (group > 1 ? rand(-2, 2) : 0), z = gz + (group > 1 ? rand(-2, 2) : 0);
+            if (G.world.colliders.blocked(x, z, 0.5)) continue;
+            G.zombies.spawn(type, x, z, { elite });
+            W.toSpawn--; W.spawned++;
+          }
+        }
+        if (W.bossPending) {
+          W.bossT -= dt;
+          if (W.bossT <= 0) {
+            W.bossPending = false;
+            const [bx, bz] = G.zombies.findSpawn(p.x, p.z, 10, 14);
+            G.zombies.spawnBoss(bx, bz);
+            if (G.ui) G.ui.bossSpawn();
+          }
+        }
+        // stragglers: point at the last few and pull any that are lost back into the fight
+        if (W.toSpawn <= 0 && !W.bossPending && G.zombies.alive > 0 && G.zombies.alive <= 4) {
+          W.quietT += dt;
+          for (const z of G.zombies.list) {
+            if (!z.alive) continue;
+            G.fx.arrow(z.x, z.z, z.boss ? '#ff2a2a' : '#ff6a4a');
+            if (W.quietT > 12 && !z.boss && Math.hypot(z.x - p.x, z.z - p.z) > 11) G.zombies.relocate(z, 8, 11);
+          }
+          if (W.quietT > 12) W.quietT = 0;
+        } else W.quietT = 0;
+        if (W.toSpawn <= 0 && !W.bossPending && G.zombies.alive <= 0) {
+          W.state = 'break'; W.breakT = 4.2;
+          if (G.ui) G.ui.banner(`WAVE ${W.wave} CLEARED`, 'Catch your breath', 2.4);
+          if (G.audio) { G.audio.play('clear'); G.audio.setIntensity(0); }
+          if (G.pickups) G.pickups.vacuumAll();
+          if (G.player) G.player.heal(G.player.st.maxHp * 0.08);
+        }
+      } else if (W.state === 'break') {
+        W.breakT -= dt;
+        if (W.breakT <= 0) W.next();
+      }
+    },
+    onKill() { W.quietT = 0; },
+  };
+  return W;
+}
