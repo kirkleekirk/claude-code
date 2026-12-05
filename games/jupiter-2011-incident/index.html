@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="The Jupiter 2011 Incident: a fan-made first-person horror parody of the Jupiter Incident 2011 meme.">
+<title>The Jupiter 2011 Incident</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game">
+  <canvas id="view" width="480" height="270"></canvas>
+  <div id="fx-vignette"></div>
+  <canvas id="fx-grain"></canvas>
+  <div id="fx-red"></div>
+
+  <div id="hud" class="hidden">
+    <div id="roster-mini"></div>
+    <div id="objective"></div>
+    <div id="compass"></div>
+    <div id="snacks"></div>
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+    <div id="meters">
+      <div class="meter" id="m-battery"><span>FLASHLIGHT</span><i></i></div>
+      <div class="meter" id="m-stamina"><span>STAMINA</span><i></i></div>
+    </div>
+    <div id="hp"></div>
+    <div id="ammo" class="hidden"></div>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div class="stick"><i></i></div>
+    <div class="tb use">USE</div>
+    <div class="tb light">LIGHT</div>
+    <div class="tb fire">FIRE</div>
+    <div class="tb run">RUN</div>
+    <div class="tb reload">R</div>
+    <div class="tb pause">II</div>
+  </div>
+
+  <div id="radio" class="hidden"><div class="who"></div><div class="msg"></div></div>
+  <div id="dialogue" class="hidden">
+    <div class="pwrap"><canvas class="portrait" width="64" height="64"></canvas></div>
+    <div class="body"><div class="name"></div><div class="txt"></div></div>
+    <div class="more">&#9660;</div>
+  </div>
+  <div id="shout" class="hidden"></div>
+  <div id="choice" class="hidden"></div>
+
+  <div id="card" class="hidden"><div class="num"></div><div class="title"></div><div class="sub"></div></div>
+  <div id="transcript" class="hidden">
+    <h1>Jupiter Incident 2011</h1>
+    <div class="rows"></div>
+    <div class="foot"></div>
+  </div>
+  <div id="flashback" class="hidden">
+    <canvas id="fb-canvas"></canvas>
+    <div class="osd"></div>
+    <div class="cap"></div>
+    <div class="skip"></div>
+    <video id="fb-video" muted playsinline preload="auto"></video>
+  </div>
+  <canvas id="jumpscare" class="hidden"></canvas>
+
+  <div id="fx-fade"></div>
+  <div id="fx-flash"></div>
+
+  <div id="menu" class="overlay title hidden"></div>
+  <div id="pause" class="overlay hidden"></div>
+  <div id="death" class="overlay hidden"></div>
+  <div id="credits" class="hidden"><div class="scroll"></div><div class="skiphint"></div></div>
+
+  <div id="boot">
+    <div class="t">The Jupiter 2011 Incident</div>
+    <div class="c">LOADING THE TAPE&hellip;</div>
+    <div class="w">A fan-made horror parody of the &ldquo;Jupiter Incident 2011&rdquo; meme.<br>
+      Contains jump scares and flashing lights (Settings &rarr; Reduce flashing).<br>Headphones recommended.</div>
+  </div>
+</div>
+<noscript><p style="color:#ccc;font-family:monospace;text-align:center">This game needs JavaScript.</p></noscript>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/story.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
