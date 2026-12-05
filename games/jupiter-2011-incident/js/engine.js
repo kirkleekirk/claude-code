@@ -395,10 +395,14 @@
         this.state = 'frozen';
         this.litT += dt;
         this.spr = 'kies_frozen';
-        if (this.litT > (this.retreatAfter || 1.4) && d > 1.0 && this.canRetreat !== false) this.retreat(eng);
+        const ra = this.retreatAfter || 1.4;
+        // it flickers harder the longer you stare: the cue that staring it down works
+        this.alpha = 1 - 0.35 * Math.min(1, this.litT / ra) * (0.5 + 0.5 * Math.sin(this.t * 45));
+        if (this.litT > ra && this.canRetreat !== false) this.retreat(eng);
         return;
       }
       this.litT = Math.max(0, this.litT - dt * 0.6);
+      if (this.alpha < 1) this.alpha = Math.min(1, this.alpha + dt * 3);
       this.state = 'stalk';
       const sp = (this.speed || 1.9) * diff * (seen ? 1 : 1.15);
       const tgt = d < 1.2 ? { x: pl.x, y: pl.y } : eng.nextStep(this, 0.3);

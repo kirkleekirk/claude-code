@@ -55,6 +55,9 @@ There are 14 hidden snacks for CaseOh, and the ending has two variations. Stay f
 
 Chapters unlock as you reach them, and progress saves automatically at checkpoints.
 
+**Voice acting (planned):** `VOICE_SCRIPT.md` has the lines for the big scenes, with step-by-step instructions for
+making original character voices with a free text-to-speech app.
+
 ## Credits
 
 * **The meme:** "Jupiter Incident 2011" (TikTok, November 2026). The earliest known black-box video is by

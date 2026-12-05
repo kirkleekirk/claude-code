@@ -942,6 +942,7 @@
         await G.say('kreek', 'Case, your camera feed just glitched. What was THAT?!', { radio: true, expr: 's' });
         await G.say('caseoh', 'A key. A big key. With {legs}.', { expr: 's' });
         await G.say('sys', 'They only move when it is dark. Keep your light ON them.');
+        await G.say('sys', 'Stare one down long enough and it backs off. For a while.');
       });
       G.objective('Enter the nest to the {WEST}. Take the ignition key.', M.pile);
       await G.useOnce(ikey, 'Take the ignition key');
