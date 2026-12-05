@@ -163,7 +163,7 @@
       .mark('airlockIn', 16, 3.2, SOUTH)
       .mark('locker', 20.5, 3.4)
       .mark('headset', 33.6, 8.2)
-      .mark('puddings', 25.4, 13.4)
+      .mark('alfredo', 25.4, 13.4)
       .mark('notebook', 27.9, 13.9)
       .mark('storageSnack', 27.0, 2.2)
       .mark('engineSnack', 3.0, 7.5)

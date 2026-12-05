@@ -392,7 +392,7 @@
     bevel(p, 6, 22, 22, 12, C('#2c3137'), C('#5d656f'), C('#15181b'));
     p.rect(8, 24, 13, 8, C('#11161a'));
     p.rect(23, 25, 4, 2, E('#5aff8a'));
-    // pudding fridge
+    // food fridge
     bevel(p, 36, 20, 24, 14, C('#d5dbe0'), C('#f4f7f9'), C('#8f969d'));
     text(p, 'FOOD', 40, 24, C('#c23b3b'));
     p.px(56, 23, E('#4fc3ff'));
@@ -1332,12 +1332,22 @@
   }
   function propSnack(kind) {
     const p = new Pix(14, 14);
-    if (kind === 'pudding') {
-      p.rrect(2, 5, 10, 8, C('#f2efe8'), 1);
-      p.rect(2, 5, 10, 2, C('#7a4a2a'));
-      p.rect(3, 4, 8, 1, C('#c8a070'));
-      p.line(9, 0, 7, 5, C('#c8cdd2'));
-      p.rect(4, 9, 6, 2, C('#e04a4a'));
+    if (kind === 'alfredo') {
+      // a heaped bowl of chicken Alfredo with a fork in it
+      p.rrect(1, 9, 12, 4, C('#eef0f3'), 2);
+      p.rect(2, 12, 10, 1, C('#c3c9d0'));
+      p.rrect(2, 3, 10, 7, C('#f0d68a'), 3);
+      for (const [x, y] of [[3, 7], [4, 5], [6, 8], [7, 4], [9, 6], [10, 8], [5, 6], [8, 8]]) p.px(x, y, C('#d4b15e'));
+      p.rect(3, 6, 2, 1, C('#c4874a'));
+      p.rect(8, 5, 2, 1, C('#c4874a'));
+      p.rect(6, 7, 2, 1, C('#c4874a'));
+      p.px(9, 5, C('#7a4a22'));
+      p.px(4, 6, C('#7a4a22'));
+      p.px(5, 4, C('#4f9a3c'));
+      p.px(9, 8, C('#4f9a3c'));
+      p.px(3, 8, C('#4f9a3c'));
+      p.line(11, 0, 10, 4, C('#c8cdd2'));
+      p.px(12, 0, C('#c8cdd2'));
     } else if (kind === 'icecream') {
       p.rrect(2, 1, 10, 12, C('#c9ced4'), 1);
       p.rect(3, 4, 8, 2, C('#f08ab0'));
@@ -1459,14 +1469,24 @@
     p.outline(OUT);
     return p;
   }
-  function propPuddingPile() {
+  function propAlfredoStack() {
+    // Joe's hoard: takeout trays of chicken Alfredo
     const p = new Pix(36, 16);
-    const rnd = U.rng(31);
-    for (let i = 0; i < 9; i++) {
-      const x = 2 + rnd() * 28, y = 4 + rnd() * 8;
-      p.rrect(x, y, 6, 5, C('#efece4'), 1);
-      p.rect(x, y, 6, 1, C('#7a4a2a'));
-    }
+    const tray = (x, y, open) => {
+      p.rect(x, y + 2, 10, 3, C('#b4bac1'));
+      p.rect(x, y + 2, 10, 1, C('#e4e7eb'));
+      if (open) {
+        p.rrect(x + 1, y, 8, 3, C('#f3e2ae'), 1);
+        p.px(x + 3, y, C('#b9823f'));
+        p.px(x + 6, y + 1, C('#b9823f'));
+      } else p.rect(x, y + 1, 10, 1, C('#f5f3ec'));
+    };
+    tray(2, 10, false);
+    tray(13, 10, true);
+    tray(24, 10, false);
+    tray(7, 6, true);
+    tray(18, 6, false);
+    tray(13, 2, true);
     p.outline(OUT);
     return p;
   }
@@ -1836,7 +1856,7 @@
     spr.treadmill = propTreadmill();
     spr.seat = propSeat();
     spr.crate = propCrate();
-    spr.pudding = propSnack('pudding');
+    spr.alfredo = propSnack('alfredo');
     spr.icecream = propSnack('icecream');
     spr.cookie = propSnack('cookie');
     spr.battery = propBattery();
@@ -1849,7 +1869,7 @@
     spr.keyPile = propKeyPile();
     spr.keyScatter = propKeyScatter();
     spr.notebook = propNotebook();
-    spr.puddingPile = propPuddingPile();
+    spr.alfredoStack = propAlfredoStack();
     spr.lamp = propLamp();
     spr.debris = propDebris();
     spr.gunCase = propGunCase();

@@ -115,7 +115,7 @@ Young American man in his late twenties with a clear, friendly, upbeat voice. So
 
 **Lines:**
 ```
-There's pudding in the mess.
+There's chicken Alfredo in the mess.
 
 Jupiter. Nobody's ever been this close. We're making history, boys.
 
@@ -215,7 +215,7 @@ Bye, Case.
 
 Go home, Case!
 
-You saved me one?
+You saved me some?
 
 Here. Go home, Case.
 
@@ -223,7 +223,7 @@ Is this seat taken?
 
 Thanks.
 
-Oh! I brought dessert. Somebody... saved it for me.
+Oh! I brought chicken Alfredo. Somebody... saved me some.
 
 So... do any of you guys play volleyball?
 ```
@@ -287,7 +287,7 @@ KEYS!
 | 2. Kies Kies Kies | Mateo's first contact, the keyhole ("NOPE"), Mateo's last radio call ("Keys keys keys! O ALGO!"), the helmet, the escape ("GO GO GO!") |
 | 3. What Is That | Speed at the edge ("What the bleep is that"), Speed's radio, Kreek's mayday |
 | 4. Laughing\* | Joe laughing on the headset, the notebook, **Joe's full bars**, "Y'all never saved me a seat", "Bye, Case", "I GOT A GUN!" |
-| 5. I GOT A GUN! | "JOE!", "Go home, Case!", "RELOADING!", the pudding toss and the goodbye |
+| 5. I GOT A GUN! | "JOE!", "Go home, Case!", "RELOADING!", the chicken Alfredo toss and the goodbye |
 | 6. Seat's Saved | the post-credits scene at the table |
 
 All other dialogue stays as on-screen text with the game's typewriter beeps, which suits the "recovered flight recorder" style.

@@ -278,20 +278,20 @@
 
   // ---------- collectibles ----------
   const SNACKS = {
-    ship: [['bunkSnack', 'cookie'], ['messSnack', 'pudding'], ['labSnack', 'icecream'], ['storageSnack', 'pudding'], ['engineSnack', 'cookie']],
-    west: [['snack1', 'pudding'], ['snack2', 'cookie'], ['snack3', 'icecream']],
-    east: [['snack1', 'icecream'], ['snack2', 'pudding'], ['snack3', 'cookie']],
-    pad: [['snack1', 'pudding'], ['snack2', 'icecream'], ['snack3', 'cookie']],
+    ship: [['bunkSnack', 'cookie'], ['messSnack', 'alfredo'], ['labSnack', 'icecream'], ['storageSnack', 'alfredo'], ['engineSnack', 'cookie']],
+    west: [['snack1', 'alfredo'], ['snack2', 'cookie'], ['snack3', 'icecream']],
+    east: [['snack1', 'icecream'], ['snack2', 'alfredo'], ['snack3', 'cookie']],
+    pad: [['snack1', 'alfredo'], ['snack2', 'icecream'], ['snack3', 'cookie']],
   };
   const SNACK_TOTAL = (S.SNACK_TOTAL = 14);
   const QUIPS = [
-    'Pudding. In space. Best day of my life.',
+    'Chicken Alfredo. In space. Best day of my life.',
     "A cookie. Don't tell Speed.",
     'Ice cream. Still frozen. Jupiter has great freezers.',
     'Emergency calories. This is an emergency.',
     "I'm not eating it. I'm keeping it safe. Inside me.",
     'Five stars. Would crash-land again.',
-    'Who leaves a pudding on a death planet? ...Thank you, whoever you are.',
+    'Who leaves chicken Alfredo on a death planet? ...Thank you, whoever you are.',
     "That's not a snack. That's morale.",
     'Tastes a little like keys. Still good.',
     'Okay. One more. For the crew.',
@@ -580,7 +580,7 @@
     const mateo = G.crew('mateo', 'mateo', M.mateo);
     const joe = G.crew('joe', 'joe', M.joe, { pose: 'joe_sit' });
     const kreek = G.crew('kreek', 'kreek', { x: 33.8, y: 7.0 });
-    G.prop('puddingPile', M.puddings.x, M.puddings.y, { scale: 0.022 });
+    G.prop('alfredoStack', M.alfredo.x, M.alfredo.y, { scale: 0.022 });
     w.doorById.cargo.label = 'Open door (NO ENTRY)';
     w.doorById.locker.lockedLabel = 'Emergency locker';
     w.doorById.airlock.label = 'Airlock';
@@ -659,7 +659,7 @@
         G.run(() =>
           G.scene(async () => {
             G.lookAt(joe);
-            await G.say('joe', U.pick(['Door. Closed. Please.', "They're not YOUR puddings. They're communal puddings.", "Don't read my notebook.", "I'm almost done. It's gonna be {fire}."]), { expr: 'w' });
+            await G.say('joe', U.pick(['Door. Closed. Please.', "It's not YOUR chicken Alfredo. It's communal chicken Alfredo.", "Don't read my notebook.", "I'm almost done. It's gonna be {fire}."]), { expr: 'w' });
           })
         ),
     };
@@ -670,11 +670,11 @@
         await G.say('caseoh', 'Kreek wants everybody on the bridge. ...What are you writing?', { expr: 'n' });
         await G.say('joe', 'Bars.', { expr: 'w' });
         await G.say('joe', "You'll hear 'em when they're ready.", { expr: 'n' });
-        G.look(M.puddings.x, M.puddings.y, { pitch: -16 });
+        G.look(M.alfredo.x, M.alfredo.y, { pitch: -16 });
         await G.wait(0.9);
-        await G.say('caseoh', 'Joe. Are those {my} puddings?', { expr: 's' });
+        await G.say('caseoh', 'Joe. Is that {my} chicken Alfredo?', { expr: 's' });
         G.lookAt(joe);
-        await G.say('joe', '...What puddings?', { expr: 'w' });
+        await G.say('joe', '...What chicken Alfredo?', { expr: 'w' });
         await G.say('joe', "I'll be up in a sec. Close the door on your way out.", { expr: 'n' });
         met.joe = true;
         refresh();
@@ -770,7 +770,7 @@
     await G.say('kreek', 'Gooood morning, Keystone! This is your captain speaking.', { radio: true, expr: 'h' });
     await G.say('kreek', 'We hit Jupiter orbit in twenty minutes. Round up the crew and meet me on the {bridge}.', { radio: true, expr: 't' });
     await G.say('caseoh', 'Five more minutes...', { expr: 'w' });
-    await G.say('kreek', "There's pudding in the mess.", { radio: true, expr: 'n' });
+    await G.say('kreek', "There's chicken Alfredo in the mess.", { radio: true, expr: 'n' });
     await G.say('caseoh', "I'm up. I'm up!", { expr: 'h' });
     G.setMode('play');
     refresh();
@@ -1184,7 +1184,7 @@
     const w = setup('shipDark', spawn, { amb: 'shipDark', flash: true, doors: { '*': { startOpen: true }, locker: { startOpen: false, locked: true } } });
     const M = w.marks;
     furnishShip(w, true);
-    G.prop('puddingPile', M.puddings.x, M.puddings.y, { scale: 0.022 });
+    G.prop('alfredoStack', M.alfredo.x, M.alfredo.y, { scale: 0.022 });
     batteries(w, [{ x: 11.4, y: 13.6 }, { x: 20.6, y: 13.6 }, { x: 3.0, y: 12.6 }, { x: 28.6, y: 2.4 }, { x: 12.6, y: 1.6 }]);
     const L = [{ x: 3, y: 7.5 }, { x: 10.5, y: 12.5 }, { x: 18, y: 12.5 }, { x: 10.5, y: 3.5 }, { x: 26.5, y: 3.5 }, { x: 33, y: 4 }, { x: 33, y: 11 }, { x: 24.5, y: 12.2 }];
     const gunCase = G.prop('gunCase', M.locker.x, M.locker.y, { scale: 0.02, bright: 0.3 });
@@ -1437,11 +1437,11 @@
     };
     G.lookAt(joe);
     await G.wait(1.6);
-    const pudding = (await G.choice('Joe is getting away.', ['Toss him a pudding', 'Let him go'])) === 0;
-    if (pudding) {
+    const alfredo = (await G.choice('Joe is getting away.', ['Toss him your chicken Alfredo', 'Let him go'])) === 0;
+    if (alfredo) {
       await G.say('caseoh', 'JOE! {Catch!}', { expr: 'a' });
-      await throwProp('pudding', P(), joe, 0.8);
-      await G.say('joe', '...You saved me one?', { expr: 's' });
+      await throwProp('alfredo', P(), joe, 0.8);
+      await G.say('joe', '...You saved me some?', { expr: 's' });
       await G.wait(0.7);
       await G.say('joe', '...Here. Go home, Case.', { expr: 'h' });
     } else {
@@ -1455,8 +1455,8 @@
       au().pickup();
       ui().toast('Got: IGNITION KEY');
     }, { scale: 0.016, bright: 0.6 });
-    JI.save.endings = Array.from(new Set((JI.save.endings || []).concat(pudding ? 'pudding' : 'letgo')));
-    JI.save.lastEnding = pudding ? 'pudding' : 'letgo';
+    JI.save.endings = Array.from(new Set((JI.save.endings || []).map((x) => (x === 'pudding' ? 'alfredo' : x)).concat(alfredo ? 'alfredo' : 'letgo')));
+    JI.save.lastEnding = alfredo ? 'alfredo' : 'letgo';
     JI.saveProgress();
     W_().remove(joe);
     au().door();
@@ -1476,7 +1476,7 @@
     await G.wait(5.5);
     G.fx = null;
     W_().remove(ship);
-    if (!pudding) await G.say('caseoh', '...He left it.', { expr: 'w' });
+    if (!alfredo) await G.say('caseoh', '...He left it.', { expr: 'w' });
     G.setMode('play');
     G.objective('Pick up the {IGNITION KEY}.', M.keyDrop);
     await G.until(() => G.flags.gotKey);
@@ -1519,7 +1519,7 @@
   async function ch6() {
     const w = setup('hall', 'start', { amb: 'hall', hasFlash: false, flash: false, vm: 'tray', speedMul: 0.55 });
     const M = w.marks;
-    const pudding = JI.save.lastEnding === 'pudding';
+    const alfredo = JI.save.lastEnding === 'alfredo' || JI.save.lastEnding === 'pudding'; // 'pudding' = saves from before the Alfredo swap
     G.prop('longTable', 11.6, 4.0, { w: 3.1, h: 0.5, solid: true, radius: 0.7 });
     for (const y of [3.0, 4.0, 5.0]) G.kies({ x: 12.45, y }, { pose: 'kies_sit' });
     for (const y of [3.0, 5.0]) G.kies({ x: 10.75, y }, { pose: 'kies_sit' });
@@ -1554,11 +1554,11 @@
       G.place({ x: 10.6, y: 4.0 }, EAST);
       P().camZBase = 0.46;
       G.eng.viewModel = null;
-      if (pudding) G.prop('pudding', 11.45, 3.85, { scale: 0.008, z: 0.4, bright: 0.3 }); // on the near edge, in front of Joe
+      if (alfredo) G.prop('alfredo', 11.45, 3.85, { scale: 0.008, z: 0.4, bright: 0.3 }); // on the near edge, in front of Joe
       au().ambient('hall');
       await G.fade(0, 0.8);
-      if (pudding) {
-        await G.say('joe', 'Oh! I brought dessert. Somebody... saved it for me.', { expr: 'h' });
+      if (alfredo) {
+        await G.say('joe', 'Oh! I brought chicken Alfredo. Somebody... saved me some.', { expr: 'h' });
         for (let i = 0; i < 5; i++) {
           au().jingle(U.rand(-0.8, 0.8), 0.6, 4);
           await G.wait(0.18);
