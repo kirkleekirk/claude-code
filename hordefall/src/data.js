@@ -1,4 +1,5 @@
-// Game content: survivors, zombies, gear weapons, upgrade cards and bunker perks.
+// Game content: survivors, zombies, weapons, upgrade cards, skill trees, special cards and the
+// gear economy (shop prices, deck power, run payout).
 
 export const RARITY = {
   common:    { name: 'Common',    w: 60, k: 1.0 },
@@ -11,6 +12,8 @@ export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
 // ---------------------------------------------------------------------------
 // Survivors. Each has a primary that auto-fires at the closest zombie in range,
 // an ability on the round button, and six signature cards only they can roll.
+// Their skill tree (see heroTree) upgrades two of those cards to the `up` version and
+// adds the four `extra` cards to the pool; `tree` names the card each tree node works on.
 // ---------------------------------------------------------------------------
 export const HEROES = [
   {
@@ -19,13 +22,23 @@ export const HEROES = [
     stats: { hp: 110, speed: 5.1, armor: 0.05 },
     primary: { name: 'M4 Carbine', desc: 'Fast, accurate rifle fire.', kind: 'bullet', dmg: 11, rate: 7, range: 11.5, speed: 46, spread: 0.06, pellets: 1, knock: 0.5, color: [4.5, 3.0, 1.4], width: 0.11, sound: 'rifle' },
     ability: { id: 'grenade', name: 'Frag Grenade', icon: 'grenade', cd: 7, dmg: 75, radius: 3.6, desc: 'Lob a grenade into the thickest crowd.' },
+    skill: { p1: 'Marksmanship', p4: 'Trigger Discipline', a1: 'Demolitions', a4: 'Quick Hands', rate: 'fire rate' },
+    tree: { p2: 'mags', p3: 'fragrounds', p5: 'leadstorm', a2: 'cluster', a3: 'concussion', a5: 'shrapnel' },
     cards: [
       { id: 'ap', name: 'Armor-Piercing Rounds', icon: 'pierce', max: 3, desc: 'Bullets pierce <b>+1</b> zombie.', apply: (p) => { p.mods.pierce += 1; } },
-      { id: 'mags', name: 'Extended Mags', icon: 'bullet', max: 2, desc: '<b>+25%</b> rifle fire rate.', apply: (p) => { p.mods.rate *= 1.25; } },
-      { id: 'cluster', name: 'Cluster Bomb', icon: 'grenade', max: 1, desc: 'Grenades burst into <b>4 bomblets</b>.', apply: (p) => { p.mods.cluster = 4; } },
+      { id: 'mags', name: 'Extended Mags', icon: 'bullet', max: 2, desc: '<b>+25%</b> rifle fire rate.', apply: (p) => { p.mods.rate *= 1.25; },
+        up: { name: 'Drum Mags', max: 3, desc: '<b>+30%</b> rifle fire rate.', apply: (p) => { p.mods.rate *= 1.3; } } },
+      { id: 'cluster', name: 'Cluster Bomb', icon: 'grenade', max: 1, desc: 'Grenades burst into <b>4 bomblets</b>.', apply: (p) => { p.mods.cluster = 4; },
+        up: { name: 'Cluster Bomb Mk II', desc: 'Grenades burst into <b>7 bomblets</b>.', apply: (p) => { p.mods.cluster = 7; } } },
       { id: 'incendiary', name: 'Incendiary Rounds', icon: 'flame', max: 2, desc: '<b>+15%</b> chance for bullets to set zombies ablaze.', apply: (p) => { p.mods.ignite += 0.15; } },
       { id: 'bandolier', name: 'Bandolier', icon: 'grenade', max: 2, desc: 'Throw <b>+1</b> grenade per use.', apply: (p) => { p.mods.abilityCount += 1; } },
       { id: 'doubletap', name: 'Double Tap', icon: 'multishot', max: 1, desc: 'Every 4th shot fires a <b>3-round fan</b>.', apply: (p) => { p.mods.doubleTap = 4; } },
+    ],
+    extra: [
+      { id: 'fragrounds', name: 'Frag Rounds', icon: 'burst', max: 2, desc: 'Bullets <b>explode</b> on impact for 30% damage.', apply: (p) => { p.mods.fragRounds += 0.3; } },
+      { id: 'leadstorm', name: 'Lead Storm', icon: 'multishot', max: 1, mastery: true, desc: '<b>+1</b> bullet per shot, and every 6th shot fires a <b>grenade round</b>.', apply: (p) => { p.st.multishot += 1; p.mods.grenadeRound = 6; } },
+      { id: 'concussion', name: 'Concussion Charge', icon: 'grenade', max: 1, desc: 'Grenades <b>stun</b> zombies for 1.5s and deal <b>+25%</b> damage.', apply: (p) => { p.mods.grenadeStun = 1.5; p.mods.grenadeDmg *= 1.25; } },
+      { id: 'shrapnel', name: 'Shrapnel Storm', icon: 'burst', max: 1, mastery: true, desc: 'Grenade blasts spray <b>10 shrapnel</b> rounds that pierce.', apply: (p) => { p.mods.shrapnel = 10; } },
     ],
   },
   {
@@ -34,13 +47,23 @@ export const HEROES = [
     stats: { hp: 100, speed: 5.5, armor: 0 },
     primary: { name: 'Pump Shotgun', desc: 'Close-range spread with heavy knockback.', kind: 'bullet', dmg: 9, rate: 1.5, range: 7.4, speed: 36, spread: 0.46, pellets: 6, knock: 2.2, color: [4.5, 2.4, 1.0], width: 0.09, sound: 'shotgun' },
     ability: { id: 'dash', name: 'Shock Dash', icon: 'dash', cd: 5, dmg: 55, radius: 3, desc: 'Dash through the horde, then blast them back.' },
+    skill: { p1: 'Close Quarters', p4: 'Slam Fire', a1: 'Shock Coils', a4: 'Light Feet', rate: 'fire rate' },
+    tree: { p2: 'buckshot', p3: 'frag12', p5: 'doublebarrel', a2: 'secondwind', a3: 'dashzap', a5: 'blink' },
     cards: [
       { id: 'dragon', name: "Dragon's Breath", icon: 'flame', max: 1, desc: 'Pellets <b>ignite</b> every zombie they hit.', apply: (p) => { p.mods.ignite += 1; } },
-      { id: 'buckshot', name: 'Buckshot', icon: 'multishot', max: 2, desc: '<b>+2</b> pellets per shot.', apply: (p) => { p.mods.pellets += 2; } },
+      { id: 'buckshot', name: 'Buckshot', icon: 'multishot', max: 2, desc: '<b>+2</b> pellets per shot.', apply: (p) => { p.mods.pellets += 2; },
+        up: { name: 'Magnum Buckshot', desc: '<b>+3</b> pellets per shot.', apply: (p) => { p.mods.pellets += 3; } } },
       { id: 'slugs', name: 'Slug Rounds', icon: 'pierce', max: 2, desc: 'Pellets pierce <b>+1</b>, <b>+15%</b> range.', apply: (p) => { p.mods.pierce += 1; p.mods.range *= 1.15; } },
       { id: 'pointblank', name: 'Point Blank', icon: 'crosshair', max: 2, desc: '<b>+40%</b> damage to zombies within 4m.', apply: (p) => { p.mods.pointBlank += 0.4; } },
       { id: 'afterburn', name: 'Afterburn', icon: 'flame', max: 1, desc: 'Your dash leaves a <b>trail of fire</b>.', apply: (p) => { p.mods.dashFire = true; } },
-      { id: 'secondwind', name: 'Second Wind', icon: 'dash', max: 1, desc: '<b>+1</b> dash charge.', apply: (p) => { p.mods.charges += 1; } },
+      { id: 'secondwind', name: 'Second Wind', icon: 'dash', max: 1, desc: '<b>+1</b> dash charge.', apply: (p) => { p.mods.charges += 1; },
+        up: { name: 'Second Wind Mk II', max: 2, desc: '<b>+1</b> dash charge.', apply: (p) => { p.mods.charges += 1; } } },
+    ],
+    extra: [
+      { id: 'frag12', name: 'FRAG-12 Slugs', icon: 'grenade', max: 1, desc: 'Every 3rd shot also fires an <b>explosive slug</b>.', apply: (p) => { p.mods.fragSlug = 3; } },
+      { id: 'doublebarrel', name: 'Double Barrel', icon: 'multishot', max: 1, mastery: true, desc: 'Every shot is followed by a <b>second blast</b>.', apply: (p) => { p.mods.doubleBarrel = true; } },
+      { id: 'dashzap', name: 'Static Discharge', icon: 'bolt', max: 2, desc: 'Ending a dash arcs <b>lightning</b> through 4 more zombies.', apply: (p) => { p.mods.dashZap += 4; } },
+      { id: 'blink', name: 'Blink Strike', icon: 'dash', max: 1, mastery: true, desc: 'After a dash, your next <b>3 shots</b> deal double damage with +2 pellets.', apply: (p) => { p.mods.blink = 3; } },
     ],
   },
   {
@@ -49,13 +72,23 @@ export const HEROES = [
     stats: { hp: 95, speed: 5.2, armor: 0 },
     primary: { name: 'Arc Caster', desc: 'Lightning that chains between zombies.', kind: 'arc', dmg: 14, rate: 3.0, range: 10, chain: 2, chainRange: 4.2, knock: 0.4, color: [1.4, 3.6, 6.5], sound: 'zap' },
     ability: { id: 'turret', name: 'Sentry Turret', icon: 'turret', cd: 13, dmg: 9, duration: 10, desc: 'Deploy an auto-turret that shreds anything close.' },
+    skill: { p1: 'Amplifier', p4: 'Capacitor Banks', a1: 'Field Engineering', a4: 'Rapid Assembly', rate: 'fire rate' },
+    tree: { p2: 'overcharge', p3: 'paralysis', p5: 'stormcaller', a2: 'twin', a3: 'overload', a5: 'rocketsentry' },
     cards: [
-      { id: 'overcharge', name: 'Overcharge', icon: 'bolt', max: 2, desc: 'Arcs chain to <b>+2</b> more zombies.', apply: (p) => { p.mods.chain += 2; } },
-      { id: 'twin', name: 'Twin Sentries', icon: 'turret', max: 1, desc: 'Deploy <b>2 turrets</b> at once.', apply: (p) => { p.mods.abilityCount += 1; } },
+      { id: 'overcharge', name: 'Overcharge', icon: 'bolt', max: 2, desc: 'Arcs chain to <b>+2</b> more zombies.', apply: (p) => { p.mods.chain += 2; },
+        up: { name: 'Overcharge Mk II', desc: 'Arcs chain to <b>+3</b> more zombies.', apply: (p) => { p.mods.chain += 3; } } },
+      { id: 'twin', name: 'Twin Sentries', icon: 'turret', max: 1, desc: 'Deploy <b>2 turrets</b> at once.', apply: (p) => { p.mods.abilityCount += 1; },
+        up: { name: 'Sentry Squad', desc: 'Deploy <b>3 turrets</b> at once.', apply: (p) => { p.mods.abilityCount += 2; } } },
       { id: 'teslaturret', name: 'Tesla Sentry', icon: 'bolt', max: 1, desc: 'Turrets fire <b>chain lightning</b>.', apply: (p) => { p.mods.teslaTurret = true; } },
       { id: 'static', name: 'Static Field', icon: 'snow', max: 1, desc: 'Arcs <b>slow</b> zombies by 40%.', apply: (p) => { p.mods.slowOnHit = 0.4; } },
       { id: 'capacitor', name: 'Capacitor', icon: 'burst', max: 1, desc: 'Every 6th arc is a <b>mega bolt</b> that explodes.', apply: (p) => { p.mods.capacitor = 6; } },
       { id: 'hardened', name: 'Hardened Frames', icon: 'shield', max: 2, desc: 'Turrets last <b>+5s</b> and fire <b>30%</b> faster.', apply: (p) => { p.mods.turretTime += 5; p.mods.turretRate *= 1.3; } },
+    ],
+    extra: [
+      { id: 'paralysis', name: 'Paralysis', icon: 'snow', max: 1, desc: 'Arcs <b>stun</b> every zombie they hit for 0.35s.', apply: (p) => { p.mods.arcStun = 0.35; } },
+      { id: 'stormcaller', name: 'Storm Caller', icon: 'bolt', max: 1, mastery: true, desc: 'Every 1.5s, <b>lightning strikes</b> a nearby zombie for 300% damage.', apply: (p) => { p.mods.storm = 1.5; } },
+      { id: 'overload', name: 'Overload Protocol', icon: 'burst', max: 1, desc: 'Turrets <b>explode</b> when they shut down.', apply: (p) => { p.mods.turretBoom = true; } },
+      { id: 'rocketsentry', name: 'Rocket Sentry', icon: 'rocket', max: 1, mastery: true, desc: 'Turrets also fire <b>homing rockets</b>.', apply: (p) => { p.mods.turretRockets = true; } },
     ],
   },
   {
@@ -64,13 +97,23 @@ export const HEROES = [
     stats: { hp: 90, speed: 5.3, armor: 0, crit: 0.12 },
     primary: { name: 'Rail Rifle', desc: 'Slow, devastating beam that pierces every zombie in line.', kind: 'rail', dmg: 52, rate: 1.15, range: 19, knock: 1.6, color: [6, 1.2, 1.0], sound: 'sniper' },
     ability: { id: 'airstrike', name: 'Airstrike', icon: 'airstrike', cd: 12, dmg: 65, radius: 2.8, count: 6, desc: 'Call in a bombing run on the biggest crowd.' },
+    skill: { p1: 'Deadeye', p4: 'Bolt Action', a1: 'Forward Observer', a4: 'Priority Target', rate: 'fire rate' },
+    tree: { p2: 'execute', p3: 'marked', p5: 'hyperbeam', a2: 'carpet', a3: 'payload', a5: 'sortie' },
     cards: [
       { id: 'hollow', name: 'Hollow Points', icon: 'crosshair', max: 2, desc: '<b>+60%</b> critical damage.', apply: (p) => { p.st.critDmg += 0.6; } },
       { id: 'ricochet', name: 'Ricochet', icon: 'pierce', max: 2, desc: 'Beams bounce to <b>+1</b> extra zombie.', apply: (p) => { p.mods.ricochet += 1; } },
       { id: 'chamber', name: 'Rapid Chamber', icon: 'clock', max: 2, desc: '<b>+30%</b> fire rate.', apply: (p) => { p.mods.rate *= 1.3; } },
-      { id: 'carpet', name: 'Carpet Bombing', icon: 'airstrike', max: 2, desc: '<b>+4</b> airstrike explosions.', apply: (p) => { p.mods.strikeExtra += 4; } },
-      { id: 'execute', name: 'Executioner', icon: 'skull', max: 1, desc: 'Hits <b>execute</b> zombies under 15% health.', apply: (p) => { p.mods.execute = 0.15; } },
+      { id: 'carpet', name: 'Carpet Bombing', icon: 'airstrike', max: 2, desc: '<b>+4</b> airstrike explosions.', apply: (p) => { p.mods.strikeExtra += 4; },
+        up: { name: 'Saturation Bombing', desc: '<b>+6</b> airstrike explosions.', apply: (p) => { p.mods.strikeExtra += 6; } } },
+      { id: 'execute', name: 'Executioner', icon: 'skull', max: 1, desc: 'Hits <b>execute</b> zombies under 15% health.', apply: (p) => { p.mods.execute = 0.15; },
+        up: { name: 'Executioner Mk II', desc: 'Hits <b>execute</b> zombies under 25% health.', apply: (p) => { p.mods.execute = 0.25; } } },
       { id: 'twinrail', name: 'Twin Rails', icon: 'multishot', max: 1, desc: 'Fire a <b>second beam</b> at another target.', apply: (p) => { p.mods.extraTargets += 1; } },
+    ],
+    extra: [
+      { id: 'marked', name: 'Marked for Death', icon: 'crosshair', max: 1, desc: 'Beams <b>mark</b> zombies: they take +30% damage from everything for 4s.', apply: (p) => { p.mods.mark = 0.3; } },
+      { id: 'hyperbeam', name: 'Hyperbeam', icon: 'beam', max: 1, mastery: true, desc: 'Every 4th shot is a <b>wide hyperbeam</b> that deals 300% damage.', apply: (p) => { p.mods.hyper = 4; } },
+      { id: 'payload', name: 'Napalm Payload', icon: 'flame', max: 1, desc: 'Airstrike blasts leave <b>burning ground</b>.', apply: (p) => { p.mods.strikeFire = true; } },
+      { id: 'sortie', name: 'Second Sortie', icon: 'airstrike', max: 1, mastery: true, desc: 'A <b>second bombing run</b> follows every airstrike.', apply: (p) => { p.mods.sortie = true; } },
     ],
   },
   {
@@ -79,13 +122,23 @@ export const HEROES = [
     stats: { hp: 125, speed: 4.9, armor: 0.1 },
     primary: { name: 'Flamethrower', desc: 'A roaring cone of fire that sets the horde alight.', kind: 'flame', dmg: 6, rate: 10, range: 5.4, cone: 0.5, knock: 0.15, color: [4, 1.6, 0.3], sound: 'flame' },
     ability: { id: 'napalm', name: 'Napalm Ring', icon: 'flame', cd: 10, dmg: 60, radius: 6, desc: 'Erupt in a ring of fire that scorches everything.' },
+    skill: { p1: 'Accelerant', p4: 'Pressure Valve', a1: 'Thermite', a4: 'Hot Restart', rate: 'output' },
+    tree: { p2: 'blueflame', p3: 'scorched', p5: 'backdraft', a2: 'firewall', a3: 'aftershock', a5: 'sacred' },
     cards: [
-      { id: 'blueflame', name: 'Blue Flame', icon: 'flame', max: 2, desc: '<b>+35%</b> flame damage.', apply: (p) => { p.mods.dmg *= 1.35; } },
+      { id: 'blueflame', name: 'Blue Flame', icon: 'flame', max: 2, desc: '<b>+35%</b> flame damage.', apply: (p) => { p.mods.dmg *= 1.35; },
+        up: { name: 'White Phosphorus', max: 3, desc: '<b>+40%</b> flame damage.', apply: (p) => { p.mods.dmg *= 1.4; } } },
       { id: 'nozzle', name: 'Long Nozzle', icon: 'crosshair', max: 2, desc: '<b>+30%</b> flame range.', apply: (p) => { p.mods.range *= 1.3; } },
       { id: 'spray', name: 'Wide Spray', icon: 'burst', max: 1, desc: '<b>+40%</b> wider flame cone.', apply: (p) => { p.mods.cone *= 1.4; } },
       { id: 'inferno', name: 'Inferno', icon: 'skull', max: 1, desc: 'Burn damage <b>doubled</b>; burning zombies spread fire on death.', apply: (p) => { p.mods.burnMult *= 2; p.mods.burnSpread = true; } },
-      { id: 'firewall', name: 'Firewall', icon: 'flame', max: 1, desc: 'Napalm leaves <b>burning ground</b> for 5s.', apply: (p) => { p.mods.firewall = true; } },
+      { id: 'firewall', name: 'Firewall', icon: 'flame', max: 1, desc: 'Napalm leaves <b>burning ground</b> for 5s.', apply: (p) => { p.mods.firewall = true; },
+        up: { name: 'Firewall Mk II', desc: 'Napalm leaves ground that burns <b>twice as hot</b> for 8s.', apply: (p) => { p.mods.firewall = true; p.mods.firewallMul = 2; p.mods.firewallTime = 8; } } },
       { id: 'heatshield', name: 'Heat Shield', icon: 'shield', max: 1, desc: '<b>+15%</b> damage resistance.', apply: (p) => { p.st.armor += 0.15; } },
+    ],
+    extra: [
+      { id: 'scorched', name: 'Scorched Earth', icon: 'flame', max: 1, desc: 'Your flames leave <b>burning patches</b> on the ground.', apply: (p) => { p.mods.scorched = true; } },
+      { id: 'backdraft', name: 'Backdraft', icon: 'flame', max: 1, mastery: true, desc: 'A <b>second flame stream</b> roars out behind you.', apply: (p) => { p.mods.backdraft = true; } },
+      { id: 'aftershock', name: 'Aftershock', icon: 'burst', max: 1, desc: 'Napalm Ring <b>erupts again</b> a second later, 30% wider.', apply: (p) => { p.mods.aftershock = true; } },
+      { id: 'sacred', name: 'Sacred Flame', icon: 'heart', max: 1, mastery: true, desc: 'Napalm Ring <b>heals 3</b> health for every zombie it hits.', apply: (p) => { p.mods.napalmHeal = 3; } },
     ],
   },
 ];
@@ -116,7 +169,7 @@ export function waveMix(w) {
 }
 
 // ---------------------------------------------------------------------------
-// Gear: secondary weapons that fire on their own. Max 4 equipped, level 1-5.
+// Weapons: secondary weapons that fire on their own. Max 4 equipped (5 with Arsenal), level 1-5.
 // ---------------------------------------------------------------------------
 export const WEAPONS = {
   drone: {
@@ -198,7 +251,7 @@ export const MAX_WEAPONS = 4;
 const pct = (v) => `${Math.round(v * 100)}%`;
 export const STAT_CARDS = [
   { id: 'pdmg', name: 'Primary Damage', icon: 'bullet', vals: [0.12, 0.18, 0.26, 0.4], desc: (v) => `<b>+${pct(v)}</b> damage for your primary weapon.`, apply: (p, v) => { p.st.pDmg += v; } },
-  { id: 'admg', name: 'Ability Damage', icon: 'burst', vals: [0.15, 0.22, 0.32, 0.5], desc: (v) => `<b>+${pct(v)}</b> damage for your ability and gear.`, apply: (p, v) => { p.st.aDmg += v; } },
+  { id: 'admg', name: 'Ability Damage', icon: 'burst', vals: [0.15, 0.22, 0.32, 0.5], desc: (v) => `<b>+${pct(v)}</b> damage for your ability and weapons.`, apply: (p, v) => { p.st.aDmg += v; } },
   { id: 'hp', name: 'Max Health', icon: 'heart', vals: [15, 25, 40, 60], desc: (v) => `<b>+${v}</b> max health and heal ${v}.`, apply: (p, v) => { p.st.maxHp += v; p.heal(v); } },
   { id: 'armor', name: 'Damage Resistance', icon: 'shield', vals: [0.05, 0.08, 0.12, 0.18], desc: (v) => `Take <b>${pct(v)}</b> less damage.`, apply: (p, v) => { p.st.armor += v; } },
   { id: 'rate', name: 'Fire Rate', icon: 'clock', vals: [0.08, 0.12, 0.18, 0.26], desc: (v) => `<b>+${pct(v)}</b> primary fire rate.`, apply: (p, v) => { p.st.fireRate += v; } },
@@ -217,7 +270,7 @@ export const STAT_CARDS = [
 export const HEAL_CARD = { id: 'heal', name: 'Field Medkit', icon: 'plus', desc: () => 'Restore <b>50%</b> of your health.', apply: (p) => { p.heal(p.st.maxHp * 0.5); } };
 
 // ---------------------------------------------------------------------------
-// Bunker perks (permanent, bought with scrap).
+// Bunker perks (permanent, for every survivor, bought with gears).
 // ---------------------------------------------------------------------------
 export const PERKS = [
   { id: 'tough', name: 'Toughness', icon: 'heart', per: 0.08, max: 5, desc: (l) => `+${l * 8}% max health` },
@@ -228,3 +281,115 @@ export const PERKS = [
   { id: 'luck', name: 'Fortune', icon: 'dice', per: 1, max: 3, desc: (l) => `${l + 1} rerolls per run` },
 ];
 export const perkCost = (lvl) => [120, 260, 450, 700, 1000][lvl] ?? Infinity;
+
+// ---------------------------------------------------------------------------
+// Skill trees: one per survivor, three lanes of five nodes, bought with gears.
+// A node needs the node above it in its lane. Card nodes either upgrade a signature
+// card to its Mk II version or add a new card to the survivor's level-up pool; the
+// bottom node of the PRIMARY and ABILITY lanes is a mastery card.
+// ---------------------------------------------------------------------------
+export const LANES = ['SURVIVAL', 'PRIMARY', 'ABILITY'];
+const C5 = [40, 70, 110, 160, 230], C4 = [90, 140, 200, 280], C3 = [120, 190, 280], C3B = [180, 280, 400], C4B = [160, 240, 340, 460];
+const treeCache = {};
+export function heroTree(h) {
+  if (treeCache[h.id]) return treeCache[h.id];
+  const k = h.skill, t = h.tree;
+  const card = (id) => h.cards.find((c) => c.id === id) || h.extra.find((c) => c.id === id);
+  const nodes = [
+    { id: 's1', name: 'Conditioning', icon: 'heart', cost: C5, desc: (r) => `+${5 * r}% max health`, apply: (p, r) => { p.st.maxHp *= 1 + 0.05 * r; } },
+    { id: 's2', name: 'Body Armor', icon: 'shield', cost: C4, desc: (r) => `+${2 * r}% damage resistance`, apply: (p, r) => { p.st.armor += 0.02 * r; } },
+    { id: 's3', name: 'Fleet Foot', icon: 'boot', cost: C3, desc: (r) => `+${3 * r}% move speed`, apply: (p, r) => { p.st.speed += 0.03 * r; } },
+    { id: 's4', name: 'Field Medicine', icon: 'plus', cost: C3B, desc: (r) => `Regenerate ${(0.3 * r).toFixed(1)} health per second`, apply: (p, r) => { p.st.regen += 0.3 * r; } },
+    { id: 's5', name: 'Veteran', icon: 'star', cost: [900], desc: () => 'Start every run with a free level-up and +1 reroll', apply: (p) => { p.veteran = true; } },
+    { id: 'p1', name: k.p1, icon: 'crosshair', cost: C5, desc: (r) => `+${4 * r}% ${h.primary.name} damage`, apply: (p, r) => { p.st.pDmg += 0.04 * r; } },
+    { id: 'p2', kind: 'upgrade', card: card(t.p2), cost: [350] },
+    { id: 'p3', kind: 'unlock', card: card(t.p3), cost: [500] },
+    { id: 'p4', name: k.p4, icon: 'clock', cost: C4B, desc: (r) => `+${4 * r}% ${h.primary.name} ${k.rate}`, apply: (p, r) => { p.st.fireRate += 0.04 * r; } },
+    { id: 'p5', kind: 'unlock', card: card(t.p5), cost: [900] },
+    { id: 'a1', name: k.a1, icon: 'burst', cost: C5, desc: (r) => `+${6 * r}% ability and weapon damage`, apply: (p, r) => { p.st.aDmg += 0.06 * r; } },
+    { id: 'a2', kind: 'upgrade', card: card(t.a2), cost: [350] },
+    { id: 'a3', kind: 'unlock', card: card(t.a3), cost: [500] },
+    { id: 'a4', name: k.a4, icon: 'bolt', cost: C4B, desc: (r) => `${h.ability.name} recharges ${4 * r}% faster`, apply: (p, r) => { p.st.cdr += 0.04 * r; } },
+    { id: 'a5', kind: 'unlock', card: card(t.a5), cost: [900] },
+  ];
+  nodes.forEach((n, i) => {
+    n.lane = Math.floor(i / 5); n.tier = i % 5; n.kind = n.kind || 'stat'; n.max = n.cost.length;
+    n.req = n.tier > 0 ? nodes[i - 1] : null;
+    if (n.card) { n.name = n.kind === 'upgrade' ? n.card.up.name : n.card.name; n.icon = n.card.icon; }
+  });
+  return (treeCache[h.id] = nodes);
+}
+export const treeCost = (n, rank) => n.cost[rank] ?? Infinity;
+
+// The signature cards a survivor can roll, given their skill tree.
+export function heroCards(h, tree = {}) {
+  const nodes = heroTree(h), out = [];
+  const upgraded = new Set(nodes.filter((n) => n.kind === 'upgrade' && tree[n.id]).map((n) => n.card.id));
+  for (const c of h.cards) out.push(upgraded.has(c.id) ? { ...c, ...c.up, upgraded: true } : c);
+  for (const n of nodes) if (n.kind === 'unlock' && tree[n.id]) out.push(n.card);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Special cards: bought in the Black Market, levelled up with gears, and put in a deck.
+// Deck cards join the level-up pool; every 3rd level-up and every supply crate deals one.
+// pts is the deck power a card takes up. vals are by card level [1, 2, 3].
+// apply(player, value, run) runs once, when the card is picked during a run.
+// ---------------------------------------------------------------------------
+const nth = (v) => (v === 2 ? '2nd' : v === 3 ? '3rd' : `${v}th`);
+export const SPECIALS = [
+  { id: 'phoenix', name: 'Phoenix Protocol', icon: 'flame', rarity: 'legendary', pts: 3, price: 1400, vals: [0.4, 0.55, 0.7],
+    desc: (v) => `Once per run, cheat death: rise again with <b>${pct(v)}</b> health in a blast of fire.`, apply: (p, v) => { p.sp.phoenix = v; } },
+  { id: 'arsenal', name: 'Arsenal', icon: 'rocket', rarity: 'legendary', pts: 3, price: 1500, vals: [0, 0.12, 0.25],
+    desc: (v) => `Carry a <b>5th weapon</b>.${v ? ` Weapons deal <b>+${pct(v)}</b> damage.` : ''}`, apply: (p, v) => { p.maxWeapons += 1; p.gearMul += v; } },
+  { id: 'orbital', name: 'Orbital Laser', icon: 'beam', rarity: 'legendary', pts: 3, price: 1300, vals: [12, 10, 8],
+    desc: (v) => `Every <b>${v}s</b>, an orbital laser scorches the biggest crowd.`, apply: (p, v) => { p.sp.orbital = v; p.sp.orbitalT = 1.5; } },
+  { id: 'chain', name: 'Chain Reaction', icon: 'link', rarity: 'epic', pts: 2, price: 850, vals: [0.1, 0.15, 0.2],
+    desc: (v) => `Kills have a <b>${pct(v)}</b> chance to make the corpse explode.`, apply: (p, v) => { p.sp.chain = v; } },
+  { id: 'shield', name: 'Energy Shield', icon: 'shield', rarity: 'epic', pts: 2, price: 800, vals: [14, 11, 8],
+    desc: (v) => `A shield blocks one hit, then recharges in <b>${v}s</b>.`, apply: (p, v) => { p.sp.shield = v; p.sp.shieldT = 0; } },
+  { id: 'cryo', name: 'Cryo Nova', icon: 'snow', rarity: 'epic', pts: 2, price: 850, vals: [10, 8.5, 7],
+    desc: (v) => `Every <b>${v}s</b>, freeze nearby zombies solid for 2 seconds.`, apply: (p, v) => { p.sp.cryo = v; p.sp.cryoT = 1; } },
+  { id: 'supply', name: 'Supply Line', icon: 'crate', rarity: 'epic', pts: 2, price: 950, vals: [4, 3, 2],
+    desc: (v) => `A supply crate drops after every <b>${nth(v)}</b> wave you clear.`, apply: (p, v) => { p.sp.supply = v; } },
+  { id: 'berserk', name: 'Berserker', icon: 'skull', rarity: 'epic', pts: 2, price: 700, vals: [0.3, 0.45, 0.6],
+    desc: (v) => `Below half health: <b>+${pct(v)}</b> damage and <b>+15%</b> move speed.`, apply: (p, v) => { p.sp.berserk = v; } },
+  { id: 'glass', name: 'Glass Cannon', icon: 'burst', rarity: 'epic', pts: 2, price: 700, vals: [0.3, 0.4, 0.5],
+    desc: (v) => `<b>+${pct(v)}</b> damage from every source, but <b>-25%</b> max health.`, apply: (p, v) => { p.st.dmgAll *= 1 + v; p.st.maxHp *= 0.75; p.hp = Math.min(p.hp, p.st.maxHp); } },
+  { id: 'surge', name: 'Adrenal Surge', icon: 'bolt', rarity: 'epic', pts: 2, price: 750, vals: [0.4, 0.55, 0.7],
+    desc: (v) => `Using your ability gives <b>+${pct(v)}</b> fire rate for 4 seconds.`, apply: (p, v) => { p.sp.surge = v; } },
+  { id: 'salvage', name: 'Salvager', icon: 'scrap', rarity: 'rare', pts: 1, price: 500, vals: [0.2, 0.3, 0.4],
+    desc: (v) => `Earn <b>+${pct(v)}</b> gears from this run.`, apply: (p, v, run) => { run.gearBonus += v; } },
+  { id: 'windfall', name: 'Windfall', icon: 'star', rarity: 'rare', pts: 1, price: 450, vals: [2, 3, 4],
+    desc: (v) => `Instantly gain <b>${v}</b> level-ups.`, apply: (p, v, run) => { run.level += v; run.pendingLevels += v; } },
+  { id: 'thorns', name: 'Barbed Plating', icon: 'spikes', rarity: 'rare', pts: 1, price: 400, vals: [0.4, 0.6, 0.8],
+    desc: (v) => `Zombies that hit you take damage equal to <b>${pct(v)}</b> of your max health.`, apply: (p, v) => { p.sp.thorns = v; } },
+  { id: 'medic', name: 'Field Surgeon', icon: 'plus', rarity: 'rare', pts: 1, price: 400, vals: [0.15, 0.22, 0.3],
+    desc: (v) => `Clearing a wave heals <b>${pct(v)}</b> of your health. Medkits heal 50% more.`, apply: (p, v) => { p.sp.medic = v; } },
+  { id: 'lucky', name: 'Lucky Coin', icon: 'dice', rarity: 'rare', pts: 1, price: 450, vals: [2, 3, 4],
+    desc: (v) => `<b>+${v}</b> rerolls, and rarer cards for the rest of the run.`, apply: (p, v, run) => { run.rerolls += v; run.luck += 0.1 * v; } },
+  { id: 'momentum', name: 'Momentum', icon: 'boot', rarity: 'rare', pts: 1, price: 450, vals: [0.12, 0.18, 0.25],
+    desc: (v) => `<b>+${pct(v)}</b> damage while you are moving.`, apply: (p, v) => { p.sp.momentum = v; } },
+  { id: 'hunter', name: 'Big Game Hunter', icon: 'crosshair', rarity: 'rare', pts: 1, price: 500, vals: [0.3, 0.45, 0.6],
+    desc: (v) => `<b>+${pct(v)}</b> damage to elites and bosses.`, apply: (p, v) => { p.sp.hunter = v; } },
+];
+export const SPECIAL = Object.fromEntries(SPECIALS.map((c) => [c.id, c]));
+export const SPECIAL_MAX_LV = 3;
+// gears to raise a special card from level lv to lv + 1
+export const specialUpCost = (c, lv) => (lv >= SPECIAL_MAX_LV ? Infinity : Math.round((c.price * (lv === 1 ? 0.75 : 1.5)) / 10) * 10);
+
+// Deck power: the most the cards in a deck may add up to. Expanding it costs gears.
+export const DECK_BASE = 5, DECK_MAX = 12;
+export const deckCapCost = (cap) => [250, 400, 600, 850, 1150, 1500, 1900][cap - DECK_BASE] ?? Infinity;
+export const deckPts = (ids) => ids.reduce((a, id) => a + (SPECIAL[id] ? SPECIAL[id].pts : 0), 0);
+// The Black Market discounts one card (buy or upgrade) per run.
+export const DEAL_OFF = 0.35;
+
+// Gears paid out when a run ends. Mostly for how far you got, a little for kills.
+export function gearPayout(r) {
+  const waves = Math.round(5 * r.wave + 0.25 * r.wave * r.wave);
+  const bosses = 30 * r.bossesKilled;
+  const kills = Math.floor(r.kills / 40);
+  const bonus = Math.round((waves + bosses + kills) * (r.gearBonus || 0));
+  return { waves, bosses, kills, bonus, total: waves + bosses + kills + bonus };
+}

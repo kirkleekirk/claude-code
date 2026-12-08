@@ -5,17 +5,18 @@ import { buildWorld } from './world.js';
 import { createFX } from './fx.js';
 import { createZombies } from './zombies.js';
 import { createCombat } from './combat.js';
-import { createPlayer } from './player.js';
+import { createPlayer, xpFor } from './player.js';
 import { createWeapons } from './weapons.js';
 import { createPickups } from './pickups.js';
 import { createWaves } from './waves.js';
-import { rollCards } from './cards.js';
+import { rollCards, deckLeft } from './cards.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
 import { createPost } from './post.js';
 import { createSave } from './save.js';
-import { HEROES, PERKS, perkCost } from './data.js';
+import { HEROES, SPECIALS, gearPayout } from './data.js';
+import * as meta from './meta.js';
 import { buildBoss, buildDrone, buildTurret, buildCrate } from './models.js';
 import { clamp, damp } from './util.js';
 
@@ -55,6 +56,7 @@ function resolveQuality() {
 async function boot() {
   const store = createSave();
   G.store = store; G.save = store.data; G.settings = store.data.settings;
+  if (!G.save.deal) { meta.rollDeal(); store.write(); }
   const bootUI = (f, m) => { $('bootFill').style.width = Math.round(f * 100) + '%'; if (m) $('bootMsg').textContent = m; };
   bootUI(0.05, 'Waking the dead...');
   try { await Promise.race([document.fonts.load('20px "Bebas Neue"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* fonts are optional */ }
@@ -127,7 +129,16 @@ async function boot() {
   window.hordefallAppResume = appResume;
   window.hordefallBack = back;
   window.__hf = G;
-  if (params.has('debug')) window.__sim = simulate;
+  if (params.has('debug')) {
+    window.__sim = simulate;
+    // every signature card at max and every special card at level 3, to test effects together
+    window.__give = () => {
+      const p = G.player;
+      for (const c of p.heroCards) while ((p.cards[c.id] || 0) < c.max) { c.apply(p); p.cards[c.id] = (p.cards[c.id] || 0) + 1; }
+      for (const c of SPECIALS) if (c.id !== 'windfall' && !p.specials[c.id]) { c.apply(p, c.vals[2], G.run); p.specials[c.id] = 3; }
+      G.ui.updateSlots();
+    };
+  }
   lastT = performance.now();
   requestAnimationFrame(loop);
   G.ui.bootDone();
@@ -245,7 +256,7 @@ function shadowFocus(x, z) {
 // ------------------------------------------------------------------ flow ----
 function makePlayer(def, x, z) {
   if (G.player) G.player.dispose();
-  G.player = createPlayer(scene, def, G.save.perks);
+  G.player = createPlayer(scene, def, { perks: G.save.perks, tree: G.save.trees[def.id] });
   G.player.x = x; G.player.z = z;
 }
 function resetWorldState() {
@@ -269,9 +280,12 @@ function startRun() {
   if (!G.save.unlocked.includes(def.id) && !params.has('debug')) return;
   G.save.hero = def.id; G.store.write();
   resetWorldState();
-  G.run = newRun(def.id);
-  G.run.rerolls = 1 + (G.save.perks.luck || 0);
+  const run = G.run = newRun(def.id);
+  run.rerolls = 1 + (G.save.perks.luck || 0);
+  run.deck = G.save.deck.slice();
+  for (const id of run.deck) run.deckLv[id] = G.save.cards[id] || 1;
   makePlayer(def, 0, 0);
+  if (G.player.veteran) { run.rerolls++; run.level = 2; run.pendingLevels = 1; run.xpNext = xpFor(2); }
   if (params.has('god')) G.player.st.armor = 0.75;
   Object.assign(G.cam, { x: 0, z: 0, zoom: 1.35, shake: 0 });
   G.input.reset();
@@ -290,8 +304,9 @@ function startDying() {
 }
 function endRun(abandoned) {
   const r = G.run, s = G.save;
-  const scrap = Math.floor(r.kills * 0.5 + Math.pow(r.wave, 1.5) * 6 + r.bossesKilled * 40 + r.level * 3);
-  s.scrap += scrap; s.runs = (s.runs || 0) + 1; s.totalKills = (s.totalKills || 0) + r.kills;
+  const pay = gearPayout(r);
+  s.gears += pay.total; s.runs = (s.runs || 0) + 1; s.totalKills = (s.totalKills || 0) + r.kills;
+  meta.rollDeal();
   const b = s.best;
   const record = r.wave > b.wave || (r.wave === b.wave && r.kills > b.kills);
   if (record) Object.assign(b, { wave: r.wave, kills: r.kills, time: Math.floor(r.time), level: r.level });
@@ -299,7 +314,7 @@ function endRun(abandoned) {
   G.store.write();
   G.mode = 'over';
   $('over').querySelector('h2').textContent = abandoned ? 'RUN OVER' : 'YOU DIED';
-  G.ui.showGameOver({ wave: r.wave, kills: r.kills, time: r.time, level: r.level, bosses: r.bossesKilled, combo: r.bestCombo, scrap, record });
+  G.ui.showGameOver({ wave: r.wave, kills: r.kills, time: r.time, level: r.level, bosses: r.bossesKilled, combo: r.bestCombo, pay, gearBonus: r.gearBonus, record });
 }
 
 function checkLevelUp() {
@@ -315,12 +330,15 @@ function openCards(crate, rerolled) {
   const p = G.player;
   if (p.flameOn) { p.flameOn = false; G.audio.flame(false); }
   if (!rerolled) { G.audio.play(crate ? 'crate' : 'levelup'); vibrate(25); }
-  const cards = rollCards(p, 3, crate ? { minRarity: 1, luck: 0.8, crate: true } : { luck: 0 });
+  const run = G.run, lvl = run.level - run.pendingLevels;
+  // every 3rd level-up and every supply crate deals a card from the deck
+  const deckDraw = (crate || lvl % 3 === 0) && deckLeft(p).length > 0;
+  const cards = rollCards(p, 3, crate ? { minRarity: 1, luck: 0.8, crate: true, deckDraw } : { luck: 0, deckDraw });
   lastCards = cards;
-  const run = G.run, more = run.pendingLevels + run.pendingCrates;
+  const more = run.pendingLevels + run.pendingCrates;
   G.ui.showCards(cards, {
-    title: crate ? 'SUPPLY CRATE' : `LEVEL ${run.level - run.pendingLevels}`,
-    sub: (crate ? 'Rare finds inside' : 'Choose an upgrade') + (more ? `  ·  ${more} more` : ''),
+    title: crate ? 'SUPPLY CRATE' : `LEVEL ${lvl}`,
+    sub: (crate ? 'Rare finds inside' : deckDraw ? 'Deck draw' : 'Choose an upgrade') + (more ? `  ·  ${more} more` : ''),
     crate,
   }, pickCard);
 }
@@ -346,6 +364,7 @@ const handlers = {
   play() { if (G.mode === 'menu') startRun(); },
   retry() { if (G.mode === 'over') startRun(); },
   toMenu() { toMenu(false); },
+  heroIdx: () => heroIdx,
   hero(dir) {
     if (G.mode !== 'menu') return;
     heroIdx = (heroIdx + dir + HEROES.length) % HEROES.length;
@@ -354,19 +373,21 @@ const handlers = {
   },
   unlock() {
     const d = HEROES[heroIdx], s = G.save;
-    if (s.unlocked.includes(d.id) || s.scrap < d.cost) return;
-    s.scrap -= d.cost; s.unlocked.push(d.id); G.store.write();
-    G.audio.play('buy'); vibrate([20, 40, 20]);
-    G.ui.renderMenu(heroIdx);
+    if (s.unlocked.includes(d.id) || s.gears < d.cost) return;
+    s.gears -= d.cost; s.unlocked.push(d.id);
+    bought([20, 40, 20]);
   },
-  buyPerk(id) {
-    const s = G.save, lv = s.perks[id] || 0, pk = PERKS.find((p) => p.id === id), cost = perkCost(lv);
-    if (!pk || lv >= pk.max || s.scrap < cost) return;
-    s.scrap -= cost; s.perks[id] = lv + 1; G.store.write();
-    G.audio.play('buy'); vibrate(15);
-    G.ui.renderBunker(); G.ui.renderMenu(heroIdx);
-    makePlayer(HEROES[heroIdx], HERO_SPOT.x, HERO_SPOT.z);
+  // purchases between runs; each returns whether it went through
+  buyPerk(id) { return meta.buyPerk(id) && bought(15); },
+  buyNode(nodeId) { return meta.buyNode(HEROES[heroIdx], nodeId) && bought([15, 30, 15], `.node[data-id="${nodeId}"] .n-ring`); },
+  buyCard(id) { return meta.buyCard(id) && bought([20, 40, 20], `.stile[data-id="${id}"]`); },
+  toggleDeck(id) {
+    if (!meta.toggleDeck(id)) return false;
+    G.store.write(); G.audio.play('pick'); vibrate(10);
+    G.ui.refreshMeta(heroIdx);
+    return true;
   },
+  expandDeck() { return meta.expandDeck() && bought(15); },
   ability() { if (G.mode === 'play' && G.player) G.player.useAbility(); },
   pause() {
     if (G.mode !== 'play') return;
@@ -390,15 +411,26 @@ const handlers = {
   resetProgress() {
     const d = G.store.reset();
     G.save = d; G.settings = d.settings;
+    meta.rollDeal(); G.store.write();
     heroIdx = 0;
     if (G.mode === 'menu') { makePlayer(HEROES[0], HERO_SPOT.x, HERO_SPOT.z); G.ui.renderMenu(0); }
   },
 };
 
+// a purchase went through: save, celebrate, refresh whatever screen is open
+function bought(buzz, sel) {
+  G.store.write();
+  G.audio.play('buy'); vibrate(buzz);
+  G.ui.refreshMeta(heroIdx);
+  G.ui.pop('#sheetBox .sh-ico' + (sel ? ', ' + sel : ''));
+  return true;
+}
+
 function back() {
   const ui = G.ui;
+  if (ui.isShown('sheet')) { ui.closeSheet(); return true; }
   if (ui.isShown('settings')) { document.querySelector('#settings [data-close]').click(); return true; }
-  for (const id of ['bunker', 'how']) if (ui.isShown(id)) { ui.hide(id); return true; }
+  for (const id of ['skills', 'deck', 'shop', 'bunker', 'how']) if (ui.isShown(id)) { ui.hide(id); ui.renderMenu(heroIdx); return true; }
   if (G.mode === 'play') { handlers.pause(); return true; }
   if (G.mode === 'paused') { handlers.resume(); return true; }
   if (G.mode === 'over') { toMenu(false); return true; }
@@ -466,7 +498,7 @@ function simulate(seconds, opts = {}) {
   let t = 0, lastWave = 0;
   while (t < seconds && G.mode !== 'over') {
     if (G.mode === 'levelup') {
-      const pref = (c) => (c.kind === 'weapon' ? 3 : c.kind === 'hero' ? 2.5 : c.kind === 'heal' ? 2 : 1) + Math.random();
+      const pref = (c) => (c.kind === 'special' ? 3.2 : c.kind === 'weapon' ? 3 : c.kind === 'hero' ? 2.5 : c.kind === 'heal' ? 2 : 1) + Math.random();
       const c = lastCards.slice().sort((a, b) => pref(b) - pref(a))[0];
       pickCard(c);
       continue;

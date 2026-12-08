@@ -142,7 +142,7 @@ export function createPickups(scene) {
   function collect(type, x, z) {
     const p = G.player;
     vibrate(30);
-    if (type === 'health') { p.heal(p.st.maxHp * 0.3); if (G.audio) G.audio.play('heal'); }
+    if (type === 'health') { p.heal(p.st.maxHp * 0.3 * (p.sp.medic ? 1.5 : 1)); if (G.audio) G.audio.play('heal'); }
     else if (type === 'magnet') { PK.vacuumAll(); if (G.audio) G.audio.play('magnet'); G.fx.ring(p.x, p.z, 0.5, 12, 0.6, 0.8, 1.5, 4); }
     else if (type === 'nuke') {
       if (G.audio) G.audio.play('nuke');

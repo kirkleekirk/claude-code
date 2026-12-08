@@ -2,7 +2,8 @@
 
 A top-down 3D zombie survival shooter for Android, built with three.js. Survive endless waves
 in a rain-soaked, burning city. Every level-up deals three upgrade cards: pick one, build your
-survivor, and see how long you last.
+survivor, and see how long you last. Between runs, gears buy skill-tree upgrades, special
+cards and a bigger deck.
 
 ## Playing
 
@@ -10,15 +11,38 @@ survivor, and see how long you last.
 - **Shoot:** automatic. Your survivor's primary weapon fires at the nearest zombie in range.
 - **Ability:** the big button bottom-right (Space / E on a keyboard).
 - **Level up:** kill zombies, grab the green experience gems, then choose 1 of 3 cards:
-  - survivor-specific upgrades (red);
-  - gear: secondary weapons that fire on their own, up to 4, each to level 5;
+  - signature cards for your survivor (red; mastery cards from the skill tree in orange);
+  - weapons that fire on their own, up to 4 (5 with Arsenal), each to level 5;
   - universal stats: primary damage, ability damage, max health, damage resistance, fire rate,
     move speed, crits, cooldown, blast radius, regeneration, lifesteal, multishot...
+  - special cards from your deck (purple and gold, marked DECK).
 
   Rarity (common → legendary) scales how strong a card is. Rerolls are limited.
 - **Every 5th wave** brings a boss with a telegraphed charge. It drops a supply crate: a
   guaranteed rare-or-better pick. Elites and the odd zombie drop medkits, magnets and nukes.
-- **Scrap** earned each run buys permanent bunker perks and unlocks new survivors.
+- **The horde ramps hard after wave 8:** zombie health grows about 7.5% a wave on top of the
+  normal curve, so a strong run ends somewhere around waves 15–20 (12–20 minutes).
+
+### Gears and what they buy
+
+Every run pays out gears: `5w + w²/4` for reaching wave w, 30 per boss and 1 per 40 kills
+(about 65 gears at wave 5, 150 at wave 10, 265 at wave 15 and 395 at wave 20). They are
+spent on the main menu:
+
+- **Skills:** a skill tree per survivor, three lanes of five nodes (survival, primary,
+  ability). Stat nodes raise base health, armor, speed, regeneration, damage, fire rate and
+  cooldowns. Card nodes upgrade a signature card to a Mk II version or unlock new cards for
+  the level-up pool, ending in a mastery card. Each node needs the one above it.
+  A full tree costs 10,790 gears.
+- **Shop (Black Market):** 17 special cards (rare, epic, legendary) to buy and level up to
+  3, such as Phoenix Protocol (revive once), Orbital Laser, Chain Reaction, Energy Shield,
+  Arsenal (a 5th weapon slot) and Salvager (more gears). One card is on sale at 35% off
+  after every run.
+- **Deck:** choose which special cards you bring into a run. Each card costs deck points
+  (rare 1, epic 2, legendary 3); the deck starts at 5 points and expands to 12. Every
+  third level-up and every supply crate deals one card from your deck, and the rest can
+  turn up in any level-up.
+- **Bunker:** permanent perks for every survivor, and new survivors to unlock.
 
 | Survivor | Primary | Ability |
 | --- | --- | --- |
@@ -28,14 +52,20 @@ survivor, and see how long you last.
 | Reaper (Marksman) | Rail Rifle (piercing beam) | Airstrike |
 | Pyro (Firestarter) | Flamethrower | Napalm Ring |
 
-Gear: Combat Drone, Molotov, Tesla Coil, Buzzsaws, Proximity Mines, Toxic Aura, Rocket Pod.
+Weapons: Combat Drone, Molotov, Tesla Coil, Buzzsaws, Proximity Mines, Toxic Aura, Rocket Pod.
 Zombies: walkers, runners, brutes, acid spitters, exploding bloaters, and the boss.
 
 ## Installing the APK
 
-1. Copy `hordefall.apk` to the phone (Android 7.0 or newer) and open it.
-2. Allow your browser or file manager to "install unknown apps" when Android asks.
-3. If Play Protect warns about an unknown developer, choose to install anyway.
+1. Get `hordefall.apk` onto the phone (Android 7.0 or newer). If it arrived in a chat or email
+   app, save or download it first, then open it from the **Files** app (Downloads): many apps
+   cannot install an APK themselves.
+2. When Android asks, allow that app to **install unknown apps**, go back, and tap the file again.
+3. If Play Protect warns about an unknown developer, tap **More details → Install anyway**.
+4. On Samsung phones, **Auto Blocker** blocks every APK that doesn't come from an app store. Turn it
+   off under Settings → Security and privacy → Auto Blocker, install, then turn it back on.
+5. "App not installed" or "problem parsing the package" usually means the download was cut off: the
+   APK is about 500 KB. Download it again.
 
 The game needs a GPU with WebGL 2 through Android System WebView. Any phone from the last
 several years has one; on old ones, update Chrome and Android System WebView first.
@@ -51,7 +81,10 @@ npm run apk        # android/build/hordefall.apk
 
 `npm run apk` (`python3 android/build_apk.py`) needs a JDK (11-21), Node and Python 3 with
 `cryptography`, but not the Android SDK. It compiles the WebView activity, writes the binary
-manifest and resources itself, and signs the APK (APK Signature Scheme v2). The first run
+manifest and resources itself, and signs the APK twice: JAR signing (v1), which some installers
+and scanners still read, and APK Signature Scheme v2, which Android checks. Ubuntu's `aapt`,
+`apksigner` and `zipalign` packages can check the result (`aapt dump badging`,
+`apksigner verify -v --min-sdk-version 18`, `zipalign -c -p 4`). The first run
 downloads Robolectric's `android-all` (Android 14 APIs) and `dx` from Maven Central, checking
 pinned SHA-256s, and creates a signing key at `android/keys/hordefall.pem`.
 
@@ -69,8 +102,8 @@ Launcher icons are generated by `npm run icons` (needs Playwright) and committed
 | `pr=<n>` | fixed pixel ratio |
 | `hero=<id>`, `wave=<n>` | start as `sarge` / `viper` / `sparks` / `reaper` / `pyro`, from wave n |
 | `autoplay` | skip the menu |
-| `god` | invulnerable |
-| `debug` | locked survivors become playable; `window.__sim(seconds)` runs a bot |
+| `god` | 75% damage resistance |
+| `debug` | locked survivors become playable; `window.__sim(seconds)` runs a bot; `window.__give()` applies every signature card and every special card (level 3) |
 
 ## Layout
 
@@ -79,11 +112,13 @@ src/        game code (ES modules, bundled by esbuild)
   main.js       boot, render loop, game flow, cameras
   world.js      city, lighting, rain, fog       models.js   procedural meshes, GPU-animated zombies
   zombies.js    horde AI and the boss           player.js   survivors, abilities
-  weapons.js    gear                            combat.js   projectiles, damage, effects of hits
-  waves.js      wave pacing                     cards.js    level-up card rolls
+  weapons.js    weapons                         combat.js   projectiles, damage, effects of hits
+  waves.js      wave pacing and difficulty      cards.js    level-up card rolls
   pickups.js    gems, health, crates            fx.js       particles, decals, numbers
   post.js       bloom and colour grading        audio.js    procedural WebAudio sound and music
-  ui.js         HUD and menus                   data.js     survivors, zombies, gear, cards, perks
+  ui.js         HUD and menus                   data.js     survivors, zombies, weapons, cards,
+                                                            skill trees, special cards, economy
+  meta.js       shop, deck, trees, bunker       save.js     save data and migration
 web/        index.html shell and style.css
 scripts/    build-web.mjs, serve.mjs
 android/    MainActivity.java, build_apk.py, launcher icons

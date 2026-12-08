@@ -31,7 +31,9 @@ export function newRun(heroId) {
   return {
     heroId, wave: 0, kills: 0, time: 0, level: 1, xp: 0, xpNext: 6,
     bossesKilled: 0, damageDealt: 0, combo: 0, comboT: 0, bestCombo: 0,
-    pendingLevels: 0, rerolls: 0, scrapBonus: 0,
+    pendingLevels: 0, pendingCrates: 0, rerolls: 0,
+    // special cards: the deck brought into this run and their levels; extra rarity luck; gear bonus
+    deck: [], deckLv: {}, luck: 0, gearBonus: 0,
   };
 }
 

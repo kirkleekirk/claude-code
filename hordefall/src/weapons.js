@@ -1,7 +1,7 @@
-// Gear: secondary weapons that work on their own, plus deployed sentry turrets.
+// Weapons (called "gear" in code): secondary weapons that work on their own, plus deployed sentry turrets.
 import * as THREE from 'three';
 import { G, later } from './state.js';
-import { WEAPONS, MAX_WEAPONS } from './data.js';
+import { WEAPONS } from './data.js';
 import { buildDrone, buildTurret, GEO } from './models.js';
 import { makeDiscTexture } from './textures.js';
 import { rand, TAU, pick } from './util.js';
@@ -12,7 +12,7 @@ export function createWeapons(scene) {
   const near = [];
   const C = () => G.combat;
   const P = () => G.player;
-  const gearDmg = (v) => v * P().st.aDmg * P().st.dmgAll;
+  const gearDmg = (v) => v * P().st.aDmg * P().st.dmgAll * P().gearMul;
 
   // saw blade mesh
   const sawGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.05, 14);
@@ -26,7 +26,7 @@ export function createWeapons(scene) {
   const W = {
     owned, turrets,
     level(id) { const w = owned.find((o) => o.id === id); return w ? w.lv : 0; },
-    canAdd() { return owned.length < MAX_WEAPONS; },
+    canAdd() { return owned.length < P().maxWeapons; },
     add(id) {
       let w = owned.find((o) => o.id === id);
       if (w) { w.lv = Math.min(5, w.lv + 1); } else { w = { id, lv: 1, t: 0.5, ang: 0, objs: [], hitT: new Map() }; owned.push(w); }
@@ -44,7 +44,7 @@ export function createWeapons(scene) {
     addTurret(x, z, o) {
       const model = buildTurret();
       model.root.position.set(x, 0, z); scene.add(model.root);
-      turrets.push({ x, z, model, t: o.dur, fireT: 0.4, o, yaw: 0, spawnT: 0 });
+      turrets.push({ x, z, model, t: o.dur, fireT: 0.4, rocketT: 1, o, yaw: 0, spawnT: 0 });
       G.fx.dirt(x, z, 6);
     },
     update(dt) {
@@ -73,8 +73,15 @@ export function createWeapons(scene) {
               if (G.audio) G.audio.play('turret', t.x, t.z);
             }
           }
+          if (t.o.rockets && (t.rocketT -= dt) <= 0) {
+            t.rocketT = 2.2;
+            C().rocket(t.x, t.z, Math.sin(t.yaw), Math.cos(t.yaw), { dmg: t.o.rockets, r: 2.4 });
+            if (G.audio) G.audio.play('rocket', t.x, t.z);
+          }
         }
-        if (t.t <= 0) { G.fx.sparks(t.x, 0.8, t.z, 14, 3, 3, 3, 4); G.fx.smk.spawn(t.x, 0.6, t.z, 0, 0.8, 0, 1, 0.5, 1.5, 0.2, 0.2, 0.2, 0.6, 0); scene.remove(t.model.root); turrets.splice(i, 1); }
+        if (t.t <= 0) {
+          if (t.o.boom) C().explode(t.x, t.z, 3.2, t.o.boom, { src: 'ability', knock: 10, color: [2, 3.2, 6] });
+          G.fx.sparks(t.x, 0.8, t.z, 14, 3, 3, 3, 4); G.fx.smk.spawn(t.x, 0.6, t.z, 0, 0.8, 0, 1, 0.5, 1.5, 0.2, 0.2, 0.2, 0.6, 0); scene.remove(t.model.root); turrets.splice(i, 1); }
       }
     },
   };

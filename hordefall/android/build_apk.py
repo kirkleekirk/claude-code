@@ -7,7 +7,8 @@ Steps
   1. bundles the game into dist/index.html (node scripts/build-web.mjs), unless --skip-web
   2. compiles MainActivity.java with javac against an android.jar, then dexes it with dx
   3. writes the binary AndroidManifest.xml, the adaptive-icon XML and resources.arsc itself
-  4. packs an aligned zip and signs it with APK Signature Scheme v2 (enough for minSdk 24+)
+  4. packs an aligned zip and signs it twice: JAR signing (v1) for installers and scanners that
+     still read it, then APK Signature Scheme v2, which Android 7+ (minSdk 24) verifies
 
 Needs JDK 11-21, Node 18+ and Python 3.9+ with `cryptography`. The android.jar (Robolectric's
 android-all for API 34) and dx come from Maven Central into android/.cache on first run, or pass
@@ -269,6 +270,36 @@ def _apk_digest(entries, cd, eocd):
     return hashlib.sha256(b'\x5a' + struct.pack('<I', len(parts)) + inner).digest()
 
 
+def _mf_attr(key, value):
+    """One manifest attribute: lines of at most 70 bytes, continued on lines that start with a space."""
+    raw = f'{key}: {value}'.encode('utf-8')
+    lines = [raw[:70]] + [b' ' + raw[i:i + 69] for i in range(70, len(raw), 69)]
+    return b''.join(line + b'\r\n' for line in lines)
+
+
+def sign_v1(files, key, cert_der):
+    """JAR signature (v1): META-INF/MANIFEST.MF, CERT.SF and CERT.RSA. Android 7+ checks the v2
+    signature instead, but some installers and security scanners on phones still look for these.
+    X-Android-APK-Signed: 2 tells Android that stripping the v2 signature must make install fail."""
+    import base64
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.serialization import pkcs7
+
+    def b64(data):
+        return base64.b64encode(hashlib.sha256(data).digest()).decode()
+    sections = [(name, _mf_attr('Name', name) + _mf_attr('SHA-256-Digest', b64(data)) + b'\r\n') for name, data, _ in files]
+    mf = _mf_attr('Manifest-Version', '1.0') + _mf_attr('Created-By', f'1.0 ({LABEL} build_apk.py)') + b'\r\n'
+    mf += b''.join(s for _, s in sections)
+    sf = (_mf_attr('Signature-Version', '1.0') + _mf_attr('Created-By', f'1.0 ({LABEL} build_apk.py)')
+          + _mf_attr('SHA-256-Digest-Manifest', b64(mf)) + _mf_attr('X-Android-APK-Signed', '2') + b'\r\n')
+    sf += b''.join(_mf_attr('Name', name) + _mf_attr('SHA-256-Digest', b64(s)) + b'\r\n' for name, s in sections)
+    cert = x509.load_der_x509_certificate(cert_der)
+    p7 = (pkcs7.PKCS7SignatureBuilder().set_data(sf).add_signer(cert, key, hashes.SHA256())
+          .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.DetachedSignature, pkcs7.PKCS7Options.NoAttributes]))
+    return [('META-INF/MANIFEST.MF', mf, True), ('META-INF/CERT.SF', sf, True), ('META-INF/CERT.RSA', p7, True)]
+
+
 RSA_PKCS1_SHA256 = 0x0103
 V2_BLOCK_ID = 0x7109871a
 
@@ -473,7 +504,7 @@ def main():
              *res_files,
              ('assets/index.html', page, True)]
     key, cert = load_key(args.key)
-    apk = sign_v2(*build_zip(files), key, cert)
+    apk = sign_v2(*build_zip(sign_v1(files, key, cert) + files), key, cert)
     signer = verify_v2(apk)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(apk)

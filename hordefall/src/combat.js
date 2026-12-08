@@ -1,6 +1,6 @@
 // Projectiles, hit detection, damage, explosions, ground hazards and kill rewards.
 import * as THREE from 'three';
-import { G, ARENA, vibrate } from './state.js';
+import { G, ARENA, vibrate, later } from './state.js';
 import { rand, chance, segPointDist2, TAU, clamp } from './util.js';
 import { GEO } from './models.js';
 import { makeDiscTexture } from './textures.js';
@@ -64,6 +64,8 @@ export function createCombat(scene) {
       if (!z.alive || amount <= 0) return 0;
       const p = P();
       if (z.state === 'rise' && z.y < -1.2) amount *= 0.5;
+      if (p && o.src !== 'bloater' && o.src !== 'nuke') amount *= p.dmgVs(z);
+      if (z.markT > G.time) amount *= 1 + z.markK;
       if (o.src === 'primary' && p && p.mods.execute && !z.boss && (z.hp - amount) / z.maxHp < p.mods.execute) amount = Math.max(amount, z.hp);
       z.hp -= amount; z.flash = Math.max(z.flash, o.silent || o.burn ? 0.3 : 1);
       if (G.run) G.run.damageDealt += amount;
@@ -110,6 +112,12 @@ export function createCombat(scene) {
         if (z.boss) run.bossesKilled++;
       }
       if (p && p.st.lifesteal > 0) p.heal(p.st.lifesteal, true);
+      // Chain Reaction: the corpse goes off a moment later (budgeted so a crowd cannot cascade forever)
+      if (p && p.sp.chain && o.src !== 'nuke' && p.sp.chainN < 8 && chance(p.sp.chain)) {
+        p.sp.chainN++;
+        const x = z.x, zz = z.z, dmg = z.maxHp * 0.35 + 25 * p.st.aDmg * p.st.dmgAll;
+        later(0.1, () => { if (G.mode === 'play') C.explode(x, zz, 2.3, dmg, { src: 'chain', color: [3.5, 1.2, 4.5], knock: 7, heavy: 0.6 }); });
+      }
       if (p && p.mods.burnSpread && z.burnT > 0) {
         G.zombies.query(z.x, z.z, 2.8, near);
         for (const o2 of near) if (o2 !== z) { o2.burnT = 3.2; o2.burnDps = Math.max(o2.burnDps, z.burnDps); }
@@ -127,8 +135,10 @@ export function createCombat(scene) {
       const p = P();
       const area = r * (o.src === 'bloater' ? 1 : (p ? p.st.area : 1));
       G.fx.explosion(x, z, area, o.color || [4, 1.6, 0.4], o.heavy || 1);
-      if (G.audio) G.audio.play(area > 3 ? 'boom' : 'boomSmall', x, z);
-      vibrate(area > 3 ? 35 : 15);
+      if (!o.quiet) {
+        if (G.audio) G.audio.play(area > 3 ? 'boom' : 'boomSmall', x, z);
+        vibrate(area > 3 ? 35 : 15);
+      }
       G.zombies.query(x, z, area, near);
       for (const zz of near) {
         const dx = zz.x - x, dz = zz.z - z, d = Math.hypot(dx, dz) || 0.01;
@@ -136,7 +146,7 @@ export function createCombat(scene) {
         let amount = dmg * fall * (o.zombieDmgMul || 1);
         let crit = false;
         if (p && o.src !== 'bloater' && chance(p.st.crit * 0.5)) { amount *= p.st.critDmg; crit = true; }
-        C.damageZombie(zz, amount, { kx: dx / d, kz: dz / d, knock: o.knock ?? 6, crit, ignite: o.ignite, burnDps: o.burnDps, src: o.src, noBlood: false });
+        C.damageZombie(zz, amount, { kx: dx / d, kz: dz / d, knock: o.knock ?? 6, crit, ignite: o.ignite, burnDps: o.burnDps, src: o.src, noBlood: false, stun: o.stun, slow: o.stun ? 0.5 : 0, slowT: (o.stun || 0) + 0.5 });
       }
       if (o.hurtsPlayer && p && p.alive) {
         const d = Math.hypot(p.x - x, p.z - z);
@@ -171,7 +181,7 @@ export function createCombat(scene) {
       G.zombies.query(mx, mz, range / 2 + 1.5, near);
       for (const zz of near) {
         if (o.skip && o.skip.includes(zz)) continue;
-        if (segPointDist2(x0, z0, x1, z1, zz.x, zz.z) < (zz.r + 0.25) ** 2) hits.push(zz);
+        if (segPointDist2(x0, z0, x1, z1, zz.x, zz.z) < (zz.r + 0.25 + (o.wide || 0)) ** 2) hits.push(zz);
       }
       hits.sort((a, b) => ((a.x - x0) ** 2 + (a.z - z0) ** 2) - ((b.x - x0) ** 2 + (b.z - z0) ** 2));
       const p = P();
@@ -179,9 +189,10 @@ export function createCombat(scene) {
         let amount = dmg, crit = false;
         if (chance(p.st.crit)) { amount *= p.st.critDmg; crit = true; }
         C.damageZombie(zz, amount, { kx: dx, kz: dz, knock: o.knock || 1.5, crit, src: 'primary', ignite: p.mods.ignite });
+        if (o.mark && zz.alive) { if (!(zz.markT > G.time)) G.fx.ring(zz.x, zz.z, 0.3, 1.0, 0.35, 4, 0.4, 0.3); zz.markT = G.time + 4; zz.markK = o.mark; }
       }
       const col = o.color || [6, 1.2, 1];
-      G.fx.bolt([x0, 1.25, z0, x1, 1.25, z1], 0.14, col[0], col[1], col[2], 0.22);
+      G.fx.bolt([x0, 1.25, z0, x1, 1.25, z1], 0.14 + (o.wide || 0) * 0.45, col[0], col[1], col[2], 0.22 + (o.wide || 0) * 0.15);
       G.fx.bolt([x0, 1.26, z0, x1, 1.26, z1], 0.045, 6, 6, 6, 0.16);
       for (let i = 0; i < 6; i++) { const t = Math.random(); G.fx.add.spawn(x0 + (x1 - x0) * t, 1.25, z0 + (z1 - z0) * t, rand(-0.5, 0.5), rand(0, 1), rand(-0.5, 0.5), 0.3, 0.25, 0.02, col[0], col[1], col[2], 0.8, 0); }
       for (const zz of hits) G.fx.sparks(zz.x, 1.2, zz.z, 4, col[0], col[1], col[2], 5);
@@ -270,7 +281,7 @@ export function createCombat(scene) {
             if (s.pointBlank && p && Math.hypot(zz.x - p.x, zz.z - p.z) < 4) amount *= 1 + s.pointBlank;
             if (chance(s.crit)) { amount *= s.critDmg; crit = true; }
             C.damageZombie(zz, amount, { kx: s.dx, kz: s.dz, knock: s.knock, crit, ignite: s.ignite, burnDps: s.burnDps, slow: s.slow, src: s.src });
-            if (s.explode) C.explode(zz.x, zz.z, s.explode.r, s.explode.dmg, { src: s.src, color: [2, 3, 6] });
+            if (s.explode) C.explode(zz.x, zz.z, s.explode.r, s.explode.dmg, { src: s.src, color: s.explode.color || [2, 3, 6], heavy: s.explode.heavy, quiet: s.explode.quiet });
             if (s.pierce-- <= 0) dead = true;
           }
         }
@@ -355,11 +366,19 @@ export function createCombat(scene) {
   function land(l) {
     const o = l.o;
     if (l.kind === 'grenade' || l.kind === 'bomblet') {
-      C.explode(l.x, l.z, o.r, o.dmg, { src: 'ability', knock: 8, heavy: l.kind === 'bomblet' ? 0.6 : 1 });
+      C.explode(l.x, l.z, o.r, o.dmg, { src: 'ability', knock: 8, heavy: l.kind === 'bomblet' ? 0.6 : 1, stun: o.stun });
       if (l.kind === 'grenade' && o.cluster) {
         for (let i = 0; i < o.cluster; i++) {
           const a = (i / o.cluster) * TAU + rand(-0.3, 0.3), d = rand(2.2, 3.6);
-          C.lob('bomblet', l.x, l.z, l.x + Math.cos(a) * d, l.z + Math.sin(a) * d, { y: 0.4, dmg: o.dmg * 0.45, r: o.r * 0.6, flight: 0.45, arc: 1.6 });
+          C.lob('bomblet', l.x, l.z, l.x + Math.cos(a) * d, l.z + Math.sin(a) * d, { y: 0.4, dmg: o.dmg * 0.45, r: o.r * 0.6, flight: 0.45, arc: 1.6, stun: o.stun ? o.stun * 0.6 : 0 });
+        }
+      }
+      if (l.kind === 'grenade' && o.shrapnel) {
+        // Shrapnel Storm: piercing fragments in a ring
+        const off = rand(0, TAU);
+        for (let i = 0; i < o.shrapnel; i++) {
+          const a = off + (i / o.shrapnel) * TAU;
+          C.bullet(l.x, 1.0, l.z, Math.cos(a), Math.sin(a), { speed: 30, dmg: o.dmg * 0.35, pierce: 2, range: 7.5, knock: 1, color: [4, 2.4, 1], width: 0.07, len: 0.9, src: 'ability' });
         }
       }
     } else if (l.kind === 'molotov') {

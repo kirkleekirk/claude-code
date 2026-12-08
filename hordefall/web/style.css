@@ -8,7 +8,7 @@ TYPE    Bebas Neue for numbers and titles, Oswald for labels and copy
 :root{
   --ink:#050708; --panel:rgba(10,13,15,.86); --line:rgba(255,255,255,.09);
   --bone:#e9e3d3; --muted:#8d938f; --blood:#d4151d; --blood2:#ff3b30; --toxic:#8dff5a; --toxic2:#2fe08f;
-  --gold:#ffb63a; --c-common:#b9bec4; --c-rare:#3fa9ff; --c-epic:#bb63ff; --c-legendary:#ffb63a; --c-hero:#ff4b36; --c-weapon:#39f0c0;
+  --gold:#ffb63a; --c-common:#b9bec4; --c-rare:#3fa9ff; --c-epic:#bb63ff; --c-legendary:#ffb63a; --c-hero:#ff4b36; --c-weapon:#39f0c0; --c-mastery:#ff9330;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
   color-scheme:dark;
@@ -80,11 +80,12 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 
 /* ---------- Screens ---------- */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--safe-t) + 14px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 16px)}
-.modal{background:radial-gradient(ellipse at 50% 40%,rgba(10,4,5,.55),rgba(0,0,0,.88));justify-content:center;overflow-y:auto;touch-action:pan-y}
+.modal{background:radial-gradient(ellipse at 50% 40%,rgba(10,4,5,.55),rgba(0,0,0,.88));justify-content:flex-start;overflow-y:auto;touch-action:pan-y}
 #menu{background:linear-gradient(180deg,rgba(0,0,0,.7),transparent 26%,transparent 52%,rgba(0,0,0,.82) 78%)}
 .menu-top{width:100%;display:flex;justify-content:space-between;align-items:center}
-.scrap{display:flex;align-items:center;gap:6px;font:24px/1 'Bebas Neue';color:var(--gold);background:rgba(0,0,0,.45);border:1px solid rgba(255,182,58,.35);border-radius:22px;padding:7px 14px 5px}
-.scrap.center{margin:4px auto 10px;width:max-content}
+.gears{display:flex;align-items:center;gap:6px;font:24px/1 'Bebas Neue';color:var(--gold);background:rgba(0,0,0,.45);border:1px solid rgba(255,182,58,.35);border-radius:22px;padding:7px 14px 5px}
+.gears.center{margin:4px auto 12px;width:max-content}
+.top-btns{display:flex;gap:8px}
 .logo{text-align:center;margin-top:2vh}
 .logo h1{margin:0;font:clamp(58px,17vw,112px)/.9 'Bebas Neue';letter-spacing:.03em;color:var(--bone);
   text-shadow:0 0 18px rgba(212,21,29,.55),0 4px 0 #000,0 0 60px rgba(212,21,29,.35)}
@@ -130,6 +131,7 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 .build .chip svg{width:14px;height:14px}
 .how{margin:0 0 6px;padding-left:20px;font-size:15px;line-height:1.5;color:#d6d1c4}
 .how li{margin-bottom:8px}.how b{color:var(--bone)}
+.how li.sub{list-style:none;margin:-2px 0 6px -4px;padding-left:12px;border-left:2px solid rgba(255,182,58,.45);font-size:14px}
 
 /* settings */
 .set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -154,7 +156,8 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 .perk .btn[disabled]{opacity:.4}
 
 /* ---------- Level up cards ---------- */
-#levelup{justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 45%,rgba(30,40,20,.5),rgba(0,0,0,.9))}
+#levelup>:first-child{margin-top:auto}#levelup>:last-child{margin-bottom:auto}
+#levelup{gap:14px;background:radial-gradient(ellipse at 50% 45%,rgba(30,40,20,.5),rgba(0,0,0,.9))}
 .lu-head{text-align:center}
 .lu-title{font:clamp(48px,13vw,76px)/1 'Bebas Neue';letter-spacing:.06em;color:var(--toxic);text-shadow:0 0 22px rgba(141,255,90,.75),0 4px 0 #000;animation:luIn .5s ease-out}
 .lu-title.crate{color:var(--gold);text-shadow:0 0 22px rgba(255,182,58,.8),0 4px 0 #000}
@@ -171,6 +174,11 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 @keyframes cardPick{to{transform:scale(1.06);opacity:0;filter:brightness(2)}}
 .card.fade{animation:cardFade .25s forwards}@keyframes cardFade{to{opacity:0;transform:scale(.95)}}
 .card.r-rare{--rc:var(--c-rare)}.card.r-epic{--rc:var(--c-epic)}.card.r-legendary{--rc:var(--c-legendary)}.card.k-hero{--rc:var(--c-hero)}.card.k-weapon{--rc:var(--c-weapon)}
+.card.k-mastery{--rc:var(--c-mastery)}
+/* deck (special) and mastery cards get a moving sheen */
+.card.k-special::after,.card.k-mastery::after{content:'';position:absolute;inset:0;border-radius:14px;pointer-events:none;
+  background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.13) 48%,transparent 58%);background-size:260% 100%;animation:sheen 2.6s linear infinite}
+@keyframes sheen{from{background-position:130% 0}to{background-position:-130% 0}}
 .card .ci{flex:none;width:64px;height:64px;border-radius:14px;display:grid;place-items:center;color:var(--rc);
   background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rc) 28%,transparent),rgba(0,0,0,.4) 70%);border:1px solid color-mix(in srgb,var(--rc) 50%,transparent)}
 .card .ci svg{width:38px;height:38px;filter:drop-shadow(0 0 8px var(--rc))}
@@ -194,7 +202,138 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
   .card .ci{width:46px;height:46px}.card .cn{font-size:22px}.card .cd{font-size:12px}
   .lu-title{font-size:40px}
   .hero-kit{display:none}.btn.primary{min-height:50px}
+  .tile{min-height:44px;flex-direction:row;font-size:16px}.tile .ico{width:18px;height:18px}
 }
+
+/* ---------- Menu tiles ---------- */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{position:relative;min-height:64px;border-radius:12px;background:rgba(20,24,26,.85);border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 0 rgba(0,0,0,.5);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:17px/1 'Bebas Neue';letter-spacing:.08em;transition:transform .08s}
+.tile .ico{width:24px;height:24px;color:var(--gold);filter:drop-shadow(0 0 6px rgba(255,182,58,.45))}
+.tile:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.5)}
+.dot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--toxic);box-shadow:0 0 8px var(--toxic);animation:dotP 1.6s ease-in-out infinite}
+@keyframes dotP{50%{transform:scale(1.35)}}
+
+/* ---------- Bottom sheet ---------- */
+.sheet{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0}}
+.sheet-box{--rc:var(--c-common);width:100%;max-width:560px;max-height:88%;overflow-y:auto;touch-action:pan-y;background:linear-gradient(180deg,#161c1e,#0b0e0f);
+  border:1px solid color-mix(in srgb,var(--rc) 55%,transparent);border-bottom:0;border-radius:20px 20px 0 0;
+  padding:18px calc(var(--safe-r) + 18px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 18px);
+  box-shadow:0 -10px 50px rgba(0,0,0,.75),0 0 30px color-mix(in srgb,var(--rc) 22%,transparent);animation:sheetIn .28s cubic-bezier(.2,1.1,.4,1)}
+@keyframes sheetIn{from{transform:translateY(100%)}}
+.sh-top{display:flex;align-items:center;gap:14px}
+.sh-ico{flex:none;width:62px;height:62px;border-radius:14px;display:grid;place-items:center;color:var(--rc);
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rc) 30%,transparent),rgba(0,0,0,.4) 70%);border:1px solid color-mix(in srgb,var(--rc) 55%,transparent)}
+.sh-ico svg{width:36px;height:36px;filter:drop-shadow(0 0 8px var(--rc))}
+.sh-ti{flex:1}
+.sh-lab{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--rc)}
+.sh-name{font:30px/1.05 'Bebas Neue';letter-spacing:.04em}
+.sh-x{flex:none;width:44px;height:44px;font:32px/1 'Oswald';color:var(--muted)}
+.sh-body{margin:14px 0 12px}
+.lv-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--line);margin-bottom:6px;color:#8f9592}
+.lv-row span{flex:none;width:56px;font:15px/1.4 'Bebas Neue';letter-spacing:.08em;color:var(--muted)}
+.lv-row p{margin:0;font-size:14px;line-height:1.35}
+.lv-row.cur{border-color:color-mix(in srgb,var(--rc) 60%,transparent);background:color-mix(in srgb,var(--rc) 10%,transparent);color:var(--bone)}
+.lv-row.cur span{color:var(--rc)}
+.lv-row.next{color:#d6d9d6}
+.lv-row.cur b,.lv-row.next b{color:#fff}
+.lv-row.past{opacity:.6}
+.sh-note{font-size:13px;color:var(--muted);margin:4px 2px 10px}
+.sh-note b{color:var(--bone)}
+.sh-btns{display:flex;flex-direction:column;gap:8px}
+.sh-btns .btn{width:100%;display:flex;align-items:center;justify-content:center;gap:5px}
+.sh-btns .btn[disabled]{opacity:.45}
+.btn s{opacity:.6;font-size:.8em}
+.btn.primary-lite{background:rgba(141,255,90,.1);border-color:rgba(141,255,90,.5);color:var(--toxic)}
+.btn.gold-txt{color:var(--gold)}
+.btn.gold-txt[disabled]{opacity:.45}
+
+/* ---------- Special card tiles (shop, deck) ---------- */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 8px}
+.stile{--rc:var(--c-common);position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-align:left;padding:10px 10px 9px;border-radius:12px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--rc) 13%,transparent),rgba(255,255,255,.02) 60%),#0d1113;border:1px solid color-mix(in srgb,var(--rc) 45%,transparent)}
+.st-ico{grid-row:1/4;width:44px;height:44px;border-radius:11px;display:grid;place-items:center;color:var(--rc);
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rc) 26%,transparent),rgba(0,0,0,.35) 70%)}
+.st-ico svg{width:26px;height:26px;filter:drop-shadow(0 0 6px var(--rc))}
+.st-name{font:18px/1.05 'Bebas Neue';letter-spacing:.04em}
+.st-meta{display:flex;align-items:center;gap:8px;margin-top:4px}
+.pts{display:flex;gap:4px}.pts i{width:7px;height:7px;transform:rotate(45deg);background:var(--rc);box-shadow:0 0 5px var(--rc)}
+.st-lv{font:13px/1 'Bebas Neue';letter-spacing:.08em;color:var(--bone);background:rgba(255,255,255,.09);border-radius:4px;padding:2px 4px 1px}
+.st-foot{display:flex;align-items:center;gap:3px;margin-top:5px;font:17px/1 'Bebas Neue';letter-spacing:.05em;color:var(--muted)}
+.st-foot.can{color:var(--gold)}.st-foot.done{color:var(--toxic)}
+.st-foot .ico{width:13px;height:13px}
+.stile:not(.owned){filter:saturate(.7)}
+.stile.nofit{opacity:.5}
+.badge{position:absolute;top:-8px;right:8px;font:12px/1 'Bebas Neue';letter-spacing:.1em;padding:3px 6px 2px;border-radius:5px}
+.badge.deal{background:var(--blood2);color:#fff}.badge.indeck{background:var(--toxic);color:#071007}
+.empty{grid-column:1/-1;margin:2px 0 4px;font-size:13px;color:var(--muted);text-align:center}
+.sec{margin:16px 2px 9px;font-size:13px;letter-spacing:.2em;color:var(--muted)}
+.row.foot{margin-top:18px}
+.row.foot .btn{display:flex;align-items:center;justify-content:center;gap:6px;font-size:19px}
+.pop{animation:pop .45s ease-out}
+@keyframes pop{30%{transform:scale(1.12);filter:brightness(1.8)}}
+
+/* Black Market deal */
+.deal{--rc:var(--c-common);position:relative;width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:18px 14px 13px;margin:6px 0 16px;border-radius:14px;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--rc) 22%,transparent),rgba(0,0,0,.3) 70%),#0d1113;border:2px solid var(--rc);box-shadow:0 0 22px color-mix(in srgb,var(--rc) 35%,transparent)}
+.deal .st-ico{flex:none;width:52px;height:52px}
+.deal-tag{position:absolute;top:-10px;left:12px;font:13px/1 'Bebas Neue';letter-spacing:.14em;padding:4px 8px 3px;border-radius:6px;background:var(--blood2);color:#fff}
+.deal-t{flex:1}.deal-t b{display:block;font:24px/1 'Bebas Neue';letter-spacing:.04em}.deal-t small{font-size:12px;color:var(--muted)}
+.deal-p{display:flex;align-items:center;gap:4px;font:22px/1 'Bebas Neue';color:var(--gold)}.deal-p s{font-size:15px;color:var(--muted);margin-right:3px}
+.deal-p.sold{color:var(--muted)}
+.deal.used{filter:grayscale(.75);opacity:.7}.deal.used .deal-tag{background:#3b3f40}
+
+/* deck power */
+.dpow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.dpow-t small{display:block;font-size:10px;letter-spacing:.18em;color:var(--muted)}
+.dpow-t b{font:26px/1 'Bebas Neue';letter-spacing:.04em;white-space:nowrap}
+.dpow-bar{flex:1;height:10px;border-radius:6px;background:rgba(0,0,0,.5);border:1px solid rgba(141,255,90,.3);overflow:hidden}
+.dpow-bar i{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#1fa84a,var(--toxic));box-shadow:0 0 10px var(--toxic);transition:transform .25s}
+.dpow .btn{flex:none;min-height:42px;font-size:18px;padding:6px 10px;gap:3px}
+
+/* ---------- Skill tree ---------- */
+.sk-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sk-head>div{flex:1;text-align:center}
+.sk-head h2{margin:0!important}
+.sk-sub{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:-2px}
+.tree{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.lane{display:flex;flex-direction:column;align-items:center}
+.lane-h{font-size:12px;letter-spacing:.2em;color:var(--muted);margin-bottom:8px}
+.link{display:block;width:3px;height:12px;margin:2px 0;background:rgba(255,255,255,.12);border-radius:2px}
+.link.on{background:var(--gold);box-shadow:0 0 8px rgba(255,182,58,.7)}
+.node{--nc:#d9dcd6;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:2px 0}
+.n-ring{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:var(--nc);border:2px solid color-mix(in srgb,var(--nc) 70%,transparent);
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--nc) 20%,#111),#090b0c 75%);transition:transform .1s}
+.node:active .n-ring{transform:scale(.94)}
+.n-ring svg{width:28px;height:28px}
+.node.cardn .n-ring{border-radius:15px}
+.node.mastery .n-ring{border-radius:15px;outline:2px solid color-mix(in srgb,var(--nc) 45%,transparent);outline-offset:3px}
+.node.part{--nc:var(--toxic)}
+.node.max{--nc:var(--gold)}
+.node.max .n-ring{box-shadow:0 0 14px rgba(255,182,58,.5)}
+.node.locked{--nc:#5f6564}
+.node.locked .n-ring{opacity:.7}
+.node.afford .n-ring{animation:nodeGlow 1.6s ease-in-out infinite}
+@keyframes nodeGlow{50%{box-shadow:0 0 18px rgba(141,255,90,.75);border-color:var(--toxic)}}
+.n-lock{position:absolute;right:-5px;bottom:-5px;width:21px;height:21px;border-radius:50%;background:#181c1d;border:1px solid #444a49;display:grid;place-items:center;color:#9aa09d}
+.n-lock svg{width:11px;height:11px}
+.n-name{font-size:12px;line-height:1.15;color:#cfd2ce;text-align:center;min-height:28px;max-width:108px;margin-top:-1px}
+.node.locked .n-name{color:#7d8381}
+.n-tag{position:relative;z-index:1;margin-top:-13px;font:12px/1 'Bebas Neue';letter-spacing:.08em;color:var(--nc);background:#0b0e0f;
+  border:1px solid color-mix(in srgb,var(--nc) 55%,transparent);border-radius:8px;padding:3px 6px 2px;display:flex;align-items:center}
+.n-tag:empty{visibility:hidden}
+.n-tag .ico{width:11px;height:11px}
+
+/* game over: where the gears came from */
+.earn-break{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:-8px 0 16px;font-size:13px;color:var(--muted)}
+.earn-break b{color:var(--gold);font-weight:500}
+.build .chip.sp{border-color:color-mix(in srgb,var(--rc) 60%,transparent);color:var(--rc)}
+.build .chip.sp span{color:var(--bone)}
+
+/* colour roles for sheets, tiles and chips (kept after every rule that sets a default --rc) */
+.k-hero{--rc:var(--c-hero)}.k-mastery{--rc:var(--c-mastery)}.k-stat{--rc:var(--toxic)}
+.r-rare{--rc:var(--c-rare)}.r-epic{--rc:var(--c-epic)}.r-legendary{--rc:var(--c-legendary)}
 
 /* ---------- Boot ---------- */
 .boot{position:absolute;inset:0;background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .6s}
@@ -203,4 +342,4 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 .boot-bar{width:200px;height:4px;border-radius:2px;background:#1a1f21;overflow:hidden}
 .boot-bar i{display:block;height:100%;width:0;background:var(--blood2);transition:width .2s}
 .boot-msg{font-size:13px;color:var(--muted);letter-spacing:.1em}
-@media (prefers-reduced-motion:reduce){.ability.ready{animation:none}.card{animation-duration:.01s}}
+@media (prefers-reduced-motion:reduce){.ability.ready,.dot,.node.afford .n-ring,.card::after{animation:none}.card{animation-duration:.01s}}

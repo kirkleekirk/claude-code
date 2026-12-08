@@ -1,7 +1,7 @@
 // Wave director: endless scaling waves, a boss every 5th wave, short breathers.
-import { G } from './state.js';
+import { G, ARENA } from './state.js';
 import { waveMix } from './data.js';
-import { weightedPick, chance, rand } from './util.js';
+import { weightedPick, chance, rand, clamp } from './util.js';
 
 export function createWaves() {
   const W = {
@@ -12,8 +12,14 @@ export function createWaves() {
     start() { W.wave = 0; W.next(); },
     next() {
       W.wave++;
-      const w = W.wave, k = w - 1;
-      W.scale = { hp: 1 + 0.2 * k + 0.012 * k * k, dmg: 1 + 0.07 * k, spd: 1 + Math.min(0.3, 0.015 * k) };
+      const w = W.wave, k = w - 1, late = Math.max(0, k - 8);
+      // Gentle until wave 9, then the night turns: health and damage compound every wave, so
+      // even a fully upgraded survivor is overrun somewhere past wave 20.
+      W.scale = {
+        hp: (1 + 0.2 * k + 0.012 * k * k) * Math.pow(1.075, late),
+        dmg: (1 + 0.07 * k) * Math.pow(1.035, late),
+        spd: 1 + Math.min(0.45, 0.015 * k + 0.01 * Math.max(0, k - 14)),
+      };
       let total = Math.round(12 + 6 * w + Math.pow(w, 1.5));
       W.bossPending = W.isBoss; W.bossT = 2.5;
       if (W.isBoss) total = Math.round(total * 0.55);
@@ -39,7 +45,7 @@ export function createWaves() {
           const mix = waveMix(W.wave), types = Object.keys(mix);
           for (let i = 0; i < group; i++) {
             const type = weightedPick(types, (t) => mix[t]);
-            const elite = W.wave >= 5 && chance(Math.min(0.08, (W.wave - 4) * 0.007));
+            const elite = W.wave >= 5 && chance(Math.min(0.16, (W.wave - 4) * 0.008));
             const x = gx + (group > 1 ? rand(-2, 2) : 0), z = gz + (group > 1 ? rand(-2, 2) : 0);
             if (G.world.colliders.blocked(x, z, 0.5)) continue;
             G.zombies.spawn(type, x, z, { elite });
@@ -70,7 +76,11 @@ export function createWaves() {
           if (G.ui) G.ui.banner(`WAVE ${W.wave} CLEARED`, 'Catch your breath', 2.4);
           if (G.audio) { G.audio.play('clear'); G.audio.setIntensity(0); }
           if (G.pickups) G.pickups.vacuumAll();
-          if (G.player) G.player.heal(G.player.st.maxHp * 0.08);
+          const p = G.player;
+          if (p) {
+            p.heal(p.st.maxHp * (0.08 + p.sp.medic));
+            if (p.sp.supply && !W.isBoss && W.wave % p.sp.supply === 0) supplyDrop(p);
+          }
         }
       } else if (W.state === 'break') {
         W.breakT -= dt;
@@ -79,5 +89,14 @@ export function createWaves() {
     },
     onKill() { W.quietT = 0; },
   };
+  // Supply Line: a crate lands a few steps from the survivor
+  function supplyDrop(p) {
+    for (let i = 0; i < 12; i++) {
+      const a = rand(0, Math.PI * 2), d = rand(3, 5);
+      const x = clamp(p.x + Math.cos(a) * d, -ARENA + 2, ARENA - 2), z = clamp(p.z + Math.sin(a) * d, -ARENA + 2, ARENA - 2);
+      if (!G.world.colliders.blocked(x, z, 0.9)) { G.pickups.drop('crate', x, z); return; }
+    }
+    G.pickups.drop('crate', p.x, p.z);
+  }
   return W;
 }

@@ -52,8 +52,11 @@
   <!-- Main menu -->
   <div id="menu" class="screen">
     <div class="menu-top">
-      <div class="scrap"><span class="ico" data-icon="scrap"></span><b id="mScrap">0</b></div>
-      <button id="bSettings" class="icon-btn" aria-label="Settings"></button>
+      <div class="gears" aria-label="Gears"><span class="ico" data-icon="scrap"></span><b id="mGears">0</b></div>
+      <div class="top-btns">
+        <button id="bHow" class="icon-btn" aria-label="How to play"></button>
+        <button id="bSettings" class="icon-btn" aria-label="Settings"></button>
+      </div>
     </div>
     <div class="logo">
       <h1>HORDE<span>FALL</span></h1>
@@ -75,9 +78,11 @@
     <div class="menu-actions">
       <button id="bPlay" class="btn primary">PLAY</button>
       <button id="bUnlock" class="btn gold hidden"></button>
-      <div class="row">
-        <button id="bBunker" class="btn">BUNKER</button>
-        <button id="bHow" class="btn">HOW TO PLAY</button>
+      <div class="tiles">
+        <button id="bSkills" class="tile"><span class="ico" data-icon="tree"></span>SKILLS<i class="dot hidden" id="dSkills"></i></button>
+        <button id="bDeck" class="tile"><span class="ico" data-icon="deck"></span>DECK<i class="dot hidden" id="dDeck"></i></button>
+        <button id="bShop" class="tile"><span class="ico" data-icon="shop"></span>SHOP<i class="dot hidden" id="dShop"></i></button>
+        <button id="bBunker" class="tile"><span class="ico" data-icon="shield"></span>BUNKER<i class="dot hidden" id="dBunker"></i></button>
       </div>
       <div class="best" id="mBest"></div>
     </div>
@@ -114,7 +119,8 @@
       <h2 class="dead">YOU DIED</h2>
       <div class="record hidden" id="oRecord">NEW RECORD</div>
       <div class="stats" id="oStats"></div>
-      <div class="earn"><span class="ico" data-icon="scrap"></span>+<b id="oScrap">0</b> SCRAP</div>
+      <div class="earn"><span class="ico" data-icon="scrap"></span>+<b id="oGears">0</b> GEARS</div>
+      <div class="earn-break" id="oBreak"></div>
       <div class="col">
         <button id="bRetry" class="btn primary">TRY AGAIN</button>
         <button id="bMenu" class="btn">MAIN MENU</button>
@@ -126,12 +132,65 @@
   <div id="bunker" class="screen modal hidden">
     <div class="panel wide">
       <h2>THE BUNKER</h2>
-      <p class="muted">Spend scrap on permanent upgrades for every survivor.</p>
-      <div class="scrap center"><span class="ico" data-icon="scrap"></span><b id="bkScrap">0</b></div>
+      <p class="muted">Permanent upgrades for every survivor.</p>
+      <div class="gears center"><span class="ico" data-icon="scrap"></span><b id="bkGears">0</b></div>
       <div id="perks" class="perks"></div>
       <button class="btn close" data-close="bunker">BACK</button>
     </div>
   </div>
+
+  <!-- Skill tree (one per survivor) -->
+  <div id="skills" class="screen modal hidden">
+    <div class="panel wide">
+      <div class="sk-head">
+        <button id="skPrev" class="arrow" aria-label="Previous survivor">&#8249;</button>
+        <div><h2 id="skTitle">SKILLS</h2><div class="sk-sub" id="skSub"></div></div>
+        <button id="skNext" class="arrow" aria-label="Next survivor">&#8250;</button>
+      </div>
+      <div class="gears center"><span class="ico" data-icon="scrap"></span><b id="skGears">0</b></div>
+      <div id="skTree" class="tree"></div>
+      <button class="btn close" data-close="skills">BACK</button>
+    </div>
+  </div>
+
+  <!-- Deck builder -->
+  <div id="deck" class="screen modal hidden">
+    <div class="panel wide">
+      <h2>YOUR DECK</h2>
+      <p class="muted">Deck cards show up when you level up. Every 3rd level-up and every supply crate deals one.</p>
+      <div class="dpow">
+        <div class="dpow-t"><small>DECK POWER</small><b id="dkPts">0 / 5</b></div>
+        <div class="dpow-bar"><i id="dkBar"></i></div>
+        <button id="bExpand" class="btn small gold-txt"></button>
+      </div>
+      <div class="sec">IN YOUR DECK</div>
+      <div id="dkIn" class="sgrid"></div>
+      <div class="sec">COLLECTION</div>
+      <div id="dkOwn" class="sgrid"></div>
+      <div class="row foot">
+        <button id="bDeckShop" class="btn"><span class="ico" data-icon="shop"></span> SHOP</button>
+        <button class="btn" data-close="deck">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Black Market (special card shop) -->
+  <div id="shop" class="screen modal hidden">
+    <div class="panel wide">
+      <h2>BLACK MARKET</h2>
+      <p class="muted">Special cards for your deck. One is on sale after every run.</p>
+      <div class="gears center"><span class="ico" data-icon="scrap"></span><b id="shGears">0</b></div>
+      <div id="shDeal"></div>
+      <div id="shGrid" class="sgrid"></div>
+      <div class="row foot">
+        <button id="bShopDeck" class="btn"><span class="ico" data-icon="deck"></span> DECK</button>
+        <button class="btn" data-close="shop">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom sheet: details and buy buttons for a card or skill -->
+  <div id="sheet" class="sheet hidden"><div class="sheet-box" id="sheetBox"></div></div>
 
   <!-- Settings -->
   <div id="settings" class="screen modal hidden">
@@ -162,8 +221,12 @@
         <li><b>Your primary weapon fires by itself</b> at the closest zombie in range. Stay close enough to shoot, far enough to live.</li>
         <li><b>Ability</b>: tap the round button (or Space) when it is charged.</li>
         <li><b>Glowing shards</b> are experience. Fill the bar to level up and pick 1 of 3 cards: survivor cards, new weapons or stat boosts.</li>
-        <li>Clear every wave to advance. A <b>boss</b> rises every 5th wave and drops a supply crate.</li>
-        <li>Scrap earned each run unlocks new survivors and bunker upgrades.</li>
+        <li>Clear every wave to advance. A <b>boss</b> rises every 5th wave and drops a supply crate. After wave 10 the horde gets tougher every wave.</li>
+        <li><b>Gears</b> are paid out when a run ends, mostly for how far you got. Spend them on:</li>
+        <li class="sub"><b>Skills</b>: each survivor's tree of stat boosts, upgraded cards and new cards.</li>
+        <li class="sub"><b>Black Market</b>: special cards, which you can level up.</li>
+        <li class="sub"><b>Deck</b>: choose which special cards come with you. Every 3rd level-up deals one.</li>
+        <li class="sub"><b>Bunker</b>: upgrades for every survivor, and new survivors.</li>
       </ul>
       <button class="btn close" data-close="how">GOT IT</button>
     </div>
