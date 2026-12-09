@@ -1,6 +1,6 @@
 // Wave director: endless scaling waves, a boss every 5th wave, short breathers.
 import { G, ARENA } from './state.js';
-import { waveMix } from './data.js';
+import { waveMix, GEARS } from './data.js';
 import { weightedPick, chance, rand, clamp } from './util.js';
 
 export function createWaves() {
@@ -29,6 +29,8 @@ export function createWaves() {
       if (G.ui) {
         if (W.isBoss) G.ui.banner(`WAVE ${w}`, 'Something big is coming...', 2.6, true);
         else G.ui.banner(`WAVE ${w}`, w === 1 ? 'Survive the night' : `${total} undead approaching`, 2.2);
+        // past this survivor's record: every wave from here pays the new-best bonus
+        if (G.run && G.run.rec > 0 && w === G.run.rec + 1) G.ui.banner('NEW BEST', `+${GEARS.record} gears for every wave from here`, 2.4);
       }
       if (G.audio) G.audio.play(W.isBoss ? 'bossWave' : 'wave');
       if (G.audio) G.audio.setIntensity(W.isBoss ? 2 : 1);
@@ -73,7 +75,7 @@ export function createWaves() {
         } else W.quietT = 0;
         if (W.toSpawn <= 0 && !W.bossPending && G.zombies.alive <= 0) {
           W.state = 'break'; W.breakT = 4.2;
-          if (G.ui) G.ui.banner(`WAVE ${W.wave} CLEARED`, 'Catch your breath', 2.4);
+          if (G.ui) G.ui.waveCleared(W.wave);
           if (G.audio) { G.audio.play('clear'); G.audio.setIntensity(0); }
           if (G.pickups) G.pickups.vacuumAll();
           const p = G.player;

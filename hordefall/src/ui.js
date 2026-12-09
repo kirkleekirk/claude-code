@@ -1,7 +1,7 @@
 // DOM user interface: HUD, banners, level-up cards, menus, and the screens between runs
 // (skill trees, deck, Black Market, bunker) with their bottom sheet.
 import { G } from './state.js';
-import { HEROES, PERKS, perkCost, WEAPONS, MAX_WEAPONS, STAT_CARDS, SPECIALS, SPECIAL, SPECIAL_MAX_LV, RARITY, LANES, heroTree, DECK_MAX, DEAL_OFF } from './data.js';
+import { HEROES, PERKS, perkCost, WEAPONS, MAX_WEAPONS, STAT_CARDS, SPECIALS, SPECIAL, SPECIAL_MAX_LV, RARITY, LANES, heroTree, DECK_MAX, DEAL_OFF, GEARS, gearPayout } from './data.js';
 import * as meta from './meta.js';
 import { icon, hydrateIcons } from './icons.js';
 import { fmtTime } from './util.js';
@@ -97,7 +97,7 @@ export function createUI(h) {
   const C = {}; // cached text values
   const set = (id, v) => { if (C[id] !== v) { C[id] = v; $(id).textContent = v; } };
   const xpEl = $('hXp'), bossFill = $('bossFill'), abEl = $('bAbility'), abCd = $('abCd'), comboEl = $('combo');
-  let lastXp = -1, lastBoss = -1, lastCd = '', lastP = -1, abState = '', comboShown = false, lastCombo = -1;
+  let lastXp = -1, lastBoss = -1, lastCd = '', lastP = -1, abState = '', comboShown = false, lastCombo = -1, lastGears = -1;
   let hintT = 0;
 
   // ------------------------------------------------------- bottom sheet ----
@@ -193,7 +193,16 @@ export function createUI(h) {
     },
     clearBanners() { bannerQ.length = 0; bannerOn = false; bannerEl.classList.remove('show'); },
     bossSpawn() { UI.banner('ABOMINATION', 'Boss incoming', 2.4, true); },
-    bossDead() { UI.banner('BOSS SLAIN', 'A supply crate dropped', 2.6); },
+    bossDead() {
+      if (G.run) G.run.gearsSeen += GEARS.boss;
+      UI.banner('BOSS SLAIN', `Supply crate dropped  ·  +${GEARS.boss} gears`, 2.6);
+    },
+    // WAVE N CLEARED, with the gears earned since the last announcement
+    waveCleared(wave) {
+      const run = G.run, total = run ? gearPayout(run).total : 0, gain = total - (run ? run.gearsSeen : 0);
+      if (run) run.gearsSeen = total;
+      UI.banner(`WAVE ${wave} CLEARED`, gain > 0 ? `+${gain} gears` : 'Catch your breath', 2.4);
+    },
 
     updateSlots() {
       const el = $('hSlots'); let html = '';
@@ -213,7 +222,7 @@ export function createUI(h) {
       hide('bossBar'); UI.updateSlots(); UI.clearBanners();
       $('hint').classList.remove('gone'); hintT = 0;
       for (const k in C) delete C[k];
-      lastXp = lastBoss = lastP = -1; lastCd = ''; abState = ''; comboShown = false; lastCombo = -1;
+      lastXp = lastBoss = lastP = lastGears = -1; lastCd = ''; abState = ''; comboShown = false; lastCombo = -1;
       comboEl.classList.remove('show');
     },
 
@@ -228,6 +237,12 @@ export function createUI(h) {
       set('hLevel', String(run.level));
       set('hKills', String(run.kills));
       set('hTime', fmtTime(run.time));
+      // gears earned so far: what the run would pay if it ended now
+      const g = gearPayout(run).total;
+      if (g !== lastGears) {
+        if (lastGears >= 0 && g > lastGears) pop('#hGearsRow');
+        lastGears = g; set('hGears', String(g));
+      }
       set('hWave', `WAVE ${W.wave}`);
       let sub = '';
       if (W.state === 'break') sub = `Next wave in ${Math.ceil(W.breakT)}`;
@@ -443,6 +458,7 @@ export function createUI(h) {
       const pay = r.pay;
       $('oBreak').innerHTML = [
         [`Wave ${r.wave}`, pay.waves], [`${r.bosses} ${r.bosses === 1 ? 'boss' : 'bosses'}`, pay.bosses], [`${r.kills} kills`, pay.kills],
+        ...(pay.record ? [['New best', pay.record]] : []),
         ...(pay.bonus ? [[`Salvager +${Math.round(r.gearBonus * 100)}%`, pay.bonus]] : []),
       ].map(([k, v]) => `<span>${k} <b>+${v}</b></span>`).join('');
       const el = $('oGears'); el.textContent = '0';

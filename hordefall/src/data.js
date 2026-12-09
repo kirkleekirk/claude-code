@@ -385,11 +385,16 @@ export const deckPts = (ids) => ids.reduce((a, id) => a + (SPECIAL[id] ? SPECIAL
 // The Black Market discounts one card (buy or upgrade) per run.
 export const DEAL_OFF = 0.35;
 
-// Gears paid out when a run ends. Mostly for how far you got, a little for kills.
+// Gears a run pays: mostly for how far you got, plus bosses, kills, and a bonus for every wave
+// past the survivor's best (r.rec, their record when the run started). Roughly 70 at wave 5,
+// 225 at wave 10, 410 at wave 15 and 640 at wave 20, so a good run buys one solid upgrade.
+// The HUD shows the running total, so the same function is called every frame.
+export const GEARS = { boss: 60, killsPer: 20, record: 20 };
 export function gearPayout(r) {
-  const waves = Math.round(5 * r.wave + 0.25 * r.wave * r.wave);
-  const bosses = 30 * r.bossesKilled;
-  const kills = Math.floor(r.kills / 40);
+  const waves = Math.round(10 * r.wave + 0.4 * r.wave * r.wave);
+  const bosses = GEARS.boss * r.bossesKilled;
+  const kills = Math.floor(r.kills / GEARS.killsPer);
+  const record = r.rec == null ? 0 : GEARS.record * Math.max(0, r.wave - r.rec);
   const bonus = Math.round((waves + bosses + kills) * (r.gearBonus || 0));
-  return { waves, bosses, kills, bonus, total: waves + bosses + kills + bonus };
+  return { waves, bosses, kills, record, bonus, total: waves + bosses + kills + record + bonus };
 }

@@ -509,7 +509,7 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(apk)
     print(f'\n{args.out}  {len(apk) / 1024:.0f} KB  {APP_ID} {version} ({version_code})  minSdk {MIN_SDK} targetSdk {TARGET_SDK}')
-    print(f'signed (v2) by {signer.subject.rfc4514_string()}  cert sha256 {hashlib.sha256(cert).hexdigest()}')
+    print(f'signed (v1 + v2) by {signer.subject.rfc4514_string()}  cert sha256 {hashlib.sha256(cert).hexdigest()}')
 
 
 if __name__ == '__main__':

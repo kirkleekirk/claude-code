@@ -20,14 +20,16 @@ cards and a bigger deck.
   Rarity (common → legendary) scales how strong a card is. Rerolls are limited.
 - **Every 5th wave** brings a boss with a telegraphed charge. It drops a supply crate: a
   guaranteed rare-or-better pick. Elites and the odd zombie drop medkits, magnets and nukes.
-- **The horde ramps hard after wave 8:** zombie health grows about 7.5% a wave on top of the
+- **The horde ramps hard from wave 10:** zombie health grows about 7.5% a wave on top of the
   normal curve, so a strong run ends somewhere around waves 15–20 (12–20 minutes).
 
 ### Gears and what they buy
 
-Every run pays out gears: `5w + w²/4` for reaching wave w, 30 per boss and 1 per 40 kills
-(about 65 gears at wave 5, 150 at wave 10, 265 at wave 15 and 395 at wave 20). They are
-spent on the main menu:
+Every run pays out gears: `10w + 0.4w²` for reaching wave w, 60 per boss, 1 per 20 kills,
+and 20 for every wave past your best with that survivor. That is about 70 gears at wave 5,
+225 at wave 10, 415 at wave 15 and 640 at wave 20, enough for one solid upgrade after a good
+run. The HUD counts the gears as you earn them, and each cleared wave says what it added. They
+are spent on the main menu:
 
 - **Skills:** a skill tree per survivor, three lanes of five nodes (survival, primary,
   ability). Stat nodes raise base health, armor, speed, regeneration, damage, fire rate and

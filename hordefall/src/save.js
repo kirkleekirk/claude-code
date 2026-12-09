@@ -10,7 +10,8 @@ const OLD_KEY = 'hordefall_save_v1';
 const defaults = () => ({
   v: 2, gears: 0, unlocked: ['sarge'], hero: 'sarge', perks: {},
   trees: {}, cards: { medic: 1 }, deck: ['medic'], deckCap: DECK_BASE, deal: null,
-  best: { wave: 0, kills: 0, time: 0, level: 0 }, heroBest: {}, runs: 0, totalKills: 0,
+  // heroRec: each survivor's best wave since 1.1.1, which the new-best gear bonus is measured from
+  best: { wave: 0, kills: 0, time: 0, level: 0 }, heroBest: {}, heroRec: {}, runs: 0, totalKills: 0,
   settings: { quality: 'auto', music: true, sfx: true, vibe: true, nums: true, fps: false },
 });
 
@@ -25,7 +26,9 @@ function sanitize(d) {
     settings: { ...def.settings, ...(isObj(d.settings) ? d.settings : {}) },
     perks: isObj(d.perks) ? { ...d.perks } : {},
     heroBest: isObj(d.heroBest) ? { ...d.heroBest } : {},
+    heroRec: {},
   };
+  if (isObj(d.heroRec)) for (const h of HEROES) { const w = int(d.heroRec[h.id], 0, 9999); if (w) data.heroRec[h.id] = w; }
   // v1 -> v2: scrap became gears
   data.gears = int(typeof d.gears === 'number' ? d.gears : d.scrap, 0, 1e9);
   delete data.scrap;

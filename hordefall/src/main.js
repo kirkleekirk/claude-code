@@ -281,6 +281,7 @@ function startRun() {
   G.save.hero = def.id; G.store.write();
   resetWorldState();
   const run = G.run = newRun(def.id);
+  run.rec = G.save.heroRec[def.id] || 0;  // waves past this pay the new-best bonus
   run.rerolls = 1 + (G.save.perks.luck || 0);
   run.deck = G.save.deck.slice();
   for (const id of run.deck) run.deckLv[id] = G.save.cards[id] || 1;
@@ -311,6 +312,7 @@ function endRun(abandoned) {
   const record = r.wave > b.wave || (r.wave === b.wave && r.kills > b.kills);
   if (record) Object.assign(b, { wave: r.wave, kills: r.kills, time: Math.floor(r.time), level: r.level });
   const hb = s.heroBest[r.heroId] || 0; if (r.wave > hb) s.heroBest[r.heroId] = r.wave;
+  if (r.wave > (s.heroRec[r.heroId] || 0)) s.heroRec[r.heroId] = r.wave;
   G.store.write();
   G.mode = 'over';
   $('over').querySelector('h2').textContent = abandoned ? 'RUN OVER' : 'YOU DIED';
