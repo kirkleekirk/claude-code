@@ -1,0 +1,182 @@
+# ─────────────────────────────────────────────────────────────
+#  STARLIGHT CAFÉ — a Novella tutorial
+#
+#  Press ▶ Play to try it, then read along here. Every feature
+#  this story uses is explained in a note like this one.
+#  Lines that start with # are notes for you — players never
+#  see them. Change anything you like and press Play again!
+# ─────────────────────────────────────────────────────────────
+
+# "default" gives a variable its starting value.
+default player_name = "Alex"
+default drink = "cocoa"
+default friendship = 0
+default found_cookie = false
+
+# You can make characters right in the script, too. This one is
+# named after whatever the player types in later ([player_name]).
+character you "[player_name]" color=#8bd3ff
+
+# Every story begins at "label start".
+label start
+
+# "scene" sets the background. "with fade 2s" is a transition.
+scene street night with fade 2s
+# "music" plays a looping track from the Assets tab.
+music cafe theme fade=3
+# Animated weather: rain, snow, petals, leaves, fireflies or stars.
+weather snow light
+
+# Text with no name in front is narration.
+It's a cold night, and the city is almost asleep.
+Almost. At the end of the street, one window is still glowing.
+
+# "centered" shows big text with no text box — great for titles.
+centered: {size=+24}Starlight Café{/size}
+
+scene cafe with dissolve
+weather none
+# "show" puts a character on screen. "mika" picks her neutral
+# picture. Positions: farleft, left, center, right, farright or 30%.
+show mika at center with dissolve
+
+# "Name: text" is a line of dialogue. Characters live in the Cast tab.
+Mika: Oh! A customer! Welcome to the Starlight Café.
+# "(happy)" swaps her picture for the image named "mika happy".
+Mika (happy): You're our very first visitor tonight!
+
+# "input" lets the player type something into a variable.
+input player_name "What's your name?" default="Alex"
+
+# [player_name] shows a variable's value inside the text.
+Mika: [player_name]... what a lovely name!
+# Text styles: **bold**, *italic*, {wave}, {shake}, {rainbow}, {glow}…
+# {w} waits for a tap in the middle of a line.
+Mika: Here, every drink comes with a **story**.{w} Ready to order?
+
+# "call" runs a label and comes back here when it reaches "return".
+# The menu lives in the "helpers" script — see the file list.
+call order_drink
+
+Mika (happy): One {b}[drink]{/b}, coming right up!
+# "move" glides a character somewhere new; "wait" lets it arrive first.
+move mika to right 1s easeout wait
+
+# Drama! A sound effect, a white flash and a screen shake.
+sound chime
+flash white 0.3s
+shake strong 0.5s
+
+# "with pop" is a bouncy transition. y=60% lifts Pip into the air.
+show pip at 34% y=60% with pop
+# "loop" makes a move swing back and forth forever — a gentle float.
+move pip y=55% 1.6s easeinout loop
+
+Mika (surprised): W-what was that?! Something fell through the window!
+Pip: Ow, ow, ow…{w=0.5} Excuse me. Is this… Earth?
+you: A tiny talking star?!
+Pip: I'm Pip! I tumbled off the sky while chasing a shooting star.
+
+# "set" changes a variable. += adds to it.
+set friendship += 1
+
+Mika (happy): Don't worry, little one. You're safe here.
+Pip: Thank you… but I'm so hungry. Do stars eat cookies?
+Mika: I'll look in the kitchen! [player_name], can you search out here?
+hide mika with dissolve
+
+# "hud" adds a button that stays on screen. Tapping it runs a label
+# (here "hint", in the helpers script), which ends with "return".
+hud "Hint" at topright -> hint
+
+# ── Point and click ──────────────────────────────────────────
+# "hotspots" makes parts of the screen tappable:
+#   area x y width height     — a rectangle on the background
+#   on pip                    — a character on screen
+#   image star cookie at x y  — a picture the player can tap
+# "highlight" makes the areas glow so they're easy to find.
+label look_around
+hotspots "Find something for Pip to eat!" highlight
+  "Window" area 8% 9% 23% 58%:
+    Outside, the snow keeps falling. The stars look a little lonely.
+    jump look_around
+  "Pip" on pip:
+    Pip: My tummy is rumbling like a black hole…
+    jump look_around
+  "Coffee machine" area 81% 47% 11% 12%:
+    It hisses and steams, very pleased with itself.
+    jump look_around
+  "Star cookie" image star cookie at 64% 53% zoom=0.7 if not found_cookie:
+    set found_cookie = true
+    # "unlock" gives an achievement (see Extras on the title screen).
+    unlock "Cookie detective"
+    notify "You found a star cookie!"
+    jump fed_pip
+
+label fed_pip
+# "hud remove" takes the button away again.
+hud remove "Hint"
+show mika happy at right with dissolve
+Pip: A star-shaped cookie! For me?!
+# {sfx=chime} plays a sound in the middle of a line.
+Pip: {wave}Mmm, crunchy!{/wave}{sfx=chime} I feel {rainbow}sparkly{/rainbow} again!
+set friendship += 1
+Mika: Look — you're glowing brighter already!
+
+# A timed choice: the player has 8 seconds. If time runs out, the
+# "timeout" option runs. "if" hides an option unless it's true.
+choice "Pip has to be back in the sky before sunrise." timer=8
+  "Take Pip up to the rooftop":
+    set friendship += 1
+    jump rooftop
+  "One more cocoa first?" if friendship >= 2:
+    Pip: Just one sip… then I really have to go!
+    jump rooftop
+  timeout:
+    Mika (surprised): No time to think — follow me! To the rooftop!
+    jump rooftop
+
+label rooftop
+scene rooftop with fade 1.5s
+weather stars
+show mika happy at 36%
+show pip at 62% y=62%
+# "camera" zooms and pans the whole scene ("camera reset" undoes it).
+camera zoom=1.12 y=-3% 3s
+
+Mika: The sky is so clear tonight.
+Pip: There! That's my spot — right between those two bright stars.
+
+# "if / elif / else" choose what happens based on variables.
+if friendship >= 3:
+  Pip: [player_name], Mika… you're the best friends a star could have.
+elif friendship == 2:
+  Pip: I'll never forget your cookies, [player_name].
+else:
+  Pip: Thank you for helping me tonight.
+
+Pip: Will you watch me go?
+camera reset 1s
+hide pip with zoomout
+flash white 0.6s
+# Showing a picture from the "CG / Gallery" category unlocks it in
+# the Gallery automatically.
+scene cg starlight with dissolve 2s
+Hundreds of shooting stars fill the sky — as if the whole night is waving goodbye.
+
+# "persistent." variables are remembered across every playthrough.
+set persistent.endings += 1
+unlock "Starlight"
+
+# NVL mode shows a whole page of text, like a book. "clear" turns the page.
+mode nvl
+{i}From Mika's diary{/i}
+Tonight a star fell into the café, and it loved our cookies.
+I think I'll leave a few on the windowsill from now on. Just in case.
+if persistent.endings > 1:
+  clear
+  {i}P.S.{/i} The stars seem to visit more often lately…
+mode adv
+
+stop all fade=3
+end "THE END"

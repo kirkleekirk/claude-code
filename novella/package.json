@@ -1,0 +1,13 @@
+{
+  "name": "novella",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A visual novel engine and studio that runs in the browser and on Android.",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs 8080",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "e2e": "node tests/e2e/player.e2e.mjs"
+  },
+  "license": "MIT"
+}
