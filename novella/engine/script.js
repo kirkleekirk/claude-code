@@ -154,6 +154,55 @@
         }
         for (const s of statement()) out.push(s);
       }
+      return attachWith(out);
+    }
+
+    /** Ren'Py puts "with dissolve" on its own line: give it to the scene/show above. */
+    function attachWith(list) {
+      const out = [];
+      for (const s of list) {
+        if (s.type !== 'withPrev') {
+          out.push(s);
+          continue;
+        }
+        let k = out.length - 1;
+        while (k > 0 && /^(scene|show|hide)$/.test(out[k - 1].type) && !out[k - 1].trans && out[k].type !== 'scene') k--;
+        const target = k >= 0 && /^(scene|show|hide)$/.test(out[k].type) && !out[k].trans ? out[k] : null;
+        if (target) target.trans = s.trans;
+      }
+      return out;
+    }
+
+    function skipBlock(parentInd) {
+      while (i < L.length && (!L[i].t || L[i].ind > parentInd)) i++;
+    }
+
+    /** Assignments in Ren'Py init blocks set starting values. */
+    function asStart(st, atInit) {
+      if (!atInit || st.type !== 'set' || st.aop !== '=') return st;
+      return { type: 'default', path: st.path, expr: st.expr, src: st.src.replace(/^[^=]*=\s*/, ''), line: st.line };
+    }
+
+    /** Ren'Py python blocks: keep simple assignments, skip the rest. */
+    function pythonBlock(ln, atInit) {
+      const out = [];
+      let skipped = 0;
+      while (i < L.length && (!L[i].t || L[i].ind > ln.ind)) {
+        const l = L[i++];
+        const code = l.t;
+        if (!code || code.startsWith('#') || /^(import|from)\s/.test(code)) continue;
+        if (/^[\p{L}_][\p{L}\p{N}_.]*\s*(\*\*=|\+=|-=|\*=|\/=|%=|=(?!=))/u.test(code)) {
+          try {
+            const a = E.parseAssignment(code);
+            out.push(asStart({ type: 'set', path: a.path, aop: a.op, expr: a.expr, src: code, line: l.n }, atInit));
+            continue;
+          } catch (e) {
+            /* not a simple assignment */
+          }
+        }
+        skipped++;
+      }
+      if (skipped) issue(ln.n, "Python code doesn't run in Novella: " + skipped + ' line' + (skipped > 1 ? 's were' : ' was') + ' skipped (simple assignments were kept)', 'info');
       return out;
     }
 
@@ -198,6 +247,16 @@
         issue(n, (what ? what + ': ' : '') + e.message);
         return { t: 'lit', v: null };
       }
+    }
+
+    /** Ren'Py style: e "Hello"  /  e happy "Hello" (e must be a known character). */
+    function renpySay(t, mk) {
+      const rp = /^([\p{L}_][\p{L}\p{N}_]*)((?:\s+[\p{L}\p{N}_-]+)*)\s+(["“].*)$/u.exec(t);
+      if (rp && ctx.speakers && ctx.speakers.has(rp[1].toLowerCase())) {
+        const q = readQuoted(rp[3], 0);
+        if (q && !rp[3].slice(q.end).trim()) return [mk({ type: 'say', speaker: rp[1], attrs: rp[2].trim(), text: q.value })];
+      }
+      return null;
     }
 
     function dialogue(t, ln, mk) {
@@ -280,7 +339,7 @@
         const isOption = o.hasColon || o.jump || b;
         if (!isOption) {
           if (!stmt.options.length && !stmt.prompt) {
-            const said = dialogue(ol.t, ol, (s) => s);
+            const said = dialogue(ol.t, ol, (s) => s) || renpySay(ol.t, (s) => s);
             if (said) {
               stmt.prompt = said[0].text;
               stmt.promptSpeaker = said[0].speaker;
@@ -423,8 +482,9 @@
       for (const w of words) {
         const lw = w.v.toLowerCase();
         if (!w.q && ['loop', 'noloop', 'once'].includes(lw)) flags.push(lw);
+        else if (!w.q && /^fade(in|out)?$/.test(lw)) continue; // Ren'Py: play music "x.ogg" fadein 1.0
         else if (!w.q && U.isDurationToken(w.v) && nameWords.length) props.fade = w.v;
-        else nameWords.push(w.v);
+        else nameWords.push(w.q ? w.v.replace(/^.*[\\/]/, '') : w.v);
       }
       const name = U.normName(nameWords.join(' '));
       if (!name) {
@@ -626,7 +686,8 @@
           let channel = words[0] ? words[0].v.toLowerCase() : 'all';
           if (channel === 'sfx') channel = 'sound';
           if (channel === 'ambient') channel = 'ambience';
-          if (words[1] && U.isDurationToken(words[1].v)) props.fade = words[1].v;
+          const fade = words.slice(1).find((w) => U.isDurationToken(w.v));
+          if (fade) props.fade = fade.v;
           if (!['music', 'sound', 'voice', 'ambience', 'all', 'video'].includes(channel)) issue(n, 'Stop what? music, sound, voice, ambience or all', 'warning');
           return [mk({ type: 'stop', channel, props })];
         }
@@ -867,8 +928,11 @@
           }
           return [mk({ type: 'unlock', name, quoted: !!q })];
         }
-        case 'with':
-          return []; // Ren'Py-style standalone transitions: Novella puts "with" on the same line.
+        case 'with': {
+          // Ren'Py-style standalone transition (Novella puts "with" on the same line).
+          const r = takeTransition(splitArgs('with ' + args), n);
+          return r.trans && r.trans.name !== 'none' ? [{ type: 'withPrev', trans: r.trans, line: n }] : [];
+        }
       }
       issue(n, 'Unknown command "' + word + '"');
       return [];
@@ -883,6 +947,12 @@
         // Ren'Py style "$ x = 1": simple assignments become "set" (checked by the
         // linter); anything else runs as JavaScript.
         const code = t.slice(1).trim();
+        const rpause = /^renpy\.pause\(\s*([\d.]*)\s*(?:,[^)]*)?\)$/.exec(code);
+        if (rpause) return [mk({ type: 'wait', time: rpause[1] ? parseFloat(rpause[1]) : null })];
+        if (/^renpy\./.test(code)) {
+          issue(ln.n, "Ren'Py functions don't exist in Novella — this line was skipped", 'info');
+          return [];
+        }
         if (/^[\p{L}_][\p{L}\p{N}_.]*\s*(\*\*=|\+=|-=|\*=|\/=|%=|=(?!=))/u.test(code)) {
           try {
             const a = E.parseAssignment(code);
@@ -893,6 +963,18 @@
         }
         return [mk({ type: 'js', code })];
       }
+
+      // Ren'Py-only blocks: init/python/transform/style/screen definitions.
+      const rb = /^(init\b[^:]*|python\b[^:]*|transform\s[^:]*|style\s[^:]*|screen\s+[\p{L}_][\p{L}\p{N}_]*\s*\([^)]*\)|layeredimage\s[^:]*|image\s[^=:]+)\s*:\s*$/u.exec(t);
+      if (rb) {
+        const head = rb[1].trim().toLowerCase();
+        if (/^init(\s+-?\d+)?$/.test(head)) return (body(ln.ind) || []).map((st) => asStart(st, true));
+        if (/^(init(\s+-?\d+)?\s+)?python\b/.test(head)) return pythonBlock(ln, head.startsWith('init'));
+        skipBlock(ln.ind);
+        issue(ln.n, 'Ren\'Py "' + head.split(/\s/)[0] + '" blocks are not used by Novella — skipped', 'info');
+        return [];
+      }
+      if (t === 'pass') return [];
 
       // "@command args": a keyword or a plugin command.
       if (t.startsWith('@')) {
@@ -934,12 +1016,8 @@
       const d = dialogue(t, ln, mk);
       if (d) return d;
 
-      // Ren'Py style: e "Hello"  /  e happy "Hello"
-      const rp = /^([\p{L}_][\p{L}\p{N}_]*)((?:\s+[\p{L}\p{N}_-]+)*)\s+(["“].*)$/u.exec(t);
-      if (rp && ctx.speakers && ctx.speakers.has(rp[1].toLowerCase())) {
-        const q = readQuoted(rp[3], 0);
-        if (q && !rp[3].slice(q.end).trim()) return [mk({ type: 'say', speaker: rp[1], attrs: rp[2].trim(), text: q.value })];
-      }
+      const rs = renpySay(t, mk);
+      if (rs) return rs;
 
       return [mk({ type: 'say', speaker: null, attrs: '', text: t })];
     }
@@ -952,7 +1030,7 @@
       }
       for (const s of statement()) stmts.push(s);
     }
-    return { stmts, issues, lines: L.length };
+    return { stmts: attachWith(stmts), issues, lines: L.length };
   }
 
   function conditionMessage(src, e) {
