@@ -22,14 +22,14 @@ const adler32 = (b, s) => {
   return ((c << 16) | a) >>> 0;
 };
 
-test('DEX: valid header, signatures and the four player classes', async () => {
+test('DEX: valid header, signatures and the five player classes', async () => {
   const dex = await buildPlayerDex();
   assert.deepEqual([...dex.subarray(0, 8)], [0x64, 0x65, 0x78, 0x0a, 0x30, 0x33, 0x35, 0x00], 'magic');
   const sha = new Uint8Array(crypto.createHash('sha1').update(dex.subarray(32)).digest());
   assert.ok(sha.every((v, i) => v === dex[12 + i]), 'SHA-1 signature');
   assert.equal(adler32(dex, 12) >>> 0, u32(dex, 8) >>> 0, 'adler32 checksum');
   assert.equal(u32(dex, 32), dex.length, 'file size');
-  assert.equal(u32(dex, 96), 4, 'class count');
+  assert.equal(u32(dex, 96), 5, 'class count');
 
   // string pool should contain our class names and the JS bridge name
   const strN = u32(dex, 56), strOff = u32(dex, 60);

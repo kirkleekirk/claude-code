@@ -11,6 +11,7 @@ import { buildApk } from './export/android/apk.js';
 import { getSigningKey, exportKeyBackup, importKeyBackup } from './export/android/keys.js';
 
 const NV = window.Novella;
+window.novellaToast = (m) => toast(m, { kind: 'ok' });
 const app = document.getElementById('app');
 let store = null;
 let pendingReport = null;

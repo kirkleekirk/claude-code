@@ -89,6 +89,20 @@ export function timeAgo(t) {
 
 /** Saves a Blob as a file. */
 export function download(blob, filename) {
+  // Inside the Novella Android app: save straight to the phone's Download folder
+  if (window.NovellaAndroid && window.NovellaAndroid.saveFile) {
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        window.NovellaAndroid.saveFile(filename, blob.type || 'application/octet-stream', String(r.result).split(',')[1] || '');
+        if (window.novellaToast) window.novellaToast('Saved to Downloads: ' + filename);
+      } catch (e) {
+        alert('Could not save ' + filename + ': ' + e.message);
+      }
+    };
+    r.readAsDataURL(blob);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: filename, style: { display: 'none' } });
   document.body.appendChild(a);

@@ -20,6 +20,7 @@ const OPS = {
   'return-void': [0x0e, '10x'],
   return: [0x0f, '11x'],
   'return-object': [0x11, '11x'],
+  'return': [0x0f, '11x'],
   'move-result': [0x0a, '11x'],
   'move-result-object': [0x0c, '11x'],
   'const/4': [0x12, '11n'],

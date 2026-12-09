@@ -46,6 +46,11 @@ const MAIN = 'Lcom/novella/player/MainActivity;';
 const BRIDGE = 'Lcom/novella/player/Bridge;';
 const CLIENT = 'Lcom/novella/player/Client;';
 const BACKCB = 'Lcom/novella/player/BackCb;';
+const CHROME = 'Lcom/novella/player/Chrome;';
+const WCC = 'Landroid/webkit/WebChromeClient;';
+const FCP = 'Landroid/webkit/WebChromeClient$FileChooserParams;';
+const CB_FIELD = MAIN + '->cb:' + T.valueCb;
+const CHROME_ACT = CHROME + '->act:' + MAIN;
 
 const WEB_FIELD = MAIN + '->web:' + T.webview;
 const BRIDGE_ACT = BRIDGE + '->act:' + MAIN;
@@ -57,7 +62,7 @@ export function buildPlayerDex() {
   const dex = new DexBuilder();
 
   // ---------------------------------------------------------------- MainActivity
-  const main = dex.defineClass({ name: MAIN, super: T.activity, interfaces: [T.runnable], access: ACC.PUBLIC, fields: [{ name: 'web', type: T.webview, access: ACC.PUBLIC }] });
+  const main = dex.defineClass({ name: MAIN, super: T.activity, interfaces: [T.runnable], access: ACC.PUBLIC, fields: [{ name: 'web', type: T.webview, access: ACC.PUBLIC }, { name: 'cb', type: T.valueCb, access: ACC.PUBLIC }] });
 
   main.method('<init>', '()V', ACC.PUBLIC | ACC.CONSTRUCTOR, {
     registers: 1,
@@ -92,6 +97,10 @@ export function buildPlayerDex() {
       ['new-instance', ['v2'], CLIENT],
       ['invoke-direct', ['v2', 'p0'], CLIENT + '-><init>(' + MAIN + ')V'],
       ['invoke-virtual', ['v0', 'v2'], T.webview + '->setWebViewClient(' + T.client + ')V'],
+      // File picker for <input type=file>
+      ['new-instance', ['v2'], CHROME],
+      ['invoke-direct', ['v2', 'p0'], CHROME + '-><init>(' + MAIN + ')V'],
+      ['invoke-virtual', ['v0', 'v2'], T.webview + '->setWebChromeClient(' + WCC + ')V'],
       // JavaScript bridge
       ['new-instance', ['v2'], BRIDGE],
       ['invoke-direct', ['v2', 'p0'], BRIDGE + '-><init>(' + MAIN + ')V'],
@@ -186,6 +195,81 @@ export function buildPlayerDex() {
       ['iget-object', ['v0', 'p0'], BRIDGE_ACT],
       ['invoke-virtual', ['v0', 'v0'], T.activity + '->runOnUiThread(' + T.runnable + ')V'],
       ['return-void'],
+    ],
+  });
+
+  main.method('onActivityResult', '(II' + T.intent + ')V', ACC.PUBLIC, {
+    registers: 6, // v0 cb, v1 uris, v2 null; p0 this, p1 req, p2 result, p3 data
+    code: [
+      ['invoke-super', ['p0', 'p1', 'p2', 'p3'], T.activity + '->onActivityResult(II' + T.intent + ')V'],
+      ['iget-object', ['v0', 'p0'], CB_FIELD],
+      ['if-eqz', ['v0'], ':done'],
+      ['invoke-static', ['p2', 'p3'], FCP + '->parseResult(I' + T.intent + ')[' + T.uri],
+      ['move-result-object', ['v1']],
+      ['invoke-interface', ['v0', 'v1'], T.valueCb + '->onReceiveValue(' + T.object + ')V'],
+      ['const/4', ['v2'], 0],
+      ['iput-object', ['v2', 'p0'], CB_FIELD],
+      ':done',
+      ['return-void'],
+    ],
+  });
+
+  // Saves a file (base64) into the phone's Download folder (Android 10+, no permission needed).
+  bridge.method('saveFile', '(' + T.string + T.string + T.string + ')V', ACC.PUBLIC, {
+    registers: 9, // v0 resolver, v1 values, v2 key, v3 val, v4 uri, v5 bytes; p1 name, p2 mime, p3 base64
+    annotations: [T.jsInterface],
+    code: [
+      ['iget-object', ['v0', 'p0'], BRIDGE_ACT],
+      ['invoke-virtual', ['v0'], T.context + '->getContentResolver()Landroid/content/ContentResolver;'],
+      ['move-result-object', ['v0']],
+      ['new-instance', ['v1'], 'Landroid/content/ContentValues;'],
+      ['invoke-direct', ['v1'], 'Landroid/content/ContentValues;-><init>()V'],
+      ['const-string', ['v2'], '_display_name'],
+      ['invoke-virtual', ['v1', 'v2', 'p1'], 'Landroid/content/ContentValues;->put(' + T.string + T.string + ')V'],
+      ['const-string', ['v2'], 'mime_type'],
+      ['invoke-virtual', ['v1', 'v2', 'p2'], 'Landroid/content/ContentValues;->put(' + T.string + T.string + ')V'],
+      ['const-string', ['v2'], 'relative_path'],
+      ['const-string', ['v3'], 'Download/'],
+      ['invoke-virtual', ['v1', 'v2', 'v3'], 'Landroid/content/ContentValues;->put(' + T.string + T.string + ')V'],
+      ['const-string', ['v2'], 'content://media/external/downloads'],
+      ['invoke-static', ['v2'], T.uri + '->parse(' + T.string + ')' + T.uri],
+      ['move-result-object', ['v2']],
+      ['invoke-virtual', ['v0', 'v2', 'v1'], 'Landroid/content/ContentResolver;->insert(' + T.uri + 'Landroid/content/ContentValues;)' + T.uri],
+      ['move-result-object', ['v4']],
+      ['invoke-virtual', ['v0', 'v4'], 'Landroid/content/ContentResolver;->openOutputStream(' + T.uri + ')Ljava/io/OutputStream;'],
+      ['move-result-object', ['v0']],
+      ['const/4', ['v2'], 0],
+      ['invoke-static', ['p3', 'v2'], 'Landroid/util/Base64;->decode(' + T.string + 'I)[B'],
+      ['move-result-object', ['v5']],
+      ['invoke-virtual', ['v0', 'v5'], 'Ljava/io/OutputStream;->write([B)V'],
+      ['invoke-virtual', ['v0'], 'Ljava/io/OutputStream;->close()V'],
+      ['return-void'],
+    ],
+  });
+
+  // ---------------------------------------------------------------- Chrome (file picker)
+  const chrome = dex.defineClass({ name: CHROME, super: WCC, access: ACC.PUBLIC, fields: [{ name: 'act', type: MAIN, access: ACC.PUBLIC }] });
+  chrome.method('<init>', '(' + MAIN + ')V', ACC.PUBLIC | ACC.CONSTRUCTOR, {
+    registers: 2,
+    code: [
+      ['invoke-direct', ['p0'], WCC + '-><init>()V'],
+      ['iput-object', ['p1', 'p0'], CHROME_ACT],
+      ['return-void'],
+    ],
+  });
+  chrome.method('onShowFileChooser', '(' + T.webview + T.valueCb + FCP + ')Z', ACC.PUBLIC, {
+    registers: 7, // v0 act, v1 intent, v2 code; p0 this, p1 web, p2 cb, p3 params
+    code: [
+      ['iget-object', ['v0', 'p0'], CHROME_ACT],
+      ['iput-object', ['p2', 'v0'], CB_FIELD],
+      ['invoke-virtual', ['p3'], FCP + '->createIntent()' + T.intent],
+      ['move-result-object', ['v1']],
+      ['const-string', ['v2'], 'android.intent.extra.ALLOW_MULTIPLE'],
+      ['const/4', ['v3'], 1],
+      ['invoke-virtual', ['v1', 'v2', 'v3'], T.intent + '->putExtra(' + T.string + 'Z)' + T.intent],
+      ['const/4', ['v2'], 1],
+      ['invoke-virtual', ['v0', 'v1', 'v2'], T.activity + '->startActivityForResult(' + T.intent + 'I)V'],
+      ['return', ['v3']],
     ],
   });
 
