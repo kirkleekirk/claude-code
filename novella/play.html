@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Novella Player</title>
+<link rel="stylesheet" href="engine/novella.css">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}</style>
+</head>
+<body>
+<script src="engine/core.js"></script>
+<script src="engine/expr.js"></script>
+<script src="engine/markup.js"></script>
+<script src="engine/script.js"></script>
+<script src="engine/assets.js"></script>
+<script src="engine/audio.js"></script>
+<script src="engine/stage.js"></script>
+<script src="engine/ui.js"></script>
+<script src="engine/screens.js"></script>
+<script src="engine/storage.js"></script>
+<script src="engine/runtime.js"></script>
+<script>
+// The player page. It runs:
+//   play.html?project=templates/demo   a project folder (project.json + files)
+//   window.NOVELLA_GAME                 game data from an exported game.js
+//   postMessage({ novella: 1, type: 'start', data, opts })   the Studio preview
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var target = location.origin === 'null' ? '*' : location.origin;
+  var embedded = window.parent !== window;
+  var game = null;
+
+  function send(type, detail) {
+    if (embedded) window.parent.postMessage({ novella: 1, type: type, detail: detail }, target);
+  }
+
+  function start(data, opts) {
+    if (game) game.destroy();
+    opts = Object.assign({}, opts || {});
+    if (embedded) {
+      opts.onQuit = function () { send('quit'); };
+    }
+    game = Novella.start(data, opts);
+    ['line', 'error', 'warning', 'end', 'choice', 'start', 'title', 'warped', 'save', 'load'].forEach(function (ev) {
+      game.on(ev, function (d) { send('event', { event: ev, data: d || null }); });
+    });
+    window.novellaGame = game;
+    return game;
+  }
+
+  async function loadFolder(base) {
+    base = base.replace(/\/?$/, '/');
+    var res = await fetch(base + 'project.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Could not load ' + base + 'project.json');
+    var p = await res.json();
+    var scripts = await Promise.all((p.scripts || []).map(async function (s) {
+      if (s.text != null) return { name: s.name, text: s.text };
+      var r = await fetch(base + s.file, { cache: 'no-store' });
+      return { name: s.name, text: await r.text() };
+    }));
+    var assets = await Promise.all((p.assets || []).map(async function (a) {
+      var out = { name: a.name, type: a.type, category: a.category, url: base + a.file };
+      if (a.w) { out.w = a.w; out.h = a.h; }
+      if (['html', 'css', 'js'].indexOf(a.type) >= 0) out.text = await (await fetch(base + a.file)).text();
+      return out;
+    }));
+    return { id: p.id || 'folder-' + base, title: p.title, author: p.author, version: p.version, settings: p.settings || {}, scripts: scripts, characters: p.characters || [], assets: assets };
+  }
+
+  window.addEventListener('message', function (e) {
+    if (target !== '*' && e.origin !== location.origin) return;
+    var m = e.data;
+    if (!m || m.novella !== 1) return;
+    if (m.type === 'start') start(m.data, m.opts);
+    else if (m.type === 'stop' && game) { game.destroy(); game = null; }
+    else if (m.type === 'mute' && game) game.audio.setMuted(!!m.value);
+  });
+
+  var folder = params.get('project');
+  if (folder && /^[\w\-./]+$/.test(folder) && folder.indexOf('..') < 0) {
+    loadFolder(folder).then(function (data) {
+      start(data, { dev: params.has('dev'), autostart: params.has('autostart'), saveId: params.get('save') || undefined, warp: params.get('label') ? { label: params.get('label') } : undefined });
+    }, function (err) {
+      document.body.style.color = '#fff';
+      document.body.style.font = '16px system-ui';
+      document.body.textContent = err.message;
+    });
+  } else if (window.NOVELLA_GAME) start(window.NOVELLA_GAME, {});
+  send('ready');
+})();
+</script>
+</body>
+</html>

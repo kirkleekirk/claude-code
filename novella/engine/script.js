@@ -879,7 +879,20 @@
       const t = ln.t;
       const mk = at(ln);
 
-      if (t.startsWith('$')) return [mk({ type: 'js', code: t.slice(1).trim() })];
+      if (t.startsWith('$')) {
+        // Ren'Py style "$ x = 1": simple assignments become "set" (checked by the
+        // linter); anything else runs as JavaScript.
+        const code = t.slice(1).trim();
+        if (/^[\p{L}_][\p{L}\p{N}_.]*\s*(\*\*=|\+=|-=|\*=|\/=|%=|=(?!=))/u.test(code)) {
+          try {
+            const a = E.parseAssignment(code);
+            return [mk({ type: 'set', path: a.path, aop: a.op, expr: a.expr, src: code })];
+          } catch (e) {
+            /* not a simple assignment: run it as JavaScript */
+          }
+        }
+        return [mk({ type: 'js', code })];
+      }
 
       // "@command args": a keyword or a plugin command.
       if (t.startsWith('@')) {
@@ -1055,6 +1068,7 @@
             }
             if (s.timeout) ins.timeout = Object.assign({ line: s.timeout.line }, branch(s.timeout));
             const end = code.length;
+            ins.end = end;
             for (const g of ends) g.target = end;
             for (const o of ins.options) if (o.target == null && o.label == null) o.target = end;
             break;

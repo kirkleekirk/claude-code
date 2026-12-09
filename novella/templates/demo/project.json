@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "title": "Starlight Café",
+  "author": "Novella",
+  "version": "1.0",
+  "description": "A short, cozy story that shows off what Novella can do. Open the script to see how everything works.",
+  "scripts": [
+    { "name": "start", "file": "scripts/start.txt" },
+    { "name": "helpers", "file": "scripts/helpers.txt" }
+  ],
+  "characters": [
+    { "id": "mika", "name": "Mika", "color": "#ff8fb1", "blip": "soft" },
+    { "id": "pip", "name": "Pip", "color": "#ffd65c", "blip": "bubbly" }
+  ],
+  "assets": [
+    { "id": "a_street", "name": "street night", "type": "image", "category": "background", "ext": "svg", "file": "images/street_night.svg", "w": 1920, "h": 1080 },
+    { "id": "a_cafe", "name": "cafe", "type": "image", "category": "background", "ext": "svg", "file": "images/cafe.svg", "w": 1920, "h": 1080 },
+    { "id": "a_roof", "name": "rooftop", "type": "image", "category": "background", "ext": "svg", "file": "images/rooftop.svg", "w": 1920, "h": 1080 },
+    { "id": "a_cg", "name": "cg starlight", "type": "image", "category": "cg", "ext": "svg", "file": "images/cg_starlight.svg", "w": 1920, "h": 1080 },
+    { "id": "a_mneu", "name": "mika neutral", "type": "image", "category": "sprite", "ext": "svg", "file": "images/mika_neutral.svg", "w": 760, "h": 1040 },
+    { "id": "a_mhap", "name": "mika happy", "type": "image", "category": "sprite", "ext": "svg", "file": "images/mika_happy.svg", "w": 760, "h": 1040 },
+    { "id": "a_msur", "name": "mika surprised", "type": "image", "category": "sprite", "ext": "svg", "file": "images/mika_surprised.svg", "w": 760, "h": 1040 },
+    { "id": "a_msad", "name": "mika sad", "type": "image", "category": "sprite", "ext": "svg", "file": "images/mika_sad.svg", "w": 760, "h": 1040 },
+    { "id": "a_pip", "name": "pip", "type": "image", "category": "sprite", "ext": "svg", "file": "images/pip.svg", "w": 320, "h": 320 },
+    { "id": "a_cookie", "name": "star cookie", "type": "image", "category": "other", "ext": "svg", "file": "images/star_cookie.svg", "w": 200, "h": 190 },
+    { "id": "a_theme", "name": "cafe theme", "type": "audio", "category": "music", "ext": "wav", "file": "audio/cafe_theme.wav" },
+    { "id": "a_chime", "name": "chime", "type": "audio", "category": "sound", "ext": "wav", "file": "audio/chime.wav" }
+  ],
+  "settings": {
+    "width": 1920,
+    "height": 1080,
+    "theme": { "preset": "modern", "accent": "#ff8fb1", "font": "rounded", "titleFont": "serif", "boxPosition": "bottom" },
+    "title": { "background": "street night", "music": "cafe theme", "logo": "", "subtitle": "A Novella tutorial", "layout": "left" },
+    "defaults": { "textSpeed": 40, "autoSpeed": 50 },
+    "punctuationPause": true,
+    "fitSprites": true,
+    "showCredit": true,
+    "android": { "appName": "Starlight Café", "packageId": "com.novella.starlightcafe", "versionCode": 1, "versionName": "1.0", "icon": "", "orientation": "landscape", "internet": false }
+  }
+}
