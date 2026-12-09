@@ -3,7 +3,7 @@
 // backgrounds, character positions and expressions, music by mood, sound
 // effects and transitions — and writes a clean, readable Novella script.
 // Every decision is listed in a report so nothing happens behind your back.
-import { words, terms, placeScore, emotionOf, CHARACTER_COLORS, VOICES, readableColor, fuzzyFind, idFor } from './text.js';
+import { words, terms, placeScore, emotionOf, CHARACTER_COLORS, VOICES, readableColor, fuzzyFind, idFor, titleCase } from './text.js';
 
 const FALLBACK_KEYWORDS =
   'label jump call return end scene show hide move animate camera shake flash weather music sound voice ambience ambient play stop video wait pause set default define js if elif else while choice menu input textbox window mode nvl adv clear centered extend character image hotspots hud html screen notify unlock with init python transform style pass'.split(' ');
@@ -18,8 +18,24 @@ const MOODS = {
   epic: 'epic adventure hero triumph victory journey',
 };
 const MOOD_OF_EMOTION = { happy: 'happy', smug: 'happy', love: 'romantic', sad: 'sad', tired: 'calm', angry: 'tense', scared: 'tense', surprised: 'tense', shy: 'romantic', serious: 'tense' };
+// words that make a sound effect fit a line ("the door creaked" -> "door creak")
+const SOUND_WORDS = new Set(
+  'creak knock slam crash bang ring buzz thunder scream footstep step splash click beep explosion explode gunshot shot whistle laugh applause bell chime clap crack bark meow purr sigh gasp heartbeat thud thump pop shatter glass break rumble roar growl howl wind rain storm siren alarm phone ding drip pour sizzle crunch tap rustle swoosh whoosh zip punch kick slap hit kiss yawn sneeze cough snore giggle cheer boom honk engine car train bird crow wave splash'.split(' ')
+);
+const stem = (w) => w.replace(/(ing|ed|es|s)$/, '').replace(/(.)\1$/, '$1');
 const TITLE_TRACK = /\b(title|theme|main|menu|opening|intro|op)\b/;
 const GENERIC_WORD = /^(img|image|dsc|pxl|photo|pic|picture|screenshot|scan|background|backgrounds|bg|backdrop|untitled|copy|final|new|file|art|v\d+|\d+)$/;
+// what an unnamed background photo should look like for a place (picture tags from vision.js)
+const PLACE_HINTS = {
+  park: ['outside', 'nature', 'green'], forest: ['outside', 'nature', 'green'], beach: ['outside', 'sky', 'blue', 'bright'],
+  street: ['outside'], city: ['outside'], rooftop: ['outside', 'sky'], sky: ['outside', 'sky'], station: ['outside'],
+  field: ['outside', 'nature', 'green'], mountain: ['outside', 'nature', 'sky'], lake: ['outside', 'blue', 'nature'], river: ['outside', 'blue', 'nature'],
+  cafe: ['indoor', 'warm'], home: ['indoor', 'warm'], bedroom: ['indoor'], school: ['indoor'], office: ['indoor'], shop: ['indoor'],
+  library: ['indoor', 'warm'], kitchen: ['indoor', 'warm'], bar: ['indoor', 'dark', 'warm'], church: ['indoor'], hospital: ['indoor', 'bright'],
+  castle: ['indoor'], space: ['dark', 'night'],
+  night: ['night', 'dark'], day: ['day', 'bright'], sunset: ['sunset', 'warm'], sunrise: ['warm'], snow: ['snow'], rain: ['dark'],
+  outside: ['outside'], indoor: ['indoor'],
+};
 const POSITIONS = { 1: ['center'], 2: ['left', 'right'], 3: ['left', 'center', 'right'] };
 const GRADIENTS = {
   night: ['#0f1030', '#3a2a6b'],
@@ -124,31 +140,57 @@ export function directStory(story, assets, opts = {}) {
   const bgs = images.filter((a) => a.category === 'background').map((a) => {
     const ws = words(a.name);
     const generic = !ws.length || ws.every((w) => GENERIC_WORD.test(w) || /^\d+$/.test(w));
-    return { asset: a, generic, terms: new Set([...terms(ws.join(' ')), ...((a.vision && a.vision.tags) || []).map((t) => [...terms(t)][0]).filter(Boolean)]), uses: 0, places: new Set() };
+    const tags = new Set((a.vision && a.vision.tags) || []);
+    return { asset: a, generic, tags, terms: new Set([...terms(ws.join(' ')), ...[...tags].map((t) => [...terms(t)][0]).filter(Boolean)]), uses: 0, places: new Set() };
   });
+  const hintsFor = (pl) => {
+    const out = new Set();
+    for (const t of terms((pl.text || '') + ' ' + (pl.hint || '') + ' ' + (pl.time || '') + ' ' + (pl.weather || ''))) for (const h of PLACE_HINTS[t] || []) out.add(h);
+    if (pl.io) out.add(pl.io);
+    return out;
+  };
+  const nameMatch = (pl) => {
+    const want = terms((pl.text || '') + ' ' + (pl.time || '') + ' ' + (pl.weather || ''));
+    let best = null, bestScore = 0;
+    for (const b of bgs) {
+      let sc = placeScore(want, b.terms);
+      if (pl.time && b.terms.has([...terms(pl.time)][0])) sc += 0.1;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = b;
+      }
+    }
+    return bestScore >= 0.25 && !(best.generic && bestScore < 0.5) ? best : null;
+  };
+  // pictures that some place in the story asks for by name are kept for it
+  const claimed = new Set();
+  const walkPlaces = (beats) => {
+    for (const b of beats) {
+      if (b.t === 'place' && b.text) {
+        const m = nameMatch(b);
+        if (m) claimed.add(m);
+      } else if (b.t === 'choice') for (const o of b.options) walkPlaces(o.beats);
+    }
+  };
+  story.sections.forEach((s) => walkPlaces(s.beats));
   const placeBg = new Map(); // place key -> bg record
   const bgNotes = [];
   const pickBg = (pl) => {
     const key = [...terms(pl.text)].sort().join(' ') || (pl.break ? '' : '?');
     if (key && placeBg.has(key)) return placeBg.get(key);
-    const want = terms(pl.text + ' ' + (pl.time || '') + ' ' + (pl.weather || ''));
-    let best = null, bestScore = 0;
-    for (const b of bgs) {
-      let s = placeScore(want, b.terms);
-      if (pl.time && b.terms.has([...terms(pl.time)][0])) s += 0.1;
-      if (s > bestScore) {
-        bestScore = s;
-        best = b;
-      }
-    }
-    let how = 'name';
-    if (!best || bestScore < 0.25) {
-      // no name match: an unused unnamed picture, preferring the right time of day
-      const time = [...terms((pl.time || '') + ' ' + (pl.weather || ''))];
-      const pool = bgs.filter((b) => b.generic && !b.places.size);
-      const fit = pool.find((b) => time.some((t) => b.terms.has(t))) || pool[0];
-      best = fit || (bgs.length ? [...bgs].sort((a, b) => a.uses - b.uses)[0] : null);
-      how = fit ? 'guess' : 'reuse';
+    let best = nameMatch(pl.text ? pl : { text: pl.hint || '' });
+    let how = pl.text ? 'name' : 'guess';
+    if (!best) {
+      // no picture named after this place: the unused picture that looks most
+      // like it (outdoors/indoors, greenery, night...), then any unclaimed one
+      const hints = hintsFor(pl);
+      const fitScore = (b) => [...hints].filter((h) => b.tags.has(h)).length - (hints.has('indoor') && b.tags.has('outside') ? 1 : 0) - (hints.has('outside') && b.tags.has('indoor') ? 1 : 0);
+      const rank = (pool) => pool.map((b, i) => ({ b, s: fitScore(b) * 10 - b.uses * 3 - (b.generic ? 0 : 1) - i * 0.01 })).sort((x, y) => y.s - x.s)[0];
+      const fresh = rank(bgs.filter((b) => !b.places.size && !claimed.has(b)));
+      const any = rank(bgs.filter((b) => !claimed.has(b))) || rank(bgs);
+      const pick = fresh && (fresh.s >= 0 || !any || any.s <= fresh.s) ? fresh : any;
+      best = pick ? pick.b : null;
+      how = pick === fresh ? 'guess' : 'reuse';
     }
     if (!best) return null;
     if (best.generic && !best.places.size && pl.text) {
@@ -158,9 +200,19 @@ export function directStory(story, assets, opts = {}) {
     best.places.add(key);
     best.uses++;
     if (key) placeBg.set(key, best);
-    bgNotes.push({ place: pl.text || 'scene', bg: nameOf(best.asset), how });
+    const place = !pl.text ? 'the opening' : /\p{Ll}/u.test(pl.text) ? pl.text : titleCase(pl.text.toLowerCase());
+    bgNotes.push({ place, bg: nameOf(best.asset), from: best.asset.name, how });
     return best;
   };
+
+  // give every named place its picture first (in story order), so a scene
+  // without a place can't take the picture a later place needs
+  const preassign = (beats) =>
+    beats.forEach((b, i) => {
+      if (b.t === 'place' && b.text) pickBg(placeAt(beats, i));
+      else if (b.t === 'choice') b.options.forEach((o) => preassign(o.beats));
+    });
+  if (bgs.length) story.sections.forEach((s) => preassign(s.beats));
 
   // ---------------------------------------------------------------- music & sounds
   const tracks = assets.filter((a) => a.type === 'audio' && a.category === 'music').map((a) => ({ asset: a, ws: new Set(words(a.name)) }));
@@ -185,11 +237,18 @@ export function directStory(story, assets, opts = {}) {
   const sounds = assets
     .filter((a) => a.type === 'audio' && a.category === 'sound')
     .map((a) => ({ asset: a, keys: words(a.name).filter((w) => !/^(sfx|se|sound|effect|fx|\d+|the|a)$/.test(w) && w.length > 2) }));
-  const ambiences = assets.filter((a) => a.type === 'audio' && a.category === 'ambience').map((a) => ({ asset: a, terms: terms(a.name) }));
+  const ambiences = assets
+    .filter((a) => a.type === 'audio' && a.category === 'ambience')
+    .map((a) => ({ asset: a, terms: terms(words(a.name).filter((w) => !/^(ambience|ambient|amb|loop|bg|background|sfx|sound|noise|atmosphere|atmo|\d+)$/.test(w)).join(' ')) }));
   const soundUses = new Map();
   const soundFor = (text) => {
-    const ws = new Set(words(text).map((w) => w.replace(/(ing|ed|es|s)$/, '')));
-    for (const s of sounds) if (s.keys.length && s.keys.some((k) => ws.has(k) || ws.has(k.replace(/(ing|ed|es|s)$/, '')))) return s;
+    const ws = new Set(words(text).map(stem));
+    for (const s of sounds) {
+      const keys = s.keys.map(stem);
+      if (!keys.length) continue;
+      // every word of the file name appears, or its sound word does ("creaked" for "door creak")
+      if (keys.every((k) => ws.has(k)) || keys.some((k) => SOUND_WORDS.has(k) && ws.has(k))) return s;
+    }
     return null;
   };
 
@@ -198,7 +257,13 @@ export function directStory(story, assets, opts = {}) {
   const defaults = [];
   const line = (ind, s) => out.push('  '.repeat(ind) + s);
   const stats = { expressions: 0, shows: 0, scenes: 0, sounds: 0, gradients: 0, music: [] };
-  const stage = { bg: null, onStage: [], expr: new Map(), music: null, ambience: null, weather: '', pendingTrans: null, unknown: false };
+  const stage = { bg: null, onStage: [], expr: new Map(), music: null, ambience: null, weather: '', pendingTrans: null, pendingMusic: null, unknown: false };
+  const flushMusic = (ind) => {
+    if (!stage.pendingMusic) return;
+    line(ind, 'music ' + stage.pendingMusic + ' fade=2');
+    stage.music = stage.pendingMusic;
+    stage.pendingMusic = null;
+  };
   const passageStory = story.sections.some((s) => s.passage);
 
   const speakerToken = (c, who) => {
@@ -240,6 +305,14 @@ export function directStory(story, assets, opts = {}) {
     }
   };
 
+  // a story that starts mid-conversation still needs a background: guess one
+  // from the first line ("You wake up in a dark room" -> a bedroom picture)
+  const openingScene = (ind, text) => {
+    sceneLine(ind, { text: '', hint: text, terms: [] }, 'fade');
+  };
+
+  const spoke = new Map(); // character id -> when they last spoke
+  let tick = 0;
   const layout = (ind, entering) => {
     const n = stage.onStage.length;
     const slots = POSITIONS[Math.min(3, n)] || POSITIONS[3];
@@ -248,7 +321,7 @@ export function directStory(story, assets, opts = {}) {
       if (id === entering.id) return;
       const pos = slots[k];
       if (c && c.pos !== pos) {
-        line(ind, 'show ' + id + ' at ' + pos + ' with move');
+        line(ind, 'move ' + id + ' to ' + pos + ' 0.5s');
         c.pos = pos;
       }
     });
@@ -265,14 +338,19 @@ export function directStory(story, assets, opts = {}) {
       line(ind, 'show ' + c.id + ' ' + (stage.expr.get(c.id) || c.neutral) + ' at ' + (c.pos || 'center'));
       return '';
     }
+    const expr = variantFor(c, emotion) || c.neutral;
+    let pos;
     if (stage.onStage.length >= 3) {
-      const leave = stage.onStage.shift();
+      // a full stage: whoever spoke longest ago steps out and the newcomer takes their spot
+      const leave = stage.onStage.slice().sort((a, b) => (spoke.get(a) || 0) - (spoke.get(b) || 0))[0];
       line(ind, 'hide ' + leave + ' with dissolve');
       stage.expr.delete(leave);
+      stage.onStage[stage.onStage.indexOf(leave)] = c.id;
+      pos = (cast.find((x) => x.id === leave) || {}).pos || 'right';
+    } else {
+      stage.onStage.push(c.id);
+      pos = layout(ind, c);
     }
-    stage.onStage.push(c.id);
-    const expr = variantFor(c, emotion) || c.neutral;
-    const pos = layout(ind, c);
     c.pos = pos;
     line(ind, 'show ' + c.id + ' ' + expr + ' at ' + pos + ' with dissolve');
     stage.expr.set(c.id, expr);
@@ -283,6 +361,7 @@ export function directStory(story, assets, opts = {}) {
   const writeBeats = (beats, ind) => {
     let lastSound = -5;
     beats.forEach((b, idx) => {
+      if (stage.pendingMusic && b.t !== 'place' && !(b.t === 'cue' && (b.kind === 'transition' || b.kind === 'fade'))) flushMusic(ind);
       switch (b.t) {
         case 'place': {
           if (b.break && !b.text && stage.bg) {
@@ -292,14 +371,12 @@ export function directStory(story, assets, opts = {}) {
             stage.expr.clear();
             break;
           }
-          const look = beats.slice(idx + 1, idx + 4).filter((x) => x.t === 'narrate').map((x) => x.text).join(' ');
-          const pl = Object.assign({}, b);
-          if (!pl.weather && /\b(rain|raining|rainy|downpour|drizzle)\b/i.test(look)) pl.weather = 'rain';
-          if (!pl.weather && /\b(snow|snowing|snowflakes|blizzard)\b/i.test(look)) pl.weather = 'snow';
-          sceneLine(ind, pl, null);
+          sceneLine(ind, placeAt(beats, idx), null);
+          flushMusic(ind);
           break;
         }
         case 'narrate': {
+          if (!stage.bg) openingScene(ind, b.text);
           const s = soundFor(b.text);
           if (s && idx - lastSound > 2) {
             line(ind, 'sound ' + nameOf(s.asset));
@@ -312,10 +389,7 @@ export function directStory(story, assets, opts = {}) {
         }
         case 'say': {
           const c = castOf(b.who);
-          if (!stage.bg && bgs.length + 1 > 0 && !passageStory) {
-            // a story that starts mid-conversation still needs a background
-            sceneLine(ind, { text: '', terms: [] }, 'fade');
-          }
+          if (!stage.bg) openingScene(ind, b.text);
           let attr = '';
           const shownExpr = ensureShown(ind, c, b.emotion);
           if (c && c.sprites.length && b.emotion && !shownExpr) {
@@ -326,6 +400,7 @@ export function directStory(story, assets, opts = {}) {
               stats.expressions++;
             }
           }
+          if (c) spoke.set(c.id, ++tick);
           line(ind, speakerToken(c, b.who) + attr + ': ' + esc(b.text));
           break;
         }
@@ -342,6 +417,7 @@ export function directStory(story, assets, opts = {}) {
             }
             line(ind + 1, text + ':');
             const mark = out.length;
+            if (o.target && !o.label) line(ind + 2, '# (couldn\'t find "' + o.target + '" — add a label with that name and jump to it)');
             writeBeats(o.beats, ind + 2);
             if (o.label && !endsFlow(o.beats)) line(ind + 2, 'jump ' + o.label);
             if (out.length === mark) line(ind + 2, 'pass');
@@ -485,15 +561,12 @@ export function directStory(story, assets, opts = {}) {
       const mood = sectionMood(sec.beats);
       const t = k === 0 && titleTrack && (mood === 'calm' || !tracks.some((x) => x.mood === mood)) ? titleTrack : trackFor(mood, stage.music && tracks.find((x) => nameOf(x.asset) === stage.music));
       if (t && nameOf(t.asset) !== stage.music) {
-        const firstPlace = sec.beats.findIndex((x) => x.t === 'place');
-        const at = firstPlace === 0 ? 1 : 0;
-        if (at === 1) writeBeats([sec.beats[0]], 0);
-        line(0, 'music ' + nameOf(t.asset) + ' fade=2');
-        stats.music.push({ section: sec.title, track: nameOf(t.asset), mood });
-        stage.music = nameOf(t.asset);
-        writeBeats(sec.beats.slice(at), 0);
-      } else writeBeats(sec.beats, 0);
-    } else writeBeats(sec.beats, 0);
+        stage.pendingMusic = nameOf(t.asset);
+        stats.music.push({ section: sec.title, track: nameOf(t.asset), mood: t.mood });
+      }
+    }
+    writeBeats(sec.beats, 0);
+    flushMusic(0);
     const last = sec.beats[sec.beats.length - 1];
     const isLast = k === story.sections.length - 1;
     if ((passageStory || isLast) && !endsFlow(sec.beats) && !(last && last.t === 'choice')) out.push('end');
@@ -513,9 +586,10 @@ export function directStory(story, assets, opts = {}) {
   const named = placeNotes.filter((n) => n.how === 'name');
   const guessedBgs = placeNotes.filter((n) => n.how !== 'name');
   if (named.length) note('ok', 'Backgrounds: ' + named.slice(0, 6).map((n) => '“' + n.bg + '” for ' + n.place).join(', ') + (named.length > 6 ? '…' : '') + '.');
-  if (guessedBgs.length) note('guess', 'I picked backgrounds by colour and mood for: ' + guessedBgs.slice(0, 6).map((n) => n.place + ' → “' + n.bg + '”').join(', ') + '.');
+  if (guessedBgs.length)
+    note('guess', 'I picked backgrounds by how they look for: ' + guessedBgs.slice(0, 6).map((n) => n.place + ' → “' + n.from + '”' + (n.from !== n.bg ? ' (renamed “' + n.bg + '”)' : '')).join(', ') + '. Swap them in the script if they don\'t fit.');
   if (stats.gradients) note('tip', 'Some scenes have no background picture yet, so they use a soft colour gradient. Add backgrounds and run the builder again, or change the “scene” lines.');
-  if (stats.expressions) note('ok', 'Changed faces ' + stats.expressions + ' times to match the mood of the lines.');
+  if (stats.expressions) note('ok', 'Changed faces ' + stats.expressions + (stats.expressions === 1 ? ' time' : ' times') + ' to match the mood of the lines.');
   if (stats.music.length) note('ok', 'Music: ' + dedupe(stats.music, (m) => m.track).map((m) => '“' + m.track + '”' + (m.mood ? ' (' + m.mood + ')' : '')).join(', ') + '.');
   if (soundUses.size) note('ok', 'Sound effects: ' + [...soundUses].map(([n, k]) => '“' + n + '” ×' + k).join(', ') + '.');
   const titleBg = images.find((a) => a.vision && a.vision.title && a.category !== 'sprite') || (bgs.find((b) => b.places.size) || bgs[0] || {}).asset || null;
@@ -527,6 +601,15 @@ export function directStory(story, assets, opts = {}) {
 }
 
 // ------------------------------------------------------------------ helpers
+
+/** A place beat plus weather mentioned in the lines right after it. */
+function placeAt(beats, idx) {
+  const pl = Object.assign({}, beats[idx]);
+  const look = beats.slice(idx + 1, idx + 4).filter((x) => x.t === 'narrate').map((x) => x.text).join(' ');
+  if (!pl.weather && /\b(rain|raining|rainy|downpour|drizzle)\b/i.test(look)) pl.weather = 'rain';
+  if (!pl.weather && /\b(snow|snowing|snowflakes|blizzard)\b/i.test(look)) pl.weather = 'snow';
+  return pl;
+}
 
 function exprFromName(name) {
   const w = words(name).find((x) => emotionOf(x));
@@ -567,11 +650,11 @@ function sectionMood(beats) {
 }
 
 function gradientFor(pl) {
-  const s = (pl.text + ' ' + (pl.time || '')).toLowerCase();
-  if (/night|midnight|evening|dark/.test(s)) return GRADIENTS.night;
-  if (/sunset|dusk|twilight/.test(s)) return GRADIENTS.sunset;
-  if (/morning|dawn|sunrise/.test(s)) return GRADIENTS.morning;
-  if (/day|noon|afternoon|ext|outside|park|beach|street|sky/.test(s)) return GRADIENTS.day;
+  const s = [pl.text, pl.hint, pl.time, pl.io].filter(Boolean).join(' ').toLowerCase();
+  if (/\b(night|midnight|evening|dark|darkness)\b/.test(s)) return GRADIENTS.night;
+  if (/\b(sunset|dusk|twilight)\b/.test(s)) return GRADIENTS.sunset;
+  if (/\b(morning|dawn|sunrise)\b/.test(s)) return GRADIENTS.morning;
+  if (/\b(day|noon|afternoon|outside|park|beach|street|sky|garden|forest|field)\b/.test(s)) return GRADIENTS.day;
   return GRADIENTS.inside;
 }
 
@@ -632,6 +715,7 @@ export function adaptScript(text, assets, opts = {}) {
   const aliasOf = new Map(Object.entries(program.aliases || {}));
   const used = new Set();
   const missing = [];
+  const guessed = [];
   let matched = 0;
   for (const [type, names] of Object.entries(wanted)) {
     const pool = assets.filter((a) => a.type === type);
@@ -640,16 +724,20 @@ export function adaptScript(text, assets, opts = {}) {
       if (pool.some((a) => nameOf(a) === name || nameOf(a) === target)) continue;
       const candidates = pool.filter((a) => !used.has(a.id));
       const m = bestFileMatch(target, candidates) || bestFileMatch(name, candidates);
-      if (m) {
-        renames.set(m.id, target);
-        used.add(m.id);
-        matched++;
-        if (how === 'background' && m.category !== 'background' && m.category !== 'cg') m.category = 'background';
-        if (how === 'sprite' && m.category !== 'sprite') m.category = 'sprite';
+      const look = !m && how === 'background' ? lookMatch(target, candidates) : null;
+      if (m || look) {
+        const a = m || look;
+        renames.set(a.id, target);
+        used.add(a.id);
+        if (look) guessed.push('“' + target + '” → “' + a.name + '”');
+        else matched++;
+        if (how === 'background' && a.category !== 'background' && a.category !== 'cg') a.category = 'background';
+        if (how === 'sprite' && a.category !== 'sprite') a.category = 'sprite';
       } else missing.push({ type, name, how });
     }
   }
   if (matched) report.push({ kind: 'ok', text: 'Connected ' + matched + ' file' + (matched > 1 ? 's' : '') + ' to the names your script uses (renamed to match).' });
+  if (guessed.length) report.push({ kind: 'guess', text: 'Picked backgrounds by how they look: ' + guessed.join(', ') + '. Check them in Pictures.' });
   if (missing.length)
     report.push({
       kind: 'tip',
@@ -667,6 +755,27 @@ export function adaptScript(text, assets, opts = {}) {
   const music = assets.find((a) => a.type === 'audio' && a.category === 'music');
   void opts;
   return { script: text, characters, renames, settings: { title: { background: bg ? nameOf(bg) : '', music: music ? nameOf(music) : '' } }, report, missing };
+}
+
+/** An unnamed background photo that looks like the place a name describes ("bg park" -> green, outdoors). */
+function lookMatch(name, candidates) {
+  const hints = new Set();
+  for (const t of terms(name)) for (const h of PLACE_HINTS[t] || []) hints.add(h);
+  if (!hints.size) return null;
+  let best = null, score = 0;
+  for (const a of candidates) {
+    if (a.type !== 'image' || !(a.category === 'background' || (a.vision && a.vision.kind === 'background'))) continue;
+    const ws = words(a.name);
+    if (ws.length && !ws.every((w) => GENERIC_WORD.test(w))) continue;
+    const tags = new Set((a.vision && a.vision.tags) || []);
+    let sc = [...hints].filter((h) => tags.has(h)).length;
+    if ((hints.has('indoor') && tags.has('outside')) || (hints.has('outside') && tags.has('indoor'))) sc -= 2;
+    if (sc > score) {
+      score = sc;
+      best = a;
+    }
+  }
+  return score >= Math.min(2, hints.size) ? best : null;
 }
 
 function bestFileMatch(name, candidates) {

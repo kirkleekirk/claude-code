@@ -75,8 +75,8 @@ export function detectFormat(text) {
   let format = 'prose', confidence = 0.5;
   if (twee >= 2) [format, confidence] = ['twee', 0.95];
   else if (ink >= 3 && ink / n > 0.05) [format, confidence] = ['ink', 0.8];
-  else if (renpy >= 3 && (/^\s*label\s+\w+\s*:/m.test(src) || /Character\s*\(/.test(src))) [format, confidence] = ['renpy', 0.9];
-  else if (novella >= 3 && novella / n > 0.06) [format, confidence] = ['novella', 0.85];
+  else if ((renpy >= 3 || (renpy >= 2 && renpy / n >= 0.3)) && (/^\s*label\s+\w+\s*:/m.test(src) || /Character\s*\(/.test(src))) [format, confidence] = ['renpy', 0.9];
+  else if ((novella >= 3 && novella / n > 0.06) || (novella >= 2 && novella / n >= 0.3)) [format, confidence] = ['novella', 0.85];
   else if (heading >= 1 || cues >= 3) [format, confidence] = ['screenplay', heading ? 0.9 : 0.7];
   else if (colon / n > 0.25) [format, confidence] = ['chat', 0.8];
   else if (md >= 2) [format, confidence] = ['markdown', 0.7];
@@ -365,8 +365,10 @@ function optionRun(lines, i) {
 }
 
 function splitTarget(text) {
-  let m = /^(.*?)\s*(?:->|→|=>)\s*(.+)$/.exec(text);
-  if (m) return { text: m[1].trim(), target: m[2].trim() };
+  // the last arrow wins; an arrow inside brackets is part of the text: "Right (go -> there)"
+  let m = /^(.*)\s*(?:->|→|=>)\s*(.+)$/.exec(text);
+  const balanced = (s) => (s.match(/\(/g) || []).length === (s.match(/\)/g) || []).length;
+  if (m && m[1].trim() && balanced(m[1]) && balanced(m[2])) return { text: m[1].trim(), target: m[2].trim() };
   m = /^(.*?)\s*\((?:go to|goto|jump to|see)\s+(.+?)\)\s*$/i.exec(text);
   if (m) return { text: m[1].trim(), target: m[2].trim() };
   return { text: text.trim(), target: null };
@@ -455,6 +457,9 @@ function colonDialogue(t, fmt) {
   if (!text || /^\/\//.test(text) || /^\d/.test(text) && /^\d{1,2}$/.test(name)) return null;
   const lname = name.toLowerCase();
   if (NOT_NAMES.has(lname) || TITLE_KEYS.test(name + ':') || name.split(/\s+/).length > 4) return null;
+  // names are capitalised: "Old Man" or "Mika chan", not "Show me the way"
+  const rest = name.split(/\s+/).slice(1).filter((w) => /^\p{Ll}/u.test(w) && !/^(de|da|di|du|van|von|der|den|le|la|el|al|bin|ibn|of|the|chan|kun|san|sama|senpai|sensei)$/.test(w));
+  if (rest.length && name.split(/\s+/).length > 2) return null;
   if (!/^\p{Lu}/u.test(name) && fmt !== 'chat') return null;
   if (/^(https?|www|ftp)$/i.test(name)) return null;
   // "It was 10:30" / "Note: ..." style false positives
@@ -481,7 +486,8 @@ function place(beats, text) {
   }
   where = where.replace(/[.]+$/, '').trim();
   const weather = /\b(rain|rainy|raining|storm|stormy)\b/i.test(text) ? 'rain' : /\b(snow|snowy|snowing|blizzard)\b/i.test(text) ? 'snow' : '';
-  beats.push({ t: 'place', text: where, time, weather, terms: [...termsOf(where + ' ' + time)] });
+  const io = m && m[2] ? (/^EXT/i.test(m[2]) ? 'outside' : /^INT/i.test(m[2]) && !/EXT/i.test(m[2]) ? 'indoor' : '') : '';
+  beats.push({ t: 'place', text: where, time, weather, terms: [...termsOf(where + ' ' + time)], ...(io ? { io } : {}) });
 }
 
 function termsOf(s) {
@@ -867,6 +873,9 @@ function finishStory(story) {
     let base = k === 0 ? 'start' : idFor(s.title).slice(0, 32) || 'part_' + (k + 1);
     if (/^\d/.test(base)) base = 'part_' + base;
     if (base === 'start' && k > 0) base = 'start_2';
+    // "End" or "Choice" can't be label names: they are script words
+    const KW = (globalThis.Novella && globalThis.Novella.Script && globalThis.Novella.Script.KEYWORDS) || ['end', 'label', 'jump', 'call', 'return', 'choice', 'menu', 'scene', 'show', 'hide', 'if', 'else', 'while', 'set', 'default'];
+    if (k > 0 && (KW.includes ? KW.includes(base) : KW.has(base))) base += '_part';
     let name = base, n = 2;
     while (taken.has(name)) name = base + '_' + n++;
     taken.add(name);
