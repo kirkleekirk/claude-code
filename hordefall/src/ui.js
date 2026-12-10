@@ -1,0 +1,494 @@
+// DOM user interface: HUD, banners, level-up cards, menus, and the screens between runs
+// (skill trees, deck, Black Market, bunker) with their bottom sheet.
+import { G } from './state.js';
+import { HEROES, PERKS, perkCost, WEAPONS, MAX_WEAPONS, STAT_CARDS, SPECIALS, SPECIAL, SPECIAL_MAX_LV, RARITY, LANES, heroTree, DECK_MAX, DEAL_OFF, GEARS, gearPayout } from './data.js';
+import * as meta from './meta.js';
+import { icon, hydrateIcons } from './icons.js';
+import { fmtTime } from './util.js';
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => $(id).classList.remove('hidden');
+const hide = (id) => $(id).classList.add('hidden');
+const isShown = (id) => !$(id).classList.contains('hidden');
+const COG = () => `<span class="ico">${icon('scrap')}</span>`;
+const price = (v) => `${COG()}${v}`;
+
+export function createUI(h) {
+  hydrateIcons();
+  $('bPause').innerHTML = icon('pause');
+  $('bSettings').innerHTML = icon('sliders');
+  $('bHow').innerHTML = icon('help');
+
+  const click = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); if (G.audio) { G.audio.unlock(); G.audio.play('click'); } fn(e); });
+  click('bPlay', () => h.play());
+  click('bUnlock', () => h.unlock());
+  click('bPrev', () => h.hero(-1));
+  click('bNext', () => h.hero(1));
+  click('bBunker', () => { UI.renderBunker(); show('bunker'); });
+  click('bSkills', () => { UI.renderSkills(h.heroIdx()); show('skills'); });
+  click('bDeck', () => { UI.renderDeck(); show('deck'); });
+  click('bShop', () => { UI.renderShop(); show('shop'); });
+  click('bDeckShop', () => { hide('deck'); UI.renderShop(); show('shop'); });
+  click('bShopDeck', () => { hide('shop'); UI.renderDeck(); show('deck'); });
+  click('skPrev', () => { h.hero(-1); UI.renderSkills(h.heroIdx()); });
+  click('skNext', () => { h.hero(1); UI.renderSkills(h.heroIdx()); });
+  click('bExpand', () => h.expandDeck());
+  click('bHow', () => show('how'));
+  click('bSettings', () => UI.openSettings('menu'));
+  click('bPauseSettings', () => UI.openSettings('pause'));
+  click('bResume', () => h.resume());
+  click('bQuit', () => h.quit());
+  click('bRetry', () => h.retry());
+  click('bMenu', () => h.toMenu());
+  click('bReroll', () => h.reroll());
+  $('bPause').addEventListener('pointerdown', (e) => { e.stopPropagation(); h.pause(); });
+  $('bAbility').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); h.ability(); });
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation(); if (G.audio) G.audio.play('click');
+    const id = b.dataset.close; hide(id);
+    if (id === 'settings' && settingsFrom === 'pause') show('pause');
+    if (G.mode === 'menu') UI.renderMenu(h.heroIdx());
+  }));
+  // tiles in the shop / deck / tree open the bottom sheet
+  const onTile = (gridId, sel, fn) => $(gridId).addEventListener('click', (e) => {
+    const b = e.target.closest(sel); if (!b) return;
+    e.stopPropagation(); if (G.audio) G.audio.play('click');
+    fn(b.dataset.id);
+  });
+  onTile('shGrid', '.stile', (id) => cardSheet(id));
+  onTile('shDeal', '.deal', (id) => cardSheet(id));
+  onTile('dkIn', '.stile', (id) => cardSheet(id));
+  onTile('dkOwn', '.stile', (id) => cardSheet(id));
+  onTile('skTree', '.node', (id) => nodeSheet(id));
+  $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') UI.closeSheet(); });
+  // swipe between survivors on the menu
+  let sx = null;
+  $('menu').addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) sx = e.clientX; });
+  $('menu').addEventListener('pointerup', (e) => { if (sx !== null && Math.abs(e.clientX - sx) > 60) h.hero(e.clientX < sx ? 1 : -1); sx = null; });
+
+  // ---------------------------------------------------------- settings ----
+  let settingsFrom = 'menu', resetArmed = 0;
+  $('sQuality').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    G.settings.quality = b.dataset.v; syncSettings(); h.settings('quality');
+  });
+  for (const [id, key] of [['sMusic', 'music'], ['sSfx', 'sfx'], ['sVibe', 'vibe'], ['sNums', 'nums'], ['sFps', 'fps']]) {
+    $(id).addEventListener('click', () => { G.settings[key] = !G.settings[key]; syncSettings(); h.settings(key); if (G.audio) G.audio.play('click'); });
+  }
+  $('sReset').addEventListener('click', () => {
+    const now = performance.now();
+    if (now - resetArmed < 2500) { resetArmed = 0; $('sReset').textContent = 'DONE'; h.resetProgress(); setTimeout(() => { $('sReset').textContent = 'RESET'; }, 1500); }
+    else { resetArmed = now; $('sReset').textContent = 'TAP AGAIN'; setTimeout(() => { if (resetArmed) { resetArmed = 0; $('sReset').textContent = 'RESET'; } }, 2500); }
+  });
+  function syncSettings() {
+    const s = G.settings;
+    $('sQuality').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.quality));
+    $('sMusic').classList.toggle('on', s.music); $('sSfx').classList.toggle('on', s.sfx); $('sVibe').classList.toggle('on', s.vibe);
+    $('sNums').classList.toggle('on', s.nums); $('sFps').classList.toggle('on', s.fps);
+    $('fps').classList.toggle('hidden', !s.fps);
+  }
+
+  // ----------------------------------------------------------- banners ----
+  const bannerQ = [];
+  let bannerT = 0, bannerOn = false;
+  const bannerEl = $('banner');
+
+  // --------------------------------------------------------------- HUD ----
+  const C = {}; // cached text values
+  const set = (id, v) => { if (C[id] !== v) { C[id] = v; $(id).textContent = v; } };
+  const xpEl = $('hXp'), bossFill = $('bossFill'), abEl = $('bAbility'), abCd = $('abCd'), comboEl = $('combo');
+  let lastXp = -1, lastBoss = -1, lastCd = '', lastP = -1, abState = '', comboShown = false, lastCombo = -1, lastGears = -1;
+  let hintT = 0;
+
+  // ------------------------------------------------------- bottom sheet ----
+  let sheetRender = null;
+  function openSheet(render) { sheetRender = render; render(); show('sheet'); }
+  // top: { cls, icon, label, name }, body: html, buttons: [{ html, cls, disabled, on }]
+  function fillSheet(top, body, buttons) {
+    const box = $('sheetBox');
+    box.className = 'sheet-box ' + (top.cls || '');
+    box.innerHTML = `<div class="sh-top"><div class="sh-ico">${icon(top.icon)}</div><div class="sh-ti"><div class="sh-lab">${top.label}</div><div class="sh-name">${top.name}</div></div>`
+      + `<button class="sh-x" aria-label="Close">&times;</button></div><div class="sh-body">${body}</div><div class="sh-btns"></div>`;
+    box.querySelector('.sh-x').addEventListener('click', (e) => { e.stopPropagation(); UI.closeSheet(); });
+    const row = box.querySelector('.sh-btns');
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.className = 'btn ' + (b.cls || ''); el.innerHTML = b.html; el.disabled = !!b.disabled;
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (G.audio) G.audio.play('click'); if (b.on) b.on(); });
+      row.appendChild(el);
+    }
+  }
+
+  function cardSheet(id) {
+    openSheet(() => {
+      const c = SPECIAL[id], lv = meta.cardLevel(id), cost = meta.cardPrice(id), deal = meta.dealOn(id), gears = G.save.gears;
+      let body = `<div class="lvls">`;
+      for (let i = 0; i < SPECIAL_MAX_LV; i++) {
+        const state = i < lv ? (i === lv - 1 ? 'cur' : 'past') : (i === lv ? 'next' : '');
+        body += `<div class="lv-row ${state}"><span>LV ${i + 1}</span><p>${c.desc(c.vals[i])}</p></div>`;
+      }
+      body += '</div>';
+      if (lv && !meta.inDeck(id) && !meta.deckFits(id)) body += `<p class="sh-note">Not enough deck power: remove a card or expand your deck.</p>`;
+      const btns = [];
+      const was = deal ? `<s>${meta.cardBasePrice(id)}</s> ` : '';
+      if (!lv) btns.push({ html: `BUY &nbsp;${was}${price(cost)}`, cls: 'gold', disabled: gears < cost, on: () => h.buyCard(id) });
+      else if (lv < SPECIAL_MAX_LV) btns.push({ html: `LEVEL ${lv + 1} &nbsp;${was}${price(cost)}`, cls: 'gold', disabled: gears < cost, on: () => h.buyCard(id) });
+      else btns.push({ html: 'MAX LEVEL', disabled: true });
+      if (lv) {
+        const inD = meta.inDeck(id);
+        btns.push({ html: inD ? 'REMOVE FROM DECK' : 'ADD TO DECK', cls: inD ? 'ghost' : 'primary-lite', disabled: !inD && !meta.deckFits(id), on: () => h.toggleDeck(id) });
+      }
+      fillSheet({ cls: 'r-' + c.rarity, icon: c.icon, label: `${RARITY[c.rarity].name}  ·  ${c.pts} deck power${deal ? `  ·  ON SALE -${Math.round(DEAL_OFF * 100)}%` : ''}`, name: c.name }, body, btns);
+    });
+  }
+
+  function nodeSheet(nodeId) {
+    openSheet(() => {
+      const hero = HEROES[h.heroIdx()], n = heroTree(hero).find((x) => x.id === nodeId), st = meta.nodeState(hero, n), gears = G.save.gears;
+      let label, body = '';
+      if (n.kind === 'stat') {
+        label = `${LANES[n.lane]}  ·  ${n.max > 1 ? `Rank ${st.rank} / ${n.max}` : 'Passive'}`;
+        if (st.rank) body += `<div class="lv-row cur"><span>NOW</span><p>${n.desc(st.rank)}</p></div>`;
+        if (!st.maxed) body += `<div class="lv-row next"><span>${st.rank ? 'NEXT' : 'RANK 1'}</span><p>${n.desc(st.rank + 1)}</p></div>`;
+      } else if (n.kind === 'upgrade') {
+        const base = n.card;
+        label = `${LANES[n.lane]}  ·  Card upgrade`;
+        body += `<p class="sh-note">Upgrades the signature card <b>${base.name}</b> whenever it is dealt.</p>`;
+        body += `<div class="lv-row past"><span>${st.rank ? 'BEFORE' : 'NOW'}</span><p>${base.desc}${base.max > 1 ? ` Up to ${base.max} times.` : ''}</p></div>`;
+        body += `<div class="lv-row ${st.rank ? 'cur' : 'next'}"><span>MK II</span><p>${base.up.desc}${(base.up.max || base.max) > 1 ? ` Up to ${base.up.max || base.max} times.` : ''}</p></div>`;
+      } else {
+        label = `${LANES[n.lane]}  ·  ${n.card.mastery ? 'Mastery card' : 'New card'}`;
+        body += `<div class="lv-row ${st.rank ? 'cur' : 'next'}"><span>CARD</span><p>${n.card.desc}${n.card.max > 1 ? ` Up to ${n.card.max} times.` : ''}</p></div>`;
+        body += `<p class="sh-note">Adds this card to ${hero.name}'s level-up cards.</p>`;
+      }
+      const btns = [];
+      if (st.maxed) btns.push({ html: n.kind === 'stat' && n.max > 1 ? 'MAXED' : 'OWNED', disabled: true });
+      else if (st.lock) btns.push({ html: `<span class="ico">${icon('lock')}</span> ${st.lock}`, disabled: true });
+      else btns.push({ html: `${st.rank ? 'UPGRADE' : 'UNLOCK'} &nbsp;${price(st.cost)}`, cls: 'gold', disabled: gears < st.cost, on: () => h.buyNode(n.id) });
+      fillSheet({ cls: n.kind === 'stat' ? 'k-stat' : n.card && n.card.mastery ? 'k-mastery' : 'k-hero', icon: n.icon, label, name: n.name }, body, btns);
+    });
+  }
+
+  // a shop / deck tile for a special card
+  function tile(c, o = {}) {
+    const lv = meta.cardLevel(c.id);
+    let pts = ''; for (let i = 0; i < c.pts; i++) pts += '<i></i>';
+    return `<button class="stile r-${c.rarity}${lv ? ' owned' : ''}${o.cls || ''}" data-id="${c.id}">${o.badge || ''}`
+      + `<span class="st-ico">${icon(c.icon)}</span><span class="st-name">${c.name}</span>`
+      + `<span class="st-meta"><span class="pts" title="deck power">${pts}</span>${lv ? `<span class="st-lv">LV ${lv}</span>` : ''}</span>${o.foot || ''}</button>`;
+  }
+  const pop = (sel) => document.querySelectorAll(sel).forEach((el) => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); });
+
+  const UI = {
+    show, hide, isShown,
+    syncSettings,
+    openSettings(from) { settingsFrom = from; syncSettings(); if (from === 'pause') hide('pause'); show('settings'); },
+    closeAllModals() { for (const id of ['levelup', 'pause', 'over', 'bunker', 'settings', 'how', 'skills', 'deck', 'shop', 'sheet']) hide(id); sheetRender = null; },
+    closeSheet() { sheetRender = null; hide('sheet'); },
+
+    banner(title, sub = '', dur = 2, boss = false) {
+      if (bannerQ.length > 2) bannerQ.shift();
+      bannerQ.push({ title, sub, dur, boss });
+      if (!bannerOn) nextBanner();
+    },
+    clearBanners() { bannerQ.length = 0; bannerOn = false; bannerEl.classList.remove('show'); },
+    bossSpawn(b) { UI.banner(b.d.name, 'Boss incoming', 2.4, true); },
+    bossDead() {
+      if (G.run) G.run.gearsSeen += GEARS.boss;
+      UI.banner('BOSS SLAIN', `Supply crate dropped  ·  +${GEARS.boss} gears`, 2.6);
+    },
+    // WAVE N CLEARED, with the gears earned since the last announcement
+    waveCleared(wave) {
+      const run = G.run, total = run ? gearPayout(run).total : 0, gain = total - (run ? run.gearsSeen : 0);
+      if (run) run.gearsSeen = total;
+      UI.banner(`WAVE ${wave} CLEARED`, gain > 0 ? `+${gain} gears` : 'Catch your breath', 2.4);
+    },
+
+    updateSlots() {
+      const el = $('hSlots'); let html = '';
+      const owned = G.weapons ? G.weapons.owned : [];
+      const max = G.player ? G.player.maxWeapons : MAX_WEAPONS;
+      for (let i = 0; i < max; i++) {
+        const w = owned[i];
+        html += w ? `<div class="slot${w.evo ? ' evo' : ''}" title="${w.evo ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name}">${icon(WEAPONS[w.id].icon)}<em>${w.evo ? '★' : w.lv}</em></div>` : '<div class="slot empty"></div>';
+      }
+      el.innerHTML = html;
+    },
+
+    startRun(def) {
+      UI.closeAllModals(); hide('menu'); show('hud');
+      $('bAbility').querySelector('.ab-icon').innerHTML = icon(def.ability.icon);
+      set('abName', def.ability.name.toUpperCase());
+      hide('bossBar'); UI.updateSlots(); UI.clearBanners();
+      $('hint').classList.remove('gone'); hintT = 0;
+      for (const k in C) delete C[k];
+      lastXp = lastBoss = lastP = lastGears = -1; lastCd = ''; abState = ''; comboShown = false; lastCombo = -1;
+      comboEl.classList.remove('show');
+    },
+
+    hud(dt) {
+      const run = G.run, p = G.player, W = G.waves;
+      if (!run || !p) return;
+      // banners
+      if (bannerOn) { bannerT -= dt; if (bannerT <= 0) { bannerEl.classList.remove('show'); bannerOn = false; setTimeout(() => { if (!bannerOn) nextBanner(); }, 280); } }
+      // xp
+      const xf = Math.min(1, run.xp / run.xpNext);
+      if (Math.abs(xf - lastXp) > 0.002) { lastXp = xf; xpEl.style.transform = `scaleX(${xf.toFixed(3)})`; }
+      set('hLevel', String(run.level));
+      set('hKills', String(run.kills));
+      set('hTime', fmtTime(run.time));
+      // gears earned so far: what the run would pay if it ended now
+      const g = gearPayout(run).total;
+      if (g !== lastGears) {
+        if (lastGears >= 0 && g > lastGears) pop('#hGearsRow');
+        lastGears = g; set('hGears', String(g));
+      }
+      set('hWave', `WAVE ${W.wave}`);
+      let sub = '';
+      if (W.state === 'break') sub = `Next wave in ${Math.ceil(W.breakT)}`;
+      else if (W.isBoss && G.zombies.boss && G.zombies.boss.alive) sub = `Kill the ${G.zombies.boss.d.name.toLowerCase()}`;
+      else sub = `${W.remaining} undead left`;
+      set('hWaveSub', sub);
+      // boss
+      const b = G.zombies.boss;
+      if (b && b.alive && b.y > -2.5) {
+        if (lastBoss < 0) { show('bossBar'); lastBoss = 2; }
+        const f = Math.max(0, b.hp / b.maxHp);
+        if (Math.abs(f - lastBoss) > 0.002) { lastBoss = f; bossFill.style.transform = `scaleX(${f.toFixed(3)})`; }
+        set('bossName', b.tag ? `${b.d.name}  ·  ${b.tag}` : b.d.name);
+      } else if (lastBoss >= 0) { hide('bossBar'); lastBoss = -1; }
+      // ability
+      const max = p.mods.charges;
+      let state;
+      if (p.charges > 0) state = 'ready'; else state = 'cooling';
+      if (state !== abState) { abState = state; abEl.classList.toggle('ready', state === 'ready'); abEl.classList.toggle('cooling', state === 'cooling'); }
+      if (state === 'cooling') {
+        const pct = Math.round(Math.max(0, p.abCd / p.abilityMax()) * 100);
+        if (pct !== lastP) { lastP = pct; abCd.style.setProperty('--p', pct + '%'); }
+        const txt = String(Math.ceil(p.abCd));
+        if (txt !== lastCd) { lastCd = txt; abCd.textContent = txt; }
+      } else if (lastCd !== '' || lastP !== 0) { lastCd = ''; lastP = 0; abCd.textContent = ''; abCd.style.setProperty('--p', '0%'); }
+      set('abName', (p.def.ability.name.toUpperCase()) + (max > 1 ? `  ${p.charges}/${max}` : ''));
+      // combo
+      if (run.combo >= 8 && run.comboT > 0) {
+        if (!comboShown) { comboShown = true; comboEl.classList.add('show'); }
+        if (run.combo !== lastCombo) { lastCombo = run.combo; comboEl.innerHTML = `x${run.combo}<small>KILL STREAK</small>`; }
+      } else if (comboShown) { comboShown = false; comboEl.classList.remove('show'); }
+      // hint
+      if (hintT >= 0) {
+        hintT += dt;
+        if ((G.input && G.input.moved > 1.2) || hintT > 9) { $('hint').classList.add('gone'); hintT = -1; }
+      }
+    },
+
+    // --------------------------------------------------------- menu ------
+    renderMenu(idx) {
+      const d = HEROES[idx], save = G.save;
+      const locked = !save.unlocked.includes(d.id);
+      $('mHeroName').innerHTML = locked ? `<span class="ico">${icon('lock')}</span> ${d.name}` : d.name;
+      set('mHeroTitle', d.title);
+      set('mPrimary', d.primary.name); set('mPrimaryDesc', d.primary.desc);
+      set('mAbility', d.ability.name); set('mAbilityDesc', d.ability.desc);
+      $('mGears').textContent = save.gears;
+      if (locked) {
+        hide('bPlay'); show('bUnlock');
+        const can = save.gears >= d.cost;
+        $('bUnlock').disabled = !can;
+        $('bUnlock').innerHTML = `UNLOCK &nbsp;${price(d.cost)}`;
+      } else { show('bPlay'); hide('bUnlock'); }
+      const b = save.best;
+      $('mBest').textContent = b.wave > 0 ? `Best: wave ${b.wave}  ·  ${b.kills} kills  ·  ${fmtTime(b.time)}` : 'The dead are waiting.';
+      const can = meta.affordable(idx);
+      $('dSkills').classList.toggle('hidden', !can.skills);
+      $('dShop').classList.toggle('hidden', !can.shop);
+      $('dBunker').classList.toggle('hidden', !can.bunker);
+      $('dDeck').classList.toggle('hidden', !can.deck);
+    },
+    // after a purchase: redraw the menu, any open screen, and the sheet
+    refreshMeta(idx) {
+      UI.renderMenu(idx);
+      if (isShown('skills')) UI.renderSkills(idx);
+      if (isShown('deck')) UI.renderDeck();
+      if (isShown('shop')) UI.renderShop();
+      if (isShown('bunker')) UI.renderBunker();
+      if (sheetRender) sheetRender();
+    },
+
+    // ------------------------------------------------------ skill tree ----
+    renderSkills(idx) {
+      const hero = HEROES[idx], nodes = heroTree(hero), gears = G.save.gears;
+      $('skTitle').textContent = hero.name;
+      const t = meta.treeOf(hero.id), spent = nodes.reduce((a, n) => a + (t[n.id] || 0), 0), total = nodes.reduce((a, n) => a + n.max, 0);
+      $('skSub').textContent = G.save.unlocked.includes(hero.id) ? `${hero.title}  ·  ${spent} / ${total} ranks` : `${hero.title}  ·  locked`;
+      $('skGears').textContent = gears;
+      let html = '';
+      for (let lane = 0; lane < 3; lane++) {
+        html += `<div class="lane"><div class="lane-h">${LANES[lane]}</div>`;
+        nodes.filter((n) => n.lane === lane).forEach((n, i) => {
+          const st = meta.nodeState(hero, n);
+          if (i) html += `<i class="link${t[n.req.id] ? ' on' : ''}"></i>`;
+          const state = st.maxed ? 'max' : st.rank ? 'part' : st.lock ? 'locked' : 'avail';
+          const afford = !st.lock && !st.maxed && st.cost <= gears;
+          const kind = n.kind === 'stat' ? '' : n.card.mastery ? ' mastery' : ' cardn';
+          const tag = n.max > 1 ? `${st.rank}/${n.max}` : st.maxed ? `<span class="ico">${icon('check')}</span>` : n.kind === 'upgrade' ? 'MK II' : n.kind === 'unlock' ? (n.card.mastery ? 'MASTERY' : 'NEW CARD') : '';
+          html += `<button class="node ${state}${afford ? ' afford' : ''}${kind}" data-id="${n.id}"><span class="n-ring">${icon(n.icon)}${st.lock && !st.rank ? `<span class="n-lock">${icon('lock')}</span>` : ''}</span>`
+            + `<span class="n-tag">${tag}</span><span class="n-name">${n.name}</span></button>`;
+        });
+        html += '</div>';
+      }
+      $('skTree').innerHTML = html;
+    },
+
+    // ------------------------------------------------------------ deck ----
+    renderDeck() {
+      const s = G.save, used = meta.deckUsed();
+      $('dkPts').textContent = `${used} / ${s.deckCap}`;
+      $('dkBar').style.transform = `scaleX(${Math.min(1, used / s.deckCap).toFixed(3)})`;
+      const cost = meta.expandCost(), ex = $('bExpand');
+      ex.innerHTML = s.deckCap >= DECK_MAX ? 'MAX' : `+1 &nbsp;${price(cost)}`;
+      ex.disabled = s.deckCap >= DECK_MAX || s.gears < cost;
+      const deck = s.deck.map((id) => SPECIAL[id]);
+      $('dkIn').innerHTML = deck.length ? deck.map((c) => tile(c, { cls: ' indeck' })).join('') : '<p class="empty">Your deck is empty. Tap a card in your collection to add it.</p>';
+      const rest = SPECIALS.filter((c) => s.cards[c.id] && !s.deck.includes(c.id));
+      $('dkOwn').innerHTML = rest.length ? rest.map((c) => tile(c, { cls: meta.deckFits(c.id) ? '' : ' nofit' })).join('')
+        : `<p class="empty">${Object.keys(s.cards).length ? 'Every card you own is in your deck.' : 'You own no special cards yet.'} The Black Market sells more.</p>`;
+    },
+
+    // ---------------------------------------------------- black market ----
+    renderShop() {
+      const s = G.save;
+      $('shGears').textContent = s.gears;
+      const d = s.deal && SPECIAL[s.deal.id];
+      if (d) {
+        const lv = meta.cardLevel(d.id);
+        const what = lv >= SPECIAL_MAX_LV ? 'Max level' : lv ? `Upgrade to level ${lv + 1}` : 'New card';
+        const right = s.deal.used ? '<span class="deal-p sold">SOLD</span>' : lv >= SPECIAL_MAX_LV ? '' : `<span class="deal-p"><s>${meta.cardBasePrice(d.id)}</s>${price(meta.cardPrice(d.id))}</span>`;
+        $('shDeal').innerHTML = `<button class="deal r-${d.rarity}${s.deal.used ? ' used' : ''}" data-id="${d.id}"><span class="deal-tag">${s.deal.used ? 'NEW DEAL AFTER YOUR NEXT RUN' : `ON SALE  ·  -${Math.round(DEAL_OFF * 100)}%`}</span>`
+          + `<span class="st-ico">${icon(d.icon)}</span><span class="deal-t"><b>${d.name}</b><small>${RARITY[d.rarity].name}  ·  ${what}</small></span>${right}</button>`;
+      } else $('shDeal').innerHTML = '';
+      $('shGrid').innerHTML = SPECIALS.map((c) => {
+        const lv = meta.cardLevel(c.id), cost = meta.cardPrice(c.id), deal = meta.dealOn(c.id);
+        let foot;
+        if (lv >= SPECIAL_MAX_LV) foot = '<span class="st-foot done">MAX</span>';
+        else foot = `<span class="st-foot${s.gears >= cost ? ' can' : ''}">${lv ? `<span class="ico">${icon('up')}</span>` : ''}${price(cost)}</span>`;
+        const badge = deal ? '<span class="badge deal">SALE</span>' : meta.inDeck(c.id) ? '<span class="badge indeck">IN DECK</span>' : '';
+        return tile(c, { foot, badge });
+      }).join('');
+    },
+
+    // --------------------------------------------------------- bunker -----
+    renderBunker() {
+      const save = G.save;
+      $('bkGears').textContent = save.gears;
+      const el = $('perks'); el.innerHTML = '';
+      for (const pk of PERKS) {
+        const lv = save.perks[pk.id] || 0, cost = perkCost(lv), maxed = lv >= pk.max;
+        const row = document.createElement('div'); row.className = 'perk';
+        let pips = '<div class="pips">'; for (let i = 0; i < pk.max; i++) pips += `<i class="${i < lv ? 'on' : ''}"></i>`; pips += '</div>';
+        row.innerHTML = `<div class="pi">${icon(pk.icon)}</div><div class="pt"><b>${pk.name}</b><small>${lv > 0 ? pk.desc(lv) : 'Not upgraded'}${maxed ? '' : '  →  ' + pk.desc(lv + 1)}</small>${pips}</div>`;
+        const btn = document.createElement('button'); btn.className = 'btn';
+        btn.innerHTML = maxed ? 'MAX' : price(cost);
+        btn.disabled = maxed || save.gears < cost;
+        btn.addEventListener('click', (e) => { e.stopPropagation(); h.buyPerk(pk.id); });
+        row.appendChild(btn); el.appendChild(row);
+      }
+    },
+
+    // ------------------------------------------------------- cards -------
+    showCards(cards, opts, onPick) {
+      const el = $('cards');
+      const title = $('luTitle');
+      title.textContent = opts.title; title.classList.toggle('crate', !!opts.crate);
+      title.style.animation = 'none'; void title.offsetWidth; title.style.animation = '';
+      set('luSub', opts.sub);
+      el.innerHTML = '';
+      // ignore taps for a moment so a finger lifting off the joystick cannot pick a card by accident
+      const armAt = performance.now() + 450;
+      let picked = false;
+      cards.forEach((c) => {
+        const b = document.createElement('button');
+        const cls = c.kind === 'special' ? `k-special r-${c.rarity}` : c.kind === 'hero' ? (c.mastery ? 'k-hero k-mastery' : 'k-hero') : c.kind === 'weapon' ? 'k-weapon' : c.kind === 'evo' ? 'k-evo' : (c.rarity && c.rarity !== 'common' ? 'r-' + c.rarity : '');
+        b.className = 'card ' + cls;
+        let pips = '';
+        if (c.pips) {
+          pips = '<div class="lvl">';
+          for (let i = 0; i < c.pips.max; i++) pips += `<i class="${i < c.pips.have ? 'on' : i === c.pips.have ? 'new' : ''}"></i>`;
+          pips += '</div>';
+        }
+        const badge = c.deck ? '<span class="new-badge">DECK</span>' : c.isNew ? '<span class="new-badge">NEW</span>' : c.kind === 'evo' ? '<span class="new-badge">EVOLVE</span>' : '';
+        b.innerHTML = `<div class="ci">${icon(c.icon)}</div><div class="ct"><div class="cr">${c.label}</div><div class="cn">${c.name}</div><div class="cd">${c.desc}</div>${pips}</div>${badge}`;
+        el.appendChild(b);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (performance.now() < armAt || picked) return;
+          picked = true;
+          b.classList.add('picked');
+          el.querySelectorAll('.card').forEach((o) => { if (o !== b) o.classList.add('fade'); });
+          setTimeout(() => onPick(c), 330);
+        });
+      });
+      const rr = G.run ? G.run.rerolls : 0;
+      $('bReroll').disabled = rr <= 0;
+      $('bReroll').classList.toggle('hidden', !!opts.noReroll);
+      set('rerollTxt', `REROLL (${rr})`);
+      show('levelup');
+    },
+    hideCards() { hide('levelup'); },
+
+    // -------------------------------------------------------- pause ------
+    showPause() {
+      const p = G.player, el = $('pBuild');
+      let html = '';
+      for (const w of G.weapons.owned) html += w.evo ? `<span class="chip evo">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].evo.name} <b>★</b></span>` : `<span class="chip">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].name} <b>${w.lv}</b></span>`;
+      for (const id in p.specials) { const c = SPECIAL[id]; html += `<span class="chip sp r-${c.rarity}">${icon(c.icon)}<span>${c.name}${p.specials[id] > 1 ? ' ' + p.specials[id] : ''}</span></span>`; }
+      for (const c of p.heroCards) if (p.cards[c.id]) html += `<span class="chip" style="color:var(--c-hero)">${icon(c.icon)}<span style="color:var(--bone)">${c.name}${p.cards[c.id] > 1 ? ' x' + p.cards[c.id] : ''}</span></span>`;
+      for (const s of STAT_CARDS) if (p.cards[s.id]) html += `<span class="chip">${icon(s.icon)}${s.name}${p.cards[s.id] > 1 ? ' x' + p.cards[s.id] : ''}</span>`;
+      el.innerHTML = html || '<span class="muted">No upgrades yet</span>';
+      show('pause');
+    },
+
+    // ------------------------------------------------------ game over ----
+    showGameOver(r) {
+      const st = $('oStats');
+      st.innerHTML = [
+        ['WAVE', r.wave], ['KILLS', r.kills], ['SURVIVED', fmtTime(r.time)], ['LEVEL', r.level],
+        ['BOSSES', r.bosses], ['BEST STREAK', r.combo],
+      ].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+      $('oRecord').classList.toggle('hidden', !r.record);
+      const pay = r.pay;
+      $('oBreak').innerHTML = [
+        [`Wave ${r.wave}`, pay.waves], [`${r.bosses} ${r.bosses === 1 ? 'boss' : 'bosses'}`, pay.bosses], [`${r.kills} kills`, pay.kills],
+        ...(pay.record ? [['New best', pay.record]] : []),
+        ...(pay.bonus ? [[`Salvager +${Math.round(r.gearBonus * 100)}%`, pay.bonus]] : []),
+      ].map(([k, v]) => `<span>${k} <b>+${v}</b></span>`).join('');
+      const el = $('oGears'); el.textContent = '0';
+      const t0 = performance.now(), dur = 900;
+      const tick = () => {
+        const k = Math.min(1, (performance.now() - t0) / dur);
+        el.textContent = String(Math.round(pay.total * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      hide('hud'); show('over');
+    },
+
+    // ---------------------------------------------------------- misc -----
+    boot(frac, msg) { $('bootFill').style.width = Math.round(frac * 100) + '%'; if (msg) $('bootMsg').textContent = msg; },
+    bootDone() { $('boot').classList.add('done'); setTimeout(() => hide('boot'), 700); },
+    fps(v) { $('fps').textContent = v; },
+    pop,
+  };
+
+  function nextBanner() {
+    const b = bannerQ.shift();
+    if (!b) return;
+    bannerEl.innerHTML = `${b.title}${b.sub ? `<small>${b.sub}</small>` : ''}`;
+    bannerEl.classList.toggle('boss-alert', !!b.boss);
+    void bannerEl.offsetWidth;
+    bannerEl.classList.add('show');
+    bannerOn = true; bannerT = b.dur;
+  }
+
+  syncSettings();
+  return UI;
+}

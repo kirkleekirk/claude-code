@@ -1,0 +1,568 @@
+// The survivor: movement, auto-aim + auto-fire primary, ability, damage, XP, plus the effects
+// of skill-tree nodes, special (deck) cards and the signature cards the tree unlocks.
+import * as THREE from 'three';
+import { G, ARENA, vibrate, later } from './state.js';
+import { buildHero } from './models.js';
+import { heroTree, heroCards, MAX_WEAPONS } from './data.js';
+import { rand, clamp, damp, dampAngle, angleDiff, TAU, chance } from './util.js';
+
+export const xpFor = (L) => Math.round(3 + 2.6 * L + 0.5 * Math.pow(L, 1.8));
+const _v = new THREE.Vector3();
+
+// meta: { perks: bunker perk levels, tree: this survivor's skill-tree ranks }
+export function createPlayer(scene, def, meta = {}) {
+  const model = buildHero(def.look);
+  scene.add(model.root);
+  const perks = meta.perks || {}, tree = meta.tree || {};
+  const pk = (id) => perks[id] || 0;
+
+  // flashlight (spot) + soft lantern so the area around the survivor reads in the dark
+  const spot = new THREE.SpotLight(0xfff1dc, 90, 26, 0.52, 0.55, 1.3);
+  spot.castShadow = G.q.spotShadow;
+  spot.shadow.mapSize.set(512, 512); spot.shadow.bias = -0.0008; spot.shadow.camera.near = 0.5; spot.shadow.camera.far = 26;
+  scene.add(spot, spot.target);
+  const lantern = new THREE.PointLight(0xffd6a0, 9, 10, 1.6);
+  scene.add(lantern);
+
+  const p = {
+    def, model, spot, lantern, x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, r: 0.42, alive: true,
+    yaw: 0, aimYaw: 0, target: null, shooting: false, fireCd: 0.3, recoil: 0, phase: 0, hurtT: 0, invuln: 0,
+    st: {
+      maxHp: def.stats.hp * (1 + 0.08 * pk('tough')), regen: 0, armor: (def.stats.armor || 0) + 0.025 * pk('plate'),
+      speed: 1 + 0.03 * pk('agile'), dmgAll: 1 + 0.06 * pk('fire'), pDmg: 1, aDmg: 1, fireRate: 1,
+      crit: 0.05 + (def.stats.crit || 0), critDmg: 1.8, magnet: 2.8, xpGain: 1 + 0.08 * pk('scav'), cdr: 0, area: 1, multishot: 0, lifesteal: 0,
+    },
+    mods: {
+      pierce: 0, rate: 1, pellets: 0, range: 1, ignite: 0, cluster: 0, abilityCount: 1, doubleTap: 0, pointBlank: 0,
+      dashFire: false, charges: 1, chain: 0, teslaTurret: false, slowOnHit: 0, capacitor: 0, turretTime: 0, turretRate: 1,
+      ricochet: 0, strikeExtra: 0, execute: 0, extraTargets: 0, dmg: 1, cone: 1, burnMult: 1, burnSpread: false, firewall: false,
+      firewallMul: 1, firewallTime: 5,
+      // signature cards unlocked in the skill tree
+      fragRounds: 0, grenadeRound: 0, grenadeStun: 0, grenadeDmg: 1, shrapnel: 0,
+      fragSlug: 0, doubleBarrel: false, dashZap: 0, blink: 0,
+      arcStun: 0, storm: 0, turretBoom: false, turretRockets: false,
+      mark: 0, hyper: 0, strikeFire: false, sortie: false,
+      scorched: false, backdraft: false, aftershock: false, napalmHeal: 0,
+      // Nova
+      orbSize: 1, orbBlast: false, fission: 0, orbPull: false, supernova: 0,
+      holeR: 1, holePull: 1, holeDmg: 1, holeMark: 0, hawking: false,
+    },
+    // special (deck) card effects; see SPECIALS in data.js
+    sp: {
+      phoenix: 0, phoenixUsed: false, shield: 0, shieldT: 0, pulseT: 0, cryo: 0, cryoT: 0, orbital: 0, orbitalT: 0,
+      chain: 0, chainN: 0, chainWin: 0, berserk: 0, momentum: 0, hunter: 0, surge: 0, surgeT: 0, thorns: 0, medic: 0, supply: 0,
+    },
+    cards: {}, specials: {}, hp: 0, abCd: 0, charges: 1, shotN: 0, dash: null, flameOn: false, flameTick: 0, throwT: 0, deathT: 0,
+    auraSlow: 0, auraR: 0, maxWeapons: MAX_WEAPONS, gearMul: 1, veteran: false, moving: false,
+    blinkShots: 0, stormT: 1, scorchT: 0,
+  };
+  for (const n of heroTree(def)) if (n.kind === 'stat' && tree[n.id]) n.apply(p, tree[n.id]);
+  // signature cards this survivor can roll, after skill-tree upgrades and unlocks
+  p.heroCards = heroCards(def, tree);
+  p.hp = p.st.maxHp;
+
+  const prim = def.primary, ab = def.ability;
+  p.range = () => prim.range * p.mods.range;
+  p.abilityMax = () => ab.cd * (1 - Math.min(0.6, p.st.cdr));
+  p.abilityReady = () => p.charges > 0 && !p.dash;
+  const rateMul = () => p.st.fireRate * p.mods.rate * (p.sp.surgeT > 0 ? 1 + p.sp.surge : 1);
+  const lowHp = () => p.hp < p.st.maxHp * 0.5;
+  // situational damage from special cards, applied to every hit the survivor lands
+  p.dmgVs = (z) => {
+    const S = p.sp; let m = 1;
+    if (S.berserk && lowHp()) m *= 1 + S.berserk;
+    if (S.momentum && p.moving) m *= 1 + S.momentum;
+    if (S.hunter && (z.elite || z.boss)) m *= 1 + S.hunter;
+    return m;
+  };
+
+  p.heal = (v, silent) => {
+    if (!p.alive || v <= 0) return;
+    const before = p.hp; p.hp = Math.min(p.st.maxHp, p.hp + v);
+    if (!silent && p.hp > before + 0.5) { G.fx.heal(p.x, p.z); G.fx.number(p.x, 2.4, p.z, p.hp - before, '#7dff7a'); }
+  };
+  p.knock = (dx, dz, f) => { const d = Math.hypot(dx, dz) || 1; p.kx += dx / d * f; p.kz += dz / d * f; };
+  p.takeDamage = (amount, src, dot = false) => {
+    if (!p.alive || G.mode !== 'play') return;
+    if (!dot && (p.invuln > 0 || p.dash)) return;
+    const S = p.sp;
+    if (!dot && S.shield && S.shieldT <= 0) {
+      // Energy Shield eats the hit
+      S.shieldT = S.shield; p.invuln = 0.4;
+      G.fx.ring(p.x, p.z, 0.5, 2.3, 0.35, 0.8, 2.6, 5);
+      G.fx.sparks(p.x, 1.2, p.z, 14, 1, 2.5, 5, 5);
+      if (G.audio) G.audio.play('zap');
+      vibrate(12);
+      return;
+    }
+    if (!dot && S.thorns && src && src.maxHp && src.alive) {
+      // Barbed Plating: deferred a frame so a zombie never dies in the middle of its own update
+      const z = src, v = p.st.maxHp * S.thorns;
+      later(0, () => {
+        if (!z.alive) return;
+        const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
+        C().damageZombie(z, v, { kx: dx / d, kz: dz / d, knock: 5, src: 'special', color: '#ffc27a' });
+      });
+    }
+    amount *= 1 - Math.min(0.75, p.st.armor);
+    p.hp -= amount; p.hurtT = 0.3;
+    if (!dot) {
+      p.invuln = 0.22;
+      G.fx.shake(0.14); vibrate(22);
+      G.fx.number(p.x, 2.5, p.z, amount, '#ff4a3a');
+      if (G.audio) G.audio.play('hurt');
+      if (G.post) G.post.hurt(Math.min(1, amount / 20));
+    }
+    if (p.hp <= 0) {
+      if (S.phoenix && !S.phoenixUsed) { rise(); return; }
+      p.hp = 0; die();
+    }
+  };
+  // Phoenix Protocol: back from the dead in a ring of fire
+  function rise() {
+    p.sp.phoenixUsed = true;
+    p.hp = p.st.maxHp * p.sp.phoenix; p.invuln = 2.5;
+    const R = 7 * p.st.area;
+    G.fx.ring(p.x, p.z, 0.5, R, 0.6, 4, 1.6, 0.3);
+    G.fx.ring(p.x, p.z, 0.3, R * 0.6, 0.45, 4, 2.4, 0.6);
+    for (let i = 0; i < 50 * G.q.parts; i++) { const a = rand(0, TAU), d = rand(0.5, R); G.fx.fire(p.x + Math.cos(a) * d, 0.2, p.z + Math.sin(a) * d, 1.3); }
+    const tmp = [];
+    G.zombies.query(p.x, p.z, R, tmp);
+    for (const z of tmp) {
+      const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
+      C().damageZombie(z, dmgAbility(150) + z.maxHp * (z.boss ? 0.05 : 0.5), { kx: dx / d, kz: dz / d, knock: 14, ignite: 1, burnDps: dmgAbility(20), src: 'special' });
+    }
+    G.slowmo = 1.2; G.fx.shake(0.8); vibrate([40, 30, 90]);
+    if (G.post) G.post.flash(0.8);
+    if (G.audio) G.audio.play('nuke');
+    if (G.ui) G.ui.banner('PHOENIX PROTOCOL', 'Back from the dead', 2.4);
+  }
+  function die() {
+    p.alive = false; p.deathT = 0; p.dash = null;
+    G.fx.gore(p.x, p.z, 1.2); G.fx.shake(0.6); vibrate([80, 60, 200]);
+    if (G.audio) { G.audio.play('playerdie'); G.audio.flame(false); }
+    spot.intensity = 0;
+  }
+  p.addXP = (v) => {
+    const run = G.run; run.xp += v * p.st.xpGain;
+    while (run.xp >= run.xpNext) { run.xp -= run.xpNext; run.level++; run.xpNext = xpFor(run.level); run.pendingLevels++; }
+  };
+
+  // ------------------------------------------------------------ weapons ----
+  const muzzlePos = new THREE.Vector3();
+  function muzzle() { model.muzzle.getWorldPosition(muzzlePos); return muzzlePos; }
+  const dmgPrimary = () => prim.dmg * p.st.pDmg * p.st.dmgAll * p.mods.dmg;
+  const dmgAbility = (base) => base * p.st.aDmg * p.st.dmgAll;
+
+  // mul scales damage; second marks the follow-up blast of Double Barrel
+  function fire(target, mul = 1, second = false) {
+    const m = muzzle();
+    const dx0 = target.x - m.x, dz0 = target.z - m.z, d0 = Math.hypot(dx0, dz0) || 1;
+    const baseA = Math.atan2(dz0 / d0, dx0 / d0);
+    const range = p.range() + 1.5;
+    p.recoil = 1; p.shotN++;
+    let blink = false;
+    if (p.blinkShots > 0) { p.blinkShots--; blink = true; mul *= 2; }
+    if (prim.kind === 'bullet') {
+      const n = prim.pellets + p.mods.pellets + p.st.multishot + (blink ? 2 : 0);
+      const fan = [];
+      if (prim.pellets > 1) {
+        const tot = prim.spread * (1 + p.mods.pellets * 0.05);
+        for (let i = 0; i < n; i++) fan.push(baseA + (n === 1 ? 0 : (i / (n - 1) - 0.5) * tot) + rand(-0.05, 0.05));
+      } else {
+        for (let i = 0; i < n; i++) fan.push(baseA + (i - (n - 1) / 2) * 0.13 + rand(-prim.spread, prim.spread) * 0.5);
+        if (p.mods.doubleTap && p.shotN % p.mods.doubleTap === 0) { fan.push(baseA - 0.16, baseA + 0.16); }
+      }
+      const dmg = dmgPrimary() * mul;
+      const frag = p.mods.fragRounds ? { r: 1.3, dmg: dmg * p.mods.fragRounds, color: [4, 2.2, 0.8], heavy: 0.25, quiet: true } : 0;
+      for (const a of fan) {
+        C().bullet(m.x, 1.25, m.z, Math.cos(a), Math.sin(a), {
+          speed: prim.speed * rand(0.95, 1.05), dmg, pierce: p.mods.pierce, range, knock: prim.knock, color: prim.color, width: prim.width,
+          len: prim.pellets > 1 ? 1.1 : 1.8, ignite: p.mods.ignite, burnDps: dmg * 0.7, pointBlank: p.mods.pointBlank, src: 'primary', explode: frag,
+        });
+      }
+      if (p.mods.fragSlug && p.shotN % p.mods.fragSlug === 0) {
+        C().bullet(m.x, 1.25, m.z, Math.cos(baseA), Math.sin(baseA), {
+          speed: 40, dmg: dmg * 3, range, knock: 3, color: [5, 2.4, 0.8], width: 0.2, len: 1.8, src: 'primary',
+          explode: { r: 2.4, dmg: dmg * 4, color: [4.5, 1.8, 0.4], heavy: 0.8 },
+        });
+      }
+      if (p.mods.grenadeRound && p.shotN % p.mods.grenadeRound === 0) C().lob('grenade', m.x, m.z, target.x, target.z, { dmg: dmg * 3, r: 2.2, y: 1.3 });
+      G.fx.muzzle(m.x, 1.25, m.z, dx0 / d0, dz0 / d0, prim.color[0], prim.color[1], prim.color[2], (prim.pellets > 1 ? 1.5 : 1) * (blink ? 1.6 : 1));
+      const side = { x: -dz0 / d0, z: dx0 / d0 };
+      G.fx.shell(m.x - dx0 / d0 * 0.5, 1.3, m.z - dz0 / d0 * 0.5, side);
+      if (prim.pellets > 1) G.fx.shake(0.06);
+    } else if (prim.kind === 'arc') {
+      let dmg = dmgPrimary() * mul, width = 0.13, mega = false;
+      if (p.mods.capacitor && p.shotN % p.mods.capacitor === 0) { dmg *= 4; width = 0.3; mega = true; }
+      const hit = C().arc(m.x, 1.3, m.z, target, dmg, prim.chain + p.mods.chain, prim.chainRange, { slow: p.mods.slowOnHit, width, stun: p.mods.arcStun });
+      if (mega) C().explode(target.x, target.z, 2.6, dmg * 0.6, { color: [1.5, 3.5, 6], src: 'primary', knock: 6 });
+      for (let i = 0; i < p.st.multishot + p.mods.extraTargets; i++) {
+        const t2 = G.zombies.nearest(p.x, p.z, p.range(), (e) => !hit.includes(e));
+        if (t2) hit.push(...C().arc(m.x, 1.3, m.z, t2, dmg * 0.8, prim.chain + p.mods.chain, prim.chainRange, { slow: p.mods.slowOnHit, stun: p.mods.arcStun }));
+      }
+      G.fx.muzzle(m.x, 1.3, m.z, dx0 / d0, dz0 / d0, 1.4, 3.6, 6.5, 0.8);
+    } else if (prim.kind === 'orb') {
+      const nova = p.mods.supernova && p.shotN % p.mods.supernova === 0;
+      const n = 1 + p.st.multishot, dmg = dmgPrimary() * mul;
+      for (let i = 0; i < n; i++) {
+        const a = baseA + (i - (n - 1) / 2) * 0.16;
+        orb(m.x, m.z, Math.cos(a), Math.sin(a), dmg, nova && i === 0);
+      }
+      G.fx.muzzle(m.x, 1.25, m.z, dx0 / d0, dz0 / d0, prim.color[0], prim.color[1], prim.color[2], nova ? 2.2 : 1.1);
+      if (nova) { G.fx.shake(0.18); if (G.audio) G.audio.play('implode'); }
+    } else if (prim.kind === 'rail') {
+      const hyper = p.mods.hyper && p.shotN % p.mods.hyper === 0;
+      const dmg = dmgPrimary() * mul * (hyper ? 3 : 1), mark = p.mods.mark;
+      let hits = C().rail(m.x, m.z, dx0 / d0, dz0 / d0, range, dmg, { color: hyper ? [7, 2.6, 1.6] : prim.color, knock: prim.knock * (hyper ? 2.5 : 1), wide: hyper ? 1.0 : 0, mark });
+      if (hyper) G.fx.shake(0.3);
+      const all = [...hits];
+      let from = hits.length ? hits[hits.length - 1] : null;
+      for (let r = 0; r < p.mods.ricochet && from; r++) {
+        const nx = G.zombies.nearest(from.x, from.z, 10, (e) => !all.includes(e));
+        if (!nx) break;
+        const ddx = nx.x - from.x, ddz = nx.z - from.z, dd = Math.hypot(ddx, ddz) || 1;
+        hits = C().rail(from.x, from.z, ddx / dd, ddz / dd, 10, dmg * 0.75, { color: prim.color, skip: all, mark });
+        all.push(...hits); from = hits.length ? hits[hits.length - 1] : null;
+      }
+      for (let i = 0; i < p.mods.extraTargets + p.st.multishot; i++) {
+        const t2 = G.zombies.nearest(p.x, p.z, p.range(), (e) => !all.includes(e));
+        if (!t2) break;
+        const ddx = t2.x - m.x, ddz = t2.z - m.z, dd = Math.hypot(ddx, ddz) || 1;
+        all.push(...C().rail(m.x, m.z, ddx / dd, ddz / dd, range, dmg, { color: prim.color, mark }));
+      }
+      G.fx.muzzle(m.x, 1.25, m.z, dx0 / d0, dz0 / d0, 6, 1.5, 1.2, 1.6);
+      G.fx.shake(0.12);
+    }
+    if (G.audio) G.audio.play(prim.sound);
+    if (p.mods.doubleBarrel && !second) {
+      later(0.14, () => {
+        if (!p.alive || G.mode !== 'play') return;
+        const t = p.target && p.target.alive ? p.target : G.zombies.nearest(p.x, p.z, p.range());
+        if (t) fire(t, 0.8, true);
+      });
+    }
+  }
+
+  // one plasma orb. Supernova makes a giant one; Hawking Radiation fires them out of a singularity.
+  function orb(x, z, dx, dz, dmg, giant = false, src = 'primary') {
+    const size = p.mods.orbSize * (giant ? 2.6 : 1);
+    C().bullet(x, 1.25, z, dx, dz, {
+      speed: prim.speed * (giant ? 0.75 : 1), dmg: dmg * (giant ? 3 : 1), pierce: giant ? 999 : prim.pierce + p.mods.pierce, range: p.range() + 1.5,
+      knock: prim.knock * (giant ? 2 : 1), color: giant ? [4.5, 2.2, 7] : prim.color, src, orb: true, rad: prim.rad * size,
+      end: giant ? { r: 3.4, dmg: dmg * 3, color: [3.2, 1.5, 7], heavy: 1.1 } : p.mods.orbBlast ? { r: 1.7, dmg: dmg * 0.8, color: [1.5, 0.7, 3.2], heavy: 0.3, quiet: true } : 0,
+      fission: giant ? 0 : p.mods.fission, pull: p.mods.orbPull ? 1 : 0,
+    });
+  }
+
+  function flameTick(dt, target) {
+    const m = muzzle();
+    let dx = Math.sin(p.yaw), dz = Math.cos(p.yaw);
+    const range = p.range(), cone = prim.cone * p.mods.cone;
+    p.flameTick -= dt;
+    if (p.flameTick <= 0) {
+      p.flameTick = 1 / (prim.rate * rateMul());
+      const dmg = dmgPrimary();
+      C().flame(m.x, m.z, dx, dz, range, cone, dmg, { burnDps: dmg * 0.9 });
+      if (p.mods.backdraft) C().flame(m.x, m.z, -dx, -dz, range * 0.85, cone, dmg * 0.8, { burnDps: dmg * 0.7 });
+      for (let i = 0; i < p.st.multishot; i++) {
+        const a = p.yaw + (i % 2 ? 1 : -1) * (cone * 1.6) * (1 + (i >> 1));
+        C().flame(m.x, m.z, Math.sin(a), Math.cos(a), range * 0.8, cone * 0.8, dmg * 0.7, { burnDps: dmg * 0.7 });
+      }
+    }
+    const n = Math.ceil(4 * G.q.parts);
+    for (let i = 0; i < n * (p.mods.backdraft ? 1.5 : 1); i++) {
+      const a = (i >= n ? p.yaw + Math.PI : p.yaw) + rand(-cone, cone) * 0.8, sp = range * rand(2.0, 2.7) * (i >= n ? 0.85 : 1);
+      G.fx.add.spawn(m.x, 1.2, m.z, Math.sin(a) * sp + p.vx, rand(-0.3, 0.6), Math.cos(a) * sp + p.vz, rand(0.3, 0.42), rand(0.25, 0.4), rand(1.1, 1.7), 4, rand(1.0, 1.8), 0.25, 0.9, 0, -2, 2.2, rand(-3, 3));
+    }
+    if (p.mods.scorched) {
+      p.scorchT -= dt;
+      if (p.scorchT <= 0) {
+        p.scorchT = 0.45;
+        const d = range * rand(0.55, 0.85);
+        C().area('fire', m.x + dx * d, m.z + dz * d, 1.2 * p.st.area, dmgPrimary() * 1.5, 2.4);
+      }
+    }
+    if (Math.random() < 0.4) G.fx.smk.spawn(m.x + dx * range * 0.8, 1.4, m.z + dz * range * 0.8, dx * 2, 1.2, dz * 2, 1.2, 0.6, 2, 0.06, 0.05, 0.05, 0.35, 0, 0, 0.6);
+    G.fx.muzzle(m.x, 1.2, m.z, dx, dz, 4, 1.6, 0.3, 0.5);
+  }
+
+  // ------------------------------------------------------------ ability ----
+  function densest(range) {
+    let best = null, bc = 0;
+    const list = G.zombies.list; const tmp = [];
+    for (let i = 0; i < list.length; i += Math.max(1, Math.floor(list.length / 40))) {
+      const z = list[i];
+      if (!z.alive || z.y < -0.8) continue;
+      if ((z.x - p.x) ** 2 + (z.z - p.z) ** 2 > range * range) continue;
+      const c = G.zombies.query(z.x, z.z, 3, tmp).length + (z.boss ? 6 : 0) + (z.elite ? 3 : 0);
+      if (c > bc) { bc = c; best = z; }
+    }
+    return best;
+  }
+  p.useAbility = () => {
+    if (!p.alive || !p.abilityReady() || G.mode !== 'play') return false;
+    p.charges--;
+    if (p.charges < p.mods.charges && p.abCd <= 0) p.abCd = p.abilityMax();
+    if (p.sp.surge) p.sp.surgeT = 4;
+    const id = ab.id;
+    vibrate(15);
+    if (id === 'grenade') {
+      for (let i = 0; i < p.mods.abilityCount; i++) {
+        const t = densest(14) || G.zombies.nearest(p.x, p.z, 14);
+        const tx = t ? t.x + rand(-1, 1) * i : p.x + Math.sin(p.yaw) * 7, tz = t ? t.z + rand(-1, 1) * i : p.z + Math.cos(p.yaw) * 7;
+        later((i * 140) / 1000, () => {
+          if (!p.alive) return;
+          C().lob('grenade', p.x, p.z, tx, tz, { dmg: dmgAbility(ab.dmg) * p.mods.grenadeDmg, r: ab.radius, cluster: p.mods.cluster, y: 1.6, stun: p.mods.grenadeStun, shrapnel: p.mods.shrapnel });
+        });
+      }
+      p.throwT = 0.35;
+      if (G.audio) G.audio.play('throw');
+    } else if (id === 'dash') {
+      let dx = p.vx, dz = p.vz; const l = Math.hypot(dx, dz);
+      if (l < 0.5) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); } else { dx /= l; dz /= l; }
+      p.dash = { dx, dz, t: 0, dur: 0.24, hit: [], fireT: 0 };
+      p.invuln = 0.4;
+      if (G.audio) G.audio.play('dash');
+    } else if (id === 'turret') {
+      const n = p.mods.abilityCount;
+      for (let i = 0; i < n; i++) {
+        const a = p.yaw + (n === 1 ? 0.9 : (i / (n - 1) - 0.5) * 1.8);
+        let tx = p.x + Math.sin(a) * 1.6, tz = p.z + Math.cos(a) * 1.6;
+        if (G.world.colliders.blocked(tx, tz, 0.4)) { tx = p.x; tz = p.z; }
+        G.weapons.addTurret(tx, tz, {
+          dmg: dmgAbility(ab.dmg), dur: ab.duration + p.mods.turretTime, rate: 7 * p.mods.turretRate, tesla: p.mods.teslaTurret,
+          boom: p.mods.turretBoom ? dmgAbility(110) : 0, rockets: p.mods.turretRockets ? dmgAbility(55) : 0,
+        });
+      }
+      if (G.audio) G.audio.play('deploy');
+    } else if (id === 'singularity') {
+      const t = densest(14) || G.zombies.nearest(p.x, p.z, 14);
+      const x = t ? t.x : clamp(p.x + Math.sin(p.yaw) * 6, -ARENA + 2, ARENA - 2), z = t ? t.z : clamp(p.z + Math.cos(p.yaw) * 6, -ARENA + 2, ARENA - 2);
+      C().singularity(x, z, {
+        R: ab.radius * p.mods.holeR * p.st.area, pull: 3.2 * p.mods.holePull, dur: ab.duration,
+        dmg: dmgAbility(ab.dmg) * p.mods.holeDmg, blastR: 3.2 * Math.sqrt(p.mods.holeR), dps: dmgAbility(ab.dmg) * 0.15, mark: p.mods.holeMark,
+        radiate: p.mods.hawking ? (hx, hz, tg) => {
+          const dx = tg.x - hx, dz = tg.z - hz, d = Math.hypot(dx, dz) || 1;
+          orb(hx + dx / d * 0.6, hz + dz / d * 0.6, dx / d, dz / d, dmgPrimary() * 0.7, false, 'ability');
+        } : null,
+      });
+      p.throwT = 0.35;
+    } else if (id === 'airstrike') airstrike(false);
+    else if (id === 'napalm') napalm(1, false);
+    return true;
+  };
+  function airstrike(second) {
+    const t = densest(18) || G.zombies.nearest(p.x, p.z, 18);
+    if (second && !t) return;
+    const cx = t ? t.x : p.x + Math.sin(p.yaw) * 8, cz = t ? t.z : p.z + Math.cos(p.yaw) * 8;
+    const n = ab.count + p.mods.strikeExtra;
+    const tele = G.fx.telegraph(cx, cz, 4.6, 0.8, 0xff7a20);
+    if (G.audio) G.audio.play('jet');
+    for (let i = 0; i < n; i++) {
+      later((750 + i * (1300 / n)) / 1000, () => {
+        if (G.mode !== 'play' && G.mode !== 'levelup') return;
+        const a = rand(0, TAU), d = Math.sqrt(Math.random()) * 4.6;
+        const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        C().explode(x, z, ab.radius, dmgAbility(ab.dmg), { src: 'ability', knock: 8, color: [4, 1.5, 0.35] });
+        if (p.mods.strikeFire && i % 2 === 0) C().area('fire', x, z, 1.5 * p.st.area, dmgAbility(ab.dmg) * 0.3, 4);
+        if (i === n - 1) G.fx.endTelegraph(tele);
+      });
+    }
+    if (p.mods.sortie && !second) later(2.3, () => { if (p.alive && G.mode === 'play') airstrike(true); });
+  }
+  function napalm(scale, second) {
+    const R = ab.radius * p.st.area * scale;
+    G.fx.ring(p.x, p.z, 0.5, R, 0.45, 4, 1.4, 0.2);
+    G.fx.ring(p.x, p.z, 0.3, R * 0.7, 0.35, 4, 2, 0.4);
+    for (let i = 0; i < 60 * G.q.parts; i++) { const a = rand(0, TAU), d = rand(0.6, R); G.fx.fire(p.x + Math.cos(a) * d, 0.2, p.z + Math.sin(a) * d, 1.2); }
+    const tmp = [];
+    G.zombies.query(p.x, p.z, R, tmp);
+    for (const z of tmp) {
+      const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
+      C().damageZombie(z, dmgAbility(ab.dmg), { kx: dx / d, kz: dz / d, knock: 6, ignite: 1, burnDps: dmgAbility(ab.dmg) * 0.25, src: 'ability', aoe: true });
+    }
+    if (p.mods.napalmHeal && tmp.length) p.heal(Math.min(tmp.length, 25) * p.mods.napalmHeal);
+    if (p.mods.firewall && !second) {
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; C().area('fire', p.x + Math.cos(a) * R * 0.7, p.z + Math.sin(a) * R * 0.7, 1.6, dmgAbility(ab.dmg) * 0.4 * p.mods.firewallMul, p.mods.firewallTime); }
+    }
+    G.fx.shake(0.35);
+    if (G.audio) G.audio.play('whoosh');
+    if (p.mods.aftershock && !second) later(1.0, () => { if (p.alive && G.mode === 'play') napalm(1.3, true); });
+  }
+
+  // ------------------------------------------------- timed card effects ----
+  function cryoNova() {
+    const R = 5.5 * p.st.area, tmp = [];
+    G.zombies.query(p.x, p.z, R, tmp);
+    if (!tmp.length) { p.sp.cryoT = 0.5; return; }
+    p.sp.cryoT = p.sp.cryo;
+    G.fx.ring(p.x, p.z, 0.4, R, 0.5, 1.2, 2.6, 5);
+    G.fx.ring(p.x, p.z, 0.3, R * 0.6, 0.4, 2, 3.5, 6);
+    G.fx.sparks(p.x, 0.6, p.z, 28 * G.q.parts, 1.5, 3, 5, R * 1.6);
+    for (const z of tmp) C().damageZombie(z, dmgAbility(45), { stun: 2, slow: 0.6, slowT: 3.5, noKnock: true, src: 'special', color: '#aee8ff' });
+    if (G.audio) G.audio.play('zap');
+  }
+  function orbitalStrike() {
+    const t = densest(16);
+    if (!t) { p.sp.orbitalT = 0.6; return; }
+    p.sp.orbitalT = p.sp.orbital;
+    const x = t.x, z = t.z, R = 3.4;
+    const tele = G.fx.telegraph(x, z, R * p.st.area, 0.7, 0xff2a6a);
+    later(0.7, () => {
+      G.fx.endTelegraph(tele);
+      if (G.mode !== 'play') return;
+      G.fx.bolt([x, 22, z, x, 0.2, z], 0.9, 6, 1.5, 3.5, 0.35);
+      G.fx.bolt([x, 22, z, x, 0.2, z], 0.3, 8, 8, 8, 0.25);
+      C().explode(x, z, R, dmgAbility(240), { src: 'special', knock: 9, color: [5, 1.2, 2.8], heavy: 1.2 });
+      G.fx.shake(0.3);
+    });
+  }
+  function stormStrike() {
+    const tmp = [];
+    G.zombies.query(p.x, p.z, 10, tmp);
+    const live = tmp.filter((z) => z.alive && z.y > -1);
+    if (!live.length) { p.stormT = 0.3; return; }
+    p.stormT = p.mods.storm;
+    const z = live[(Math.random() * live.length) | 0];
+    G.fx.zap(z.x + rand(-1, 1), 16, z.z + rand(-1, 1), z.x, 0.4, z.z, 0.22, [1.6, 3.6, 7], 0.22);
+    C().explode(z.x, z.z, 2.0, dmgPrimary() * 3, { src: 'primary', knock: 5, color: [1.5, 3.5, 6], heavy: 0.7, quiet: true });
+    if (G.audio) G.audio.play('thunderZap', z.x, z.z);
+  }
+
+  // ------------------------------------------------------------- update ----
+  p.update = (dt, input) => {
+    const M = model;
+    if (!p.alive) {
+      p.deathT += dt;
+      const k = Math.min(1, p.deathT / 0.6);
+      M.root.rotation.x = -k * 1.4; M.root.position.y = 0;
+      lantern.intensity = 9 * (1 - k);
+      return;
+    }
+    // ability recharge
+    if (p.charges < p.mods.charges) {
+      p.abCd -= dt;
+      if (p.abCd <= 0) { p.charges++; p.abCd = p.charges < p.mods.charges ? p.abilityMax() : 0; if (G.audio) G.audio.play('ready'); }
+    }
+    p.invuln -= dt; p.hurtT -= dt; p.throwT -= dt;
+    if (p.st.regen > 0) p.hp = Math.min(p.st.maxHp, p.hp + p.st.regen * dt);
+
+    // special cards and mastery cards that act on a timer
+    const S = p.sp;
+    if (S.surgeT > 0) S.surgeT -= dt;
+    S.chainWin -= dt; if (S.chainWin <= 0) { S.chainWin = 0.5; S.chainN = 0; }
+    if (S.shield) {
+      if (S.shieldT > 0) {
+        S.shieldT -= dt;
+        if (S.shieldT <= 0) { G.fx.ring(p.x, p.z, 0.4, 1.7, 0.4, 0.8, 2.6, 5); if (G.audio) G.audio.play('ready'); }
+      } else if ((S.pulseT -= dt) <= 0) { S.pulseT = 1.6; G.fx.ring(p.x, p.z, 0.75, 1.1, 0.55, 0.35, 1.1, 2.2); }
+    }
+    if (S.cryo && (S.cryoT -= dt) <= 0) cryoNova();
+    if (S.orbital && (S.orbitalT -= dt) <= 0) orbitalStrike();
+    if (p.mods.storm && (p.stormT -= dt) <= 0) stormStrike();
+
+    // movement
+    const maxSp = def.stats.speed * p.st.speed * (S.berserk && lowHp() ? 1.15 : 1);
+    let ix = input.x, iz = input.z;
+    if (p.dash) {
+      const d = p.dash; d.t += dt;
+      p.vx = d.dx * 24; p.vz = d.dz * 24;
+      const tmp = [];
+      G.zombies.query(p.x, p.z, 1.3, tmp);
+      for (const z of tmp) if (!d.hit.includes(z)) {
+        d.hit.push(z);
+        C().damageZombie(z, dmgAbility(ab.dmg), { kx: -d.dz * Math.sign((z.x - p.x) * -d.dz + (z.z - p.z) * d.dx || 1), kz: d.dx * Math.sign((z.x - p.x) * -d.dz + (z.z - p.z) * d.dx || 1), knock: 7, src: 'ability', crit: false });
+      }
+      d.fireT -= dt;
+      if (p.mods.dashFire && d.fireT <= 0) { d.fireT = 0.05; C().area('fire', p.x, p.z, 1.3, dmgAbility(ab.dmg) * 0.35, 3.5); }
+      G.fx.add.spawn(p.x, 1, p.z, 0, 0, 0, 0.25, 1.1, 0.3, 2.5, 1.2, 0.8, 0.5, 0);
+      if (d.t >= d.dur) {
+        p.dash = null;
+        const R = ab.radius * p.st.area;
+        G.fx.ring(p.x, p.z, 0.4, R, 0.35, 3, 2, 1.2);
+        G.fx.dirt(p.x, p.z, 12); G.fx.shake(0.25);
+        G.zombies.query(p.x, p.z, R, tmp);
+        for (const z of tmp) { const dx = z.x - p.x, dz = z.z - p.z, dd = Math.hypot(dx, dz) || 1; C().damageZombie(z, dmgAbility(ab.dmg) * 0.7, { kx: dx / dd, kz: dz / dd, knock: 12, src: 'ability', aoe: true }); }
+        if (p.mods.dashZap) {
+          const first = G.zombies.nearest(p.x, p.z, 7);
+          if (first) C().arc(p.x, 1.2, p.z, first, dmgAbility(ab.dmg) * 0.7, p.mods.dashZap - 1, 5, { src: 'ability', stun: 0.4, width: 0.16 });
+        }
+        if (p.mods.blink) p.blinkShots = p.mods.blink;
+        if (G.audio) G.audio.play('boomSmall');
+        p.vx *= 0.2; p.vz *= 0.2;
+      }
+    } else {
+      const il = Math.hypot(ix, iz);
+      if (il > 1) { ix /= il; iz /= il; }
+      p.vx = damp(p.vx, ix * maxSp, 14, dt); p.vz = damp(p.vz, iz * maxSp, 14, dt);
+    }
+    p.kx *= Math.exp(-6 * dt); p.kz *= Math.exp(-6 * dt);
+    p.x += (p.vx + p.kx) * dt; p.z += (p.vz + p.kz) * dt;
+    G.world.collide(p, p.r);
+    G.world.clampArena(p, p.r);
+
+    // targeting: closest zombie within range (sticky so the aim does not jitter)
+    const range = p.range();
+    if (p.target && (!p.target.alive || (p.target.x - p.x) ** 2 + (p.target.z - p.z) ** 2 > (range + 0.6) ** 2)) p.target = null;
+    const best = G.zombies.nearest(p.x, p.z, range);
+    if (best && (!p.target || (best !== p.target && (best.x - p.x) ** 2 + (best.z - p.z) ** 2 < 0.6 * ((p.target.x - p.x) ** 2 + (p.target.z - p.z) ** 2)))) p.target = best;
+    const tgt = p.target;
+    const speedNow = Math.hypot(p.vx, p.vz);
+    p.moving = speedNow > 1.2;
+    if (tgt) p.aimYaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
+    else if (speedNow > 0.4) p.aimYaw = Math.atan2(p.vx, p.vz);
+    p.yaw = dampAngle(p.yaw, p.aimYaw, tgt ? 20 : 10, dt);
+
+    // firing
+    p.fireCd -= dt;
+    const aligned = tgt && Math.abs(angleDiff(p.yaw, p.aimYaw)) < 0.35;
+    if (prim.kind === 'flame') {
+      const on = !!tgt && !p.dash;
+      if (on !== p.flameOn) { p.flameOn = on; if (G.audio) G.audio.flame(on); }
+      if (on) flameTick(dt, tgt);
+    } else if (tgt && aligned && p.fireCd <= 0 && !p.dash) {
+      p.fireCd = 1 / (prim.rate * rateMul());
+      fire(tgt);
+    }
+
+    // ---- animation ----
+    const sp01 = Math.min(1, speedNow / Math.max(0.1, maxSp));
+    p.phase += dt * (5 + speedNow * 1.9) * (sp01 > 0.05 ? 1 : 0);
+    M.root.position.set(p.x, 0, p.z);
+    M.root.rotation.set(0, p.yaw, 0);
+    // legs move relative to facing
+    const fwd = (p.vx * Math.sin(p.yaw) + p.vz * Math.cos(p.yaw)) / Math.max(1, maxSp);
+    const side = (p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw)) / Math.max(1, maxSp);
+    const sw = Math.sin(p.phase) * 0.85 * sp01;
+    M.legL.rotation.set(sw * Math.sign(fwd || 1), 0, side * 0.25 * Math.sin(p.phase));
+    M.legR.rotation.set(-sw * Math.sign(fwd || 1), 0, -side * 0.25 * Math.sin(p.phase));
+    M.body.position.y = Math.abs(Math.cos(p.phase)) * 0.07 * sp01 + Math.sin(G.time * 2.2) * 0.008;
+    p.recoil = Math.max(0, p.recoil - dt * 9);
+    M.torso.rotation.set(fwd * 0.16 - p.recoil * 0.08, 0, -side * 0.1);
+    M.gun.position.z = 0.3 - p.recoil * 0.12;
+    M.armR.rotation.x = -1.25 + p.recoil * 0.15 - (p.throwT > 0 ? Math.sin((0.35 - p.throwT) / 0.35 * Math.PI) * 1.6 : 0);
+    M.armL.rotation.x = -1.32 + p.recoil * 0.12;
+    M.head.rotation.y = Math.sin(G.time * 0.7) * 0.1;
+    if (p.dash) M.root.rotation.x = 0.35;
+    // hurt flash
+    const hf = Math.max(0, p.hurtT / 0.3);
+    for (const m of M.mats) m.emissive.setRGB(hf * 0.9, hf * 0.08, hf * 0.05);
+
+    // lights
+    M.lightPt.getWorldPosition(_v);
+    spot.position.copy(_v);
+    spot.target.position.set(p.x + Math.sin(p.yaw) * 11, 0, p.z + Math.cos(p.yaw) * 11);
+    lantern.position.set(p.x, 3.2, p.z + 0.4);
+
+    // HP bar above the head
+    const f = p.hp / p.st.maxHp;
+    G.fx.bar(p.x, 2.45, p.z, f, 46, f > 0.5 ? '#6dff5a' : f > 0.25 ? '#ffc93a' : '#ff3a2a');
+  };
+
+  p.dispose = () => { scene.remove(model.root, spot, spot.target, lantern); if (G.audio) G.audio.flame(false); };
+  p.setVisible = (v) => { model.root.visible = v; spot.visible = v; lantern.visible = v; };
+  return p;
+}
+
+const C = () => G.combat;
