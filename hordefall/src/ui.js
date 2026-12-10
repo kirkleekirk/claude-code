@@ -192,7 +192,7 @@ export function createUI(h) {
       if (!bannerOn) nextBanner();
     },
     clearBanners() { bannerQ.length = 0; bannerOn = false; bannerEl.classList.remove('show'); },
-    bossSpawn() { UI.banner('ABOMINATION', 'Boss incoming', 2.4, true); },
+    bossSpawn(b) { UI.banner(b.d.name, 'Boss incoming', 2.4, true); },
     bossDead() {
       if (G.run) G.run.gearsSeen += GEARS.boss;
       UI.banner('BOSS SLAIN', `Supply crate dropped  ·  +${GEARS.boss} gears`, 2.6);
@@ -210,7 +210,7 @@ export function createUI(h) {
       const max = G.player ? G.player.maxWeapons : MAX_WEAPONS;
       for (let i = 0; i < max; i++) {
         const w = owned[i];
-        html += w ? `<div class="slot" title="${WEAPONS[w.id].name}">${icon(WEAPONS[w.id].icon)}<em>${w.lv}</em></div>` : '<div class="slot empty"></div>';
+        html += w ? `<div class="slot${w.evo ? ' evo' : ''}" title="${w.evo ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name}">${icon(WEAPONS[w.id].icon)}<em>${w.evo ? '★' : w.lv}</em></div>` : '<div class="slot empty"></div>';
       }
       el.innerHTML = html;
     },
@@ -246,7 +246,7 @@ export function createUI(h) {
       set('hWave', `WAVE ${W.wave}`);
       let sub = '';
       if (W.state === 'break') sub = `Next wave in ${Math.ceil(W.breakT)}`;
-      else if (W.isBoss && G.zombies.boss && G.zombies.boss.alive) sub = 'Kill the abomination';
+      else if (W.isBoss && G.zombies.boss && G.zombies.boss.alive) sub = `Kill the ${G.zombies.boss.d.name.toLowerCase()}`;
       else sub = `${W.remaining} undead left`;
       set('hWaveSub', sub);
       // boss
@@ -255,7 +255,7 @@ export function createUI(h) {
         if (lastBoss < 0) { show('bossBar'); lastBoss = 2; }
         const f = Math.max(0, b.hp / b.maxHp);
         if (Math.abs(f - lastBoss) > 0.002) { lastBoss = f; bossFill.style.transform = `scaleX(${f.toFixed(3)})`; }
-        set('bossName', b.enraged ? 'ABOMINATION  ·  ENRAGED' : 'ABOMINATION');
+        set('bossName', b.tag ? `${b.d.name}  ·  ${b.tag}` : b.d.name);
       } else if (lastBoss >= 0) { hide('bossBar'); lastBoss = -1; }
       // ability
       const max = p.mods.charges;
@@ -407,7 +407,7 @@ export function createUI(h) {
       let picked = false;
       cards.forEach((c) => {
         const b = document.createElement('button');
-        const cls = c.kind === 'special' ? `k-special r-${c.rarity}` : c.kind === 'hero' ? (c.mastery ? 'k-hero k-mastery' : 'k-hero') : c.kind === 'weapon' ? 'k-weapon' : (c.rarity && c.rarity !== 'common' ? 'r-' + c.rarity : '');
+        const cls = c.kind === 'special' ? `k-special r-${c.rarity}` : c.kind === 'hero' ? (c.mastery ? 'k-hero k-mastery' : 'k-hero') : c.kind === 'weapon' ? 'k-weapon' : c.kind === 'evo' ? 'k-evo' : (c.rarity && c.rarity !== 'common' ? 'r-' + c.rarity : '');
         b.className = 'card ' + cls;
         let pips = '';
         if (c.pips) {
@@ -415,7 +415,7 @@ export function createUI(h) {
           for (let i = 0; i < c.pips.max; i++) pips += `<i class="${i < c.pips.have ? 'on' : i === c.pips.have ? 'new' : ''}"></i>`;
           pips += '</div>';
         }
-        const badge = c.deck ? '<span class="new-badge">DECK</span>' : c.isNew ? '<span class="new-badge">NEW</span>' : '';
+        const badge = c.deck ? '<span class="new-badge">DECK</span>' : c.isNew ? '<span class="new-badge">NEW</span>' : c.kind === 'evo' ? '<span class="new-badge">EVOLVE</span>' : '';
         b.innerHTML = `<div class="ci">${icon(c.icon)}</div><div class="ct"><div class="cr">${c.label}</div><div class="cn">${c.name}</div><div class="cd">${c.desc}</div>${pips}</div>${badge}`;
         el.appendChild(b);
         b.addEventListener('click', (e) => {
@@ -439,7 +439,7 @@ export function createUI(h) {
     showPause() {
       const p = G.player, el = $('pBuild');
       let html = '';
-      for (const w of G.weapons.owned) html += `<span class="chip">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].name} <b>${w.lv}</b></span>`;
+      for (const w of G.weapons.owned) html += w.evo ? `<span class="chip evo">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].evo.name} <b>★</b></span>` : `<span class="chip">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].name} <b>${w.lv}</b></span>`;
       for (const id in p.specials) { const c = SPECIAL[id]; html += `<span class="chip sp r-${c.rarity}">${icon(c.icon)}<span>${c.name}${p.specials[id] > 1 ? ' ' + p.specials[id] : ''}</span></span>`; }
       for (const c of p.heroCards) if (p.cards[c.id]) html += `<span class="chip" style="color:var(--c-hero)">${icon(c.icon)}<span style="color:var(--bone)">${c.name}${p.cards[c.id] > 1 ? ' x' + p.cards[c.id] : ''}</span></span>`;
       for (const s of STAT_CARDS) if (p.cards[s.id]) html += `<span class="chip">${icon(s.icon)}${s.name}${p.cards[s.id] > 1 ? ' x' + p.cards[s.id] : ''}</span>`;

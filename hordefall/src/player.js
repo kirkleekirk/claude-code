@@ -43,6 +43,9 @@ export function createPlayer(scene, def, meta = {}) {
       arcStun: 0, storm: 0, turretBoom: false, turretRockets: false,
       mark: 0, hyper: 0, strikeFire: false, sortie: false,
       scorched: false, backdraft: false, aftershock: false, napalmHeal: 0,
+      // Nova
+      orbSize: 1, orbBlast: false, fission: 0, orbPull: false, supernova: 0,
+      holeR: 1, holePull: 1, holeDmg: 1, holeMark: 0, hawking: false,
     },
     // special (deck) card effects; see SPECIALS in data.js
     sp: {
@@ -199,6 +202,15 @@ export function createPlayer(scene, def, meta = {}) {
         if (t2) hit.push(...C().arc(m.x, 1.3, m.z, t2, dmg * 0.8, prim.chain + p.mods.chain, prim.chainRange, { slow: p.mods.slowOnHit, stun: p.mods.arcStun }));
       }
       G.fx.muzzle(m.x, 1.3, m.z, dx0 / d0, dz0 / d0, 1.4, 3.6, 6.5, 0.8);
+    } else if (prim.kind === 'orb') {
+      const nova = p.mods.supernova && p.shotN % p.mods.supernova === 0;
+      const n = 1 + p.st.multishot, dmg = dmgPrimary() * mul;
+      for (let i = 0; i < n; i++) {
+        const a = baseA + (i - (n - 1) / 2) * 0.16;
+        orb(m.x, m.z, Math.cos(a), Math.sin(a), dmg, nova && i === 0);
+      }
+      G.fx.muzzle(m.x, 1.25, m.z, dx0 / d0, dz0 / d0, prim.color[0], prim.color[1], prim.color[2], nova ? 2.2 : 1.1);
+      if (nova) { G.fx.shake(0.18); if (G.audio) G.audio.play('implode'); }
     } else if (prim.kind === 'rail') {
       const hyper = p.mods.hyper && p.shotN % p.mods.hyper === 0;
       const dmg = dmgPrimary() * mul * (hyper ? 3 : 1), mark = p.mods.mark;
@@ -230,6 +242,17 @@ export function createPlayer(scene, def, meta = {}) {
         if (t) fire(t, 0.8, true);
       });
     }
+  }
+
+  // one plasma orb. Supernova makes a giant one; Hawking Radiation fires them out of a singularity.
+  function orb(x, z, dx, dz, dmg, giant = false, src = 'primary') {
+    const size = p.mods.orbSize * (giant ? 2.6 : 1);
+    C().bullet(x, 1.25, z, dx, dz, {
+      speed: prim.speed * (giant ? 0.75 : 1), dmg: dmg * (giant ? 3 : 1), pierce: giant ? 999 : prim.pierce + p.mods.pierce, range: p.range() + 1.5,
+      knock: prim.knock * (giant ? 2 : 1), color: giant ? [4.5, 2.2, 7] : prim.color, src, orb: true, rad: prim.rad * size,
+      end: giant ? { r: 3.4, dmg: dmg * 3, color: [3.2, 1.5, 7], heavy: 1.1 } : p.mods.orbBlast ? { r: 1.7, dmg: dmg * 0.8, color: [1.5, 0.7, 3.2], heavy: 0.3, quiet: true } : 0,
+      fission: giant ? 0 : p.mods.fission, pull: p.mods.orbPull ? 1 : 0,
+    });
   }
 
   function flameTick(dt, target) {
@@ -313,6 +336,18 @@ export function createPlayer(scene, def, meta = {}) {
         });
       }
       if (G.audio) G.audio.play('deploy');
+    } else if (id === 'singularity') {
+      const t = densest(14) || G.zombies.nearest(p.x, p.z, 14);
+      const x = t ? t.x : clamp(p.x + Math.sin(p.yaw) * 6, -ARENA + 2, ARENA - 2), z = t ? t.z : clamp(p.z + Math.cos(p.yaw) * 6, -ARENA + 2, ARENA - 2);
+      C().singularity(x, z, {
+        R: ab.radius * p.mods.holeR * p.st.area, pull: 3.2 * p.mods.holePull, dur: ab.duration,
+        dmg: dmgAbility(ab.dmg) * p.mods.holeDmg, blastR: 3.2 * Math.sqrt(p.mods.holeR), dps: dmgAbility(ab.dmg) * 0.15, mark: p.mods.holeMark,
+        radiate: p.mods.hawking ? (hx, hz, tg) => {
+          const dx = tg.x - hx, dz = tg.z - hz, d = Math.hypot(dx, dz) || 1;
+          orb(hx + dx / d * 0.6, hz + dz / d * 0.6, dx / d, dz / d, dmgPrimary() * 0.7, false, 'ability');
+        } : null,
+      });
+      p.throwT = 0.35;
     } else if (id === 'airstrike') airstrike(false);
     else if (id === 'napalm') napalm(1, false);
     return true;
@@ -345,7 +380,7 @@ export function createPlayer(scene, def, meta = {}) {
     G.zombies.query(p.x, p.z, R, tmp);
     for (const z of tmp) {
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
-      C().damageZombie(z, dmgAbility(ab.dmg), { kx: dx / d, kz: dz / d, knock: 6, ignite: 1, burnDps: dmgAbility(ab.dmg) * 0.25, src: 'ability' });
+      C().damageZombie(z, dmgAbility(ab.dmg), { kx: dx / d, kz: dz / d, knock: 6, ignite: 1, burnDps: dmgAbility(ab.dmg) * 0.25, src: 'ability', aoe: true });
     }
     if (p.mods.napalmHeal && tmp.length) p.heal(Math.min(tmp.length, 25) * p.mods.napalmHeal);
     if (p.mods.firewall && !second) {
@@ -448,7 +483,7 @@ export function createPlayer(scene, def, meta = {}) {
         G.fx.ring(p.x, p.z, 0.4, R, 0.35, 3, 2, 1.2);
         G.fx.dirt(p.x, p.z, 12); G.fx.shake(0.25);
         G.zombies.query(p.x, p.z, R, tmp);
-        for (const z of tmp) { const dx = z.x - p.x, dz = z.z - p.z, dd = Math.hypot(dx, dz) || 1; C().damageZombie(z, dmgAbility(ab.dmg) * 0.7, { kx: dx / dd, kz: dz / dd, knock: 12, src: 'ability' }); }
+        for (const z of tmp) { const dx = z.x - p.x, dz = z.z - p.z, dd = Math.hypot(dx, dz) || 1; C().damageZombie(z, dmgAbility(ab.dmg) * 0.7, { kx: dx / dd, kz: dz / dd, knock: 12, src: 'ability', aoe: true }); }
         if (p.mods.dashZap) {
           const first = G.zombies.nearest(p.x, p.z, 7);
           if (first) C().arc(p.x, 1.2, p.z, first, dmgAbility(ab.dmg) * 0.7, p.mods.dashZap - 1, 5, { src: 'ability', stun: 0.4, width: 0.16 });
@@ -492,7 +527,7 @@ export function createPlayer(scene, def, meta = {}) {
     }
 
     // ---- animation ----
-    const sp01 = Math.min(1, speedNow / maxSp);
+    const sp01 = Math.min(1, speedNow / Math.max(0.1, maxSp));
     p.phase += dt * (5 + speedNow * 1.9) * (sp01 > 0.05 ? 1 : 0);
     M.root.position.set(p.x, 0, p.z);
     M.root.rotation.set(0, p.yaw, 0);

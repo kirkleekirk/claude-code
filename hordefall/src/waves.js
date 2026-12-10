@@ -1,6 +1,6 @@
 // Wave director: endless scaling waves, a boss every 5th wave, short breathers.
 import { G, ARENA } from './state.js';
-import { waveMix, GEARS } from './data.js';
+import { waveMix, GEARS, ZTYPES, bossFor } from './data.js';
 import { weightedPick, chance, rand, clamp } from './util.js';
 
 export function createWaves() {
@@ -46,7 +46,8 @@ export function createWaves() {
           const [gx, gz] = G.zombies.findSpawn(p.x, p.z, 13, 20);
           const mix = waveMix(W.wave), types = Object.keys(mix);
           for (let i = 0; i < group; i++) {
-            const type = weightedPick(types, (t) => mix[t]);
+            let type = weightedPick(types, (t) => mix[t]);
+            if (ZTYPES[type].cap && G.zombies.countAlive(type) >= ZTYPES[type].cap) type = 'walker';
             const elite = W.wave >= 5 && chance(Math.min(0.16, (W.wave - 4) * 0.008));
             const x = gx + (group > 1 ? rand(-2, 2) : 0), z = gz + (group > 1 ? rand(-2, 2) : 0);
             if (G.world.colliders.blocked(x, z, 0.5)) continue;
@@ -59,8 +60,8 @@ export function createWaves() {
           if (W.bossT <= 0) {
             W.bossPending = false;
             const [bx, bz] = G.zombies.findSpawn(p.x, p.z, 10, 14);
-            G.zombies.spawnBoss(bx, bz);
-            if (G.ui) G.ui.bossSpawn();
+            const boss = G.zombies.spawnBoss(bx, bz, bossFor(W.wave));
+            if (G.ui) G.ui.bossSpawn(boss);
           }
         }
         // stragglers: point at the last few and pull any that are lost back into the fight

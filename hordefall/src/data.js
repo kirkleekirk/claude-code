@@ -141,6 +141,31 @@ export const HEROES = [
       { id: 'sacred', name: 'Sacred Flame', icon: 'heart', max: 1, mastery: true, desc: 'Napalm Ring <b>heals 3</b> health for every zombie it hits.', apply: (p) => { p.mods.napalmHeal = 3; } },
     ],
   },
+  {
+    id: 'nova', name: 'NOVA', title: 'Rogue Physicist', cost: 2200,
+    look: { skin: 0xb88a6a, jacket: 0x23262e, pants: 0x1e2026, accent: 0x4a3d70, hat: 0x17191e, hair: 0xd9d6e3, pack: 0x2b2d35, head: 'visor', weapon: 'plasma', glow: 0xa86bff },
+    stats: { hp: 95, speed: 5.3, armor: 0 },
+    primary: { name: 'Plasma Caster', desc: 'Slow plasma orbs that burn through every zombie in their path.', kind: 'orb', dmg: 21, rate: 1.8, range: 10.5, speed: 14, pierce: 2, rad: 0.32, knock: 0.9, color: [3.0, 1.3, 6.5], sound: 'plasma' },
+    ability: { id: 'singularity', name: 'Singularity', icon: 'vortex', cd: 12, dmg: 100, radius: 6, duration: 2.6, desc: 'Tear open a black hole that drags the horde in, then implodes.' },
+    skill: { p1: 'Particle Physics', p4: 'Fusion Cycling', a1: 'Gravitics', a4: 'Quick Collapse', rate: 'fire rate' },
+    tree: { p2: 'overdrive', p3: 'gravrounds', p5: 'supernova', a2: 'horizon', a3: 'darkmatter', a5: 'hawking' },
+    cards: [
+      { id: 'overdrive', name: 'Plasma Overdrive', icon: 'pierce', max: 2, desc: 'Orbs pass through <b>+2</b> more zombies.', apply: (p) => { p.mods.pierce += 2; },
+        up: { name: 'Plasma Overdrive Mk II', desc: 'Orbs pass through <b>+3</b> more zombies.', apply: (p) => { p.mods.pierce += 3; } } },
+      { id: 'heavyplasma', name: 'Heavy Plasma', icon: 'orb', max: 2, desc: 'Orbs are <b>40% bigger</b> and deal <b>+20%</b> damage.', apply: (p) => { p.mods.orbSize *= 1.4; p.mods.dmg *= 1.2; } },
+      { id: 'unstable', name: 'Unstable Core', icon: 'burst', max: 1, desc: 'Orbs <b>detonate</b> at the end of their flight.', apply: (p) => { p.mods.orbBlast = true; } },
+      { id: 'fission', name: 'Fission', icon: 'multishot', max: 1, desc: 'The first zombie an orb hits <b>splits</b> it into 2 more orbs.', apply: (p) => { p.mods.fission = 2; } },
+      { id: 'horizon', name: 'Event Horizon', icon: 'vortex', max: 2, desc: 'Singularity is <b>25% wider</b> and pulls <b>30% harder</b>.', apply: (p) => { p.mods.holeR *= 1.25; p.mods.holePull *= 1.3; },
+        up: { name: 'Event Horizon Mk II', desc: 'Singularity is <b>40% wider</b> and pulls <b>50% harder</b>.', apply: (p) => { p.mods.holeR *= 1.4; p.mods.holePull *= 1.5; } } },
+      { id: 'collapse', name: 'Total Collapse', icon: 'skull', max: 2, desc: 'Singularity implodes for <b>+50%</b> damage.', apply: (p) => { p.mods.holeDmg *= 1.5; } },
+    ],
+    extra: [
+      { id: 'gravrounds', name: 'Gravity Rounds', icon: 'vortex', max: 1, desc: 'Orbs <b>drag</b> zombies along their path and slow them by 35%.', apply: (p) => { p.mods.orbPull = true; } },
+      { id: 'supernova', name: 'Supernova', icon: 'orb', max: 1, mastery: true, desc: 'Every 5th shot is a <b>giant orb</b> that pierces everything and explodes for 300% damage.', apply: (p) => { p.mods.supernova = 5; } },
+      { id: 'darkmatter', name: 'Dark Matter', icon: 'skull', max: 1, desc: 'Zombies caught in a singularity take <b>+30%</b> damage from everything for 5s.', apply: (p) => { p.mods.holeMark = 0.3; } },
+      { id: 'hawking', name: 'Hawking Radiation', icon: 'burst', max: 1, mastery: true, desc: 'An open singularity <b>fires plasma orbs</b> at every zombie near it.', apply: (p) => { p.mods.hawking = true; } },
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -155,8 +180,25 @@ export const ZTYPES = {
   brute:   { hp: 160, speed: [1.45, 1.7], dmg: 18, xp: 5, scale: [1.5, 1.62], radius: 0.78, mass: 5, eye: 0xff1a0a, skins: [0x6a7460, 0x5f6a58, 0x74786a], shirts: [0x2a2a26, 0x3a2a22], pants: [0x1f2024, 0x2a2622], gait: 3, spikes: 1 },
   spitter: { hp: 30, speed: [1.8, 2.1], dmg: 10, xp: 2, scale: [1.0, 1.06], radius: 0.42, mass: 1, eye: 0x7aff2a, skins: [0x7a9a5c, 0x6c8c50], shirts: [0x34402a, 0x3a3a2a], pants: PANTS, gait: 1, sac: 1, ranged: { range: 8.5, cd: 2.8 } },
   bloater: { hp: 55, speed: [1.25, 1.45], dmg: 26, xp: 3, scale: [1.18, 1.28], radius: 0.62, mass: 3, eye: 0xffa01a, skins: [0xb0a888, 0xa89c7c], shirts: [0x4a3a2a, 0x3a3a34], pants: PANTS, gait: 3, belly: 1, explode: { r: 3.2, dmg: 26 } },
+  // Riot: a shield that soaks frontal bullets, blades and beams (shield hp = shield x health).
+  // Explosions, fire, lightning and hits from the side or back go around it. Turns slowly.
+  riot:     { hp: 70, speed: [1.5, 1.75], dmg: 14, xp: 4, scale: [1.1, 1.18], radius: 0.56, mass: 3, eye: 0xff5a1a, skins: SKINS, shirts: [0x1c2430, 0x222a36, 0x2a2e34], pants: [0x1a1e26, 0x22262c], gait: 4, shield: 1.1, turn: 2.2 },
+  // Screamer: keeps its distance; its shriek heals nearby zombies and sends them into a frenzy.
+  screamer: { hp: 36, speed: [2.1, 2.4], dmg: 6, xp: 4, scale: [1.0, 1.06], shape: [0.84, 1.14], radius: 0.4, mass: 0.9, eye: 0x9a5aff, skins: [0x9a9aa0, 0x8c8a94, 0xa4a0a8], shirts: [0x3a2a3e, 0x2a2430, 0x4a3a44], pants: PANTS, gait: 1, maw: 1, cap: 3, scream: { r: 7.5, cd: 7, dur: 5, heal: 0.2, keep: [5.5, 9.5] } },
+  // Burrower: tunnels underground (untouchable), then erupts under the survivor after a warning ring.
+  burrower: { hp: 60, speed: [2.2, 2.6], dmg: 15, xp: 4, scale: [1.02, 1.1], radius: 0.45, mass: 1.5, eye: 0xffb03a, skins: [0xa09080, 0x948878, 0xa8987c], shirts: [0x4a3a2a, 0x3a3024, 0x52402c], pants: [0x3a3024, 0x2e2820], gait: 5, claws: 1, burrow: { speed: 5.2, erupt: 1.7, warn: 0.7, dmg: 1.3 } },
 };
-export const BOSS = { hp: 1200, speed: 1.9, dmg: 26, radius: 1.5, xp: 60 };
+// A frenzied zombie (screamed at) moves faster and hits harder; its eyes burn violet.
+export const FRENZY = { haste: 0.35, dmg: 0.25, eye: 0x9a5aff };
+// Bosses: one every 5th wave, in this order, then round again (each one tougher than the last).
+// glow: colour of the ground glow under it. armor: damage resistance by plating stage (Juggernaut).
+export const BOSSES = {
+  abomination: { id: 'abomination', name: 'ABOMINATION', hp: 1200, speed: 1.9, dmg: 26, radius: 1.5, xp: 60, scale: 1.15, glow: [1.4, 0.08, 0.04], enrage: 'The abomination is furious' },
+  hive: { id: 'hive', name: 'HIVE MOTHER', hp: 1050, speed: 1.7, dmg: 22, radius: 1.75, xp: 60, scale: 1.0, glow: [0.2, 0.62, 0.03], enrage: 'The brood is hatching' },
+  juggernaut: { id: 'juggernaut', name: 'JUGGERNAUT', hp: 950, speed: 1.75, dmg: 30, radius: 1.5, xp: 60, scale: 1.08, glow: [1.2, 0.38, 0.03], armor: [0.45, 0.2, 0] },
+};
+export const BOSS_ORDER = ['abomination', 'hive', 'juggernaut'];
+export const bossFor = (wave) => BOSS_ORDER[(Math.max(1, Math.floor(wave / 5)) - 1) % BOSS_ORDER.length];
 
 // Which zombies appear, by wave.
 export function waveMix(w) {
@@ -165,11 +207,15 @@ export function waveMix(w) {
   if (w >= 3) m.brute = Math.min(2.4, 0.4 + (w - 3) * 0.22);
   if (w >= 4) m.spitter = Math.min(2.5, 0.6 + (w - 4) * 0.25);
   if (w >= 6) m.bloater = Math.min(2.2, 0.5 + (w - 6) * 0.2);
+  if (w >= 8) m.riot = Math.min(1.8, 0.5 + (w - 8) * 0.15);
+  if (w >= 11) m.screamer = Math.min(1.1, 0.35 + (w - 11) * 0.1);
+  if (w >= 13) m.burrower = Math.min(1.6, 0.45 + (w - 13) * 0.12);
   return m;
 }
 
 // ---------------------------------------------------------------------------
 // Weapons: secondary weapons that fire on their own. Max 4 equipped (5 with Arsenal), level 1-5.
+// lv[5] is the evolution: a level 5 weapon evolves once you also hold its evo.needs stat card.
 // ---------------------------------------------------------------------------
 export const WEAPONS = {
   drone: {
@@ -180,7 +226,9 @@ export const WEAPONS = {
       { n: 2, dmg: 15, cd: 0.5, text: '+1 drone.' },
       { n: 2, dmg: 20, cd: 0.4, text: '+33% damage, faster fire.' },
       { n: 3, dmg: 26, cd: 0.36, text: '+1 drone, +30% damage.' },
+      { n: 5, dmg: 24, cd: 0.3, pierce: 1, text: 'Five drones fire piercing rounds.' },
     ],
+    evo: { name: 'Drone Swarm', needs: 'rate' },
   },
   molotov: {
     name: 'Molotov', icon: 'molotov', desc: 'Hurls fire bottles that leave burning pools.',
@@ -190,7 +238,9 @@ export const WEAPONS = {
       { n: 2, dps: 18, r: 2.8, cd: 3.4, dur: 3.5, text: 'Bigger, hotter pools.' },
       { n: 3, dps: 18, r: 2.8, cd: 3.0, dur: 3.5, text: '+1 bottle, faster.' },
       { n: 4, dps: 26, r: 3.2, cd: 2.8, dur: 4.5, text: '+1 bottle, +45% burn.' },
+      { n: 7, dps: 40, r: 2.6, cd: 2.4, dur: 4.5, rain: true, text: 'Fire rains from the sky on 7 zombies at once.' },
     ],
+    evo: { name: 'Napalm Rain', needs: 'area' },
   },
   tesla: {
     name: 'Tesla Coil', icon: 'bolt', desc: 'Lightning strikes nearby zombies.',
@@ -200,7 +250,9 @@ export const WEAPONS = {
       { n: 3, dmg: 44, cd: 1.9, range: 9, stun: 0.4, text: '+40% damage, stuns.' },
       { n: 5, dmg: 44, cd: 1.8, range: 9.5, stun: 0.4, text: '+2 targets.' },
       { n: 6, dmg: 62, cd: 1.5, range: 10, stun: 0.6, text: '+1 target, +40% damage.' },
+      { n: 6, dmg: 70, cd: 1.4, range: 11, stun: 0.6, chain: 2, text: 'Every strike forks into 2 more zombies.' },
     ],
+    evo: { name: 'Storm Spire', needs: 'crit' },
   },
   saws: {
     name: 'Buzzsaws', icon: 'saw', desc: 'Spinning blades orbit you, carving through flesh.',
@@ -210,7 +262,9 @@ export const WEAPONS = {
       { n: 3, dmg: 19, r: 3.0, spd: 3.4, text: '+45% damage, wider orbit.' },
       { n: 4, dmg: 19, r: 3.1, spd: 3.8, text: '+1 saw, faster.' },
       { n: 5, dmg: 26, r: 3.4, spd: 4.2, text: '+1 saw, +35% damage.' },
+      { n: 8, dmg: 32, r: 3.6, spd: 4.6, halo: true, text: 'Eight saws on two counter-spinning rings.' },
     ],
+    evo: { name: 'Ripper Halo', needs: 'speed' },
   },
   mines: {
     name: 'Proximity Mines', icon: 'mine', desc: 'Drops mines behind you that blow up on contact.',
@@ -220,7 +274,9 @@ export const WEAPONS = {
       { dmg: 80, r: 2.8, cd: 1.7, max: 9, text: 'Drops mines much faster.' },
       { dmg: 100, r: 3.4, cd: 1.6, max: 10, text: 'Bigger blasts.' },
       { dmg: 140, r: 3.6, cd: 1.3, max: 12, text: '+40% damage, faster.' },
+      { dmg: 160, r: 3.8, cd: 1.0, max: 14, cluster: 4, text: 'Mines scatter 4 bomblets when they blow.' },
     ],
+    evo: { name: 'Cluster Field', needs: 'admg' },
   },
   aura: {
     name: 'Toxic Aura', icon: 'radiation', desc: 'A radioactive cloud burns and slows zombies around you.',
@@ -230,7 +286,9 @@ export const WEAPONS = {
       { dps: 18, r: 3.1, slow: 0.25, text: '+50% damage.' },
       { dps: 18, r: 3.7, slow: 0.3, text: 'Larger cloud, stronger slow.' },
       { dps: 28, r: 4.2, slow: 0.35, text: '+55% damage, largest cloud.' },
+      { dps: 40, r: 5.0, slow: 0.4, plague: 0.25, text: 'Zombies in the cloud take +25% damage from everything.' },
     ],
+    evo: { name: 'Plague Cloud', needs: 'regen' },
   },
   rockets: {
     name: 'Rocket Pod', icon: 'rocket', desc: 'Fires homing rockets at the horde.',
@@ -240,7 +298,45 @@ export const WEAPONS = {
       { n: 2, dmg: 62, r: 2.6, cd: 2.6, text: '+38% damage, bigger blasts.' },
       { n: 3, dmg: 62, r: 2.6, cd: 2.4, text: '+1 rocket.' },
       { n: 4, dmg: 80, r: 3.0, cd: 2.2, text: '+1 rocket, +30% damage.' },
+      { n: 6, dmg: 90, r: 3.3, cd: 2.0, fire: true, text: 'Six rockets that leave the ground burning.' },
     ],
+    evo: { name: 'Hellfire', needs: 'critdmg' },
+  },
+  cleaver: {
+    name: 'Cleaver', icon: 'cleaver', desc: 'Hurls spinning cleavers that carve out and fly back to you.',
+    lv: [
+      { n: 1, dmg: 22, cd: 2.0, range: 7, text: 'Throws 1 cleaver.' },
+      { n: 1, dmg: 30, cd: 1.8, range: 7.5, text: '+35% damage, faster.' },
+      { n: 2, dmg: 30, cd: 1.8, range: 7.5, text: '+1 cleaver.' },
+      { n: 2, dmg: 40, cd: 1.6, range: 8, text: '+33% damage, longer throws.' },
+      { n: 3, dmg: 48, cd: 1.4, range: 8.5, text: '+1 cleaver, +20% damage.' },
+      { n: 4, dmg: 62, cd: 1.15, range: 9.5, size: 1.6, heal: 0.6, text: 'Four huge cleavers. Every hit heals you.' },
+    ],
+    evo: { name: "Butcher's Wheel", needs: 'vamp' },
+  },
+  flak: {
+    name: 'Flak Cannon', icon: 'flak', desc: 'Lobs shells that burst into a ring of shrapnel.',
+    lv: [
+      { n: 1, shards: 8, dmg: 10, burst: 30, r: 2.0, cd: 2.6, text: 'Fires 1 flak shell.' },
+      { n: 1, shards: 12, dmg: 10, burst: 30, r: 2.0, cd: 2.4, text: '+4 shrapnel.' },
+      { n: 1, shards: 12, dmg: 15, burst: 45, r: 2.3, cd: 2.2, text: '+50% damage.' },
+      { n: 2, shards: 12, dmg: 15, burst: 45, r: 2.3, cd: 2.2, text: '+1 shell.' },
+      { n: 2, shards: 16, dmg: 19, burst: 60, r: 2.6, cd: 1.9, text: '+4 shrapnel, +25% damage.' },
+      { n: 4, shards: 18, dmg: 20, burst: 66, r: 2.8, cd: 1.8, text: 'Four shells at once.' },
+    ],
+    evo: { name: 'Flak Storm', needs: 'cdr' },
+  },
+  prism: {
+    name: 'Prism Beam', icon: 'prism', desc: 'Sweeps a searing laser across the horde.',
+    lv: [
+      { beams: 1, dmg: 22, range: 8, arc: 1.6, dur: 0.9, cd: 3.4, text: 'Sweeps 1 laser.' },
+      { beams: 1, dmg: 28, range: 9, arc: 1.9, dur: 1.0, cd: 3.2, text: '+30% damage, wider sweep.' },
+      { beams: 2, dmg: 28, range: 9, arc: 1.9, dur: 1.0, cd: 3.2, text: 'A second beam sweeps behind you.' },
+      { beams: 2, dmg: 36, range: 10, arc: 2.3, dur: 1.1, cd: 2.9, text: '+30% damage, longer beams.' },
+      { beams: 2, dmg: 46, range: 11, arc: 2.6, dur: 1.2, cd: 2.5, text: '+25% damage, faster.' },
+      { beams: 3, dmg: 50, range: 13, arc: 4.2, dur: 1.4, cd: 2.1, text: 'Three long beams sweep all around you.' },
+    ],
+    evo: { name: 'Death Ray', needs: 'pdmg' },
   },
 };
 export const MAX_WEAPONS = 4;

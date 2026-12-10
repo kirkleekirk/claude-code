@@ -24,13 +24,19 @@ export function rollCards(p, n = 3, opts = {}) {
     const taken = p.cards[c.id] || 0;
     if (taken < c.max) pool.push({ key: 'h:' + c.id, kind: 'hero', w: (c.mastery ? 1.0 : 1.25) + (opts.crate ? 1 : 0), def: c, taken });
   }
-  // weapons
-  const owned = G.weapons.owned;
-  for (const id of Object.keys(WEAPONS)) {
+  // weapons. New ones share the weight 7 weapons had, so more weapons do not crowd out other cards.
+  const owned = G.weapons.owned, ids = Object.keys(WEAPONS), share = 7 / ids.length;
+  for (const id of ids) {
     const lv = G.weapons.level(id);
     if (lv >= 5) continue;
     if (lv === 0 && owned.length >= p.maxWeapons) continue;
-    pool.push({ key: 'w:' + id, kind: 'weapon', w: lv > 0 ? 2.0 : (owned.length === 0 ? 1.6 : 0.85), id, lv });
+    pool.push({ key: 'w:' + id, kind: 'weapon', w: lv > 0 ? 2.0 : (owned.length === 0 ? 1.6 : 0.85) * share, id, lv });
+  }
+  // weapon evolutions: a level 5 weapon plus its catalyst stat card. One is always dealt.
+  const evos = [];
+  for (const w of owned) {
+    const ev = WEAPONS[w.id].evo;
+    if (ev && w.lv === 5 && !w.evo && p.cards[ev.needs]) evos.push({ key: 'e:' + w.id, kind: 'evo', id: w.id });
   }
   // stats
   for (const s of STAT_CARDS) pool.push({ key: 's:' + s.id, kind: 'stat', w: s.id === 'multi' ? 0.5 : 0.72, def: s });
@@ -45,6 +51,7 @@ export function rollCards(p, n = 3, opts = {}) {
     pool.splice(pool.indexOf(c), 1);
     out.push(build(c, p, minR, luck, true));
   }
+  if (evos.length && out.length < n) out.push(build(evos[(Math.random() * evos.length) | 0], p, minR, luck, false));
   let guard = 0;
   while (out.length < n && pool.length && guard++ < 60) {
     const c = weightedPick(pool, (x) => x.w);
@@ -63,10 +70,17 @@ function build(c, p, minR, luck, drawn) {
       pips: d.max > 1 ? { max: d.max, have: c.taken } : null,
       apply: () => { d.apply(p); p.cards[d.id] = (p.cards[d.id] || 0) + 1; } };
   }
+  if (c.kind === 'evo') {
+    const def = WEAPONS[c.id];
+    return { key: c.key, kind: 'evo', rarity: 'evo', label: `Evolution  ·  ${def.name}`, name: def.evo.name, icon: def.icon, desc: def.lv[5].text,
+      apply: () => { G.weapons.evolve(c.id); } };
+  }
   if (c.kind === 'weapon') {
     const def = WEAPONS[c.id], next = c.lv + 1;
+    let desc = c.lv === 0 ? def.desc : def.lv[next - 1].text;
+    if (next === 5 && def.evo) desc += `<span class="evo-hint">Evolves with ${STAT_CARDS.find((s) => s.id === def.evo.needs).name}${p.cards[def.evo.needs] ? ' (owned)' : ''}</span>`;
     return { key: c.key, kind: 'weapon', rarity: 'weapon', label: c.lv === 0 ? 'New weapon' : `Weapon  ·  Level ${next}`, name: def.name, icon: def.icon,
-      desc: c.lv === 0 ? def.desc : def.lv[next - 1].text, isNew: c.lv === 0, pips: { max: 5, have: c.lv },
+      desc, isNew: c.lv === 0, pips: { max: 5, have: c.lv },
       apply: () => { G.weapons.add(c.id); } };
   }
   if (c.kind === 'special') {

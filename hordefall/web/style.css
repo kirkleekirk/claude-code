@@ -8,7 +8,7 @@ TYPE    Bebas Neue for numbers and titles, Oswald for labels and copy
 :root{
   --ink:#050708; --panel:rgba(10,13,15,.86); --line:rgba(255,255,255,.09);
   --bone:#e9e3d3; --muted:#8d938f; --blood:#d4151d; --blood2:#ff3b30; --toxic:#8dff5a; --toxic2:#2fe08f;
-  --gold:#ffb63a; --c-common:#b9bec4; --c-rare:#3fa9ff; --c-epic:#bb63ff; --c-legendary:#ffb63a; --c-hero:#ff4b36; --c-weapon:#39f0c0; --c-mastery:#ff9330;
+  --gold:#ffb63a; --c-common:#b9bec4; --c-rare:#3fa9ff; --c-epic:#bb63ff; --c-legendary:#ffb63a; --c-hero:#ff4b36; --c-weapon:#39f0c0; --c-mastery:#ff9330; --c-evo:#ff4fd0;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
   --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
   color-scheme:dark;
@@ -43,6 +43,7 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 .slots{display:flex;gap:4px;flex-wrap:wrap;max-width:46%}
 .slot{width:32px;height:32px;border-radius:9px;background:rgba(0,0,0,.55);border:1px solid rgba(57,240,192,.45);display:grid;place-items:center;position:relative}
 .slot svg{width:20px;height:20px;color:var(--c-weapon)}
+.slot.evo{border-color:var(--c-evo);box-shadow:0 0 10px rgba(255,79,208,.55)}.slot.evo svg{color:var(--c-evo)}.slot.evo em{border-color:var(--c-evo);color:var(--c-evo)}
 .slot.empty{border-style:dashed;border-color:rgba(255,255,255,.14);background:rgba(0,0,0,.3)}
 .slot em{position:absolute;right:-3px;bottom:-4px;font:12px/1 'Bebas Neue';font-style:normal;background:#0b1513;border:1px solid rgba(57,240,192,.6);border-radius:5px;padding:2px 3px 1px}
 .wave-box{text-align:center;flex:1}
@@ -176,8 +177,10 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 .card.fade{animation:cardFade .25s forwards}@keyframes cardFade{to{opacity:0;transform:scale(.95)}}
 .card.r-rare{--rc:var(--c-rare)}.card.r-epic{--rc:var(--c-epic)}.card.r-legendary{--rc:var(--c-legendary)}.card.k-hero{--rc:var(--c-hero)}.card.k-weapon{--rc:var(--c-weapon)}
 .card.k-mastery{--rc:var(--c-mastery)}
-/* deck (special) and mastery cards get a moving sheen */
-.card.k-special::after,.card.k-mastery::after{content:'';position:absolute;inset:0;border-radius:14px;pointer-events:none;
+.card.k-evo{--rc:var(--c-evo);background:linear-gradient(135deg,rgba(255,79,208,.2),rgba(57,240,192,.07) 55%,rgba(255,255,255,.01)),linear-gradient(180deg,#1b1020,#0a0d0e)}
+.card .evo-hint{display:block;margin-top:4px;font-size:12px;letter-spacing:.04em;color:var(--c-evo)}
+/* deck (special), mastery and evolution cards get a moving sheen */
+.card.k-special::after,.card.k-mastery::after,.card.k-evo::after{content:'';position:absolute;inset:0;border-radius:14px;pointer-events:none;
   background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.13) 48%,transparent 58%);background-size:260% 100%;animation:sheen 2.6s linear infinite}
 @keyframes sheen{from{background-position:130% 0}to{background-position:-130% 0}}
 .card .ci{flex:none;width:64px;height:64px;border-radius:14px;display:grid;place-items:center;color:var(--rc);
@@ -329,6 +332,7 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
 /* game over: where the gears came from */
 .earn-break{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:-8px 0 16px;font-size:13px;color:var(--muted)}
 .earn-break b{color:var(--gold);font-weight:500}
+.build .chip.evo{border-color:rgba(255,79,208,.6);color:var(--c-evo)}
 .build .chip.sp{border-color:color-mix(in srgb,var(--rc) 60%,transparent);color:var(--rc)}
 .build .chip.sp span{color:var(--bone)}
 

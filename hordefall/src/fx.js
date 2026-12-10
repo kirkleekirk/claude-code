@@ -193,7 +193,7 @@ export function createFX(scene) {
   const lanes = [];
   for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(flatGeo, laneMat.clone()); m.visible = false; m.renderOrder = 6; scene.add(m); lanes.push({ m, t: 0, dur: 0, active: false }); }
   const teles = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     const m = new THREE.Mesh(flatGeo, new THREE.MeshBasicMaterial({ map: discTex, transparent: true, depthWrite: false, color: 0xff2010, blending: THREE.AdditiveBlending, fog: false }));
     const edge = new THREE.Mesh(flatGeo, new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, color: 0xff3020, blending: THREE.AdditiveBlending, fog: false }));
     m.visible = edge.visible = false; m.renderOrder = edge.renderOrder = 6; scene.add(m, edge);
@@ -327,9 +327,10 @@ export function createFX(scene) {
       fx.bolt(pts, width, col[0], col[1], col[2], life);
       add.spawn(x1, y1, z1, 0, 0, 0, life, 0.9, 1.4, col[0], col[1], col[2], 0.9, 0, 0, 0);
     },
-    ring(x, z, r0, r1, life, r = 3, g = 2, b = 1, y = 0.12) {
+    // lin: expand at a constant speed and stay bright (shockwaves the survivor has to dodge)
+    ring(x, z, r0, r1, life, r = 3, g = 2, b = 1, y = 0.12, lin = false) {
       const ring = rings.find((q) => q.life <= 0) || rings[0];
-      ring.t = 0; ring.life = life; ring.r0 = r0; ring.r1 = r1; ring.y = y;
+      ring.t = 0; ring.life = life; ring.r0 = r0; ring.r1 = r1; ring.y = y; ring.lin = lin;
       ring.m.position.set(x, y, z); ring.m.material.color.setRGB(r, g, b); ring.m.visible = true;
     },
     telegraph(x, z, r, dur, color = 0xff2010) {
@@ -403,8 +404,8 @@ export function createFX(scene) {
         if (r.life <= 0) continue;
         r.t += dt; const k = r.t / r.life;
         if (k >= 1) { r.life = 0; r.m.visible = false; continue; }
-        const rad = r.r0 + (r.r1 - r.r0) * (1 - (1 - k) * (1 - k));
-        r.m.scale.set(rad * 2, 1, rad * 2); r.m.material.opacity = 1 - k;
+        const rad = r.r0 + (r.r1 - r.r0) * (r.lin ? k : 1 - (1 - k) * (1 - k));
+        r.m.scale.set(rad * 2, 1, rad * 2); r.m.material.opacity = r.lin ? Math.min(1, (1 - k) * 5) : 1 - k;
       }
       for (const l of lanes) {
         if (!l.active) continue;

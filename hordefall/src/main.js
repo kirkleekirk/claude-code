@@ -17,7 +17,7 @@ import { createPost } from './post.js';
 import { createSave } from './save.js';
 import { HEROES, SPECIALS, gearPayout } from './data.js';
 import * as meta from './meta.js';
-import { buildBoss, buildDrone, buildTurret, buildCrate } from './models.js';
+import { buildBoss, buildHive, buildJuggernaut, buildDrone, buildTurret, buildCrate } from './models.js';
 import { clamp, damp } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -138,6 +138,8 @@ async function boot() {
       for (const c of SPECIALS) if (c.id !== 'windfall' && !p.specials[c.id]) { c.apply(p, c.vals[2], G.run); p.specials[c.id] = 3; }
       G.ui.updateSlots();
     };
+    window.__roll = (opts) => rollCards(G.player, 3, opts || {});
+    window.__cards = () => openCards(false);
   }
   lastT = performance.now();
   requestAnimationFrame(loop);
@@ -147,7 +149,7 @@ async function boot() {
 
 // Draw every kind of object once behind the boot screen so no shader compiles mid-fight.
 function warmup() {
-  const extra = [buildBoss().root, buildDrone().root, buildTurret().root, buildCrate()];
+  const extra = [buildBoss().root, buildHive().root, buildJuggernaut().root, buildDrone().root, buildTurret().root, buildCrate()];
   extra.forEach((o, i) => { o.position.set(HERO_SPOT.x + (i - 1.5) * 1.5, 0, HERO_SPOT.z - 2); scene.add(o); });
   ['health', 'magnet', 'nuke'].forEach((t, i) => G.pickups.drop(t, HERO_SPOT.x - 3 + i * 1.5, HERO_SPOT.z - 3.5));
   G.zombies.spawn('walker', HERO_SPOT.x - 2, HERO_SPOT.z - 1, { rise: false });
@@ -222,7 +224,7 @@ function gameCamera(rawDt) {
   C.x = damp(C.x, p.x + p.vx * 0.2, 5, rawDt);
   C.z = damp(C.z, p.z + p.vz * 0.2, 5, rawDt);
   C.shake = Math.max(0, C.shake - rawDt * 2.4);
-  const zoomT = G.mode === 'dying' || G.mode === 'over' ? 0.62 : 1;
+  const zoomT = G.mode === 'dying' || G.mode === 'over' ? 0.62 : (G.camZoom || 1);
   C.zoom = damp(C.zoom, zoomT, G.mode === 'play' ? 2.2 : 1.4, rawDt);
   const D = viewD * C.zoom;
   const s = C.shake * C.shake * 0.55, tt = performance.now() * 0.001;
@@ -500,7 +502,7 @@ function simulate(seconds, opts = {}) {
   let t = 0, lastWave = 0;
   while (t < seconds && G.mode !== 'over') {
     if (G.mode === 'levelup') {
-      const pref = (c) => (c.kind === 'special' ? 3.2 : c.kind === 'weapon' ? 3 : c.kind === 'hero' ? 2.5 : c.kind === 'heal' ? 2 : 1) + Math.random();
+      const pref = (c) => (c.kind === 'evo' ? 5 : c.kind === 'special' ? 3.2 : c.kind === 'weapon' ? 3 : c.kind === 'hero' ? 2.5 : c.kind === 'heal' ? 2 : 1) + Math.random();
       const c = lastCards.slice().sort((a, b) => pref(b) - pref(a))[0];
       pickCard(c);
       continue;

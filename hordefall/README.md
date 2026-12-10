@@ -12,14 +12,19 @@ cards and a bigger deck.
 - **Ability:** the big button bottom-right (Space / E on a keyboard).
 - **Level up:** kill zombies, grab the green experience gems, then choose 1 of 3 cards:
   - signature cards for your survivor (red; mastery cards from the skill tree in orange);
-  - weapons that fire on their own, up to 4 (5 with Arsenal), each to level 5;
+  - weapons that fire on their own, up to 4 (5 with Arsenal), each to level 5. A level 5
+    weapon **evolves** once you also hold the stat card its level 5 card names (Combat Drone
+    and Fire Rate make a Drone Swarm, for example); its evolution card is then always dealt;
   - universal stats: primary damage, ability damage, max health, damage resistance, fire rate,
     move speed, crits, cooldown, blast radius, regeneration, lifesteal, multishot...
   - special cards from your deck (purple and gold, marked DECK).
 
   Rarity (common → legendary) scales how strong a card is. Rerolls are limited.
-- **Every 5th wave** brings a boss with a telegraphed charge. It drops a supply crate: a
-  guaranteed rare-or-better pick. Elites and the odd zombie drop medkits, magnets and nukes.
+- **Every 5th wave** brings a boss, and three take turns: the Abomination (slams, charges,
+  summons runners), the Hive Mother (acid barrages, hatching broods, an acid trail) and the
+  Juggernaut (shockwaves and charges behind armor plates that break off in stages). Each one
+  drops a supply crate: a guaranteed rare-or-better pick. Elites and the odd zombie drop
+  medkits, magnets and nukes.
 - **The horde ramps hard from wave 10:** zombie health grows about 7.5% a wave on top of the
   normal curve, so a strong run ends somewhere around waves 15–20 (12–20 minutes).
 
@@ -53,9 +58,25 @@ are spent on the main menu:
 | Sparks (Engineer) | Arc Caster (chain lightning) | Sentry Turret |
 | Reaper (Marksman) | Rail Rifle (piercing beam) | Airstrike |
 | Pyro (Firestarter) | Flamethrower | Napalm Ring |
+| Nova (Rogue Physicist) | Plasma Caster (slow, piercing orbs) | Singularity (a black hole that drags the horde in, then implodes) |
 
-Weapons: Combat Drone, Molotov, Tesla Coil, Buzzsaws, Proximity Mines, Toxic Aura, Rocket Pod.
-Zombies: walkers, runners, brutes, acid spitters, exploding bloaters, and the boss.
+| Weapon | Evolves with | Into |
+| --- | --- | --- |
+| Combat Drone | Fire Rate | Drone Swarm |
+| Molotov | Blast Radius | Napalm Rain |
+| Tesla Coil | Critical Chance | Storm Spire |
+| Buzzsaws | Move Speed | Ripper Halo |
+| Proximity Mines | Ability Damage | Cluster Field |
+| Toxic Aura | Regeneration | Plague Cloud |
+| Rocket Pod | Critical Damage | Hellfire |
+| Cleaver | Bloodthirst | Butcher's Wheel |
+| Flak Cannon | Cooldown | Flak Storm |
+| Prism Beam | Primary Damage | Death Ray |
+
+Zombies: walkers, runners, brutes, acid spitters and exploding bloaters; from wave 8 riot
+zombies with shields that soak frontal fire (blasts, fire and lightning go around them), from
+wave 11 screamers whose shriek heals and enrages the horde, and from wave 13 burrowers that
+tunnel under you and erupt after a warning ring.
 
 ## Installing the APK
 

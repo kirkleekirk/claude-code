@@ -370,6 +370,26 @@ export function makeDiscTexture(size = 256, inner = 0.0) {
   return tex(c, { srgb: false });
 }
 
+// Accretion disc for a singularity: three spiral arms that fade toward the rim, a bright inner ring.
+export function makeSwirlTexture(size = 256) {
+  const [c, g] = canvas(size);
+  const h = size / 2;
+  g.translate(h, h);
+  for (let arm = 0; arm < 3; arm++) {
+    for (let i = 0; i < 120; i++) {
+      const k = i / 120, r = size * (0.11 + 0.36 * k), a = arm * (Math.PI * 2 / 3) + k * 4.4;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r, w = size * (0.035 + 0.05 * (1 - k)), al = 0.06 + 0.42 * (1 - k);
+      const gr = g.createRadialGradient(x, y, 0, x, y, w);
+      gr.addColorStop(0, `rgba(255,255,255,${al.toFixed(3)})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, w, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const ring = g.createRadialGradient(0, 0, size * 0.07, 0, 0, size * 0.2);
+  ring.addColorStop(0, 'rgba(255,255,255,0)'); ring.addColorStop(0.45, 'rgba(255,255,255,.85)'); ring.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = ring; g.fillRect(-h, -h, size, size);
+  return tex(c, { srgb: false });
+}
+
 // Building facade with window grid; emissive twin marks a few lit windows.
 export function makeFacadeTextures(seed, base = '#3a3632') {
   const R = mulberry32(seed);

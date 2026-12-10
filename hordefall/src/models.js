@@ -108,6 +108,14 @@ function buildGun(type, look) {
     part(gun, GEO.box, wood, 0, -0.03, -0.28, 0.08, 0.14, 0.32);
     part(gun, GEO.sph, glow, 0, 0.14, 0.31, 0.05, 0.05, 0.02);
     len = 1.15;
+  } else if (type === 'plasma') {
+    part(gun, GEO.box, metal2, 0, 0, 0.04, 0.13, 0.15, 0.42);
+    part(gun, GEO.sph, glow, 0, 0.02, 0.3, 0.17, 0.17, 0.17);
+    part(gun, GEO.torus, metal, 0, 0.02, 0.3, 0.26, 0.26, 0.26);
+    part(gun, GEO.cyl, metal, 0, 0.02, 0.5, 0.07, 0.28, 0.07, Math.PI / 2);
+    for (let i = 0; i < 2; i++) part(gun, GEO.torus, glow, 0, 0.02, 0.47 + i * 0.1, 0.12, 0.12, 0.12);
+    part(gun, GEO.box, metal, 0, -0.03, -0.24, 0.09, 0.12, 0.22);
+    len = 0.68;
   } else if (type === 'flamer') {
     part(gun, GEO.box, metal2, 0, 0, 0.1, 0.12, 0.14, 0.45);
     part(gun, GEO.cyl, metal, 0, 0.01, 0.48, 0.07, 0.4, 0.07, Math.PI / 2);
@@ -152,6 +160,12 @@ function buildHeadgear(head, look) {
       part(head, GEO.box, c, 0, 0.21, 0, 0.32, 0.06, 0.32);
       part(head, GEO.box, c, 0, 0.18, -0.19, 0.06, 0.14, 0.08, 0.4);
       break;
+    case 'visor': // swept-back hair and a glowing visor
+      part(head, GEO.box, hair, 0, 0.3, -0.03, 0.31, 0.09, 0.31);
+      part(head, GEO.box, hair, 0, 0.21, -0.15, 0.3, 0.2, 0.05);
+      part(head, GEO.box, c, 0, 0.2, 0.05, 0.32, 0.09, 0.27);
+      part(head, GEO.box, new THREE.MeshBasicMaterial({ color: new THREE.Color(look.glow ?? 0x66ffff).multiplyScalar(3) }), 0, 0.2, 0.18, 0.27, 0.05, 0.02);
+      break;
     case 'gasmask':
       part(head, GEO.box, std(0x1b1d1c), 0, 0.12, 0.13, 0.22, 0.16, 0.1);
       part(head, GEO.cyl, std(0x2a2d2b), 0, 0.06, 0.22, 0.09, 0.08, 0.09, Math.PI / 2);
@@ -183,6 +197,12 @@ export function buildHero(look) {
   part(torso, GEO.box, std(0x16130f), 0, 0.03, 0, 0.52, 0.08, 0.3);
   part(torso, GEO.box, std(look.pack ?? 0x3b3326), 0, 0.33, -0.23, 0.38, 0.44, 0.17);
   part(torso, GEO.box, std(0x24201a), 0, 0.56, -0.22, 0.34, 0.1, 0.19);
+  if (look.weapon === 'plasma') { // plasma cell on the back
+    const capM = std(0x1c1e22, { roughness: 0.4, metalness: 0.6 });
+    part(torso, GEO.cyl, new THREE.MeshBasicMaterial({ color: new THREE.Color(look.glow).multiplyScalar(3) }), 0, 0.36, -0.35, 0.12, 0.36, 0.12);
+    part(torso, GEO.cyl, capM, 0, 0.57, -0.35, 0.16, 0.07, 0.16);
+    part(torso, GEO.cyl, capM, 0, 0.15, -0.35, 0.16, 0.07, 0.16);
+  }
   if (look.weapon === 'flamer') { // fuel tanks on back
     const tank = std(0xb33a12, { roughness: 0.45, metalness: 0.3 });
     part(torso, GEO.cyl, tank, -0.1, 0.36, -0.34, 0.14, 0.55, 0.14);
@@ -219,9 +239,11 @@ export function buildHero(look) {
 
 // ---------------------------------------------------------------------------
 // Zombie: one merged geometry, limbs animated in the vertex shader.
-// Per-vertex aPart = (pivot.xyz, code) where code = part + 10*tone + 100*emissive.
+// Per-vertex aPart = (pivot.xyz, code) where code = part + 16*tone + 64*emissive.
 // parts: 0 torso 1 head 2 armL 3 armR 4 legL 5 legR 6 belly 7 sac 8 spikes
+//        9 riot shield 10 riot helmet 11 screamer maw 12 claw L 13 claw R
 // tones: 0 skin 1 shirt 2 pants 3 fixed (aCol only)
+// Feature parts (6+) are scaled per instance (iFeat / iFeat2); scale 0 hides them.
 // ---------------------------------------------------------------------------
 function zpart(list, geo, partId, pivot, tone, emis, colHex, matrix) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -230,7 +252,7 @@ function zpart(list, geo, partId, pivot, tone, emis, colHex, matrix) {
   const n = g.attributes.position.count;
   const aPart = new Float32Array(n * 4), aCol = new Float32Array(n * 3);
   const c = new THREE.Color(colHex);
-  const code = partId + tone * 10 + emis * 100;
+  const code = partId + tone * 16 + emis * 64;
   for (let i = 0; i < n; i++) {
     aPart[i * 4] = pivot[0]; aPart[i * 4 + 1] = pivot[1]; aPart[i * 4 + 2] = pivot[2]; aPart[i * 4 + 3] = code;
     aCol[i * 3] = c.r; aCol[i * 3 + 1] = c.g; aCol[i * 3 + 2] = c.b;
@@ -300,6 +322,30 @@ export function buildZombieGeometry() {
   const kc = [0, 1.3, 0];
   for (const [x, y, z, rx, rz] of [[-0.2, 1.45, -0.1, -0.6, 0.5], [0.2, 1.45, -0.1, -0.6, -0.5], [0, 1.35, -0.2, -1.0, 0], [0, 1.15, -0.2, -1.2, 0]])
     zpart(L, GEO.cone, 8, kc, 3, 0, 0xcbbf9c, mat4(x, y, z, rx, 0, rz, 0.12, 0.34, 0.12));
+  // riot shield, held out in front of the body
+  const shc = [-0.08, 0.98, 0.8], tilt = 0.06;
+  zpart(L, GEO.box, 9, shc, 3, 0, 0x2e3640, mat4(-0.08, 0.98, 0.8, tilt, 0, 0, 0.8, 1.26, 0.06));
+  zpart(L, GEO.box, 9, shc, 3, 0, 0x7a98aa, mat4(-0.08, 1.34, 0.84, tilt, 0, 0, 0.6, 0.2, 0.012));
+  zpart(L, GEO.box, 9, shc, 3, 0, 0xb4a040, mat4(-0.08, 0.8, 0.838, tilt, 0, 0, 0.78, 0.08, 0.012));
+  zpart(L, GEO.box, 9, shc, 3, 0, 0x5a0c0a, mat4(0.12, 0.6, 0.84, tilt, 0, 0.5, 0.26, 0.2, 0.012));
+  for (const [x, y, sx, sy] of [[-0.08, 1.62, 0.84, 0.05], [-0.08, 0.35, 0.84, 0.05], [-0.49, 0.98, 0.05, 1.3], [0.33, 0.98, 0.05, 1.3]])
+    zpart(L, GEO.box, 9, shc, 3, 0, 0x14171b, mat4(x, y, 0.8, tilt, 0, 0, sx, sy, 0.085));
+  // riot helmet with a visor brim (rides the head)
+  zpart(L, GEO.box, 10, neck, 3, 0, 0x1c2026, hm(0, 0.3, 0.0, 0.37, 0.21, 0.37));
+  zpart(L, GEO.box, 10, neck, 3, 0, 0x4e6676, hm(0, 0.29, 0.19, 0.35, 0.08, 0.05));
+  // screamer: a dislocated, gaping jaw with a glowing throat
+  zpart(L, GEO.box, 11, neck, 0, 0, 0xa8a0a0, hm(0, -0.03, 0.13, 0.21, 0.17, 0.17));
+  zpart(L, GEO.box, 11, neck, 3, 1, 0x000000, hm(0, 0.05, 0.2, 0.13, 0.11, 0.02));
+  zpart(L, GEO.box, 11, neck, 3, 0, 0xd8cfb4, hm(0, 0.11, 0.21, 0.15, 0.022, 0.02));
+  zpart(L, GEO.box, 11, neck, 3, 0, 0xd8cfb4, hm(0, -0.01, 0.21, 0.13, 0.022, 0.02));
+  // burrower: spade hands with long digging claws (ride the arms)
+  const claw = new THREE.ConeGeometry(0.5, 1, 4);
+  for (const [id, sx] of [[12, -1], [13, 1]]) {
+    const sh = rotAboutHip(0.31 * sx, hipY + 0.56, 0);
+    zpart(L, GEO.box, id, sh, 0, 0, 0x9a9a9a, mat4(sh[0], sh[1] - 0.67, sh[2] + 0.02, 0, 0, 0, 0.21, 0.12, 0.23));
+    for (let i = 0; i < 3; i++) zpart(L, claw, id, sh, 3, 0, 0x2a221a, mat4(sh[0] + (i - 1) * 0.075, sh[1] - 0.86, sh[2] + 0.07, Math.PI - 0.35, 0, 0, 0.055, 0.32, 0.055));
+  }
+  claw.dispose();
 
   const g = mergeGeometries(L, false);
   L.forEach((x) => x.dispose());
@@ -311,9 +357,10 @@ const Z_COMMON = /* glsl */`
 attribute vec4 aPart;
 attribute vec4 iAnim;
 attribute vec4 iFeat;
+attribute vec4 iFeat2;
 mat3 zRotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 mat3 zRotZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
-float zPartId(){ return mod(aPart.w, 10.0); }
+float zPartId(){ return mod(aPart.w, 16.0); }
 mat3 zRot(){
   float p = zPartId();
   if (p < 0.5) return mat3(1.0);
@@ -322,14 +369,21 @@ mat3 zRot(){
   if (p < 3.5) return zRotX(iAnim.z);
   if (p < 4.5) return zRotX(iAnim.x);
   if (p < 5.5) return zRotX(-iAnim.x);
-  return mat3(1.0);
+  if (p < 9.5) return mat3(1.0);
+  if (p < 11.5) return zRotZ(iAnim.w);
+  if (p < 12.5) return zRotX(iAnim.y);
+  return zRotX(iAnim.z);
 }
 float zScale(){
   float p = zPartId();
   if (p < 5.5) return 1.0;
   if (p < 6.5) return iFeat.x;
   if (p < 7.5) return iFeat.y;
-  return iFeat.z;
+  if (p < 8.5) return iFeat.z;
+  if (p < 9.5) return iFeat2.x;
+  if (p < 10.5) return iFeat2.w;
+  if (p < 11.5) return iFeat2.y;
+  return iFeat2.z;
 }
 `;
 const Z_COLOR = /* glsl */`
@@ -348,10 +402,10 @@ export function makeZombieMaterials() {
       .replace('#include <common>', '#include <common>\n' + Z_COMMON + Z_COLOR)
       .replace('#include <beginnormal_vertex>', 'mat3 zR = zRot();\nvec3 objectNormal = zR * normal;')
       .replace('#include <begin_vertex>', `vec3 transformed = zR * ((position - aPart.xyz) * zScale()) + aPart.xyz;
-        float zTone = floor(mod(aPart.w, 100.0) / 10.0);
+        float zTone = floor(mod(aPart.w, 64.0) / 16.0);
         vec3 zTc = zTone < 0.5 ? zUnpack(iColors.x) : (zTone < 1.5 ? zUnpack(iColors.y) : (zTone < 2.5 ? zUnpack(iColors.z) : vec3(1.0)));
         vZCol = aCol * zTc;
-        float zE = floor(aPart.w / 100.0);
+        float zE = floor(aPart.w / 64.0);
         vZEmis = zE * zUnpack(iFeat.w) * 5.0 * (0.6 + 0.4 * iFx.w) + iFx.x * vec3(1.0, 0.95, 0.9) + iFx.y * vec3(0.95, 0.28, 0.04) + iFx.z * vec3(0.04, 0.14, 0.36);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vZCol;\nvarying vec3 vZEmis;')
@@ -361,7 +415,7 @@ export function makeZombieMaterials() {
         float zRim = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.2);
         totalEmissiveRadiance += vZEmis + zRim * (vec3(0.05, 0.08, 0.06) + vZCol * 0.55);`);
   };
-  mat.customProgramCacheKey = () => 'zombie-body-v2';
+  mat.customProgramCacheKey = () => 'zombie-body-v3';
 
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
@@ -369,7 +423,7 @@ export function makeZombieMaterials() {
       .replace('#include <common>', '#include <common>\n' + Z_COMMON)
       .replace('#include <begin_vertex>', 'vec3 transformed = zRot() * ((position - aPart.xyz) * zScale()) + aPart.xyz;');
   };
-  depth.customProgramCacheKey = () => 'zombie-depth-v1';
+  depth.customProgramCacheKey = () => 'zombie-depth-v2';
   return { mat, depth };
 }
 
@@ -418,6 +472,122 @@ export function buildBoss(tint = 0x4b5442) {
   for (let i = 0; i < 3; i++) mk(armL, GEO.cone, bone, -0.1 + i * 0.1, -1.32, 0.12, 0.05, 0.2, 0.05, Math.PI);
   const mats = [skin, flesh];
   return { root, body, hips, legL, legR, torso, head, armL, armR, mats };
+}
+
+// ---------------------------------------------------------------------------
+// Boss: the Hive Mother. A swollen egg sac on six spider legs, a hunched torso,
+// bone-scythe arms. Spits acid and births broodlings.
+// ---------------------------------------------------------------------------
+export function buildHive() {
+  const root = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color: 0x7c8656 });
+  const flesh = new THREE.MeshLambertMaterial({ color: 0x6a2a3a });
+  const bone = new THREE.MeshLambertMaterial({ color: 0xd6cba8 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x1c1a14 });
+  const egg = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1.1, 0.1).multiplyScalar(1.7) });
+  const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1, 0.1).multiplyScalar(7) });
+  const mk = part;
+  const body = new THREE.Group(); root.add(body);
+  // abdomen (pivot at the waist so it can rear up and pulse)
+  const abdomen = new THREE.Group(); abdomen.position.set(0, 1.35, -0.55); body.add(abdomen);
+  mk(abdomen, GEO.sph, skin, 0, 0.1, -1.05, 2.3, 1.8, 2.7);
+  for (const [x, y, z, sx, sy, sz] of [[0.55, 0.55, -0.6, 0.9, 0.7, 1.0], [-0.6, 0.35, -1.5, 0.8, 0.8, 0.9], [0.2, -0.3, -2.0, 0.9, 0.6, 0.8]])
+    mk(abdomen, GEO.sph, flesh, x, y, z, sx, sy, sz);
+  const eggs = [];
+  for (const [x, y, z, r] of [[0.8, 0.6, -0.9, 0.3], [-0.85, 0.5, -1.1, 0.26], [0.3, 0.95, -1.4, 0.28], [-0.35, 0.9, -0.7, 0.22], [0.95, 0.1, -1.6, 0.24],
+    [-0.9, 0.0, -1.7, 0.27], [0.0, 0.75, -2.1, 0.25], [0.55, 0.45, -2.15, 0.2], [-0.5, 0.55, -2.0, 0.22]])
+    eggs.push(mk(abdomen, GEO.sphLo, egg, x, y, z, r * 2, r * 2.3, r * 2));
+  for (let i = 0; i < 5; i++) mk(abdomen, GEO.box, flesh, -0.6 + i * 0.3, 0.98 - Math.abs(i - 2) * 0.08, -1.0 - i * 0.12, 0.05, 0.05, 1.5, 0.15, 0.3 - i * 0.15);
+  // spider legs: three a side, each a hip group with a thigh and a shin
+  const legs = [];
+  for (let i = 0; i < 6; i++) {
+    const sx = i < 3 ? -1 : 1, k = i % 3;
+    const hip = new THREE.Group(); hip.position.set(sx * 0.65, 1.3, 0.1 - k * 0.65); hip.rotation.y = sx * (0.35 - k * 0.35); body.add(hip);
+    mk(hip, GEO.box, skin, sx * 0.6, 0.3, 0, 1.3, 0.24, 0.24, 0, 0, sx * 0.45);
+    mk(hip, GEO.box, flesh, sx * 1.2, 0.58, 0, 0.3, 0.3, 0.3);
+    mk(hip, GEO.box, bone, sx * 1.42, -0.35, 0, 0.17, 1.95, 0.17, 0, 0, sx * 0.22);
+    hip.userData.sx = sx; hip.userData.y0 = hip.rotation.y; legs.push(hip);
+  }
+  // hunched front torso
+  const torso = new THREE.Group(); torso.position.set(0, 1.45, 0.25); torso.rotation.x = 0.35; body.add(torso);
+  mk(torso, new RoundedBoxGeometry(1, 1, 1, 2, 0.2), skin, 0, 0.55, 0.1, 1.25, 1.2, 0.95);
+  mk(torso, GEO.sph, flesh, 0.2, 0.35, 0.45, 0.6, 0.55, 0.3);
+  for (let i = 0; i < 4; i++) mk(torso, GEO.box, bone, -0.3, 0.35 + i * 0.14, 0.58, 0.45, 0.045, 0.05);
+  for (let i = 0; i < 3; i++) mk(torso, GEO.cone, bone, -0.35 + i * 0.35, 1.2, -0.3, 0.14, 0.55, 0.14, -0.8);
+  const head = new THREE.Group(); head.position.set(0, 1.25, 0.5); torso.add(head);
+  mk(head, new RoundedBoxGeometry(1, 1, 1, 2, 0.15), skin, 0, 0.1, 0.12, 0.5, 0.48, 0.55);
+  mk(head, GEO.box, dark, 0, -0.06, 0.4, 0.36, 0.14, 0.05);
+  for (const sx of [-1, 1]) mk(head, GEO.cone, bone, sx * 0.14, -0.2, 0.36, 0.07, 0.32, 0.07, Math.PI - 0.4, 0, sx * 0.35);
+  for (const [x, y] of [[-0.14, 0.2], [0.14, 0.2], [-0.06, 0.3], [0.06, 0.3], [-0.2, 0.08], [0.2, 0.08]]) mk(head, GEO.sphLo, eye, x, y, 0.4, 0.07, 0.06, 0.04);
+  // scythe arms
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(sx * 0.72, 0.95, 0.25); torso.add(arm);
+    mk(arm, GEO.box, skin, 0, -0.45, 0, 0.24, 0.95, 0.24);
+    mk(arm, GEO.box, skin, 0, -0.95, 0.25, 0.2, 0.2, 0.6);
+    mk(arm, GEO.cone, bone, 0, -1.0, 0.95, 0.14, 1.2, 0.08, Math.PI / 2 + 0.25);
+    arms.push(arm);
+  }
+  return { root, body, abdomen, eggs, legs, torso, head, armL: arms[0], armR: arms[1], mats: [skin, flesh] };
+}
+
+// ---------------------------------------------------------------------------
+// Boss: the Juggernaut. A hulk in bolted-on steel plates swinging a slab of
+// concrete on rebar. armor[0] falls off at 2/3 health, armor[1] at 1/3.
+// ---------------------------------------------------------------------------
+export function buildJuggernaut() {
+  const root = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color: 0x5c6a4e });
+  const flesh = new THREE.MeshLambertMaterial({ color: 0x6a1c1c });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x6c7176, metalness: 0.7, roughness: 0.45 });
+  const rust = new THREE.MeshStandardMaterial({ color: 0x6e4126, metalness: 0.3, roughness: 0.8 });
+  const conc = new THREE.MeshLambertMaterial({ color: 0x5e5e58 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x191714 });
+  const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.45, 0.05).multiplyScalar(7) });
+  const mk = part;
+  const body = new THREE.Group(); root.add(body);
+  const hips = new THREE.Group(); hips.position.y = 1.35; body.add(hips);
+  const legL = new THREE.Group(); legL.position.set(-0.5, 0, 0); hips.add(legL);
+  const legR = new THREE.Group(); legR.position.set(0.5, 0, 0); hips.add(legR);
+  for (const lg of [legL, legR]) {
+    mk(lg, new RoundedBoxGeometry(1, 1, 1, 2, 0.2), skin, 0, -0.62, 0, 0.6, 1.3, 0.62);
+    mk(lg, GEO.box, steel, 0, -0.55, 0.3, 0.5, 0.5, 0.08);
+    mk(lg, GEO.box, dark, 0, -1.25, 0.12, 0.62, 0.2, 0.8);
+  }
+  const torso = new THREE.Group(); torso.position.y = 1.35; torso.rotation.x = 0.2; body.add(torso);
+  mk(torso, new RoundedBoxGeometry(1, 1, 1, 3, 0.3), skin, 0, 0.95, 0, 1.95, 1.75, 1.3);
+  mk(torso, GEO.sph, flesh, -0.45, 0.4, 0.5, 0.7, 0.6, 0.4);
+  const head = new THREE.Group(); head.position.set(0, 1.85, 0.35); torso.add(head);
+  mk(head, new RoundedBoxGeometry(1, 1, 1, 2, 0.15), skin, 0, 0.12, 0.1, 0.55, 0.5, 0.55);
+  mk(head, GEO.box, dark, 0, -0.04, 0.37, 0.38, 0.12, 0.05);
+  for (const [x, y] of [[-0.13, 0.17], [0.13, 0.17]]) mk(head, GEO.sphLo, eye, x, y, 0.37, 0.09, 0.07, 0.05);
+  // plates that come off first: welded bucket helmet and shoulder pauldrons
+  const a0 = [];
+  a0.push(mk(head, GEO.cyl, rust, 0, 0.3, 0.08, 0.68, 0.5, 0.66));
+  a0.push(mk(head, GEO.box, dark, 0, 0.2, 0.42, 0.42, 0.07, 0.04));
+  for (const sx of [-1, 1]) {
+    a0.push(mk(torso, GEO.box, steel, sx * 1.02, 1.72, 0, 0.75, 0.22, 1.05, 0, 0, sx * -0.3));
+    a0.push(mk(torso, GEO.box, rust, sx * 1.02, 1.6, 0, 0.8, 0.08, 1.1, 0, 0, sx * -0.3));
+  }
+  // plates that come off last: chest and back plates, the forearm door shield
+  const a1 = [];
+  a1.push(mk(torso, GEO.box, steel, 0, 1.0, 0.68, 1.55, 1.25, 0.1));
+  for (const [x, y] of [[-0.62, 1.5], [0.62, 1.5], [-0.62, 0.48], [0.62, 0.48], [0, 1.55]]) a1.push(mk(torso, GEO.sphLo, rust, x, y, 0.74, 0.1, 0.1, 0.06));
+  a1.push(mk(torso, GEO.box, rust, 0, 1.0, -0.68, 1.6, 1.4, 0.1));
+  // right arm: concrete slab on rebar
+  const armR = new THREE.Group(); armR.position.set(1.15, 1.45, 0.1); torso.add(armR);
+  mk(armR, new RoundedBoxGeometry(1, 1, 1, 2, 0.2), skin, 0, -0.55, 0, 0.62, 1.2, 0.62);
+  mk(armR, GEO.box, skin, 0, -1.3, 0.05, 0.55, 0.5, 0.55);
+  mk(armR, GEO.cyl6, rust, 0, -1.55, 0.6, 0.12, 1.6, 0.12, Math.PI / 2);
+  mk(armR, GEO.box, conc, 0, -1.55, 1.5, 0.95, 0.8, 0.85, 0.3, 0.2, 0.1);
+  for (let i = 0; i < 3; i++) mk(armR, GEO.cyl6, rust, -0.25 + i * 0.25, -1.4 + (i % 2) * 0.25, 1.95, 0.05, 0.6, 0.05, Math.PI / 2 - 0.4, i * 0.3, 0);
+  // left arm: a car door bolted to the forearm
+  const armL = new THREE.Group(); armL.position.set(-1.12, 1.45, 0.1); torso.add(armL);
+  mk(armL, new RoundedBoxGeometry(1, 1, 1, 2, 0.2), skin, 0, -0.55, 0, 0.55, 1.1, 0.55);
+  mk(armL, GEO.box, skin, 0, -1.2, 0.05, 0.48, 0.4, 0.48);
+  a1.push(mk(armL, GEO.box, steel, -0.32, -0.95, 0.25, 0.08, 1.25, 1.0));
+  a1.push(mk(armL, GEO.box, dark, -0.37, -0.7, 0.3, 0.02, 0.3, 0.7));
+  return { root, body, hips, legL, legR, torso, head, armL, armR, armor: [a0, a1], mats: [skin, flesh] };
 }
 
 // ---------------------------------------------------------------------------

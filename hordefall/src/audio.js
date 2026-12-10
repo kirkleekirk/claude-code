@@ -7,6 +7,8 @@ const GAP = {
   hit: 0.03, crit: 0.05, death: 0.04, splat: 0.06, spit: 0.08, rifle: 0.03, turret: 0.05, drone: 0.05, saw: 0.09,
   zap: 0.04, growl: 0.45, boomSmall: 0.05, boom: 0.07, glass: 0.08, fuse: 0.12, thunderZap: 0.08, rocket: 0.08,
   throw: 0.08, ready: 0.25, hurt: 0.07, shotgun: 0.05, sniper: 0.05, slam: 0.1, roar: 0.4, pickupX: 0.03,
+  clang: 0.06, shatter: 0.1, scream: 0.5, rumble: 0.3, erupt: 0.08, screech: 0.5, brood: 0.3,
+  laser: 0.3, flak: 0.08, evolve: 1, plasma: 0.04, vortex: 0.8, implode: 0.25,
 };
 // A Phrygian-flavoured set for the score: dark and a little wrong.
 const SCALE = [440, 466.16, 523.25, 587.33, 659.25, 698.46, 783.99];
@@ -295,6 +297,104 @@ export function createAudio() {
       nz(t, 0.08, { type: 'lowpass', f: 900, vol: 0.45, dest: d });
       osc(t, 0.12, { type: 'sine', f: 120, f2: 55, vol: 0.5, dest: d });
       return 0.2;
+    },
+    // riot shield: a dull clank when it soaks a hit, glass and metal when it gives
+    clang(t, d) {
+      const r = rnd(0.9, 1.12);
+      for (const f of [620, 1430, 2210]) osc(t, rnd(0.12, 0.22), { type: 'triangle', f: f * r, vol: 0.045, dest: d });
+      nz(t, 0.05, { type: 'bandpass', f: 2600 * r, q: 2, vol: 0.28, dest: d });
+      return 0.25;
+    },
+    shatter(t, d) {
+      SFX.clang(t, d); SFX.glass(t + 0.02, d);
+      osc(t, 0.3, { type: 'sine', f: 160, f2: 60, vol: 0.4, dest: d });
+      return 0.8;
+    },
+    scream(t, d) {
+      const dur = 1.0;
+      for (const [f, v] of [[880, 0.06], [1245, 0.05], [1660, 0.03]]) {
+        const o = osc(t, dur, { type: 'sawtooth', f: f * 0.8, f2: f * 1.25, vol: v, lp: 3800, a: 0.06, dest: d, send: sfxVerb });
+        vibrato(o.v, t, dur, 13, f * 0.04);
+      }
+      const n = nz(t, dur, { type: 'bandpass', f: 2400, f2: 3600, q: 2.5, vol: 0.28, a: 0.05, dest: d });
+      tremolo(n.g, t, dur, 31, 0.1);
+      return dur + 0.1;
+    },
+    screech(t, d) {
+      roar(t, d, 1.9, 1.4, 0.75);
+      nz(t, 1.2, { type: 'bandpass', f: 3000, f2: 1700, q: 3, vol: 0.16, a: 0.1, dest: d });
+      return 1.5;
+    },
+    brood(t, d) {
+      for (let i = 0; i < 4; i++) SFX.splat(t + i * 0.09, d);
+      osc(t, 0.6, { type: 'sawtooth', f: 180, f2: 90, vol: 0.08, lp: 700, a: 0.05, dest: d });
+      return 0.8;
+    },
+    rumble(t, d) {
+      nz(t, 0.7, { type: 'lowpass', f: 260, f2: 90, vol: 0.6, a: 0.08, buf: brown, dest: gritOf(d, 0.8) });
+      osc(t, 0.5, { type: 'sine', f: 52, f2: 30, vol: 0.5, dest: d });
+      return 0.8;
+    },
+    erupt(t, d) {
+      const gi = gritOf(d, 0.85);
+      nz(t, 0.45, { type: 'lowpass', f: 1600, f2: 120, vol: 0.85, dest: gi });
+      osc(t, 0.35, { type: 'sine', f: 90, f2: 34, vol: 0.8, dest: gi });
+      nz(t + 0.05, 0.4, { type: 'bandpass', f: 900, f2: 300, q: 1, vol: 0.25, dest: d });
+      return 0.6;
+    },
+    // Prism Beam: a rising whine over a hot crackle
+    laser(t, d) {
+      const o = osc(t, 0.9, { type: 'sawtooth', f: 340, f2: 980, vol: 0.07, lp: 2600, a: 0.04, dest: d, send: sfxVerb });
+      vibrato(o.v, t, 0.9, 24, 18);
+      osc(t, 0.9, { type: 'square', f: 170, f2: 490, vol: 0.035, lp: 1400, a: 0.04, dest: d });
+      const n = nz(t, 0.85, { type: 'bandpass', f: 4200, q: 3, vol: 0.12, a: 0.05, dest: d });
+      tremolo(n.g, t, 0.85, 40, 0.06);
+      return 1.0;
+    },
+    // Flak Cannon launch: a hollow thump
+    flak(t, d) {
+      const gi = gritOf(d, 0.8);
+      osc(t, 0.22, { type: 'sine', f: 150, f2: 50, vol: 0.7, dest: gi });
+      nz(t, 0.16, { type: 'lowpass', f: 1800, f2: 300, vol: 0.5, dest: gi });
+      nz(t + 0.02, 0.4, { type: 'lowpass', f: 900, f2: 160, vol: 0.14, a: 0.01, dest: sfxVerb });
+      return 0.45;
+    },
+    // Nova's plasma orb: a rising electric thwum
+    plasma(t, d) {
+      const r = rnd(0.94, 1.06);
+      osc(t, 0.22, { type: 'sine', f: 300 * r, f2: 880 * r, vol: 0.15, dest: d });
+      osc(t, 0.16, { type: 'square', f: 150 * r, f2: 85, vol: 0.045, lp: 1100, dest: d });
+      nz(t, 0.15, { type: 'bandpass', f: 1700 * r, f2: 3400, q: 3, vol: 0.12, dest: d });
+      nz(t + 0.01, 0.35, { type: 'lowpass', f: 1100, f2: 280, vol: 0.06, a: 0.01, dest: sfxVerb });
+      return 0.4;
+    },
+    // a singularity tearing open: a low, wavering roar that swells
+    vortex(t, d) {
+      const dur = 2.4;
+      const o = osc(t, dur, { type: 'sawtooth', f: 46, f2: 110, vol: 0.13, lp: 480, a: 0.3, dest: gritOf(d, 0.6) });
+      vibrato(o.v, t, dur, 6, 7);
+      const n = nz(t, dur, { type: 'bandpass', f: 260, f2: 1300, q: 1.6, vol: 0.24, a: 0.35, buf: brown, dest: d, send: sfxVerb });
+      tremolo(n.g, t, dur, 9, 0.08);
+      osc(t, 0.6, { type: 'sine', f: 72, f2: 34, vol: 0.5, dest: d });
+      return dur + 0.1;
+    },
+    // ...and collapsing: a sharp suck-in, then a heavy thud
+    implode(t, d) {
+      const gi = gritOf(d, 0.9);
+      osc(t, 0.2, { type: 'sine', f: 60, f2: 240, vol: 0.4, dest: d });
+      nz(t, 0.17, { type: 'bandpass', f: 400, f2: 3200, q: 1.5, vol: 0.3, dest: d });
+      osc(t + 0.17, 0.7, { type: 'sine', f: 120, f2: 30, vol: 1, dest: gi });
+      nz(t + 0.17, 0.6, { type: 'lowpass', f: 2600, f2: 120, vol: 0.85, dest: gi });
+      nz(t + 0.2, 1.3, { type: 'lowpass', f: 1400, f2: 100, vol: 0.35, a: 0.02, dest: sfxVerb });
+      return 1.5;
+    },
+    // weapon evolution: a rising major chord and a shimmer
+    evolve(t, d) {
+      [261.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => osc(t + i * 0.06, 1.3, { type: 'triangle', f, vol: 0.075, a: 0.02, dest: d, send: sfxVerb }));
+      osc(t, 0.9, { type: 'sawtooth', f: 110, f2: 220, vol: 0.06, lp: 1200, a: 0.05, dest: d });
+      nz(t, 1.0, { type: 'highpass', f: 5000, f2: 9000, vol: 0.07, a: 0.2, dest: d, send: sfxVerb });
+      osc(t, 0.5, { type: 'sine', f: 90, f2: 40, vol: 0.6, dest: d });
+      return 1.4;
     },
     playerdie(t, d) {
       osc(t, 1.8, { type: 'sawtooth', f: 260, f2: 38, vol: 0.2, lp: 700, dest: d, send: sfxVerb });
