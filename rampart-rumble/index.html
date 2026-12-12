@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rampart Rumble</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #120c10; overflow: hidden; }
+  canvas { position: absolute; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<!-- engine -->
+<script src="src/engine/core.js"></script>
+<script src="src/engine/pen.js"></script>
+<script src="src/engine/rig.js"></script>
+<script src="src/engine/anim.js"></script>
+<script src="src/engine/puppet.js"></script>
+<script src="src/engine/app.js"></script>
+<script src="src/engine/save.js"></script>
+<script src="src/engine/selftest.js"></script>
+<script src="src/engine/audio.js"></script>
+<script src="src/engine/input.js"></script>
+<script src="src/engine/lettering.js"></script>
+<script src="src/engine/fx.js"></script>
+<script src="src/engine/camera.js"></script>
+<script src="src/engine/ui.js"></script>
+<!-- data -->
+<script src="data/moves.js"></script>
+<!-- game -->
+<script src="src/game/art_common.js"></script>
+<script src="src/game/knight_art.js"></script>
+<script src="src/game/enemy_art.js"></script>
+<script src="src/game/anim_gen.js"></script>
+<script src="src/game/anims_knight.js"></script>
+<script src="src/game/anims_enemy.js"></script>
+<script src="src/game/backgrounds.js"></script>
+<script src="src/game/world.js"></script>
+<script src="src/game/combat.js"></script>
+<script src="src/game/knight.js"></script>
+<script src="src/game/enemy.js"></script>
+<script src="src/game/tests.js"></script>
+<!-- scenes -->
+<script src="src/scenes/lab.js"></script>
+<script src="src/scenes/play.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
