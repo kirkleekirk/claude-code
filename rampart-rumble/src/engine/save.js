@@ -50,3 +50,19 @@ RR.Settings = (function () {
   };
   return S;
 })();
+
+/* Unlock flags earned in play (secret gear, codex pages). Shared by every save slot. */
+RR.Unlocks = (function () {
+  const KEY = 'rampartRumble.v1.unlocks';
+  let set = null;
+  function load() {
+    if (!set) { const a = RR.Store.get(KEY, []); set = new Set(Array.isArray(a) ? a : []); }
+    return set;
+  }
+  return {
+    has(flag) { return load().has(flag); },
+    /** returns true the first time a flag is earned */
+    add(flag) { if (load().has(flag)) return false; set.add(flag); RR.Store.set(KEY, [...set]); return true; },
+    all() { return [...load()]; },
+  };
+})();

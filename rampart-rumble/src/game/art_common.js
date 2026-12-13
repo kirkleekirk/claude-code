@@ -167,6 +167,91 @@ RR.Art = (function () {
     void s;
   }
 
+  /* ------------------------------------------------- deadpan dot eyes + mouths
+     The classic brawler face: small black oval eyes with a pin-prick glint, drawn on skin
+     in local (head) space. Lids are skin-coloured cuts with an ink edge, slanting down to
+     the inner corner when cross. Mouths only show when an expression calls for one.
+     s = size (1 = 4.6 × 7 units). side: +1 near eye, -1 far eye (face looks toward +x).
+     o: { expr, lid, px, py, style, time, skin } */
+  function dotEye(ctx, m, cx, cy, s, side, o) {
+    const expr = o.expr | 0, style = o.style || 'determined', skin = o.skin || '#f6f0e6';
+    const rx = 4.6 * s, ry = 7 * s, lw = 2.7 * s, inner = -side;
+    ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.fillStyle = INK;
+    const L = (pts, w = lw) => {
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.lineWidth = w; ctx.stroke();
+    };
+    const open = expr === EXPR.normal || expr === EXPR.angry;
+    if (expr === EXPR.dead) { const k = rx * 1.05; L([[cx - k, cy - k], [cx + k, cy + k]]); L([[cx - k, cy + k], [cx + k, cy - k]]); }
+    else if (expr === EXPR.closed || (open && (o.lid || 0) >= 0.9)) L([[cx - rx * 1.25, cy + 0.5], [cx + rx * 1.25, cy + 1]]);
+    else if (expr === EXPR.hurt || expr === EXPR.effort) {
+      const k = rx * 1.15;
+      L([[cx - inner * k, cy - k], [cx + inner * k * 0.75, cy], [cx - inner * k, cy + k]], lw * 1.1);
+    } else if (expr === EXPR.happy) {
+      ctx.beginPath(); ctx.moveTo(cx - rx * 1.25, cy + ry * 0.3); ctx.quadraticCurveTo(cx, cy - ry * 0.95, cx + rx * 1.25, cy + ry * 0.3);
+      ctx.lineWidth = lw; ctx.stroke();
+    } else if (expr === EXPR.stunned) {
+      ctx.beginPath(); const rot = (o.time || 0) * 0.25 * side;
+      for (let i = 0; i <= 26; i++) {
+        const u = i / 26, a = rot + u * 2.2 * Math.PI * 2, r = u * ry * 0.95;
+        if (i) ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); else ctx.moveTo(cx, cy);
+      }
+      ctx.lineWidth = lw * 0.75; ctx.stroke();
+    } else if (expr === EXPR.scared || expr === EXPR.surprised) {
+      // the one time the whites show: comic shock
+      const k = expr === EXPR.scared ? 1.3 : 1.15;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.45 * k, ry * 1.1 * k, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = lw * 0.75; ctx.stroke();
+      const pr = expr === EXPR.scared ? 1.9 * s : 3.3 * s;
+      ctx.beginPath(); ctx.ellipse(cx + (o.px || 0) * 0.5, cy + (o.py || 0) * 0.5, pr, pr * 1.25, 0, 0, Math.PI * 2);
+      ctx.fillStyle = INK; ctx.fill();
+    } else {
+      let erx = rx, ery = ry, top = 0, slant = 0, dy = 0;
+      if (expr === EXPR.angry) { top = 0.34; slant = 0.6; }
+      else if (style === 'determined') { top = 0.16; slant = 0.32; }
+      else if (style === 'grumpy') { top = 0.46; slant = 0.14; }
+      else if (style === 'sleepy') { top = 0.52; slant = -0.06; }
+      else if (style === 'cheerful') { erx *= 1.12; ery *= 0.9; dy = -1; }
+      else if (style === 'derpy') { const k = side > 0 ? 1.24 : 0.76; erx *= k; ery *= k; dy = side > 0 ? -1.5 : 2; }
+      top = Math.max(top, (o.lid || 0) * 0.9);
+      const x = cx + (o.px || 0) * 0.45, y = cy + dy + (o.py || 0) * 0.45;
+      ctx.beginPath(); ctx.ellipse(x, y, erx, ery, 0, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+      ctx.beginPath(); ctx.arc(x - erx * 0.32, y - ery * 0.42, 1.35 * s, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      if (top > 0.01) {
+        const yt = y - ery + top * 2 * ery, yIn = yt + slant * ery, yOut = yt - slant * ery * 0.35;
+        const xi = x + inner * erx * 1.45, xo = x - inner * erx * 1.45;
+        ctx.beginPath(); ctx.moveTo(xo, y - ery * 1.8); ctx.lineTo(xi, y - ery * 1.8); ctx.lineTo(xi, yIn); ctx.lineTo(xo, yOut); ctx.closePath();
+        ctx.fillStyle = skin; ctx.fill();
+        L([[xo + inner * erx * 0.2, yOut], [xi, yIn]], lw * 0.95);
+      }
+    }
+    ctx.restore();
+  }
+  const MOUTH = { 2: 'grit', 4: 'flat', 6: 'grin', 7: 'wobble', 8: 'yell', 9: 'o' };
+  /** expression mouth at (x, y) in local space; nothing for a calm face */
+  function mouth(ctx, m, x, y, s, expr) {
+    const kind = MOUTH[expr | 0]; if (!kind) return;
+    ctx.save(); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 2.4 * s; ctx.strokeStyle = INK; ctx.fillStyle = INK;
+    const tongue = (ty) => { ctx.beginPath(); ctx.ellipse(x, ty, 4 * s, 2.6 * s, 0, 0, Math.PI * 2); ctx.fillStyle = '#c8404a'; ctx.fill(); };
+    if (kind === 'yell' || kind === 'grin') {
+      ctx.beginPath();
+      if (kind === 'yell') { ctx.moveTo(x - 7 * s, y - 4 * s); ctx.quadraticCurveTo(x, y - 7 * s, x + 7 * s, y - 4 * s); ctx.quadraticCurveTo(x + 7 * s, y + 9 * s, x, y + 9 * s); ctx.quadraticCurveTo(x - 7 * s, y + 9 * s, x - 7 * s, y - 4 * s); }
+      else { ctx.moveTo(x - 9 * s, y - 3 * s); ctx.lineTo(x + 9 * s, y - 3 * s); ctx.quadraticCurveTo(x + 8 * s, y + 8 * s, x, y + 8 * s); ctx.quadraticCurveTo(x - 8 * s, y + 8 * s, x - 9 * s, y - 3 * s); }
+      ctx.closePath(); ctx.fill(); ctx.save(); ctx.clip(); tongue(y + 7 * s); ctx.restore();
+    } else if (kind === 'o') { ctx.beginPath(); ctx.ellipse(x, y, 3.2 * s, 4.2 * s, 0, 0, Math.PI * 2); ctx.fill(); }
+    else if (kind === 'grit') {
+      ctx.beginPath(); ctx.rect(x - 8 * s, y - 3.5 * s, 16 * s, 7 * s); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 8 * s, y); ctx.lineTo(x + 8 * s, y); for (const dx of [-3, 3]) { ctx.moveTo(x + dx * s, y - 3.5 * s); ctx.lineTo(x + dx * s, y + 3.5 * s); }
+      ctx.lineWidth = 1.6 * s; ctx.stroke();
+    } else if (kind === 'wobble') {
+      ctx.beginPath(); ctx.moveTo(x - 7 * s, y); for (let i = 1; i <= 4; i++) ctx.lineTo(x - 7 * s + i * 3.5 * s, y + (i % 2 ? -2 : 2) * s); ctx.stroke();
+    } else if (kind === 'flat') { ctx.beginPath(); ctx.moveTo(x - 6 * s, y); ctx.lineTo(x + 6 * s, y + 1); ctx.stroke(); }
+    ctx.restore();
+  }
+
   /* --------------------------------------------------------------- emblems
      20×20 box centred on 0,0 */
   const EMBLEMS = {
@@ -225,5 +310,5 @@ RR.Art = (function () {
     ctx.restore();
   }
 
-  return { softPainter, ribbon, eye, EXPR, EMBLEMS, EMBLEM_IDS, emblem, HAND, hand, BOOT, boot, groundShadow, EYE_WHITE };
+  return { softPainter, ribbon, eye, dotEye, mouth, EXPR, EMBLEMS, EMBLEM_IDS, emblem, HAND, hand, BOOT, boot, groundShadow, EYE_WHITE };
 })();

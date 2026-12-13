@@ -175,7 +175,7 @@ RR.Pen = (function () {
      Every item takes part in pass 1 (silhouette ink) unless sil === false. */
   function makeItem() {
     return {
-      kind: 'shape', z: 0, m: M.make(), cmds: null, fill: '#ff00ff', sh: null, shade: 1, line: true, sil: true,
+      kind: 'shape', z: 0, m: M.make(), cmds: null, fill: '#ff00ff', sh: null, shade: 1, line: true, sil: true, sheen: true,
       hi: null, hiAlpha: 1, metal: false, detail: null, data: null, flat: false,
       ax: 0, ay: 0, jx: 0, jy: 0, bx: 0, by: 0, w: 10, fill2: null, bend: 0.8, cuff: 0, fn: null, order: 0,
     };
@@ -201,7 +201,7 @@ RR.Pen = (function () {
         const it = items[n] || (items[n] = makeItem()); n++;
         it.kind = 'tube'; it.z = z; it.order = n; it.ax = ax; it.ay = ay; it.jx = jx; it.jy = jy; it.bx = bx; it.by = by;
         it.w = w; it.fill = fill; it.fill2 = fill2 || fill; it.sh = RR.Color.shade(fill); it.bend = 0.8; it.cuff = 0;
-        it.sil = true; it.line = true; it.flat = false; it.detail = null; it.data = null;
+        it.sil = true; it.line = true; it.flat = false; it.detail = null; it.data = null; it.sheen = true;
         if (opts) Object.assign(it, opts);
         return it;
       },
@@ -344,7 +344,7 @@ RR.Pen = (function () {
       if (!it.flat) {
         ctx.beginPath(); halfPath(ctx, it, half, s[0], s[1]);
         ctx.lineWidth = w * 0.62; ctx.strokeStyle = flash > 0.5 ? FLASH : sh.base; ctx.stroke();
-        if (flash <= 0.5) {
+        if (flash <= 0.5 && it.sheen) {
           ctx.beginPath(); halfPath(ctx, it, half, s[0] * 1.75, s[1] * 1.75);
           ctx.lineWidth = w * 0.13; ctx.strokeStyle = sh.light; ctx.stroke();
         }

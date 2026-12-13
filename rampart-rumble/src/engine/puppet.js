@@ -129,6 +129,13 @@ RR.Puppet = function (art) {
       return P.R;
     },
     stepSoft() { if (art.stepSoft) art.stepSoft(P.R, art.skin, art.soft); },
+    /** swap the art in place (gear change): new skin / soft parts / rig dims / life weight.
+        The animation player, life layers and springs carry on untouched. */
+    reskin(a) {
+      Object.assign(art, a);
+      if (a.life) Object.assign(L, a.life);
+      if (a.dims) P.R = R0.create(art.dims);
+    },
     draw(DL, o) {
       P.drawOpts(o);
       art.draw(DL, P.R, art.skin, art.soft, o);

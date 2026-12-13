@@ -39,6 +39,9 @@ RR.Rig = (function () {
     handR: 12.5, handOff: 7,
     headCX: 5, headCY: -52, headRX: 49, headRY: 54,
     torsoW: 1, torsoH: 1, headW: 1,
+    poseK: 1, // scales a clip's body offsets (root, hip, feet, head) so one clip fits every body size
+    headS: 1, // uniform head scale (big-helmet characters)
+    nrK: 1,   // scales keyed head rotation: a huge helmet only nods a little
   };
   function makeDims(over) { return Object.assign({}, BASE_DIMS, over || {}); }
 
@@ -108,15 +111,15 @@ RR.Rig = (function () {
   /** Solve all bones for pose p at world (X, Y), facing ±1, uniform scale s. */
   function solve(R, X, Y, face, s, p) {
     if (p && p !== R.pose) R.pose.set(p);
-    p = R.pose; const d = R.d, M = R.M;
+    p = R.pose; const d = R.d, M = R.M, k = d.poseK;
     R.X = X; R.Y = Y; R.face = face; R.scale = s;
     Mx.set(M.base, face * s, 0, 0, s, X, Y);
-    Mx.compose(M.root, M.base, p[I.x], p[I.y], p[I.r] * D2R, p[I.sx], p[I.sy]);
-    Mx.compose(M.hip, M.root, d.hipX + p[I.hx], d.hipY + p[I.hy], p[I.hr] * D2R, 1, 1);
+    Mx.compose(M.root, M.base, p[I.x] * k, p[I.y] * k, p[I.r] * D2R, p[I.sx], p[I.sy]);
+    Mx.compose(M.hip, M.root, d.hipX + p[I.hx] * k, d.hipY + p[I.hy] * k, p[I.hr] * D2R, 1, 1);
     Mx.compose(M.torsoU, M.hip, 0, 0, p[I.tr] * D2R, 1, 1);
     Mx.compose(M.torso, M.torsoU, 0, 0, 0, p[I.tsx] * d.torsoW, p[I.tsy] * d.torsoH);
     attach(M.neck, M.torsoU, M.torsoU, d.neckX * d.torsoW * p[I.tsx], d.neckY * d.torsoH * p[I.tsy]);
-    Mx.compose(M.head, M.neck, p[I.hdx], p[I.hdy], p[I.nr] * D2R, p[I.hsx] * d.headW, p[I.hsy]);
+    Mx.compose(M.head, M.neck, p[I.hdx] * k, p[I.hdy] * k, p[I.nr] * d.nrK * D2R, p[I.hsx] * d.headW * d.headS, p[I.hsy] * d.headS);
     const HF = solveArm(R, R.armF, d.shFX, d.shFY, p[I.fa1], p[I.fa2], p[I.fa3], M.handF, true);
     const HB = solveArm(R, R.armB, d.shBX, d.shBY, p[I.ba1], p[I.ba2], p[I.ba3], M.handB, false);
     // weapon: grip at front hand, blade direction = hand angle + 90° + wr
@@ -127,12 +130,12 @@ RR.Rig = (function () {
     Mx.copy(M.shield, M.torsoU); M.shield[4] = M.handB[4]; M.shield[5] = M.handB[5];
     Mx.compose(M.shield, M.shield, 0, 0, (p[I.ba3] * 0.9 + (HB / D2R - 90) * 0.12) * D2R, 1, 1);
     // legs in root-local space
-    const hr = (p[I.hr]) * D2R, hcx = d.hipX + p[I.hx], hcy = d.hipY + p[I.hy];
+    const hr = (p[I.hr]) * D2R, hcx = d.hipX + p[I.hx] * k, hcy = d.hipY + p[I.hy] * k;
     const cs = Math.cos(hr), sn = Math.sin(hr);
     const hfx = hcx + d.legFX * cs - d.legFY * sn, hfy = hcy + d.legFX * sn + d.legFY * cs;
     const hbx = hcx + d.legBX * cs - d.legBY * sn, hby = hcy + d.legBX * sn + d.legBY * cs;
-    solveLeg(R, R.legB, hbx, hby, d.footBX + p[I.blx], d.footBY + p[I.bly], M.bootB, p[I.blr]);
-    solveLeg(R, R.legF, hfx, hfy, d.footFX + p[I.flx], p[I.fly], M.bootF, p[I.flr]);
+    solveLeg(R, R.legB, hbx, hby, d.footBX + p[I.blx] * k, d.footBY + p[I.bly] * k, M.bootB, p[I.blr]);
+    solveLeg(R, R.legF, hfx, hfy, d.footFX + p[I.flx] * k, p[I.fly] * k, M.bootF, p[I.flr]);
     // handy world points
     const P = R.pts;
     P.gripX = M.weapon[4]; P.gripY = M.weapon[5];

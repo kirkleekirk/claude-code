@@ -228,3 +228,4 @@ RR.LIGHT = { x: -0.55, y: -0.83 }; // world-space direction toward the light (Ar
 RR.W = 1920; RR.H = 1080;          // logical resolution
 RR.FPS = 60; RR.DT = 1 / 60;
 RR.LINE = { outer: 6, part: 3.5, detail: 2.5 };
+RR.PCOL = ['#e2413a', '#3d7be0', '#5cb83a', '#f5b52e']; // player 1-4 colours (tags, HUD, rings)

@@ -5,18 +5,29 @@
 RR.Knight = class extends RR.Actor {
   constructor(o) {
     super(Object.assign({ team: 'player', kind: 'knight', hp: 100, maxHp: 100, hurt: RR.DATA.hurt.knight, friction: 0.72, mvx: 0, mvz: 0 }, o));
+    this.lo = o.lo;
     this.pup = RR.KnightArt.puppet(o.lo);
-    const sw = this.pup.art.skin.sw;
-    this.cls = sw.cls; this.reach = sw.len;
     this.pup.anim.onEvent = (t, a) => this.onEvent(t, a);
-    this.trail = RR.FX.Trail(40); this.trail.col = sw.glow || '#bfe6ff';
+    this.trail = RR.FX.Trail(40);
+    this.applyGear();
     this.buf = { light: 0 };
     this.ax = { x: 0, y: 0 };
     this.walkSpd = 4.6; this.depthSpd = 2.9;
     this.auto = o.auto || null;
     this.play('idle', { blend: 0 });
   }
-  clip(base) { const n = 'k_' + base + '_' + this.cls; return RR.Anim.clips[n] ? n : 'k_' + base + '_broad'; }
+  /** derived gear values: sword class (moveset), reach, trail colour */
+  applyGear() {
+    const sw = this.pup.art.skin.sw;
+    this.cls = sw.cls; this.reach = sw.len; this.trail.col = sw.glow || '#bfe6ff';
+  }
+  /** swap gear mid-game (camp wardrobe, loot): the current move carries on in the new class */
+  setLoadout(lo) {
+    const cls = this.cls;
+    this.lo = lo; RR.KnightArt.reskin(this.pup, lo); this.applyGear();
+    if (this.cls !== cls && this.anim) this.play(this.anim, { blend: 4 });
+  }
+  clip(base) { const n = 'k_' + base + '_' + this.cls; return RR.Anim.clips[n] ? n : RR.Anim.clips['k_' + base] ? 'k_' + base : 'k_' + base + '_broad'; }
   play(base, o) { this.pup.play(this.clip(base), o); this.anim = base; }
   readInput() {
     if (this.auto) return this.auto(this);
@@ -70,15 +81,9 @@ RR.Knight = class extends RR.Actor {
   onEvent(type, arg) {
     const W = this.world;
     switch (type) {
-      case 'sfx': RR.Audio.sfx(arg, { x: this.x - W.cam.x + RR.W / 2 }); break;
-      case 'hit': this.atk = { mv: RR.DATA.moves[arg], id: arg, hitSet: new Set() }; break;
-      case 'hitoff': this.atk = null; break;
-      case 'step': {
-        const R = this.pup.R, m = arg === 'B' ? R.M.bootB : R.M.bootF;
-        RR.FX.X.dust(m[4], this.sy - this.h + 2, 1, 10, 13 * this.s);
-        RR.Audio.sfx(this.pup.art.skin.ar.weight === 'heavy' ? 'stepMetal' : 'step', { x: this.x - W.cam.x + RR.W / 2, gap: 0.05 });
-        break;
-      }
+      case 'hit': this.atk = { mv: RR.DATA.moves[arg], id: arg, hitSet: new Set() }; return;
+      case 'hitoff': this.atk = null; return;
     }
+    RR.KnightFX.event(type, arg, { pup: this.pup, s: this.s, floor: this.sy - this.h, pan: this.x - W.cam.x + RR.W / 2, cam: W.cam });
   }
 };

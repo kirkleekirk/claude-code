@@ -653,5 +653,5 @@ RR.BG = (function () {
     for (const [g, x, y, w, h] of vig) { ctx.fillStyle = g; ctx.fillRect(x, y, w, h); }
   }
   function update(sc) { sc.time++; }
-  return { build, add, drawBack, drawFront, update, THEMES, TYPES, P, sprite, cel, clumps, tones, flame, glow };
+  return { build, add, drawBack, drawFront, update, THEMES, TYPES, P, sprite, cel, clumps, tones, flame, glow, poly, smooth, ticks, crescent };
 })();

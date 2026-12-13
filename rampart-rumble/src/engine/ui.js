@@ -47,12 +47,19 @@ RR.UI = (function () {
   }
   const hit = (x, y, w, h) => { const m = RR.Input.mouse; return m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h; };
   const pressAnim = new Map();
-  /** button; returns true when clicked this tick. o: { style, focus, size, icon, disabled, sub } */
+  /* widgets run in render, which can happen several times per sim tick on fast displays:
+     a click is consumed once per tick so it never fires twice */
+  let clickTick = -1;
+  function takeClick(hov) {
+    if (!hov || !RR.Input.mouse.pressed || clickTick === RR.Time.frame) return false;
+    clickTick = RR.Time.frame; return true;
+  }
+  /** button; returns true when clicked this tick. o: { style, focusStyle, focus, size, icon, letter, disabled, sub, tilt } */
   function button(ctx, id, x, y, w, h, label, o = {}) {
     const hov = hit(x, y, w, h) && !o.disabled;
     const m = RR.Input.mouse;
     let p = pressAnim.get(id) || 0;
-    const clicked = hov && m.pressed;
+    const clicked = takeClick(hov);
     if (clicked) { p = 6; RR.Audio && RR.Audio.sfx('click'); }
     if (p > 0) pressAnim.set(id, p - 0.5); else pressAnim.delete(id);
     const foc = o.focus || hov;
@@ -65,8 +72,14 @@ RR.UI = (function () {
     panel(ctx, -w / 2, -h / 2, w, h, style, { r: o.r ?? 14, lw: 8, shadow: !o.flat });
     const S = STY[style];
     const fs = o.size || Math.min(34, h * 0.44);
-    if (o.letter) RR.Letter.draw(ctx, label, 0, fs * 0.38, fs, { fill: S.text === INK ? '#fff' : S.text, weight: 0.17 });
-    else RR.Text.draw(ctx, label, 0, fs * 0.34, fs, { align: 'center', fill: S.text, ow: S.text === INK ? 0 : 3.5, outline: INK });
+    let lx = 0;
+    if (o.icon) { // pictogram on the left; the label centres in the space that remains
+      const is = h * 0.56, ix = -w / 2 + h * 0.5;
+      RR.Icons.draw(ctx, o.icon, ix, -3, is);
+      lx = (ix + is * 0.5) / 2 + 6;
+    }
+    if (o.letter) RR.Letter.draw(ctx, label, lx, fs * 0.38, fs, { fill: S.text === INK ? '#fff' : S.text, weight: 0.17 });
+    else RR.Text.draw(ctx, label, lx, fs * 0.34, fs, { align: 'center', fill: S.text, ow: S.text === INK ? 0 : 3.5, outline: INK });
     if (o.sub) RR.Text.draw(ctx, o.sub, 0, h / 2 - 12, 16, { align: 'center', fill: S.sub, ow: 0 });
     ctx.restore();
     return clicked && !o.disabled;
@@ -74,7 +87,7 @@ RR.UI = (function () {
   /** small checkbox-like toggle chip */
   function chip(ctx, id, x, y, w, h, label, on, o = {}) {
     const hov = hit(x, y, w, h);
-    const clicked = hov && RR.Input.mouse.pressed;
+    const clicked = takeClick(hov);
     ctx.save();
     rrect(ctx, x, y, w, h, 10); ctx.fillStyle = on ? (o.onCol || '#5cb83a') : (hov ? '#5a4a52' : '#3a2e34'); ctx.fill();
     ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
@@ -82,7 +95,7 @@ RR.UI = (function () {
     ctx.restore();
     return clicked;
   }
-  return { panel, button, chip, rrect, hit, STY };
+  return { panel, button, chip, rrect, hit, takeClick, STY };
 })();
 
 /* Pictogram icons (speech bubbles, HUD, codex). Drawn as small outlined vector shapes. */
@@ -111,6 +124,17 @@ RR.Icons = (function () {
     tome(ctx, s) { sw(ctx, s * 0.1); ctx.fillStyle = '#8a4fd1'; ctx.beginPath(); ctx.rect(-s * 0.3, -s * 0.38, s * 0.6, s * 0.76); ctx.stroke(); ctx.fill(); ctx.fillStyle = '#f5c531'; ctx.fillRect(-s * 0.3, -s * 0.38, s * 0.08, s * 0.76); ctx.beginPath(); ctx.arc(s * 0.04, 0, s * 0.12, 0, 6.283); ctx.fill(); },
     chicken(ctx, s) { sw(ctx, s * 0.09); ctx.fillStyle = '#fbf6ec'; ctx.beginPath(); ctx.ellipse(0, s * 0.05, s * 0.3, s * 0.24, 0, 0, 6.283); ctx.stroke(); ctx.fill(); ctx.beginPath(); ctx.arc(s * 0.22, -s * 0.18, s * 0.14, 0, 6.283); ctx.stroke(); ctx.fill(); ctx.fillStyle = '#e2413a'; ctx.beginPath(); ctx.arc(s * 0.22, -s * 0.34, s * 0.06, 0, 6.283); ctx.fill(); ctx.fillStyle = '#f5b52e'; ctx.beginPath(); ctx.moveTo(s * 0.34, -s * 0.2); ctx.lineTo(s * 0.46, -s * 0.15); ctx.lineTo(s * 0.34, -s * 0.1); ctx.fill(); },
     key(ctx, s) { sw(ctx, s * 0.1); ctx.fillStyle = '#f5c531'; ctx.beginPath(); ctx.arc(-s * 0.18, 0, s * 0.16, 0, 6.283); ctx.stroke(); ctx.fill(); ctx.beginPath(); ctx.rect(-s * 0.04, -s * 0.05, s * 0.42, s * 0.1); ctx.stroke(); ctx.fill(); },
+    lock(ctx, s) {
+      sw(ctx, s * 0.1); ctx.beginPath(); ctx.arc(0, -s * 0.12, s * 0.2, Math.PI, 0); ctx.lineTo(s * 0.2, s * 0.02); ctx.moveTo(-s * 0.2, s * 0.02); ctx.lineTo(-s * 0.2, -s * 0.12);
+      ctx.lineWidth = s * 0.2; ctx.stroke(); ctx.lineWidth = s * 0.09; ctx.strokeStyle = '#b9c3d6'; ctx.stroke();
+      sw(ctx, s * 0.1); ctx.fillStyle = '#f5c531'; ctx.beginPath(); RR.UI.rrect(ctx, -s * 0.32, -s * 0.04, s * 0.64, s * 0.46, s * 0.08); ctx.stroke(); ctx.fill();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(0, s * 0.14, s * 0.07, 0, 6.283); ctx.fill(); ctx.fillRect(-s * 0.025, s * 0.15, s * 0.05, s * 0.14);
+    },
+    dice(ctx, s) {
+      sw(ctx, s * 0.1); ctx.save(); ctx.rotate(-0.18); ctx.fillStyle = '#fffaf0'; ctx.beginPath(); RR.UI.rrect(ctx, -s * 0.34, -s * 0.34, s * 0.68, s * 0.68, s * 0.14); ctx.stroke(); ctx.fill();
+      ctx.fillStyle = '#e2413a'; for (const [px, py] of [[-0.17, -0.17], [0.17, -0.17], [0, 0], [-0.17, 0.17], [0.17, 0.17]]) { ctx.beginPath(); ctx.arc(px * s, py * s, s * 0.065, 0, 6.283); ctx.fill(); }
+      ctx.restore();
+    },
     thumb(ctx, s) { sw(ctx, s * 0.1); ctx.fillStyle = '#b9c3d6'; ctx.beginPath(); ctx.ellipse(0, s * 0.08, s * 0.26, s * 0.22, 0, 0, 6.283); ctx.stroke(); ctx.fill(); ctx.beginPath(); ctx.ellipse(-s * 0.06, -s * 0.22, s * 0.08, s * 0.16, 0, 0, 6.283); ctx.stroke(); ctx.fill(); },
   };
   function draw(ctx, id, x, y, s) { const f = D[id]; if (!f) return; ctx.save(); ctx.translate(x, y); f(ctx, s); ctx.restore(); }

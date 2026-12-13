@@ -15,15 +15,15 @@ RR.LabScene = (function () {
   register('grunt', { name: 'Mask Grunt', prefix: 'g_', make: () => RR.EnemyArt.puppet('grunt') });
 
   const GEAR_PRESETS = [
-    { helmet: 'bucket', armor: 'squire', sword: 'reliable', shield: 'kite', cape: 'short', plume: 'tall', dyes: { primary: '#d6383a', secondary: '#3a55c9', trim: '#f5c531' }, emblem: 'chevron', eyes: 'determined', build: 'standard' },
-    { helmet: 'sallet', armor: 'bulwark', sword: 'plank', shield: 'door', cape: 'tattered', plume: 'brush', dyes: { primary: '#24ab9c', secondary: '#f08a24', trim: '#eeeae2' }, emblem: 'tower', eyes: 'grumpy', build: 'stocky' },
-    { helmet: 'kettle', armor: 'rimecoat', sword: 'needlenose', shield: 'buckler', cape: 'scarf', plume: 'quills', dyes: { primary: '#8a4fd1', secondary: '#ec6fa8', trim: '#8fe0b0' }, emblem: 'star', eyes: 'cheerful', build: 'lanky' },
-    { helmet: 'hornet', armor: 'cinderhide', sword: 'hearthcleaver', shield: 'kite', cape: 'tattered', plume: 'none', dyes: { primary: '#b5512b', secondary: '#4a4652', trim: '#f5c531' }, emblem: 'sun', eyes: 'determined', build: 'standard' },
-    { helmet: 'snout', armor: 'thicket', sword: 'waspwhisker', shield: 'buckler', cape: 'scarf', plume: 'tall', dyes: { primary: '#5cb83a', secondary: '#8c5530', trim: '#f5c531' }, emblem: 'acorn', eyes: 'derpy', build: 'standard' },
-    { helmet: 'crown', armor: 'squire', sword: 'glacierslab', shield: 'door', cape: 'short', plume: 'none', dyes: { primary: '#3d9be0', secondary: '#eeeae2', trim: '#e7b53c' }, emblem: 'crown', eyes: 'sleepy', build: 'standard' },
-    { helmet: 'frog', armor: 'jerkin', sword: 'squall', shield: 'kite', cape: 'none', plume: 'tall', dyes: { primary: '#f08a24', secondary: '#6b2f5c', trim: '#8fe0b0' }, emblem: 'fish', eyes: 'derpy', build: 'stocky' },
-    { helmet: 'clucker', armor: 'jerkin', sword: 'nightpin', shield: 'buckler', cape: 'short', plume: 'none', dyes: { primary: '#eeeae2', secondary: '#e2413a', trim: '#f5c531' }, emblem: 'heart', eyes: 'cheerful', build: 'lanky' },
-    { helmet: 'burgonet', armor: 'squire', sword: 'doorbuster', shield: 'door', cape: 'tattered', plume: 'brush', dyes: { primary: '#4a4652', secondary: '#d6383a', trim: '#f5c531' }, emblem: 'moon', eyes: 'grumpy', build: 'stocky' },
+    { helmet: 'bucket', armor: 'squire', sword: 'reliable', shield: 'kite', cape: 'short', plume: 'tall', dyes: { primary: '#c9372f', secondary: '#e6dfcf', trim: '#e2b23a' }, emblem: 'chevron', eyes: 'determined', build: 'standard' },
+    { helmet: 'sallet', armor: 'bulwark', sword: 'plank', shield: 'door', cape: 'tattered', plume: 'brush', dyes: { primary: '#2a9d8f', secondary: '#c4622d', trim: '#eeeae2' }, emblem: 'tower', eyes: 'grumpy', build: 'stocky' },
+    { helmet: 'kettle', armor: 'rimecoat', sword: 'needlenose', shield: 'buckler', cape: 'scarf', plume: 'quills', dyes: { primary: '#7a4bbf', secondary: '#6f9fd0', trim: '#eeeae2' }, emblem: 'star', eyes: 'cheerful', build: 'lanky' },
+    { helmet: 'hornet', armor: 'cinderhide', sword: 'hearthcleaver', shield: 'kite', cape: 'tattered', plume: 'none', dyes: { primary: '#d9792a', secondary: '#4a4652', trim: '#e2b23a' }, emblem: 'sun', eyes: 'determined', build: 'standard' },
+    { helmet: 'snout', armor: 'thicket', sword: 'waspwhisker', shield: 'buckler', cape: 'scarf', plume: 'tall', dyes: { primary: '#4f9e3a', secondary: '#8c5530', trim: '#e2b23a' }, emblem: 'acorn', eyes: 'derpy', build: 'standard' },
+    { helmet: 'crown', armor: 'squire', sword: 'glacierslab', shield: 'door', cape: 'short', plume: 'none', dyes: { primary: '#3d7fd0', secondary: '#3d7fd0', trim: '#e2b23a' }, emblem: 'crown', eyes: 'sleepy', build: 'standard' },
+    { helmet: 'frog', armor: 'jerkin', sword: 'squall', shield: 'kite', cape: 'none', plume: 'tall', dyes: { primary: '#e08a2a', secondary: '#6b2f5c', trim: '#8fe0b0' }, emblem: 'fish', eyes: 'derpy', build: 'stocky' },
+    { helmet: 'clucker', armor: 'jerkin', sword: 'nightpin', shield: 'buckler', cape: 'short', plume: 'none', dyes: { primary: '#c9372f', secondary: '#e6dfcf', trim: '#e2b23a' }, emblem: 'heart', eyes: 'cheerful', build: 'lanky' },
+    { helmet: 'burgonet', armor: 'squire', sword: 'doorbuster', shield: 'door', cape: 'tattered', plume: 'brush', dyes: { primary: '#4a4652', secondary: '#c9372f', trim: '#e2b23a' }, emblem: 'moon', eyes: 'grumpy', build: 'stocky' },
   ];
 
   const L = {
@@ -33,7 +33,22 @@ RR.LabScene = (function () {
   };
   const DL = RR.Pen.List(160);
 
-  function clipsFor(id) { const p = CHARS[id].prefix; return Object.keys(RR.Anim.clips).filter(n => n.startsWith(p)).sort(); }
+  /* knight clips carry a sword-class suffix; list the equipped class's clips plus shared ones */
+  const CLS_RE = /_(broad|great|rapier)$/;
+  function gearCls() { const sw = RR.KnightArt.SWORDS[GEAR_PRESETS[L.gearI].sword]; return sw ? sw.cls : 'broad'; }
+  function clipsFor(id) {
+    const p = CHARS[id].prefix;
+    let list = Object.keys(RR.Anim.clips).filter(n => n.startsWith(p));
+    if (CHARS[id].gear) { const c = gearCls(); list = list.filter(n => { const m = n.match(CLS_RE); return !m || m[1] === c; }); }
+    return list.sort();
+  }
+  function nextGear() {
+    L.gearI = (L.gearI + 1) % GEAR_PRESETS.length;
+    L.clips = clipsFor(L.charId);
+    const swapped = L.clip.replace(CLS_RE, '_' + gearCls());
+    if (RR.Anim.clips[swapped]) L.clip = swapped;
+    reset(Math.round(L.pup.anim.t));
+  }
   function make() {
     const def = CHARS[L.charId];
     const pup = def.make(GEAR_PRESETS[L.gearI]);
@@ -89,11 +104,11 @@ RR.LabScene = (function () {
       const q = new URLSearchParams(location.search);
       L.charId = arg.char || q.get('char') || 'knight';
       if (!CHARS[L.charId]) L.charId = 'knight';
+      L.gearI = +(q.get('gear') || 0) % GEAR_PRESETS.length;
       L.clips = clipsFor(L.charId);
       L.clip = arg.clip || q.get('clip') || L.clips.find(n => n.includes('idle')) || L.clips[0];
       L.speed = +(q.get('speed') || 1);
       L.sheet = +(q.get('sheet') || 0);
-      L.gearI = +(q.get('gear') || 0) % GEAR_PRESETS.length;
       L.onion = q.get('onion') === '1'; L.bones = q.get('bones') === '1'; L.boxes = q.get('boxes') === '1';
       L.bg = +(q.get('bg') || 0);
       L.fromTitle = !!arg.fromTitle;
@@ -119,7 +134,7 @@ RR.LabScene = (function () {
       if (K('KeyC').pressed) L.sheet = L.sheet ? 0 : 10;
       if (K('KeyL').pressed) L.loop = !L.loop;
       if (K('KeyR').pressed) reset(0);
-      if (K('KeyG').pressed && CHARS[L.charId].gear) { L.gearI = (L.gearI + 1) % GEAR_PRESETS.length; reset(Math.round(L.pup.anim.t)); }
+      if (K('KeyG').pressed && CHARS[L.charId].gear) nextGear();
       if (K('KeyK').pressed) { L.bg = L.bg ? 0 : 1; if (L.bg && !L.scene) L.scene = RR.BG.build({ theme: 'hamlet', width: 4000, seed: 3 }); }
       if (K('Escape').pressed && RR.TitleScene) RR.Scenes.go(RR.TitleScene);
       if (L.scene) RR.BG.update(L.scene);
@@ -263,7 +278,7 @@ RR.LabScene = (function () {
       const gp = GEAR_PRESETS[L.gearI];
       RR.Text.draw(ctx, `${gp.helmet} · ${gp.armor} · ${gp.sword}`, 36, gy + 26, 16, { fill: '#fff3d6', ow: 0 });
       RR.Text.draw(ctx, `${gp.shield} · ${gp.cape} · ${gp.plume} · ${gp.build}`, 36, gy + 48, 16, { fill: '#fff3d6', ow: 0 });
-      if (RR.UI.chip(ctx, 'gearN', 36, gy + 62, 170, 34, 'Next gear', false)) { L.gearI = (L.gearI + 1) % GEAR_PRESETS.length; reset(Math.round(p.anim.t)); }
+      if (RR.UI.chip(ctx, 'gearN', 36, gy + 62, 170, 34, 'Next gear', false)) nextGear();
     }
     // toggles
     const tg = [['Play', L.playing, () => (L.playing = !L.playing)], ['Loop', L.loop, () => (L.loop = !L.loop)], ['Onion', L.onion, () => (L.onion = !L.onion)],

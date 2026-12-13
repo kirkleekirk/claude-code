@@ -108,6 +108,39 @@ RR.Audio = (function () {
     oof(x, o) { voice(x, 270 * o.p, 150 * o.p, 0.16, [650, 1100], 0.2); },
     pop(x, o) { tone(x, { f0: 500 * o.p, f1: 1500 * o.p, dur: 0.06, gain: 0.18 }); noise(x, { f0: 3000, dur: 0.03, gain: 0.12 }); },
     sparkle(x, o) { for (let i = 0; i < 4; i++) tone(x, { type: 'triangle', f0: [1760, 2217, 2637, 3520][i] * o.p, at: i * 0.045, dur: 0.18, gain: 0.05 }); },
+    // ---- knight voice & body
+    hup(x, o) { voice(x, 250 * o.p, 330 * o.p, 0.12, [700, 1200], 0.22); },
+    cheer(x, o) { voice(x, 300 * o.p, 390 * o.p, 0.26, [820, 1300], 0.24); },
+    flex(x, o) { voice(x, 170 * o.p, 140 * o.p, 0.24, [520, 900], 0.22); noise(x, { f0: 600, dur: 0.18, gain: 0.05 }); },
+    laugh(x, o) { for (let i = 0; i < 3; i++) voice(x, (270 - i * 12) * o.p, (230 - i * 12) * o.p, 0.09, [760, 1180], 0.2, i * 0.13); },
+    yawn(x, o) { voice(x, 230 * o.p, 140 * o.p, 0.6, [620, 980], 0.18); },
+    ahh(x, o) { voice(x, 250 * o.p, 205 * o.p, 0.36, [760, 1150], 0.2); },
+    puff(x, o) { noise(x, { f0: 900, f1: 500, q: 1, a: 0.02, dur: 0.14, gain: 0.16 }); },
+    whistle(x, o) { tone(x, { f0: 1319 * o.p, dur: 0.12, gain: 0.08, vib: [6, 18] }); tone(x, { f0: 1568 * o.p, at: 0.13, dur: 0.16, gain: 0.08, vib: [6, 22] }); },
+    pat(x, o) { noise(x, { filter: 'lowpass', f0: 650 * o.p, dur: 0.05, gain: 0.3 }); tone(x, { f0: 180, f1: 120, dur: 0.05, gain: 0.12 }); },
+    dash(x, o) { noise(x, { f0: 300 * o.p, f1: 2200 * o.p, q: 1.2, a: 0.02, dur: 0.18, gain: 0.3 }); tone(x, { f0: 120, f1: 70, dur: 0.1, gain: 0.1 }); },
+    spin(x, o) { noise(x, { f0: 400 * o.p, f1: 2000 * o.p, q: 1.6, a: 0.03, dur: 0.15, gain: 0.26 }); noise(x, { f0: 2000 * o.p, f1: 500 * o.p, q: 1.6, at: 0.14, dur: 0.16, gain: 0.22 }); },
+    slam(x, o) {
+      tone(x, { f0: 70 * o.p, f1: 28, dur: 0.42, gain: 0.7 });
+      noise(x, { filter: 'lowpass', f0: 900, f1: 140, dur: 0.38, gain: 0.55 });
+      noise(x, { f0: 2400, f1: 600, q: 0.8, dur: 0.08, gain: 0.3 });
+    },
+    shield(x, o) { noise(x, { filter: 'highpass', f0: 1800, dur: 0.06, gain: 0.18 }); tone(x, { type: 'triangle', f0: 880 * o.p, dur: 0.07, gain: 0.08 }); tone(x, { f0: 220, f1: 140, dur: 0.06, gain: 0.12 }); },
+    shing(x, o) { tone(x, { type: 'triangle', f0: 2400 * o.p, dur: 0.42, gain: 0.06 }); tone(x, { type: 'triangle', f0: 3610 * o.p, dur: 0.3, gain: 0.04 }); noise(x, { filter: 'highpass', f0: 4200, dur: 0.14, gain: 0.12 }); },
+    // ---- items
+    munch(x, o) { noise(x, { f0: 1500 * o.p, q: 2, dur: 0.07, gain: 0.3 }); noise(x, { filter: 'lowpass', f0: 700, at: 0.04, dur: 0.06, gain: 0.25 }); },
+    glug(x, o) { tone(x, { f0: 320 * o.p, f1: 180 * o.p, dur: 0.11, gain: 0.32 }); tone(x, { f0: 230 * o.p, f1: 130 * o.p, at: 0.08, dur: 0.1, gain: 0.25 }); },
+    creak(x, o) { tone(x, { type: 'sawtooth', f0: 140 * o.p, f1: 220 * o.p, dur: 0.42, gain: 0.12, lp: 900, vib: [14, 12] }); },
+    levelup(x, o) {
+      [523, 659, 784, 1047].forEach((f, i) => tone(x, { type: 'triangle', f0: f, at: i * 0.075, dur: 0.3, gain: 0.12 }));
+      tone(x, { type: 'square', f0: 1047, at: 0.3, dur: 0.4, gain: 0.04, lp: 4000, vib: [7, 10] });
+    },
+    // ---- spells
+    castEmber(x, o) { noise(x, { f0: 600 * o.p, f1: 2400 * o.p, q: 0.9, dur: 0.24, gain: 0.32 }); tone(x, { type: 'sawtooth', f0: 160, f1: 80, dur: 0.3, gain: 0.16, lp: 1100 }); },
+    castFrost(x, o) { tone(x, { type: 'triangle', f0: 1760 * o.p, dur: 0.36, gain: 0.08 }); tone(x, { type: 'triangle', f0: 2349 * o.p, at: 0.04, dur: 0.32, gain: 0.06 }); noise(x, { filter: 'highpass', f0: 5000, dur: 0.22, gain: 0.16 }); },
+    castStorm(x, o) { noise(x, { filter: 'lowpass', f0: 4000, f1: 180, dur: 0.55, gain: 0.55 }); tone(x, { type: 'square', f0: 90, f1: 38, dur: 0.34, gain: 0.12, lp: 600 }); },
+    castThorn(x, o) { noise(x, { filter: 'lowpass', f0: 420, f1: 120, dur: 0.28, gain: 0.5 }); tone(x, { f0: 110, f1: 66, dur: 0.22, gain: 0.3 }); tone(x, { type: 'sawtooth', f0: 210, f1: 330, at: 0.05, dur: 0.18, gain: 0.08, lp: 900 }); },
+    castUmbra(x, o) { tone(x, { f0: 220 * o.p, f1: 110 * o.p, dur: 0.5, gain: 0.2, vib: [9, 14] }); tone(x, { f0: 330 * o.p, f1: 160 * o.p, dur: 0.45, gain: 0.12, vib: [7, 10] }); noise(x, { f0: 420, q: 3, dur: 0.4, gain: 0.16 }); },
   };
 
   /* per-recipe mix (peak targets before the bus compressor: hits ≈ 0.8, swings ≈ 0.3,
@@ -116,6 +149,9 @@ RR.Audio = (function () {
     swing: 3.8, swingLight: 4, swingHeavy: 3, hitHeavy: 0.66, crit: 0.64, step: 9, stepMetal: 5,
     wipe: 3.5, grunt: 2.6, gruntHurt: 2.3, oof: 2.8, jump: 2.6, click: 1.8, tick: 2.8, confirm: 1.8, back: 1.8,
     coin: 1.6, sparkle: 1.8, pop: 1.2, land: 1.4,
+    hup: 2.8, cheer: 2.7, flex: 2.3, laugh: 2.7, yawn: 3, ahh: 2.4, puff: 3.2, whistle: 2.6, pat: 1.5, dash: 3.4,
+    spin: 3.3, shing: 1.3, munch: 2.7, glug: 0.85, creak: 2.3, levelup: 2.6, castEmber: 2.2, castFrost: 1.7,
+    castStorm: 1.25, castThorn: 1.4, castUmbra: 1.4,
   };
   function mixed(x, name) {
     const g = x.c.createGain(); g.gain.value = MIX[name] || 1; g.connect(x.out); x.out = g;
