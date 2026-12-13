@@ -7,12 +7,14 @@ _Read this first when resuming. Kept current at every gate._
 |---|---|
 | M0 Bibles / architecture | ✅ `docs/M0_DESIGN.md` |
 | M1 Engine + Animation Lab + Style Proof | ✅ Gate 1 passed (`docs/GATES.md`) |
-| M2 Knight complete | ⏭ next |
-| M3–M8 | pending |
+| M2 Knight complete | ✅ Gate 2 (`docs/GATES.md`): restyle, 116 clips, gritty world, Muster screen |
+| M3 Combat feel sandbox | ⏭ next |
+| M4–M8 | pending |
 
 ## How to run
-Open `index.html` in a browser (works from `file://`). URL options:
-`?scene=lab` Animation Lab · `?scene=play` play slice · `&demo=1` autopilot knight ·
+Open `index.html` in a browser (works from `file://`); it starts on the Muster screen.
+URL options: `?scene=creator` Muster (`&cards=N&forge=i&row=r&ready=i` preview hooks) ·
+`?scene=lab` Animation Lab · `?scene=play` play slice · `&theme=hamlet|forest|gate` · `&demo=1` autopilot knight ·
 `&gear=N` loadout preset · `&manual=1` no RAF loop (tests drive `RR.App.step(n)`).
 Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bones=1&boxes=1&bg=1`.
 
@@ -27,6 +29,7 @@ Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bon
 - `src/engine/audio.js` — synth SFX recipes + `MIX`, buses, unlock/blur, `analyze()` for tests.
 - `src/engine/input.js`, `lettering.js`, `fx.js` (pool, impact/dust/goo/…, `Trail`), `camera.js`, `ui.js`.
 - `data/moves.js` — hurtboxes + move frame data (`RR.DATA.hurt`, `RR.DATA.moves`).
+- `data/creator.js` — Muster option lists, muted dye palette, archetypes (stats + looks).
 - `src/game/art_common.js`, `knight_art.js` (gear tables, `puppet(lo)`), `enemy_art.js`.
 - `src/game/anim_gen.js` (walk generator), `anims_knight.js`, `anims_enemy.js`.
 - `src/game/backgrounds.js` — cel-painted parallax painters, themes hamlet/forest/gate.
@@ -34,7 +37,8 @@ Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bon
 - `src/game/combat.js` — hitbox vs hurtbox, damage, hit-stop policy, FX, gore, SFX.
 - `src/game/knight.js` — knight controller (idle/walk/light1, buffer, autopilot hook).
 - `src/game/enemy.js` — `RR.Enemy` reactions + `RR.Grunt` (training-post behaviour for now).
-- `src/scenes/lab.js`, `src/scenes/play.js`, `src/main.js`.
+- `src/scenes/lab.js`, `src/scenes/play.js` (`enter({ profiles })` spawns the mustered party),
+  `src/scenes/creator.js` (the Muster screen: four cards, per-device input, wardrobe, countdown), `src/main.js`.
 
 ## Conventions that bite
 - Arm angles: 0 down, 90 forward, 180 up. Blade angle = fa1+fa2+fa3+90+wr; author with `bl`.
@@ -44,13 +48,21 @@ Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bon
 - Hit-stop: light hits freeze attacker+victim (`World.hitStop(n, att, vic)`), heavy freezes the world.
 - Lane: screen y = 740 + z − h; depth scale 0.93→1.04.
 
-## Next (M2 — Knight complete)
-Full §5.6 knight set for broad/great/rapier (idle, walk, run, jump/fall/land, light chain,
-heavy, launcher, air attacks, guard/parry, dodge, hurt/knockdown/getup, cast, emote/taunts,
-revive, victory…), ≥2 refinement passes each in the Lab; gear swap on all; Knight Creator
-scene; fix `next:` names in clip data.
+## Art direction (user feedback, binding)
+- Knights and world must read as the gritty original, not "friendly and childlike": muted
+  palette, khaki haze, war debris, hard chiselled lettering, matte FX (no glossy bubbles).
+- Keep the iconic four-card select screen (done as the Muster screen); never use the
+  crossover DLC characters as design references. Never copy reference images into the repo.
+
+## Next (M3 — Combat feel sandbox)
+Knight controller beyond idle/walk/light1: full light chain, heavy, launcher, air attacks,
+jump, dash, guard/parry, hurt reactions, juggles; tune hit-stop, knockback and cancel
+windows in context (light 3's stiff hold is on the list). Then M4 enemies/HUD in the
+gritty style.
 
 ## Open issues
+- Real gamepads untested on hardware (mapping is standard; preview hooks only).
+- World polish: cottages slightly clean, forest canopies a little rounded (awaiting the user's verdict).
 - Knight `onHit` reactions not implemented yet (no enemy attacks exist until M4).
 - Background zoom-out (co-op camera) not yet applied to parallax layers.
 - Performance with 16 enemies unmeasured (watch character render cost).

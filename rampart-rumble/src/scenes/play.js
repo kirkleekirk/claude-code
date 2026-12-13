@@ -1,4 +1,5 @@
-/* Rampart Rumble — play scene: owns a World, the player knights and the stage. In the
+/* Rampart Rumble — play scene: owns a World, the player knights and the stage. enter({ profiles })
+   takes the party from the muster screen ([{ slot, devId, arch, lo }]); without it one preset knight. In the
    Gate 1 build it hosts the style-proof slice: Harrowfield Hamlet, one knight, two
    training grunts. ?demo=1 hands the knight to an autopilot (used by the screenshot tests). */
 'use strict';
@@ -23,9 +24,18 @@ RR.PlayScene = (function () {
     const demo = arg.demo || q.get('demo') === '1';
     const scene = RR.BG.build({ theme: arg.theme || q.get('theme') || 'hamlet', width: 4200, seed: 7 });
     S.W = RR.World({ scene, camX: 1000 });
-    if (!RR.Input.players[0]) RR.Input.assign(0, 'kbA');
-    const lo = RR.LabScene.GEAR_PRESETS[+(q.get('gear') || 0) % RR.LabScene.GEAR_PRESETS.length];
-    S.k = S.W.add(new RR.Knight({ x: 700, z: 150, slot: 0, lo, auto: demo ? autopilot : null }));
+    const party = arg.profiles && arg.profiles.length ? arg.profiles : null;
+    if (party) { // the knights mustered on the select screen, in slot order
+      party.forEach((p, i) => {
+        if (!RR.Input.players[p.slot] && p.devId) RR.Input.assign(p.slot, p.devId);
+        const k = S.W.add(new RR.Knight({ x: 700 - i * 90, z: 90 + i * 60, slot: p.slot, lo: p.lo, auto: demo ? autopilot : null }));
+        if (i === 0) S.k = k;
+      });
+    } else {
+      if (!RR.Input.players[0]) RR.Input.assign(0, 'kbA');
+      const lo = RR.LabScene.GEAR_PRESETS[+(q.get('gear') || 0) % RR.LabScene.GEAR_PRESETS.length];
+      S.k = S.W.add(new RR.Knight({ x: 700, z: 150, slot: 0, lo, auto: demo ? autopilot : null }));
+    }
     S.W.add(new RR.Grunt({ x: 1120, z: 170 }));
     S.W.add(new RR.Grunt({ x: 1430, z: 70 }));
     S.paused = false;

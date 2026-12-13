@@ -128,8 +128,30 @@ RR.FX = (function () {
     }
     ctx.closePath();
   }
+  /* puff clouds: one shared ink silhouette, then a dusty shadow tone and the lit tone, so a ring
+     of puffs reads as a single matte cel-shaded cloud rather than a pile of glossy bubbles. The
+     cloud never goes translucent (that would show every circle again): it swells, then shrinks away. */
+  function puffR(p) {
+    const u = p.life / p.max, r = p.size * (0.6 + RR.Ease.outCubic(Math.min(u, 0.6) / 0.6) * 0.75);
+    return u < 0.6 ? r : r * (1 - RR.Ease.inQuad((u - 0.6) / 0.4));
+  }
+  const PUFF_SH = new Map();
+  const puffShadow = col => { let s = PUFF_SH.get(col); if (!s) PUFF_SH.set(col, s = RR.Color.mix(col, '#7d6f62', 0.38)); return s; };
+  function drawPuffs(ctx, layer, x0, x1) {
+    const list = [];
+    pool.each(p => { if (p.type === T.PUFF && p.layer === layer && p.x >= x0 && p.x <= x1) list.push(p); });
+    if (!list.length) return;
+    ctx.fillStyle = INK;
+    for (const p of list) { const r = puffR(p); if (r > 0.5) { ctx.beginPath(); ctx.arc(p.x, p.y, r + 3, 0, 6.283); ctx.fill(); } }
+    for (const p of list) { const r = puffR(p); if (r > 0.5) { ctx.fillStyle = puffShadow(p.col); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill(); } }
+    for (const p of list) {
+      const r = puffR(p);
+      if (r > 0.5) { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x - r * 0.14, p.y - r * 0.18, r * 0.8, 0, 6.283); ctx.fill(); }
+    }
+  }
   function draw(ctx, layer, cam) {
     const x0 = cam ? cam.left - 200 : -1e9, x1 = cam ? cam.right + 200 : 1e9;
+    drawPuffs(ctx, layer, x0, x1);
     pool.each(p => {
       if (p.layer !== layer || p.x < x0 || p.x > x1) return;
       const u = p.life / p.max;
@@ -176,16 +198,7 @@ RR.FX = (function () {
           ctx.restore();
           break;
         }
-        case T.PUFF: {
-          const r = p.size * (0.6 + RR.Ease.outCubic(u) * 0.95);
-          const a = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4;
-          ctx.save(); ctx.globalAlpha = a;
-          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283);
-          ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = p.col; ctx.fill();
-          ctx.beginPath(); ctx.arc(p.x - r * 0.25, p.y - r * 0.25, r * 0.45, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill();
-          ctx.restore();
-          break;
-        }
+        case T.PUFF: break; // drawn together in drawPuffs so overlapping puffs merge into one cloud
         case T.DEBRIS: case T.SHARD: {
           const a = u > 0.8 ? 1 - (u - 0.8) / 0.2 : 1;
           ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x, p.y); ctx.rotate(p.rot);

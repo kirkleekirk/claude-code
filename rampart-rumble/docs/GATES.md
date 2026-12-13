@@ -57,3 +57,64 @@ item to watch at M4 (16 enemies): plan is cheaper shading for distant/small enem
   passes each) and M4 (full horde sets). Not advanced past the gate as finished work.
 
 **Gate 1: PASS (style locked).**
+
+---
+
+## Gate 2 — Knight complete, gritty restyle, the Muster screen
+
+### Scope delivered
+- **Knight restyle** after the user's reference sheets: rounded helmets with visor slits,
+  chunky ink, small dark boots, muted dyes. Nine gear presets, four archetypes.
+- **Full knight move set:** 116 clips, 30 per sword class (broad / great / rapier: idle,
+  walk, run, dash, jump/fall/land, guard/hold/hit/parry/break, three fidgets, charge, five
+  casts, four-hit light chain, heavy, launcher, air, slam + landing) and 26 shared (hurt
+  ×3, knockdown/down/getup, launched, KO/revive/death, eat/drink/pickup/chest, level-up,
+  four taunts, three emotes, entrance).
+- **Gritty world restyle** (user: "harder, grittier", not "smooth and childlike"): khaki
+  haze, blunt outlined mountains, dead-thicket horizons, smoke columns, arrow volleys and
+  crows, stuck arrows and scorch marks, palisades and stakes, burnt cottages, a castle on
+  the horizon; chiselled two-tone lettering; Mask Grunt redrawn. `gate2_world_restyle.png`.
+- **The Muster screen** (Knight Creator + player select), after the iconic four-card select
+  screen the user asked to keep (not using any crossover character as a design source):
+  tall gilt cards, big dye-coloured portrait, up/down chevrons, archetype lettered across the
+  portrait, red X, level badge, name plate, "press to join" empty cards with the free
+  devices' keys. Per card: flip archetypes, a wardrobe (helmet, armour, shield, cape, plume,
+  three dyes, emblem, eyes, build, taunt, Randomize, Ready) with a reacting portrait knight,
+  ready-up with the taunt, countdown, march into the hamlet with every ready knight.
+  Looks persist per slot. Keyboard (both schemes), pads and mouse. `gate2_muster.jpg`.
+- **Puff FX restyle:** ring puffs now merge into one matte, outlined cloud that swells and
+  shrinks away (they used to be glossy, individually outlined bubbles).
+
+### What was verified (headless Chromium 1920×1080, `file://`, console captured)
+| Check | Result |
+|---|---|
+| Self-tests (rig parts per preset, enemy rigs, clip lint + follow-ups, SFX names, boxes, store, a light attack damages a grunt) | ✅ 7/7, 0 errors / 0 warnings |
+| Keyboard flow: Enter joins P1 (WASD) → S/S/W flips → E opens the wardrobe → D/A change helmet and shield → Numpad Enter joins P2 (arrows) → P1 ready, countdown does **not** start while P2 picks → P2 ready → countdown → wipe → hamlet | ✅ both knights spawn with the chosen archetype, helmet, shield, sword and taunt; looks saved per slot |
+| Mouse: click an empty card joins a free keyboard; chevron flips; FORGE plaque; value arrows; click/hover a row focuses and scrolls; wheel scrolls; X leaves | ✅ (hover-to-focus was broken: the loop clears `mouse.moved` before drawing; the scene now tracks the pointer itself) |
+| Transition frames: join drop-in, flip, wardrobe half-open, locked Clucker Cap (lock bubble + hint), dye change recolouring the backdrop | ✅ inspected frame by frame |
+| Greatsword clip contact sheet (light 1/3, heavy, launcher, dash, getup) | ✅ re-inspected this gate |
+
+**Not verified:** real gamepads (pad cards were only assigned through the preview hook, so
+pad buttons have not been pressed on hardware); how anything sounds; GPU frame times.
+
+### Self-critique and fixes made at this gate
+| Problem found in screenshots | Fix |
+|---|---|
+| Join / flip / gear-swap reactions threw big white puff clouds over the knight | Small dust bursts at the changed part; the join is a drop-in, a flash and a card thump |
+| Puffs read as glossy bubbles (each circle outlined, white highlight) | One shared ink silhouette, dusty shadow, lit tone; shrink-out instead of fade |
+| READY ribbon collided with the lettered name | Ribbon raised across the chest, tilted |
+| The red X hid the boots in the wardrobe view | Knight raised and shifted left while forging |
+| Lower panel blank for a few frames mid-transition | Info and list cross-fade |
+| Chevrons too small next to the reference | 1.3× with a soft glow; key chips beside them |
+| Hints read "WS", "AD" | "W/S", "A/D" from the live bindings |
+
+### Scores
+- **Muster screen: 9 / 10** — the iconic select layout in our own worn gilt and sooty panels;
+  every control works from keys, pads (mapped) and mouse. Nit: the level badge's "LV" is small.
+- **World restyle: 8 / 10** — the gritty read lands (haze, smoke, debris, palisades). Open
+  polish: cottages still slightly clean; forest canopies a little rounded. Waiting on the
+  user's verdict on the restyle before the next art pass.
+- **Knight animation content: 8.5 / 10** — strong silhouettes, clear anticipation and
+  follow-through; a few holds (light 3's thrust) are stiff. Tuned in context at M3.
+
+**Gate 2: PASS for function; art items under 9 are listed above and carried into M3/M4.**
