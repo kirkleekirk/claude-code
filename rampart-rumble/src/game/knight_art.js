@@ -441,9 +441,9 @@ RR.KnightArt = (function () {
     // ---- legs and boots
     const legB = R.legB, legF = R.legF;
     DL.tube(10, legB.ax, legB.ay, legB.jx, legB.jy, legB.bx, legB.by, d.legW * sc, lb.pants, lb.greave, NO_SHEEN);
-    DL.shape(11, M.bootB, KBOOT, lb.boot, { shade: 0.7, detail: bootDetail });
+    A.smallBoot(DL, 11, M.bootB, lb.boot);
     DL.tube(14, legF.ax, legF.ay, legF.jx, legF.jy, legF.bx, legF.by, d.legW * sc, lb.pants, lb.greave, NO_SHEEN);
-    DL.shape(15, M.bootF, KBOOT, lb.boot, { shade: 0.7, detail: bootDetail });
+    A.smallBoot(DL, 15, M.bootF, lb.boot);
     // ---- rear flap behind the legs, pelvis between them
     Mx.compose(tmp, M.hip, -12, -4, 0.12 + st.flap.x * 1.2, 1, 1 + Math.abs(st.flap.x) * 0.15);
     drawSkirt(DL, 4, tmp, sk, FLAPS, 0.6);
@@ -514,9 +514,6 @@ RR.KnightArt = (function () {
     for (const x of [-7, 4]) detailLine(ctx, it.m, S.curve([[x - 4, -2], [x, 3], [x + 4, -1]]), '#b8b2a6', 2.2);
   }
 
-  const KBOOT = S.blob([[-10, -9], [7, -9], [11, -2], [19, 2], [22, 8], [21, 12, 1], [-12, 12, 1], [-13, 1]], 0.18);
-  const SOLE = S.taper([[-12, 9.5], [6, 10], [21, 9.5]], 2.6, { start: 0.08, end: 0.1 });
-  function bootDetail(ctx, it) { Pen.fillLocal(ctx, it.m, SOLE, INK); }
 
   const BELT = S.blob([[-30, -9], [0, -6], [31, -10], [31, -1], [0, 3], [-30, 0]], 0.15);
   const BUCKLE = S.rrect(11, -11, 12, 12, 3);

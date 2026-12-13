@@ -255,7 +255,7 @@ RR.LabScene = (function () {
     const p = L.pup, c = p.anim.clip;
     // left panel: characters + clips
     RR.UI.panel(ctx, 16, 16, 392, RR.H - 32, 'ink', { r: 18 });
-    RR.Letter.draw(ctx, 'ANIMATION LAB', 212, 70, 34, { fill: '#f5c531' });
+    RR.Letter.draw(ctx, 'ANIMATION LAB', 212, 70, 34, { fill: '#efd27a' });
     let y = 96, cx = 36;
     for (const id in CHARS) {
       if (RR.UI.chip(ctx, 'ch' + id, cx, y, 170, 36, CHARS[id].name, L.charId === id)) { L.charId = id; L.clips = clipsFor(id); setClip(L.clips.find(n => n.includes('idle')) || L.clips[0]); }

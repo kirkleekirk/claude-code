@@ -1,7 +1,10 @@
 /* Rampart Rumble — "Rampart Hand": a stroke-based hand-lettering font (Art Bible §1.7).
    Glyphs are centre-line strokes in a box where y 0 = cap top, 1 = baseline.
    Stroke codes: "c ..." smooth curve (Catmull-Rom), "l ..." polyline, "d x,y" dot.
-   Rendered as: drop shadow → INK outline stroke → colour stroke → glossy highlight. */
+   Rendered as: hard drop shadow → heavy INK outline → flat colour with a darker lower band.
+   Revision 2 (grittier): curves are chiselled into straight cuts, joins are mitred, terminals
+   are square, every letter is slanted and nudged a little off its neighbours like hand-cut
+   wood type, and there is no glossy highlight (o.soft restores the old rounded look). */
 'use strict';
 
 RR.Letter = (function () {
@@ -73,13 +76,25 @@ RR.Letter = (function () {
     };
   }
 
-  function strokePath(ctx, st, x, y, sz, sx) {
+  /** uniform Catmull-Rom point between p1 and p2 */
+  function cr(p0, p1, p2, p3, u) {
+    const u2 = u * u, u3 = u2 * u;
+    return [0, 1].map(j => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * u + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * u2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * u3));
+  }
+  function strokePath(ctx, st, x, y, sz, sx, facet) {
     const P = st.pts;
     const X = p => x + p[0] * sz * sx, Y = p => y + (p[1] - 1) * sz;
     if (st.t === 'd') { ctx.moveTo(X(P[0]), Y(P[0])); ctx.lineTo(X(P[0]) + 0.01, Y(P[0])); return; }
     ctx.moveTo(X(P[0]), Y(P[0]));
     if (st.t === 'l' || P.length < 3) { for (let i = 1; i < P.length; i++) ctx.lineTo(X(P[i]), Y(P[i])); return; }
     const n = P.length, k = 1 / 6;
+    if (facet) { // chiselled: two straight cuts per span
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n - 1, i + 2)];
+        const q = cr(p0, p1, p2, p3, 0.5); ctx.lineTo(X(q), Y(q)); ctx.lineTo(X(p2), Y(p2));
+      }
+      return;
+    }
     for (let i = 0; i < n - 1; i++) {
       const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n - 1, i + 2)];
       ctx.bezierCurveTo(X(p1) + (X(p2) - X(p0)) * k, Y(p1) + (Y(p2) - Y(p0)) * k,
@@ -95,13 +110,15 @@ RR.Letter = (function () {
     return Math.max(0, w - sp * size);
   }
 
-  /** Draw lettering. Baseline at y. o: { fill, outline, ow, weight, align, wobble, bounce,
-      time, tilt, spacing, shadow, hi, alpha, squash, stagger, popScale, rotate } */
+  /** Draw lettering. Baseline at y. o: { fill, fill2, outline, ow, weight, align, wobble, bounce,
+      time, tilt, spacing, shadow, hi, alpha, squash, stagger, rotate, slant, jitter, soft } */
   function draw(ctx, text, x, y, size, o = {}) {
     text = String(text);
-    const fill = o.fill || '#ffffff', ink = o.outline || RR.INK;
-    const weight = (o.weight || 0.17) * size;
-    const ow = o.ow ?? Math.max(3, size * 0.075);
+    const soft = !!o.soft, fill = o.fill || '#ffffff', ink = o.outline || RR.INK;
+    const weight = (o.weight || (soft ? 0.17 : 0.19)) * size;
+    const ow = o.ow ?? Math.max(3, size * (soft ? 0.075 : 0.085));
+    const slant = o.slant ?? (soft ? 0 : 0.1), jit = o.jitter ?? (soft ? 0 : 1);
+    const fill2 = o.fill2 ?? (!soft && size >= 28 && /^#[0-9a-f]{6}$/i.test(fill) ? RR.Color.mix(fill, RR.Color.shade(fill).shadow, 0.8) : null);
     const sp = o.spacing ?? 0.16, sx = o.squash || 1;
     const total = measure(text, size, o);
     let cx = o.align === 'left' ? x : o.align === 'right' ? x - total : x - total / 2;
@@ -109,7 +126,7 @@ RR.Letter = (function () {
     ctx.save();
     if (o.alpha !== undefined) ctx.globalAlpha *= o.alpha;
     if (o.rotate) { ctx.translate(x, y); ctx.rotate(o.rotate); ctx.translate(-x, -y); }
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.lineJoin = soft ? 'round' : 'miter'; ctx.lineCap = soft ? 'round' : 'square'; ctx.miterLimit = 2.2;
     // layout each letter with its own wobble
     const letters = [];
     let i = 0;
@@ -117,9 +134,10 @@ RR.Letter = (function () {
       const g = glyphFor(ch);
       const w = g.w * sx * size;
       const ph = i * 0.9;
-      const by = (o.bounce ? Math.sin(t * 6 + ph) * o.bounce * size : 0);
-      const rot = (o.wobble ? Math.sin(t * 4.3 + ph * 1.7) * o.wobble : 0) + (o.tilt ? (i % 2 ? 1 : -1) * o.tilt : 0);
-      let sc = 1;
+      const h1 = Math.sin(i * 12.9898 + ch.charCodeAt(0) * 78.233) * 43758.5453, r1 = h1 - Math.floor(h1), r2 = (h1 * 7.13) - Math.floor(h1 * 7.13);
+      const by = (o.bounce ? Math.sin(t * 6 + ph) * o.bounce * size : 0) + (r1 - 0.5) * 0.07 * size * jit;
+      const rot = (o.wobble ? Math.sin(t * 4.3 + ph * 1.7) * o.wobble : 0) + (o.tilt ? (i % 2 ? 1 : -1) * o.tilt : 0) + (r2 - 0.5) * 0.09 * jit;
+      let sc = 1 + (r2 - 0.5) * 0.06 * jit;
       if (o.stagger !== undefined) { // pop-in per letter: stagger = progress 0..1+
         const u = RR.M.clamp01((o.stagger * (text.length + 3) - i) / 3);
         sc = u <= 0 ? 0 : RR.Ease.outBackBig(u);
@@ -135,21 +153,21 @@ RR.Letter = (function () {
         if (!L.g.strokes.length || L.sc <= 0.01) continue;
         ctx.save();
         const pcx = L.x + L.w / 2, pcy = y - size * 0.5 + L.by;
-        ctx.translate(pcx + dx, pcy + dy); ctx.rotate(L.rot); ctx.scale(L.sc, L.sc); ctx.translate(-pcx, -pcy);
+        ctx.translate(pcx + dx, pcy + dy); ctx.rotate(L.rot); ctx.scale(L.sc, L.sc); if (slant) ctx.transform(1, 0, -slant, 1, 0, 0); ctx.translate(-pcx, -pcy);
         ctx.beginPath();
-        for (const st of L.g.strokes) strokePath(ctx, st, L.x, y + L.by, size, sx);
+        for (const st of L.g.strokes) strokePath(ctx, st, L.x, y + L.by, size, sx, !soft);
         ctx.stroke();
         ctx.restore();
       }
     };
-    if (o.shadow !== false) pass(weight + ow * 2, 'rgba(36,24,26,0.4)', size * 0.03, size * 0.07, 1);
+    if (o.shadow !== false) pass(weight + ow * 2, soft ? 'rgba(36,24,26,0.4)' : 'rgba(18,12,9,0.6)', size * 0.035, size * 0.075, 1);
     pass(weight + ow * 2, ink, 0, 0, 1);
-    if (o.fill2) { // two-tone: darker lower half via clip
+    if (fill2) { // two-tone: darker lower band via clip
       pass(weight, fill, 0, 0, 1);
-      ctx.save(); ctx.beginPath(); ctx.rect(x - total - 50, y - size * 0.42, total * 2 + 100, size); ctx.clip();
-      pass(weight, o.fill2, 0, 0, 1); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(x - total - 50, y - size * 0.36, total * 2 + 100, size); ctx.clip();
+      pass(weight, fill2, 0, 0, 1); ctx.restore();
     } else pass(weight, fill, 0, 0, 1);
-    if (o.hi !== false) pass(weight * 0.3, o.hiCol || 'rgba(255,255,255,0.75)', -weight * 0.18, -weight * 0.22, 1);
+    if (o.hi ?? soft) pass(weight * 0.3, o.hiCol || 'rgba(255,255,255,0.75)', -weight * 0.18, -weight * 0.22, 1);
     ctx.restore();
     return total;
   }
@@ -158,7 +176,7 @@ RR.Letter = (function () {
 
 /* System-font text with a thick outline (for body copy). */
 RR.Text = (function () {
-  const FONT = '"Arial Rounded MT Bold","Nunito","Varela Round","Trebuchet MS",Verdana,sans-serif';
+  const FONT = '"Trebuchet MS","Arial Black","Franklin Gothic Medium","Segoe UI",Inter,"DejaVu Sans",sans-serif';
   function draw(ctx, text, x, y, size, o = {}) {
     ctx.save();
     ctx.font = `${o.weight || 900} ${size}px ${FONT}`;

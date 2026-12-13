@@ -39,11 +39,11 @@ RR.PlayScene = (function () {
   };
   S.render = function (ctx, alpha) {
     S.W.render(ctx, S.paused ? 0 : alpha);
-    RR.Letter.draw(ctx, 'HARROWFIELD HAMLET', 40, 70, 40, { fill: '#f5c531', align: 'left', tilt: -0.02 });
+    RR.Letter.draw(ctx, 'HARROWFIELD HAMLET', 44, 74, 44, { fill: '#efd27a', align: 'left' });
     RR.Text.draw(ctx, 'A / D / W / S move   ·   J swing   ·   Esc pause   ·   F2 Animation Lab', 42, 108, 22, { fill: '#fff6e0' });
     if (S.paused) {
       ctx.fillStyle = 'rgba(36,24,26,0.55)'; ctx.fillRect(0, 0, RR.W, RR.H);
-      RR.Letter.draw(ctx, 'PAUSED', RR.W / 2, RR.H / 2, 110, { fill: '#f5c531', wobble: 1, time: RR.Time.real });
+      RR.Letter.draw(ctx, 'PAUSED', RR.W / 2, RR.H / 2, 110, { fill: '#efd27a', wobble: 0.03, time: RR.Time.real });
       RR.Text.draw(ctx, 'Press Esc or Enter to carry on', RR.W / 2, RR.H / 2 + 80, 30, { fill: '#fff', align: 'center' });
     }
   };

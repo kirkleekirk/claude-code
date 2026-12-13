@@ -294,6 +294,11 @@ RR.Art = (function () {
     soleLine: S.taper([[-13, 11], [10, 11.5], [33, 10.5]], 2.6, { start: 0.08, end: 0.1 }),
     toeHi: S.ellipse(22, 3, 7, 3.2, 0.3),
   };
+  /* the classic small dark boot (sole at y = +12 below the ankle) */
+  BOOT.small = S.blob([[-10, -9], [7, -9], [11, -2], [19, 2], [22, 8], [21, 12, 1], [-12, 12, 1], [-13, 1]], 0.18);
+  BOOT.smallSole = S.taper([[-12, 9.5], [6, 10], [21, 9.5]], 2.6, { start: 0.08, end: 0.1 });
+  function smallBootDetail(ctx, it) { Pen.fillLocal(ctx, it.m, BOOT.smallSole, RR.INK); }
+  function smallBoot(DL, z, m, fill) { return DL.shape(z, m, BOOT.small, fill, { shade: 0.7, detail: smallBootDetail }); }
   function boot(DL, z, m, fill, cuffCol, opts) {
     DL.shape(z, m, BOOT.std, fill, Object.assign({
       hi: BOOT.toeHi, hiAlpha: 0.8,
@@ -310,5 +315,5 @@ RR.Art = (function () {
     ctx.restore();
   }
 
-  return { softPainter, ribbon, eye, dotEye, mouth, EXPR, EMBLEMS, EMBLEM_IDS, emblem, HAND, hand, BOOT, boot, groundShadow, EYE_WHITE };
+  return { softPainter, ribbon, eye, dotEye, mouth, EXPR, EMBLEMS, EMBLEM_IDS, emblem, HAND, hand, BOOT, boot, smallBoot, groundShadow, EYE_WHITE };
 })();

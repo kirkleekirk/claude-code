@@ -404,7 +404,7 @@ RR.CreatorScene = (function () {
     }
     RR.UI.panel(ctx, x, y, w, h, 'wood', { r: 18 });
     for (const rx of [x + 110, x + w - 110]) { ctx.beginPath(); ctx.arc(rx, y + 18, 6, 0, Math.PI * 2); ctx.fillStyle = '#c9ced9'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); }
-    RR.Letter.draw(ctx, 'FORGE YOUR KNIGHT', x + w / 2, y + 84, 58, { fill: '#f5c531', wobble: 0.02, time: RR.Time.real });
+    RR.Letter.draw(ctx, 'FORGE YOUR KNIGHT', x + w / 2, y + 84, 58, { fill: '#efd27a' });
     // player badge
     const bx = x + w - 10, by = y + h - 8;
     ctx.beginPath(); ctx.arc(bx, by, 34, 0, Math.PI * 2); ctx.fillStyle = RR.PCOL[C.slot]; ctx.fill();
