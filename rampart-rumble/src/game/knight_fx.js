@@ -40,9 +40,9 @@ RR.KnightFX = (function () {
         switch (arg) {
           case 'glint': FX().twinkle(pts.tipX, pts.tipY); break;
           case 'sparkle': for (let i = 0; i < 3; i++) FX().twinkle(hx + RR.R(-60, 60) * s, hy + RR.R(-70, 10) * s); break;
-          case 'dizzy': FX().note(hx, hy - 80 * s, 'star', 50); break;
+          case 'dizzy': FX().note(hx, hy - 92 * s, 'star', 50); break;
           case 'soul': FX().puff(hx, hy, 46 * s, '#eef6ff', 7); FX().twinkle(hx, hy - 40 * s); break;
-          case 'crumbs': FX().debris(hx + 36 * s * face, hy + 30 * s, 4, '#d9a25a', fy, 0.35); break;
+          case 'crumbs': FX().debris(hx + 36 * s * face, hy + 52 * s, 4, '#d9a25a', fy, 0.35); break;
           case 'levelup':
             FX().ring(pts.chestX, pts.chestY, 120 * s, '#ffe27a', 18, 10 * s);
             for (let i = 0; i < 5; i++) FX().twinkle(pts.chestX + RR.R(-90, 90) * s, pts.chestY + RR.R(-140, 40) * s);

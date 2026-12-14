@@ -1,7 +1,8 @@
 /* Rampart Rumble — knight puppet art (Art Bible §1, revision 2: the classic brawler look).
-   A chunky big-helmet knight: a tall capsule helmet in the knight's own colour, about half
-   the body height with no neck; a pale face behind an opening, with deadpan dot eyes; a small
-   tunic; short thick limbs, big dark mitts and small boots. Thick black outlines, flat fills
+   A chunky big-helmet knight: a tall can of a helmet in the knight's own colour, about 1.35
+   times taller than wide and well over half the body height, with no neck; a pale face low in
+   an opening, deadpan dot eyes three quarters of the way down; a small tunic; short thick limbs,
+   big dark mitts and small boots. Thick black outlines, flat fills
    with one soft shadow band, and almost no shine.
    A knight = rig dims (build) + a skin built from the loadout. Gear lives in registries, so
    adding gear is data work. All coordinates are bone-local (see rig.js).
@@ -32,31 +33,37 @@ RR.KnightArt = (function () {
        col: 'primary' (the knight's colour) or a fixed colour   front/back: decor shapes */
   const HELMETS = {};
   function helmet(id, def) { HELMETS[id] = Object.assign({ col: 'primary', shape: BOX, hi: HELM_HI, mouth: null, plume: null }, def); }
-  /* the bucket: a domed top with tight shoulders, near-straight sides that flare a touch,
-     and a straight rim with two sharp bottom corners */
-  const BOX = S.blob([[-40, -117], [6, -124], [44, -117], [53, -100], [54, -52], [57, 0, 1], [3, 4], [-53, 0, 1], [-51, -52], [-50, -100]], 0.16);
-  const CAPSULE = S.blob([[-38, -116], [4, -124], [42, -114], [52, -88], [53, -40], [50, -6], [36, 4], [4, 7], [-30, 4], [-46, -6], [-50, -40], [-50, -88]], 0.17);
+  /* the bucket: a tall can, about 1.35 times taller than wide (the classic big-helmet read).
+     A flat crown with round shoulders, near-straight sides that flare a touch, and a straight
+     rim with two sharp bottom corners. The face sits low, eyes about three quarters of the way
+     down, under a tall forehead of plain colour. */
+  const BOX = S.blob([[-42, -141], [6, -148], [46, -141], [54, -123], [55, -60], [57, 0, 1], [3, 4], [-53, 0, 1], [-52, -60], [-51, -123]], 0.16);
+  const CAPSULE = S.blob([[-38, -141], [4, -149], [42, -139], [52, -110], [53, -48], [50, -6], [36, 4], [4, 7], [-30, 4], [-46, -6], [-50, -48], [-50, -110]], 0.17);
   /* the mail coif drapes to a crisp hem with sharp shoulder points */
-  const COIF = S.blob([[-34, -110], [4, -119], [40, -109], [51, -82], [53, -40], [59, 3, 1], [30, -1], [4, 5], [-26, -1], [-56, 3, 1], [-50, -40], [-48, -82]], 0.17);
-  /* no gloss: one thin lit plane down the lit cheek, cut square at the rim and sharp at the dome */
-  const HELM_HI = S.blob([[-44, -14, 1], [-38, -14, 1], [-37, -84], [-31, -103], [-20, -113, 1], [-34, -108], [-42, -94]], 0.18);
+  const COIF = S.blob([[-34, -134], [4, -143], [40, -133], [51, -102], [53, -48], [59, 3, 1], [30, -1], [4, 5], [-26, -1], [-56, 3, 1], [-50, -48], [-48, -102]], 0.17);
+  /* no gloss: one thin lit plane down the lit cheek, cut square at the rim and sharp at the crown */
+  const HELM_HI = S.blob([[-44, -14, 1], [-38, -14, 1], [-37, -104], [-31, -127], [-20, -138, 1], [-34, -132], [-42, -116]], 0.18);
   /* hand-inked interior line: a filled stroke that tapers to sharp ends */
   const ink = (pts, w = 3.6, s = 0.3, e = 0.3) => S.taper(pts, w, { start: s, end: e });
   function mail(ctx, m, col) {
     local(ctx, m, c => {
       c.beginPath();
-      for (let y = -112, r = 0; y < 8; y += 9, r++) {
+      for (let y = -138, r = 0; y < 8; y += 9, r++) {
         for (let x = -52 + (r % 2) * 5; x < 56; x += 10) { c.moveTo(x - 4, y); c.quadraticCurveTo(x, y + 4.5, x + 4, y); }
       }
       c.lineWidth = 1.7; c.strokeStyle = col; c.lineCap = 'round'; c.stroke();
     });
   }
+  /* the visor pivot boss: a round knob on the cheek at eye height that breaks the silhouette */
+  const BOSS = S.ellipse(-50, -38, 9, 11);
 
   helmet('bucket', {
     name: 'Bucket Helm',
-    // a great-helm opening: straight cheeks, square chin corners, the brow cut at both corners
-    face: S.poly([[-6, -9], [-6, -76], [6, -88], [34, -88], [46, -76], [46, -9]]),
-    eyes: [31, -60, 8, -60, 1.05], mouth: [20, -27, 1], plume: [-6, -121, -100],
+    // a barbute T: the face fills the low front of the can down to the rim, and a sight slot
+    // rises out of it to a lancet point (sharp at the tip, square at the shoulders)
+    face: S.poly([[-18, 8], [-18, -54], [12, -64], [12, -98], [21, -112], [30, -98], [30, -64], [51, -56], [53, 8]]),
+    eyes: [37, -36, 3, -36, 1.42], mouth: [21, -16, 1], plume: [-6, -145, -100],
+    front: [{ cmds: BOSS, col: 'primaryDark', z: 0.5 }],
     detail(ctx, m) {
       fillL(ctx, m, this._rim, INK);
       bolt(ctx, m, -41, -4); bolt(ctx, m, -27, -2.5);
@@ -66,90 +73,97 @@ RR.KnightArt = (function () {
 
   helmet('sallet', {
     name: 'Round Sallet',
-    shape: S.blob([[-36, -114], [6, -122], [42, -112], [52, -86], [53, -44], [57, 0, 1], [30, 3], [-36, 6], [-82, 12, 1], [-60, -12], [-51, -48], [-48, -90]], 0.16),
+    shape: S.blob([[-38, -140], [6, -148], [42, -138], [52, -110], [53, -50], [57, 0, 1], [30, 3], [-36, 6], [-82, 12, 1], [-60, -12], [-51, -52], [-48, -112]], 0.16),
     // the vision slit: a straight brow edge, the front end raked back to a sharp upper corner
-    face: S.poly([[-14, -81], [50, -81], [41, -52], [-14, -52]]),
-    eyes: [30, -66, 7, -66, 1], plume: [-10, -119, -104],
+    face: S.poly([[-14, -55], [50, -55], [41, -25], [-14, -25]]),
+    eyes: [31, -40, 8, -40, 1.1], plume: [-10, -145, -104],
+    front: [{ cmds: S.ellipse(-46, -44, 8, 10), col: 'primaryDark', z: 0.5 }],
     detail(ctx, m) {
       fillL(ctx, m, this._brow, INK); fillL(ctx, m, this._tail, INK);
-      bolt(ctx, m, -36, -62); bolt(ctx, m, 44, -36);
+      bolt(ctx, m, -36, -40); bolt(ctx, m, 44, -12);
     },
-    _brow: ink([[-48, -91], [0, -96], [52, -89]], 3.6, 0.15, 0.2),
+    _brow: ink([[-48, -65], [0, -70], [52, -63]], 3.6, 0.15, 0.2),
     _tail: ink([[-50, -26], [-58, -10], [-74, 7]], 3.4, 0.2, 0.4),
   });
 
   helmet('hornet', {
     name: 'Hornet Helm',
-    face: S.poly([[-12, -84], [0, -92], [20, -68], [40, -92], [52, -84], [27, -58], [27, -12], [13, -12], [13, -58]]),
-    eyes: [36, -77, 4, -77, 0.82], mouth: [20, -30, 0.72], plume: [2, -123, -98],
-    back: [{ cmds: S.svg('M -30 -98 C -46 -120 -52 -146 -44 -172 C -62 -150 -68 -116 -48 -90 Z'), col: 'bone', z: -1 }],
-    front: [{ cmds: S.svg('M 34 -102 C 48 -124 52 -150 44 -174 C 62 -152 68 -120 50 -94 Z'), col: 'bone', z: 1 }],
-    detail(ctx, m) { fillL(ctx, m, this._seam, INK); bolt(ctx, m, -38, -24); bolt(ctx, m, -38, -8); },
-    _seam: ink([[4, -123], [-6, -100], [-10, -60], [-8, -6]], 3.6, 0.15, 0.3),
+    face: S.poly([[-14, -58], [-2, -72], [20, -50], [42, -72], [54, -58], [28, -32], [28, -6], [12, -6], [12, -32]]),
+    eyes: [38, -55, 2, -55, 0.98], mouth: [20, -17, 0.75], plume: [2, -147, -98],
+    back: [{ cmds: S.svg('M -30 -120 C -44 -138 -50 -158 -44 -180 C -61 -160 -67 -134 -48 -112 Z'), col: 'bone', z: -1 }],
+    front: [{ cmds: S.svg('M 34 -124 C 46 -142 50 -162 44 -182 C 61 -164 67 -138 50 -116 Z'), col: 'bone', z: 1 }],
+    detail(ctx, m, sk) {
+      fillL(ctx, m, this._ridgeHi, C.shade(sk.helmCol).light); fillL(ctx, m, this._seam, INK);
+      bolt(ctx, m, -38, -30); bolt(ctx, m, -38, -12);
+    },
+    _seam: ink([[14, -146], [17, -100], [20, -54]], 3.6, 0.12, 0.1),
+    _ridgeHi: ink([[8, -142], [10, -100], [13, -64]], 3.2, 0.2, 0.5),
   });
 
   helmet('burgonet', {
     name: 'Ridgeback Burgonet',
     // a square brow and cheeks that cut in to a narrow chin
-    face: S.poly([[-6, -80], [46, -80], [46, -36], [34, -13], [6, -13], [-6, -36]]),
-    eyes: [31, -62, 9, -62, 1], mouth: [20, -28, 0.9], plume: [6, -156, -94],
-    back: [{ cmds: S.blob([[-38, -106], [-28, -142], [0, -160], [30, -154], [52, -146, 1], [42, -110]], 0.18), col: 'primaryDark', z: -1 }],
-    front: [{ cmds: S.blob([[-14, -94, 1], [30, -96], [84, -85, 1], [44, -77], [-14, -79, 1]], 0.15), col: 'primaryDark', z: 1 }],
-    detail(ctx, m) { for (const y of [-56, -36, -16]) bolt(ctx, m, -38, y); },
+    face: S.poly([[-6, -64], [46, -64], [46, -28], [34, -6], [6, -6], [-6, -28]]),
+    eyes: [32, -42, 9, -42, 1.1], mouth: [20, -19, 0.9], plume: [6, -178, -94],
+    back: [{ cmds: S.blob([[-38, -128], [-28, -162], [0, -180], [30, -174], [52, -166, 1], [42, -132]], 0.18), col: 'primaryDark', z: -1 }],
+    front: [{ cmds: S.blob([[-14, -78, 1], [30, -80], [84, -69, 1], [44, -61], [-14, -63, 1]], 0.15), col: 'primaryDark', z: 1 }],
+    detail(ctx, m) { for (const y of [-52, -32, -12]) bolt(ctx, m, -38, y); },
   });
 
   helmet('snout', {
     name: 'Snoutface Bascinet',
-    face: S.poly([[-8, -88], [44, -88], [49, -77], [44, -66], [-8, -66]]),
-    eyes: [31, -77, 9, -77, 0.92], plume: [-8, -121, -100],
-    front: [{ cmds: S.blob([[6, -63, 1], [44, -68], [96, -47, 1], [46, -19], [8, -26, 1]], 0.2), col: 'primary', z: 1, holes: [[56, -48], [67, -44], [58, -37], [69, -33]], ridge: ink([[14, -50], [52, -52], [90, -47]], 3, 0.1, 0.5) }],
-    detail(ctx, m) { bolt(ctx, m, -36, -50); bolt(ctx, m, -36, -24); },
+    face: S.poly([[-8, -66], [44, -66], [49, -56], [44, -46], [-8, -46]]),
+    eyes: [31, -56, 9, -56, 0.98], plume: [-8, -145, -100],
+    front: [{ cmds: S.blob([[6, -43, 1], [44, -48], [96, -27, 1], [46, 1], [8, -6, 1]], 0.2), col: 'primary', z: 1, holes: [[56, -28], [67, -24], [58, -17], [69, -13]], ridge: ink([[14, -30], [52, -32], [90, -27]], 3, 0.1, 0.5) }],
+    detail(ctx, m) { bolt(ctx, m, -36, -48); bolt(ctx, m, -36, -24); },
   });
 
   helmet('frog', {
     name: 'Froggmouth',
-    shape: S.blob([[-36, -116], [6, -124], [42, -114], [54, -98], [82, -74, 1], [68, -44], [57, 0, 1], [3, 4], [-53, 0, 1], [-51, -40], [-50, -90]], 0.16),
-    face: S.poly([[4, -101], [60, -101], [67, -94], [60, -87], [4, -87]]),
-    eyes: [40, -93, 18, -93, 0.9], plume: [-20, -114, -110],
+    shape: S.blob([[-38, -141], [6, -149], [42, -139], [54, -120], [84, -92, 1], [68, -58], [57, 0, 1], [3, 4], [-53, 0, 1], [-51, -50], [-50, -110]], 0.16),
+    face: S.poly([[4, -119], [60, -119], [67, -112], [60, -105], [4, -105]]),
+    eyes: [40, -111, 18, -111, 0.92], plume: [-20, -139, -110],
     detail(ctx, m) {
       fillL(ctx, m, this._jaw, INK);
-      for (const [x, y] of [[-38, -50], [-36, -30], [-12, -60]]) bolt(ctx, m, x, y);
+      for (const [x, y] of [[-38, -46], [-36, -24], [-12, -70]]) bolt(ctx, m, x, y);
     },
-    _jaw: ink([[-49, -64], [0, -76], [66, -78]], 3.8, 0.15, 0.1),
+    _jaw: ink([[-49, -80], [0, -94], [68, -96]], 3.8, 0.15, 0.1),
   });
 
   helmet('crown', {
     name: 'Tin Crown', col: METAL.steel, shape: COIF, hi: null,
-    face: S.svg('M -8 -64 C -8 -84 6 -92 19 -92 C 32 -92 46 -84 46 -64 C 46 -40 34 -22 19 -20 C 4 -22 -8 -40 -8 -64 Z'),
-    eyes: [30, -60, 9, -60, 1], mouth: [19, -34, 0.95],
-    front: [{ cmds: S.poly([[-34, -102], [-38, -140], [-20, -122], [-4, -148], [12, -124], [28, -148], [40, -122], [52, -140], [48, -102]]), col: 'trim', z: 1, gems: [[-4, -116], [28, -116]] }],
+    face: S.svg('M -8 -48 C -8 -70 6 -80 19 -80 C 32 -80 46 -70 46 -48 C 46 -24 34 -8 19 -6 C 4 -8 -8 -24 -8 -48 Z'),
+    eyes: [31, -44, 8, -44, 1.08], mouth: [19, -21, 0.95],
+    front: [{ cmds: S.poly([[-34, -124], [-38, -162], [-20, -144], [-4, -170], [12, -146], [28, -170], [40, -144], [52, -162], [48, -124]]), col: 'trim', z: 1, gems: [[-4, -138], [28, -138]] }],
     detail(ctx, m, sk) { mail(ctx, m, C.shade(sk.h.col).shadow); },
   });
 
   helmet('kettle', {
     name: 'Kettle Brim', col: METAL.iron, shape: COIF, hi: null,
-    face: S.svg('M -9 -60 C -9 -80 5 -86 18 -86 C 31 -86 45 -80 45 -60 C 45 -38 33 -22 18 -20 C 3 -22 -9 -38 -9 -60 Z'),
-    eyes: [29, -56, 8, -56, 1], mouth: [18, -33, 0.95], plume: [6, -132, -96],
+    face: S.svg('M -9 -44 C -9 -62 5 -70 18 -70 C 31 -70 45 -62 45 -44 C 45 -24 33 -8 18 -6 C 3 -8 -9 -24 -9 -44 Z'),
+    eyes: [30, -42, 7, -42, 1.08], mouth: [18, -20, 0.95], plume: [6, -154, -96],
     front: [
-      { cmds: S.blob([[-40, -96, 1], [-34, -124], [6, -136], [42, -124], [48, -96, 1]], 0.2), col: 'primary', z: 0.5 },
-      { cmds: S.blob([[-82, -95, 1], [-40, -106], [52, -106], [94, -95, 1], [52, -86], [-40, -86]], 0.22), col: 'primaryDark', z: 0.6 },
+      { cmds: S.blob([[-42, -84, 1], [-36, -128], [6, -154], [44, -128], [50, -84, 1]], 0.2), col: 'primary', z: 0.5 },
+      { cmds: S.blob([[-86, -82, 1], [-42, -94], [54, -94], [98, -82, 1], [54, -73], [-42, -73]], 0.22), col: 'primaryDark', z: 0.6 },
     ],
     detail(ctx, m, sk) { mail(ctx, m, C.shade(sk.h.col).shadow); },
   });
 
   helmet('clucker', {
     name: 'Clucker Cap', col: '#f4f1ea', shape: CAPSULE,
-    face: S.ellipse(17, -38, 31, 27),
-    eyes: [29, -42, 6, -42, 1], mouth: [17, -24, 0.9],
-    back: [{ cmds: S.svg('M -30 -110 C -42 -130 -22 -142 -14 -124 C -12 -148 14 -150 10 -124 C 22 -142 44 -132 32 -108 Z'), col: '#e2413a', z: -1 }],
+    // a mascot hood: the face peers out of the bird's gaping beak
+    face: S.blob([[-6, -62, 1], [50, -62, 1], [52, -40], [48, -20, 1], [-4, -20, 1], [-8, -40]], 0.12),
+    eyes: [33, -44, 6, -44, 1.15], mouth: [19, -28, 0.85],
+    back: [{ cmds: S.svg('M -30 -136 C -42 -156 -22 -168 -14 -150 C -12 -174 14 -176 10 -150 C 22 -168 44 -158 32 -134 Z'), col: '#e2413a', z: -1 }],
     front: [
-      { cmds: S.svg('M 44 -88 L 90 -73 L 44 -60 Z'), col: '#f5b52e', z: 1 },
-      { cmds: S.blob([[44, -62], [57, -60], [59, -42], [49, -37], [42, -46]], 0.25), col: '#e2413a', z: 1 },
+      { cmds: S.blob([[-10, -60, 1], [40, -62], [94, -54, 1], [70, -72], [42, -87], [-4, -82]], 0.16), col: '#f5b52e', z: 1, ridge: ink([[2, -74], [44, -74], [84, -58]], 2.6, 0.2, 0.7) },
+      { cmds: S.blob([[-6, -22, 1], [40, -22], [68, -20, 1], [40, -11], [0, -12]], 0.16), col: '#e9a326', z: 1.1 },
+      { cmds: S.blob([[38, -12], [54, -12], [58, 6], [48, 13], [38, 4]], 0.25), col: '#e2413a', z: 1.05 },
     ],
     detail(ctx, m) {
-      Pen.dotLocal(ctx, m, 30, -88, 6, INK); Pen.dotLocal(ctx, m, 28, -90, 1.8, '#ffffff');
-      Pen.dotLocal(ctx, m, -6, -88, 4.6, INK);
-      for (const y of [-60, -48]) detailLine(ctx, m, S.curve([[-44, y], [-34, y + 5], [-22, y]]), C.shade('#f4f1ea').shadow, 2.4);
+      Pen.dotLocal(ctx, m, 32, -108, 6.4, INK); Pen.dotLocal(ctx, m, 30, -110, 1.9, '#ffffff');
+      Pen.dotLocal(ctx, m, -4, -108, 4.8, INK);
+      for (const y of [-118, -128]) detailLine(ctx, m, S.curve([[-44, y + 50], [-34, y + 55], [-22, y + 50]]), C.shade('#f4f1ea').shadow, 2.4);
     },
   });
 
@@ -338,17 +352,17 @@ RR.KnightArt = (function () {
   };
 
   /* ================================================================== BUILD
-     The classic proportions: short legs and arms, a small body, the helmet about half the
-     height. poseK shrinks clip offsets (keyed for a longer body) to fit. */
+     The classic proportions: short legs and arms, a small body, the helmet nearly three fifths
+     of the height. poseK shrinks clip offsets (keyed for a longer body) to fit. */
   const DIMS = {
-    hipY: -60, legFX: 6, legFY: 2, legBX: -6, legBY: 0, thigh: 25, shin: 25, ankleH: 12, footFX: 11, footBX: -10, footBY: -2,
+    hipY: -54, legFX: 6, legFY: 2, legBX: -6, legBY: 0, thigh: 22, shin: 22, ankleH: 12, footFX: 11, footBX: -10, footBY: -2,
     neckX: 2, neckY: -50, shFX: 8, shFY: -38, shBX: -7, shBY: -40, upper: 17, fore: 15, armW: 17, legW: 19, handR: 13, handOff: 5,
-    headCX: 3, headCY: -60, headRX: 40, headRY: 52, headS: 0.82, nrK: 0.6, poseK: 0.82,
+    headCX: 3, headCY: -74, headRX: 45, headRY: 66, headS: 0.9, nrK: 0.6, poseK: 0.76, torsoW: 1.08,
   };
   const BUILDS = {
     standard: {},
-    stocky: { torsoW: 1.14, torsoH: 0.94, headW: 1.06, thigh: 21, shin: 21, hipY: -52, legW: 21, armW: 19, footFX: 10, footBX: -9, poseK: 0.74 },
-    lanky: { torsoW: 0.9, torsoH: 1.08, headW: 0.95, thigh: 29, shin: 29, hipY: -68, upper: 19, fore: 17, legW: 16, armW: 15, poseK: 0.9 },
+    stocky: { torsoW: 1.2, torsoH: 0.94, headW: 1.06, thigh: 19, shin: 19, hipY: -47, legW: 21, armW: 19, footFX: 10, footBX: -9, poseK: 0.68 },
+    lanky: { torsoW: 0.98, torsoH: 1.08, headW: 0.95, thigh: 26, shin: 26, hipY: -62, upper: 19, fore: 17, legW: 16, armW: 15, poseK: 0.84 },
   };
 
   /** Build a skin from a loadout:
@@ -500,7 +514,10 @@ RR.KnightArt = (function () {
     if (h.front) decor(DL, h.front, M.head, sk);
     // ---- sword, front arm, front cap, front hand
     const wz = p[I.wz] || 0;
-    drawSword(DL, 39 + wz, M.weapon, sk.sw, o);
+    // a blade standing upright would cross the tall face: tuck it behind the helmet instead,
+    // the fist staying in front (reads as the sword held up beside the head)
+    const mw = M.weapon, upright = -mw[1] / (Math.hypot(mw[0], mw[1]) || 1) > 0.8;
+    drawSword(DL, 39 + (wz === 0 && upright ? -10 : wz), M.weapon, sk.sw, o);
     const armF = R.armF;
     DL.tube(40 + wz, armF.ax, armF.ay, armF.jx, armF.jy, armF.bx, armF.by, d.armW * sc, lb.sleeve, lb.gauntlet, { cuff: 3 * sc, sheen: false, lames: lb.armL });
     shoulderCap(DL, 41 + Math.max(0, wz), M.torso, d.shFX + 1, d.shFY + 1, (p[I.fa1] - 20) * 0.006, 1, sk);

@@ -67,7 +67,7 @@ RR.CreatorScene = (function () {
   }
   /** where the portrait knight stands: a big three-quarter crop while picking, full figure in the wardrobe */
   function stage(c, g) {
-    return { x: g.px + PW / 2 - 22 - 24 * g.k, y: g.pb + 72 - 116 * g.k, z: 2.05 - 1.1 * g.k };
+    return { x: g.px + PW / 2 - 22 - 24 * g.k, y: g.pb + 40 - 70 * g.k, z: 1.8 - g.k };
   }
 
   /* ------------------------------------------------------------------ looks */
@@ -138,7 +138,12 @@ RR.CreatorScene = (function () {
         X.spark(pts.chestX, pts.chestY, 10, col, 9 * s); X.dust(pts.chestX, pts.chestY, 4, 26 * s, 18 * s, col); sfx(c, 'pop', { pitch: 1.3 });
         break;
       }
-      case 'eyes': p.blinkF = 0; X.twinkle(pts.headX + 26 * s, pts.headY); sfx(c, 'pop', { pitch: 1.6 }); break;
+      case 'eyes': {
+        // a glint just above the near eye, wherever this helmet puts it
+        const e = KA.HELMETS[lo(c).helmet].eyes, m = R.M.head;
+        p.blinkF = 0; X.twinkle(RR.Mat.tx(m, e[0] + 12, e[1] - 16), RR.Mat.ty(m, e[0] + 12, e[1] - 16)); sfx(c, 'pop', { pitch: 1.6 });
+        break;
+      }
       case 'body': X.dust(pts.chestX, pts.chestY + 30 * s, 8, 50 * s, 26 * s, DUST); p.landed(16); sfx(c, 'pop', { pitch: 0.7 }); break;
       case 'taunt': c.queue = [tauntClip(c)]; nextClip(c); break;
       case 'peek': p.setExpr(9, 40); break;

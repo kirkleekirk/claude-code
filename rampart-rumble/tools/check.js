@@ -20,7 +20,11 @@ async function open(query, w = 1920, h = 1080) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   const errs = [];
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
+  page.on('console', m => {
+    // the perf probe's own getImageData flush triggers a Chromium readback hint: not a game issue
+    if (m.type() === 'warning' && /willReadFrequently/.test(m.text())) return;
+    if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text());
+  });
   page.on('pageerror', e => errs.push('pageerror: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')));
   await page.goto(ROOT + '?manual=1&' + (query || ''));
   await page.waitForTimeout(200);
