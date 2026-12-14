@@ -40,21 +40,26 @@ RR.PlayScene = (function () {
     S.W.add(new RR.Grunt({ x: 1430, z: 70 }));
     S.paused = false;
   };
+  /** RR.Touch shows its stick and buttons while this is true */
+  S.touchPad = () => !S.paused;
   S.update = function () {
-    const K = RR.Input.key;
-    if (S.paused) { if (K('Escape').pressed || RR.Input.menu.confirm) S.paused = false; return; }
-    if (K('Escape').pressed) { S.paused = true; return; }
+    const I = RR.Input, K = I.key, pause = I.anyDevicePressed('pause'); // Esc, a pad's Start, the touch II button
+    if (S.paused) { if (pause || I.menu.confirm || I.mouse.pressed) S.paused = false; return; }
+    if (pause) { S.paused = true; return; }
     if (K('F2').pressed) { RR.Scenes.go(RR.LabScene, {}); return; }
     S.W.update();
   };
   S.render = function (ctx, alpha) {
     S.W.render(ctx, S.paused ? 0 : alpha);
     RR.Letter.draw(ctx, 'HARROWFIELD HAMLET', 44, 74, 44, { fill: '#efd27a', align: 'left' });
-    RR.Text.draw(ctx, 'A / D / W / S move   ·   J swing   ·   Esc pause   ·   F2 Animation Lab', 42, 108, 22, { fill: '#fff6e0' });
+    const touch = RR.Touch.visible();
+    RR.Text.draw(ctx, touch ? 'Left thumb moves   ·   the sword button swings   ·   II pauses'
+      : 'A / D / W / S move   ·   J swing   ·   Esc pause   ·   F2 Animation Lab', 42, 108, 22, { fill: '#fff6e0' });
+    RR.Touch.draw(ctx);
     if (S.paused) {
       ctx.fillStyle = 'rgba(36,24,26,0.55)'; ctx.fillRect(0, 0, RR.W, RR.H);
       RR.Letter.draw(ctx, 'PAUSED', RR.W / 2, RR.H / 2, 110, { fill: '#efd27a', wobble: 0.03, time: RR.Time.real });
-      RR.Text.draw(ctx, 'Press Esc or Enter to carry on', RR.W / 2, RR.H / 2 + 80, 30, { fill: '#fff', align: 'center' });
+      RR.Text.draw(ctx, touch ? 'Tap to carry on' : 'Press Esc or Enter, or click, to carry on', RR.W / 2, RR.H / 2 + 80, 30, { fill: '#fff', align: 'center' });
     }
   };
   S.onBlur = function () { S.paused = true; };

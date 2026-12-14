@@ -51,7 +51,7 @@ RR.UI = (function () {
      a click is consumed once per tick so it never fires twice */
   let clickTick = -1;
   function takeClick(hov) {
-    if (!hov || !RR.Input.mouse.pressed || clickTick === RR.Time.frame) return false;
+    if (!hov || !RR.Input.mouse.clicked || clickTick === RR.Time.frame) return false;
     clickTick = RR.Time.frame; return true;
   }
   /** button; returns true when clicked this tick. o: { style, focusStyle, focus, size, icon, letter, disabled, sub, tilt } */

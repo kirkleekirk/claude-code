@@ -163,7 +163,7 @@ RR.Audio = (function () {
     get ready() { return !!ac && ac.state === 'running'; },
     init() {
       window.addEventListener('blur', () => { if (ac && ac.state === 'running') ac.suspend(); });
-      window.addEventListener('focus', () => { if (ac && ac.state === 'suspended') ac.resume(); });
+      window.addEventListener('focus', () => { if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); });
     },
     /** call from any user gesture */
     unlock() {
@@ -173,7 +173,7 @@ RR.Audio = (function () {
         try { ac = new Ctor(); } catch (e) { return; }
         bus = makeBus(ac); noiseBuf = makeNoise(ac); A.applyVolumes();
       }
-      if (ac.state === 'suspended') ac.resume();
+      if (ac.state === 'suspended') ac.resume().catch(() => {}); // refused until a real gesture: the next one tries again
     },
     applyVolumes() {
       if (!bus) return;

@@ -138,6 +138,7 @@ RR.App = (function () {
     if (steps >= 5) acc = 0;
     const t1 = performance.now();
     RR.Scenes.render(acc / STEP);
+    RR.Input.afterRender();
     const t2 = performance.now();
     RR.Time.updMs = RR.Time.updMs * 0.9 + (t1 - t0) * 0.1;
     RR.Time.renMs = RR.Time.renMs * 0.9 + (t2 - t1) * 0.1;
@@ -160,6 +161,7 @@ RR.App = (function () {
     step(n = 1) {
       for (let i = 0; i < n; i++) { RR.Input.poll(); RR.Scenes.update(); RR.Input.endFrame(); RR.Time.frame++; }
       RR.Scenes.render(0);
+      RR.Input.afterRender();
     },
     stop() { running = false; },
     avgFrameMs() { let s = 0; for (let i = 0; i < 120; i++) s += fpsHist[i]; return s / 120; },

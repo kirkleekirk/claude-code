@@ -1,6 +1,7 @@
 /* Rampart Rumble — input: keyboard (two shared-keyboard schemes), Gamepad API (standard
-   mapping, hot-plug), mouse (Lab/menus), per-tick edge detection that never drops taps,
-   rebindable action maps, menu navigation with key-repeat, and player/device slots. */
+   mapping, hot-plug), mouse (Lab/menus), touch (RR.Touch: taps drive the mouse; a stick and
+   buttons in play), per-tick edge detection that never drops taps, rebindable action maps,
+   menu navigation with key-repeat, and player/device slots. */
 'use strict';
 
 RR.Input = (function () {
@@ -27,7 +28,9 @@ RR.Input = (function () {
   const keysDown = new Set(), tapped = new Set(), prevKeys = new Set();
   const kbState = new Map(); // code -> {down, pressed, released}
   const pads = [null, null, null, null];
-  const mouse = { x: 0, y: 0, down: false, pressed: false, released: false, wheel: 0, _p: false, _r: false, moved: false };
+  /* pressed/released hold for one tick (update code); clicked holds until the next render has drawn,
+     because widgets test clicks while drawing and a slow frame can run several ticks first */
+  const mouse = { x: 0, y: 0, down: false, pressed: false, released: false, clicked: false, wheel: 0, _p: false, _r: false, moved: false, touch: false };
   let anyPressedCode = null, lastKeyEvent = null;
   const listeners = [];
 
@@ -42,11 +45,15 @@ RR.Input = (function () {
     pad1: { id: 'pad1', type: 'pad', index: 1, label: 'Gamepad 2' },
     pad2: { id: 'pad2', type: 'pad', index: 2, label: 'Gamepad 3' },
     pad3: { id: 'pad3', type: 'pad', index: 3, label: 'Gamepad 4' },
+    touch: { id: 'touch', type: 'touch', label: 'Touch' },
   };
+  /** a device that can be read right now: pads must be plugged in, touch must have been touched */
+  function live(d) { return d.type === 'pad' ? !!pads[d.index] : d.type === 'touch' ? RR.Touch.seen : true; }
 
   function padBtn(p, i) { return p && p.buttons[i] ? p.buttons[i] : NONE; }
   function devDown(dev, action) {
     if (!dev) return false;
+    if (dev.type === 'touch') return RR.Touch.down(action);
     if (dev.type === 'kb') {
       const list = binds[dev.scheme][action]; if (!list) return false;
       for (const c of list) if (key(c).down) return true;
@@ -61,6 +68,7 @@ RR.Input = (function () {
   }
   function devPressed(dev, action) {
     if (!dev) return false;
+    if (dev.type === 'touch') return RR.Touch.pressed(action);
     if (dev.type === 'kb') {
       const list = binds[dev.scheme][action]; if (!list) return false;
       for (const c of list) if (key(c).pressed) return true;
@@ -76,6 +84,7 @@ RR.Input = (function () {
   function devAxis(dev, out) {
     out.x = 0; out.y = 0;
     if (!dev) return out;
+    if (dev.type === 'touch') { out.x = RR.Touch.ax; out.y = RR.Touch.ay; return out; }
     if (dev.type === 'pad') {
       const p = pads[dev.index];
       if (p) {
@@ -100,14 +109,14 @@ RR.Input = (function () {
     const out = [];
     for (const id in devices) {
       const d = devices[id];
-      if (d.type === 'pad' && !pads[d.index]) continue;
+      if (!live(d)) continue;
       if (slotOfDevice(id) >= 0) continue;
       if (devPressed(d, 'join')) out.push(id);
     }
     return out;
   }
   function anyDevicePressed(action) {
-    for (const id in devices) { const d = devices[id]; if (d.type === 'pad' && !pads[d.index]) continue; if (devPressed(d, action)) return id; }
+    for (const id in devices) { const d = devices[id]; if (!live(d)) continue; if (devPressed(d, action)) return id; }
     return null;
   }
 
@@ -118,7 +127,7 @@ RR.Input = (function () {
     const dirs = ['up', 'down', 'left', 'right'];
     let held = null, fresh = null;
     for (const id in devices) {
-      const d = devices[id]; if (d.type === 'pad' && !pads[d.index]) continue;
+      const d = devices[id]; if (!live(d)) continue;
       for (const dir of dirs) {
         if (devPressed(d, dir)) { fresh = dir; menu.dev = id; }
         if (devDown(d, dir)) held = held || dir;
@@ -144,8 +153,9 @@ RR.Input = (function () {
     for (const c of keysDown) touch(c).down = true;
     for (const c of tapped) { const st = touch(c); st.down = true; st.pressed = true; anyPressedCode = c; }
     for (const c of prevKeys) if (!keysDown.has(c)) touch(c).released = true;
+    RR.Touch.poll();
     // gamepads
-    const gp = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = readPads();
     for (let i = 0; i < 4; i++) {
       const g = gp[i];
       if (!g || !g.connected) { if (pads[i]) { pads[i] = null; onPadChange(i, false); } continue; }
@@ -159,9 +169,19 @@ RR.Input = (function () {
       p.pax = p.ax; p.pay = p.ay; p.ax = g.axes[0] || 0; p.ay = g.axes[1] || 0;
     }
     mouse.pressed = mouse._p; mouse.released = mouse._r;
+    if (mouse._p) mouse.clicked = true;
     computeMenu();
   }
+  /* a page in a frame without the gamepad permission throws here: carry on without pads */
+  let padsOK = true;
+  function readPads() {
+    if (!padsOK || !navigator.getGamepads) return [];
+    try { return navigator.getGamepads() || []; } catch (e) { padsOK = false; return []; }
+  }
+  /** after a render: the widgets have had their chance at this click */
+  function afterRender() { mouse.clicked = false; }
   function endFrame() {
+    RR.Touch.endFrame();
     prevKeys.clear(); for (const c of keysDown) prevKeys.add(c);
     tapped.clear(); mouse._p = false; mouse._r = false; mouse.wheel = 0; mouse.moved = false;
   }
@@ -175,15 +195,49 @@ RR.Input = (function () {
       RR.Audio && RR.Audio.unlock();
     });
     window.addEventListener('keyup', e => { keysDown.delete(e.code); });
-    window.addEventListener('blur', () => keysDown.clear());
+    window.addEventListener('blur', () => { keysDown.clear(); RR.Touch.clear(); });
     const cv = RR.Render.canvas;
+    // a browser follows a tap with emulated mouse events: ignore them, the pointer events below already counted it
+    let touchT = -1e9;
+    const ghost = () => performance.now() - touchT < 900;
     const mpos = e => { const [x, y] = RR.Render.toLogical(e.clientX, e.clientY); mouse.x = x; mouse.y = y; mouse.moved = true; };
-    window.addEventListener('mousemove', mpos);
-    window.addEventListener('mousedown', e => { mpos(e); mouse.down = true; mouse._p = true; RR.Audio && RR.Audio.unlock(); });
-    window.addEventListener('mouseup', e => { mpos(e); mouse.down = false; mouse._r = true; });
+    window.addEventListener('mousemove', e => { if (!ghost()) mpos(e); });
+    window.addEventListener('mousedown', e => { if (ghost()) return; mpos(e); mouse.down = true; mouse._p = true; mouse.touch = false; RR.Audio && RR.Audio.unlock(); });
+    window.addEventListener('mouseup', e => { if (ghost()) return; mpos(e); mouse.down = false; mouse._r = true; });
     window.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); }, { passive: true });
     window.addEventListener('gamepadconnected', () => RR.Audio && RR.Audio.unlock());
-    void cv;
+    // fingers and pens: the stick and buttons in play, taps everywhere else. A tap clicks when the
+    // finger lifts, and only if it did not travel: a swipe over a list scrolls it and presses nothing
+    let tapId = null, tapX = 0, tapY = 0, tapDrag = false;
+    const finger = e => e.pointerType === 'touch' || e.pointerType === 'pen';
+    window.addEventListener('pointerdown', e => {
+      if (!finger(e)) return;
+      e.preventDefault(); touchT = performance.now();
+      const [x, y] = RR.Render.toLogical(e.clientX, e.clientY);
+      if (RR.Touch.press(e.pointerId, x, y) === 'tap' && tapId === null) {
+        tapId = e.pointerId; tapX = x; tapY = y; tapDrag = false;
+        mouse.x = x; mouse.y = y; mouse.moved = true; mouse.down = true; mouse.touch = true;
+      }
+      RR.Audio && RR.Audio.unlock();
+    }, { passive: false });
+    window.addEventListener('pointermove', e => {
+      if (!finger(e)) return;
+      touchT = performance.now();
+      const [x, y] = RR.Render.toLogical(e.clientX, e.clientY);
+      RR.Touch.drag(e.pointerId, x, y);
+      if (e.pointerId === tapId) { mouse.x = x; mouse.y = y; mouse.moved = true; if (Math.hypot(x - tapX, y - tapY) > 30) tapDrag = true; }
+    });
+    const lift = e => {
+      if (!finger(e)) return;
+      touchT = performance.now();
+      RR.Touch.release(e.pointerId);
+      if (e.pointerId === tapId) { tapId = null; mouse.down = false; mouse._r = true; if (!tapDrag && e.type === 'pointerup') mouse._p = true; }
+      RR.Audio && RR.Audio.unlock(); // a finger's release is the gesture that may start audio
+    };
+    window.addEventListener('pointerup', lift);
+    window.addEventListener('pointercancel', lift);
+    cv.addEventListener('contextmenu', e => e.preventDefault()); // a long press on the stick must not open a menu
+    RR.Touch.init();
   }
 
   /** rebinding: capture the next key / pad button */
@@ -197,7 +251,7 @@ RR.Input = (function () {
 
   return {
     ACTIONS, DEFAULT_BINDS, get binds() { return binds; }, setBinds, resetBinds,
-    init, poll, endFrame, key, mouse, menu, devices, pads, players, assign, unassign, slotOfDevice,
+    init, poll, endFrame, afterRender, key, mouse, menu, devices, live, pads, players, assign, unassign, slotOfDevice,
     joinRequests, anyDevicePressed, devDown, devPressed, devAxis, lastCode, lastPadButton,
     onPad(fn) { listeners.push(fn); }, get lastKeyEvent() { return lastKeyEvent; },
   };

@@ -12,7 +12,9 @@ _Read this first when resuming. Kept current at every gate._
 | M4–M8 | pending |
 
 ## How to run
-Open `index.html` in a browser (works from `file://`); it starts on the Muster screen.
+Open `index.html` in a browser (works from `file://`); it starts on the Muster screen. The same files run
+as a claude.ai artifact (a sandboxed frame: no gamepad permission, keys only after a click) and on phones
+(touch controls appear on coarse-pointer devices or after the first touch; portrait shows a "turn sideways" note).
 URL options: `?scene=creator` Muster (`&cards=N&forge=i&row=r&ready=i` preview hooks) ·
 `?scene=lab` Animation Lab · `?scene=play` play slice · `&theme=hamlet|forest|gate` · `&demo=1` autopilot knight ·
 `&gear=N` loadout preset · `&manual=1` no RAF loop (tests drive `RR.App.step(n)`).
@@ -27,7 +29,13 @@ Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bon
 - `src/engine/app.js` — canvas/letterbox/DPR, `RR.Layer`, scene stack with iris wipe, fixed 60 Hz loop.
 - `src/engine/save.js` — `RR.Store` (localStorage w/ fallback), `RR.Settings`.
 - `src/engine/audio.js` — synth SFX recipes + `MIX`, buses, unlock/blur, `analyze()` for tests.
-- `src/engine/input.js`, `lettering.js`, `fx.js` (pool, impact/dust/goo/…, `Trail`), `camera.js`, `ui.js`.
+- `src/engine/input.js` — devices kbA/kbB/pad0-3/touch, `live(d)`, bindings, menu repeat. `mouse.pressed` lasts one
+  tick (update code); `mouse.clicked` lasts until the next render (`UI.takeClick` reads it: a slow frame runs
+  several ticks before it draws). `navigator.getGamepads()` is wrapped (it throws in frames without permission).
+- `src/engine/touch.js` — `RR.Touch`: pointer events; a scene with `touchPad()` true gets a floating stick (left
+  42%) and buttons (`BTNS`: only actions that work today); any other finger is a tap that drives `RR.Input.mouse`
+  and clicks on release unless it travelled (swipes scroll lists). Add a button per action as M3+ wires them.
+- `lettering.js`, `fx.js` (pool, impact/dust/goo/…, `Trail`), `camera.js`, `ui.js`.
 - `data/moves.js` — hurtboxes + move frame data (`RR.DATA.hurt`, `RR.DATA.moves`).
 - `data/creator.js` — Muster option lists, muted dye palette, archetypes (stats + looks).
 - `src/game/art_common.js`, `knight_art.js` (gear tables, `puppet(lo)`), `enemy_art.js`.

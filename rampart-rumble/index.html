@@ -3,14 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Rampart Rumble</title>
+<meta name="claude:search" content="Rampart Rumble is a side-scrolling co-op castle brawler drawn in a thick-outlined, hand-drawn cartoon style. Up to four players muster armoured knights on gold-framed select cards, then march into a muddy hamlet to swing swords at masked grunts. It plays with a keyboard, a gamepad or touch controls. Also called a beat 'em up or belt-scroller.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html, body { margin: 0; height: 100%; background: #120c10; overflow: hidden; }
-  canvas { position: absolute; outline: none; }
+  html, body { margin: 0; height: 100%; background: #120c10; overflow: hidden; overscroll-behavior: none;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: absolute; outline: none; touch-action: none; }
+  #turn { display: none; position: absolute; left: 0; right: 0; top: 18px; margin: 0; text-align: center; pointer-events: none;
+    font: 800 17px/1.3 "Trebuchet MS", "Arial Black", sans-serif; color: #efd27a; text-shadow: 0 2px 0 #24181a; }
+  @media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
+<p id="turn">Turn your phone sideways for a bigger battlefield</p>
 <!-- engine -->
 <script src="src/engine/core.js"></script>
 <script src="src/engine/pen.js"></script>
@@ -22,6 +28,7 @@
 <script src="src/engine/selftest.js"></script>
 <script src="src/engine/audio.js"></script>
 <script src="src/engine/input.js"></script>
+<script src="src/engine/touch.js"></script>
 <script src="src/engine/lettering.js"></script>
 <script src="src/engine/fx.js"></script>
 <script src="src/engine/camera.js"></script>

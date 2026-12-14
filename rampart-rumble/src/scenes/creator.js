@@ -53,7 +53,7 @@ RR.CreatorScene = (function () {
     };
   }
   const cards = [0, 1, 2, 3].map(makeCard);
-  const M = { count: -1, leaving: false, onDone: null, onBack: null, t: 0, acts: [], mx: -1, my: -1, moved: false };
+  const M = { count: -1, leaving: false, onDone: null, onBack: null, t: 0, acts: [], mx: -1, my: -1, moved: false, dragY: null };
   const act = fn => M.acts.push(fn);   // mouse clicks found while drawing run at the next tick
   let firstEnter = true;
 
@@ -237,6 +237,10 @@ RR.CreatorScene = (function () {
     if (c.row < c.scroll + 1) c.scroll = Math.max(0, c.row - 1);
     else if (c.row > c.scroll + VIS - 2) c.scroll = Math.min(maxS, c.row - VIS + 2);
   }
+  function scrollList(c, d) {
+    const s = Math.max(0, Math.min(ROWS.length - VIS, c.scroll + d));
+    if (s !== c.scroll) { c.scroll = s; sfx(c, 'tick'); }
+  }
   function focusRow(c, r) { if (c.row !== r) { c.row = r; c.peek = null; keepVisible(c); } }
   function move(c, d) { focusRow(c, (c.row + d + ROWS.length) % ROWS.length); sfx(c, 'tick'); }
   function randomize(c) {
@@ -308,13 +312,14 @@ RR.CreatorScene = (function () {
   const PADN = { confirm: 'A', back: 'B', forge: 'Y', up: '↑', down: '↓', left: '←', right: '→', join: 'START' };
   const ACTN = { confirm: 'light', back: 'heavy', forge: 'use' };
   function keyLabel(dev, a) {
+    if (dev.type === 'touch') return ''; // fingers press the plaques and arrows themselves
     if (dev.type === 'pad') return PADN[a] || '?';
     const list = I.binds[dev.scheme][ACTN[a] || a] || [];
     // laptops have no numpad: prefer a scheme's second binding over a numpad key
     const code = list.length > 1 && list[0].startsWith('Numpad') && a !== 'join' ? list[1] : list[0];
     return code ? keyName(code) : '?';
   }
-  const devName = dev => (dev.type === 'pad' ? 'GAMEPAD ' + (dev.index + 1) : dev.scheme === 'A' ? 'WASD KEYS' : 'ARROW KEYS');
+  const devName = dev => (dev.type === 'touch' ? 'TOUCH' : dev.type === 'pad' ? 'GAMEPAD ' + (dev.index + 1) : dev.scheme === 'A' ? 'WASD KEYS' : 'ARROW KEYS');
 
   /* ------------------------------------------------------------------ scene */
   const S = {};
@@ -343,7 +348,7 @@ RR.CreatorScene = (function () {
       // hot-join: a free device's join, attack or jump button takes the lowest empty card
       for (const id in I.devices) {
         const d = I.devices[id];
-        if ((d.type === 'pad' && !I.pads[d.index]) || I.slotOfDevice(id) >= 0) continue;
+        if (!I.live(d) || I.slotOfDevice(id) >= 0) continue;
         if (I.devPressed(d, 'join') || I.devPressed(d, 'light') || I.devPressed(d, 'jump')) {
           const c = cards.find(k => k.state === 'empty');
           if (c) join(c, id); else sfx(null, 'back');
@@ -351,9 +356,14 @@ RR.CreatorScene = (function () {
       }
       if (!anyJoined && I.menu.back && M.onBack) { sfx(null, 'back'); M.onBack(); return; }
     }
-    // the mouse wheel scrolls the wardrobe under the pointer
+    // the mouse wheel scrolls the wardrobe under the pointer; so does a finger swiping over it, a row per notch
     const m = I.mouse;
     if (m.wheel && !M.leaving) for (const c of cards) if (c.state === 'forge' && m.x >= cardX(c) && m.x <= cardX(c) + CW) move(c, Math.sign(m.wheel));
+    if (m.down && m.touch && !M.leaving) {
+      if (M.dragY === null) M.dragY = m.y;
+      const c = cards.find(k => k.state === 'forge' && m.x >= cardX(k) && m.x <= cardX(k) + CW), n = Math.trunc((M.dragY - m.y) / ROW_H);
+      if (c && n) { scrollList(c, Math.sign(n)); M.dragY -= Math.sign(n) * ROW_H; }
+    } else M.dragY = null;
     for (const c of cards) updateCard(c);
     // every joined card ready: count the party out
     const joined = cards.filter(c => c.state !== 'empty');
@@ -502,7 +512,8 @@ RR.CreatorScene = (function () {
       const hov = !M.leaving && RR.UI.hit(cx - 80, y - 30, 160, 60);
       if (RR.UI.takeClick(hov)) act(() => c.state === 'pick' && flip(c, dir));
       chevron(ctx, cx, y + dir * 9 * k, -dir, 1.3 * (1 + 0.14 * k + (hov ? 0.05 : 0)), hov || k > 0, a);
-      ctx.save(); ctx.globalAlpha = a; chip(ctx, keyLabel(c.dev, key), cx + 84, y + (dir < 0 ? 4 : -4), { size: 14 }); ctx.restore();
+      const kl = keyLabel(c.dev, key);
+      if (kl) { ctx.save(); ctx.globalAlpha = a; chip(ctx, kl, cx + 84, y + (dir < 0 ? 4 : -4), { size: 14 }); ctx.restore(); }
     }
   }
   function drawName(ctx, c, g) {
@@ -603,7 +614,8 @@ RR.CreatorScene = (function () {
     if (peekRow && peekRow.lockHint) RR.Text.draw(ctx, peekRow.lockHint.toUpperCase(), x0 + w / 2, hy + 5, 14, { align: 'center', fill: '#e2bd6a', ow: 0 });
     else {
       const d = c.dev;
-      hintRow(ctx, [[`${keyLabel(d, 'up')}/${keyLabel(d, 'down')}`, 'ROW'], [`${keyLabel(d, 'left')}/${keyLabel(d, 'right')}`, 'CHANGE'], [keyLabel(d, 'forge'), 'DONE']], x0 + w / 2, hy, 13);
+      if (d.type === 'touch') RR.Text.draw(ctx, 'TAP THE ARROWS TO CHANGE  ·  SWIPE FOR MORE', x0 + w / 2, hy + 5, 13, { align: 'center', fill: TAN, ow: 0 });
+      else hintRow(ctx, [[`${keyLabel(d, 'up')}/${keyLabel(d, 'down')}`, 'ROW'], [`${keyLabel(d, 'left')}/${keyLabel(d, 'right')}`, 'CHANGE'], [keyLabel(d, 'forge'), 'DONE']], x0 + w / 2, hy, 13);
     }
     ctx.restore();
   }
@@ -634,7 +646,7 @@ RR.CreatorScene = (function () {
   function drawRow(ctx, c, i, x0, y, w, live) {
     const row = ROWS[i], on = c.row === i && c.state === 'forge', cy = y + ROW_H / 2;
     live = live && c.state === 'forge' && !M.leaving;
-    if (live && M.moved && RR.UI.hit(x0, y, w, ROW_H)) act(() => c.state === 'forge' && focusRow(c, i));
+    if (live && M.moved && !I.mouse.touch && RR.UI.hit(x0, y, w, ROW_H)) act(() => c.state === 'forge' && focusRow(c, i)); // a finger focuses by tapping
     if (on) {
       RR.UI.rrect(ctx, x0 + 6, y + 3, w - 12, ROW_H - 6, 8); ctx.fillStyle = '#4b3727'; ctx.fill();
       ctx.lineWidth = 2.5; ctx.strokeStyle = GOLD.base; ctx.stroke();
@@ -702,9 +714,9 @@ RR.CreatorScene = (function () {
     const gr = ctx.createLinearGradient(0, y, 0, y + h);
     gr.addColorStop(0, hov ? '#ffe7a6' : GOLD.hi); gr.addColorStop(1, hov ? GOLD.base : GOLD.mid);
     ctx.fillStyle = gr; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
-    const size = 15, kw = chipW(ctx, key, 13), lw = RR.Text.measure(ctx, label, size), tot = kw + 7 + lw, lx = x + w / 2 - tot / 2;
-    chip(ctx, key, lx, y + h / 2, { size: 13, fill: '#fff4dc' });
-    RR.Text.draw(ctx, label, lx + kw + 7, y + h / 2 + 5.5, size, { fill: INK, ow: 0 });
+    const size = 15, kw = key ? chipW(ctx, key, 13) + 7 : 0, lw = RR.Text.measure(ctx, label, size), tot = kw + lw, lx = x + w / 2 - tot / 2;
+    if (key) chip(ctx, key, lx, y + h / 2, { size: 13, fill: '#fff4dc' });
+    RR.Text.draw(ctx, label, lx + kw, y + h / 2 + 5.5, size, { fill: INK, ow: 0 });
     return clicked;
   }
 
@@ -712,7 +724,12 @@ RR.CreatorScene = (function () {
   function deviceIcon(ctx, dev, x, y, dim) {
     ctx.save(); ctx.translate(x, y);
     ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.fillStyle = dim ? '#8a8379' : '#e9dcc0'; ctx.lineJoin = 'round';
-    if (!dev || dev.type === 'kb') {
+    if (dev && dev.type === 'touch') { // a phone on its side
+      RR.UI.rrect(ctx, -23, -14, 46, 28, 7); ctx.fill(); ctx.stroke();
+      RR.UI.rrect(ctx, -16, -8.5, 30, 17, 2.5); ctx.fillStyle = INK; ctx.fill();
+      ctx.fillStyle = 'rgba(233,220,192,0.55)'; ctx.fillRect(-12, -5, 7, 3);
+      ctx.beginPath(); ctx.arc(18.5, 0, 2.4, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+    } else if (!dev || dev.type === 'kb') {
       RR.UI.rrect(ctx, -22, -13, 44, 26, 5); ctx.fill(); ctx.stroke();
       ctx.fillStyle = INK;
       for (let r = 0; r < 2; r++) for (let k = 0; k < 5; k++) ctx.fillRect(-17 + k * 7.4, -8 + r * 7, 4.5, 4);
@@ -767,14 +784,23 @@ RR.CreatorScene = (function () {
     fitText(ctx, text, x + w / 2, y + PLATE_H / 2 + 6, 17, w - 30, { align: 'center', fill: dim ? '#c9c0b0' : CREAM, ow: 2.5 });
   }
 
+  /* a fingertip with a ripple running out of it */
+  function tapMark(ctx, x, y, a) {
+    const u = (RR.Time.real * 0.9) % 1;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.arc(x, y, 20 + 30 * u, 0, TAU); ctx.lineWidth = 5; ctx.strokeStyle = `rgba(232,220,196,${(1 - u) * 0.8})`; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 17, 0, TAU); ctx.fillStyle = '#e8dcc4'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.restore();
+  }
   /* an empty card: a dark slot with a knight's silhouette and how to join */
   function drawEmpty(ctx, c, g) {
     const { px, py, ph } = g, first = cards.find(k => k.state === 'empty') === c;
     const hov = !M.leaving && RR.UI.hit(g.x, g.y, CW, CH);
     if (RR.UI.takeClick(hov)) {
+      const byTouch = I.mouse.touch; // a finger joins as the touch device, a mouse as a free keyboard
       act(() => {
         if (c.state !== 'empty') return;
-        const free = ['kbA', 'kbB'].find(id => I.slotOfDevice(id) < 0);
+        const free = byTouch ? (I.slotOfDevice('touch') < 0 ? 'touch' : null) : ['kbA', 'kbB'].find(id => I.slotOfDevice(id) < 0);
         if (free) join(c, free); else sfx(c, 'back');
       });
     }
@@ -790,10 +816,12 @@ RR.CreatorScene = (function () {
     portraitLip(ctx, px, py, PW, ph, DIMG);
     // how to join
     const a = first ? 0.78 + 0.22 * Math.sin(RR.Time.real * 3.2) : 0.6, cx = px + PW / 2;
+    const tapJoin = RR.Touch.coarse && I.slotOfDevice('touch') < 0; // a phone or tablet: the card itself is the button
     let y = py + 150;
-    RR.Letter.draw(ctx, 'PRESS', cx, y, 40, { fill: '#e8dcc4', alpha: a });
+    RR.Letter.draw(ctx, tapJoin ? 'TAP HERE' : 'PRESS', cx, y, 40, { fill: '#e8dcc4', alpha: a });
     y += 34;
-    const rows = [['kbA', 'WASD KEYS'], ['kbB', 'ARROW KEYS'], ['pad', 'GAMEPAD']].filter(([id]) => id === 'pad' || I.slotOfDevice(id) < 0);
+    if (tapJoin) { tapMark(ctx, cx, y + 56, a); y += 64; }
+    const rows = tapJoin ? [] : [['kbA', 'WASD KEYS'], ['kbB', 'ARROW KEYS'], ['pad', 'GAMEPAD']].filter(([id]) => id === 'pad' || I.slotOfDevice(id) < 0);
     ctx.save(); ctx.globalAlpha = a;
     for (const [id, name] of rows) {
       y += 40;
@@ -810,7 +838,7 @@ RR.CreatorScene = (function () {
     const my = g.top + (g.bottom - g.top) / 2;
     wantedShield(ctx, x0 + w / 2, my - 18);
     RR.Text.draw(ctx, 'A KNIGHT IS WANTED', x0 + w / 2, my + 64, 16, { align: 'center', fill: '#6f675d', ow: 0 });
-    deviceIcon(ctx, null, g.x + 62, g.pb + 22, true);
+    deviceIcon(ctx, tapJoin ? I.devices.touch : null, g.x + 62, g.pb + 22, true);
     redX(ctx, g.x + CW / 2, g.pb + 2, false, true);
     levelBadge(ctx, g.x + CW - 64, g.pb + 22, 1, null, true);
     drawPlate(ctx, c, g, 'OPEN SLOT', true);
@@ -841,9 +869,13 @@ RR.CreatorScene = (function () {
       RR.Letter.draw(ctx, txt, RR.W / 2, y + 12, 44 * (1 + 0.12 * Math.max(0, 1 - k * 4)), { fill: '#efd27a' });
       return;
     }
-    const joined = cards.filter(c => c.state !== 'empty').length;
-    const txt = joined ? 'READY EVERY KNIGHT TO MARCH OUT  ·  MORE PLAYERS CAN JOIN AT ANY TIME' : 'UP TO FOUR KNIGHTS  ·  EACH PLAYER PRESSES THEIR OWN JOIN BUTTON';
-    RR.Text.draw(ctx, txt, RR.W / 2, y + 4, 19, { align: 'center', fill: '#bfae90', ow: 3 });
+    const joined = cards.filter(c => c.state !== 'empty').length, tap = RR.Touch.coarse;
+    let txt = joined ? (tap ? 'TAP READY TO MARCH OUT  ·  FORGE CHANGES YOUR GEAR' : 'READY EVERY KNIGHT TO MARCH OUT  ·  MORE PLAYERS CAN JOIN AT ANY TIME')
+      : (tap ? 'TAP A CARD TO JOIN THE MUSTER' : 'UP TO FOUR KNIGHTS  ·  EACH PLAYER PRESSES THEIR OWN JOIN BUTTON');
+    let fill = '#bfae90';
+    // inside a frame on another page, keys reach the game only once it has been clicked
+    if (!tap && !document.hasFocus()) { txt = 'CLICK THE GAME FIRST SO IT CAN HEAR YOUR KEYS'; fill = '#efd27a'; }
+    RR.Text.draw(ctx, txt, RR.W / 2, y + 4, 19, { align: 'center', fill, ow: 3 });
   }
 
   /* --------------------------------------------------------- cached art */
