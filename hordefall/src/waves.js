@@ -26,6 +26,7 @@ export function createWaves() {
       W.total = total + (W.isBoss ? 1 : 0); W.toSpawn = total; W.spawned = 0;
       W.spawnT = 1.4; W.state = 'active';
       if (G.run) G.run.wave = w;
+      if (G.player && G.player.hk.wave.length) G.player.emit('wave');
       if (G.ui) {
         if (W.isBoss) G.ui.banner(`WAVE ${w}`, 'Something big is coming...', 2.6, true);
         else G.ui.banner(`WAVE ${w}`, w === 1 ? 'Survive the night' : `${total} undead approaching`, 2.2);
@@ -83,6 +84,7 @@ export function createWaves() {
           if (p) {
             p.heal(p.st.maxHp * (0.08 + p.sp.medic));
             if (p.sp.supply && !W.isBoss && W.wave % p.sp.supply === 0) supplyDrop(p);
+            if (p.hk.clear.length) p.emit('clear');
           }
         }
       } else if (W.state === 'break') {

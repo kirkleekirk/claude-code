@@ -9,6 +9,8 @@ const GAP = {
   throw: 0.08, ready: 0.25, hurt: 0.07, shotgun: 0.05, sniper: 0.05, slam: 0.1, roar: 0.4, pickupX: 0.03,
   clang: 0.06, shatter: 0.1, scream: 0.5, rumble: 0.3, erupt: 0.08, screech: 0.5, brood: 0.3,
   laser: 0.3, flak: 0.08, evolve: 1, plasma: 0.04, vortex: 0.8, implode: 0.25,
+  mortar: 0.15, knife: 0.06, disc: 0.1, ping: 0.05, frost: 0.08, freeze: 0.08, thump: 0.12, ball: 0.3, harpoon: 0.1,
+  glob: 0.1, buzz: 0.5, swish: 0.07, leech: 0.4, soul: 0.15, bounty: 0.5,
 };
 // A Phrygian-flavoured set for the score: dark and a little wrong.
 const SCALE = [440, 466.16, 523.25, 587.33, 659.25, 698.46, 783.99];
@@ -352,6 +354,117 @@ export function createAudio() {
       return 1.0;
     },
     // Flak Cannon launch: a hollow thump
+    // ---- Black Market weapons and special cards ----
+    // a mortar tube: hollow pop and a whistle as the shell climbs
+    mortar(t, d) {
+      const gi = gritOf(d, 0.7);
+      osc(t, 0.18, { type: 'sine', f: 120, f2: 45, vol: 0.6, dest: gi });
+      nz(t, 0.12, { type: 'bandpass', f: 600, f2: 200, q: 1.2, vol: 0.35, dest: gi });
+      osc(t + 0.05, 0.5, { type: 'sine', f: 1400, f2: 2300, vol: 0.035, a: 0.1, dest: d });
+      nz(t + 0.02, 0.5, { type: 'lowpass', f: 700, f2: 150, vol: 0.12, a: 0.01, dest: sfxVerb });
+      return 0.6;
+    },
+    knife(t, d) {
+      const r = rnd(0.9, 1.1);
+      nz(t, 0.12, { type: 'bandpass', f: 3200 * r, f2: 1400, q: 2.5, vol: 0.22, a: 0.02, dest: d });
+      osc(t, 0.06, { type: 'triangle', f: 2600 * r, f2: 1900, vol: 0.025, dest: d });
+      return 0.15;
+    },
+    disc(t, d) {
+      const o = osc(t, 0.4, { type: 'sawtooth', f: 520, f2: 760, vol: 0.05, lp: 2400, a: 0.03, dest: d });
+      vibrato(o.v, t, 0.4, 30, 25);
+      nz(t, 0.3, { type: 'bandpass', f: 2600, f2: 3800, q: 4, vol: 0.09, a: 0.05, dest: d });
+      return 0.45;
+    },
+    // a bright metallic ping when the disc bounces
+    ping(t, d) {
+      const r = rnd(0.95, 1.12);
+      osc(t, 0.16, { type: 'sine', f: 2100 * r, f2: 1800 * r, vol: 0.08, dest: d, send: sfxVerb });
+      osc(t, 0.1, { type: 'triangle', f: 4300 * r, vol: 0.025, dest: d });
+      nz(t, 0.03, { type: 'highpass', f: 4000, vol: 0.12, dest: d });
+      return 0.2;
+    },
+    frost(t, d) {
+      const r = rnd(0.95, 1.08);
+      osc(t, 0.25, { type: 'sine', f: 1600 * r, f2: 2600 * r, vol: 0.05, dest: d, send: sfxVerb });
+      nz(t, 0.18, { type: 'highpass', f: 3500, f2: 7000, vol: 0.1, a: 0.01, dest: d });
+      osc(t, 0.12, { type: 'triangle', f: 380 * r, f2: 220, vol: 0.12, dest: d });
+      return 0.3;
+    },
+    // ice locking up: crackle and a glassy chime
+    freeze(t, d) {
+      for (let i = 0; i < 4; i++) nz(t + i * 0.03, 0.05, { type: 'highpass', f: 2600 + i * 500, vol: 0.16, dest: d });
+      osc(t + 0.05, 0.45, { type: 'sine', f: 2900, f2: 2700, vol: 0.05, dest: d, send: sfxVerb });
+      osc(t + 0.05, 0.35, { type: 'sine', f: 4350, f2: 4100, vol: 0.02, dest: d });
+      return 0.5;
+    },
+    thump(t, d) {
+      const gi = gritOf(d, 0.9);
+      osc(t, 0.3, { type: 'sine', f: 90, f2: 32, vol: 0.85, dest: gi });
+      nz(t, 0.22, { type: 'lowpass', f: 700, f2: 120, vol: 0.5, buf: brown, dest: gi });
+      nz(t + 0.03, 0.5, { type: 'lowpass', f: 400, f2: 90, vol: 0.2, a: 0.02, buf: brown, dest: sfxVerb });
+      return 0.55;
+    },
+    // ball lightning: a fizzing hum that swells and crackles
+    ball(t, d) {
+      const o = osc(t, 0.7, { type: 'sawtooth', f: 95, f2: 140, vol: 0.06, lp: 900, a: 0.15, dest: d });
+      vibrato(o.v, t, 0.7, 14, 9);
+      const n = nz(t, 0.7, { type: 'bandpass', f: 2400, f2: 4200, q: 2, vol: 0.12, a: 0.1, dest: d });
+      tremolo(n.g, t, 0.7, 23, 0.08);
+      return 0.75;
+    },
+    harpoon(t, d) {
+      const gi = gritOf(d, 0.8);
+      osc(t, 0.12, { type: 'triangle', f: 210, f2: 70, vol: 0.5, dest: gi });
+      nz(t, 0.08, { type: 'bandpass', f: 1600, f2: 500, q: 1.5, vol: 0.35, dest: gi });
+      // the line paying out
+      nz(t + 0.04, 0.35, { type: 'bandpass', f: 4200, f2: 2400, q: 6, vol: 0.07, a: 0.04, dest: d });
+      return 0.4;
+    },
+    glob(t, d) {
+      const r = rnd(0.9, 1.1);
+      osc(t, 0.16, { type: 'sine', f: 240 * r, f2: 520 * r, vol: 0.25, dest: d });
+      nz(t, 0.14, { type: 'lowpass', f: 900, f2: 300, vol: 0.25, dest: d });
+      osc(t + 0.06, 0.1, { type: 'sine', f: 600 * r, f2: 900 * r, vol: 0.08, dest: d });
+      return 0.25;
+    },
+    // a swarm taking off: many detuned buzzing wings
+    buzz(t, d) {
+      for (let i = 0; i < 3; i++) {
+        const o = osc(t + i * 0.04, 0.9, { type: 'sawtooth', f: 170 + i * 23, f2: 210 + i * 17, vol: 0.03, lp: 1500, a: 0.12, dest: d });
+        vibrato(o.v, t, 0.95, 40 + i * 7, 12);
+      }
+      nz(t, 0.9, { type: 'bandpass', f: 1200, q: 3, vol: 0.05, a: 0.15, dest: d });
+      return 0.95;
+    },
+    swish(t, d) {
+      const r = rnd(0.9, 1.15);
+      nz(t, 0.16, { type: 'bandpass', f: 900 * r, f2: 3600 * r, q: 1.4, vol: 0.32, a: 0.03, dest: d });
+      nz(t + 0.03, 0.06, { type: 'highpass', f: 3000, vol: 0.08, dest: d });
+      return 0.2;
+    },
+    // blood beams: a low pulsing suck
+    leech(t, d) {
+      const o = osc(t, 0.7, { type: 'sine', f: 110, f2: 70, vol: 0.12, a: 0.1, dest: d });
+      vibrato(o.v, t, 0.7, 5, 14);
+      nz(t, 0.6, { type: 'lowpass', f: 600, f2: 250, vol: 0.12, a: 0.15, buf: brown, dest: d });
+      return 0.75;
+    },
+    // a soul tearing loose: a ghostly rising wail
+    soul(t, d) {
+      const o = osc(t, 0.6, { type: 'sine', f: 380, f2: 1150, vol: 0.09, a: 0.05, dest: d, send: sfxVerb });
+      vibrato(o.v, t, 0.6, 7, 18);
+      osc(t, 0.5, { type: 'triangle', f: 570, f2: 1700, vol: 0.03, a: 0.05, dest: d });
+      nz(t, 0.4, { type: 'bandpass', f: 2000, f2: 5000, q: 3, vol: 0.06, a: 0.05, dest: d });
+      return 0.65;
+    },
+    // a bounty claimed: coins and a bell
+    bounty(t, d) {
+      for (let i = 0; i < 5; i++) osc(t + i * 0.055, 0.12, { type: 'triangle', f: 1600 + i * 220, vol: 0.06, dest: d });
+      osc(t + 0.28, 0.7, { type: 'sine', f: 1320, vol: 0.09, dest: d, send: sfxVerb });
+      osc(t + 0.28, 0.5, { type: 'sine', f: 1980, vol: 0.04, dest: d });
+      return 1.0;
+    },
     flak(t, d) {
       const gi = gritOf(d, 0.8);
       osc(t, 0.22, { type: 'sine', f: 150, f2: 50, vol: 0.7, dest: gi });

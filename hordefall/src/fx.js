@@ -213,6 +213,7 @@ export function createFX(scene) {
   const nums = [];
   const bars = [];
   const arrows = [];
+  const marks = [];
   const V = new THREE.Vector3();
 
   const fx = {
@@ -362,8 +363,11 @@ export function createFX(scene) {
       if (nums.length > 70) nums.shift();
       nums.push({ x, y, z, txt, color, crit: false, size, t: 0, life, ox: 0 });
     },
-    bar(x, y, z, frac, w, color, back = 'rgba(0,0,0,.65)') { bars.push(x, y, z, frac, w, color, back); },
+    // oy: offset in screen pixels, for stacking bars
+    bar(x, y, z, frac, w, color, back = 'rgba(0,0,0,.65)', oy = 0) { bars.push(x, y, z, frac, w, color, back, oy); },
     arrow(x, z, color) { arrows.push(x, z, color); },
+    // a bobbing pointer over something worth hunting (Bounty Board)
+    marker(x, y, z, color) { marks.push(x, y, z, color); },
 
     update(dt) {
       const groundBlood = (sys, i) => {
@@ -428,16 +432,28 @@ export function createFX(scene) {
     drawOverlay(camera) {
       ctx.setTransform(cdpr, 0, 0, cdpr, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
-      if (G.mode === 'menu') { bars.length = 0; arrows.length = 0; nums.length = 0; return; }
+      if (G.mode === 'menu') { bars.length = 0; arrows.length = 0; nums.length = 0; marks.length = 0; return; }
       const proj = (x, y, z) => { V.set(x, y, z).project(camera); return [(V.x * 0.5 + 0.5) * cw, (-V.y * 0.5 + 0.5) * ch, V.z]; };
       // bars
-      for (let i = 0; i < bars.length; i += 7) {
-        const [sx, sy] = proj(bars[i], bars[i + 1], bars[i + 2]);
-        const w = bars[i + 4], h = 6, f = clamp(bars[i + 3], 0, 1);
+      for (let i = 0; i < bars.length; i += 8) {
+        const [sx, sy0] = proj(bars[i], bars[i + 1], bars[i + 2]);
+        const w = bars[i + 4], h = 6, f = clamp(bars[i + 3], 0, 1), sy = sy0 + bars[i + 7];
         ctx.fillStyle = bars[i + 6]; ctx.fillRect(sx - w / 2 - 1, sy - 1, w + 2, h + 2);
         ctx.fillStyle = bars[i + 5]; ctx.fillRect(sx - w / 2, sy, w * f, h);
       }
       bars.length = 0;
+      // markers
+      for (let i = 0; i < marks.length; i += 4) {
+        const [sx, sy, sz] = proj(marks[i], marks[i + 1], marks[i + 2]);
+        if (sz > 1) continue;
+        const bob = Math.sin(G.time * 6) * 4, y = sy - 8 + bob;
+        ctx.save();
+        ctx.fillStyle = marks[i + 3]; ctx.shadowColor = marks[i + 3]; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(sx, y + 12); ctx.lineTo(sx - 10, y - 4); ctx.lineTo(sx + 10, y - 4); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.restore();
+      }
+      marks.length = 0;
       // numbers
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       for (let i = nums.length - 1; i >= 0; i--) {

@@ -141,6 +141,17 @@ export function createZombies(scene) {
           if (z.burnTick <= 0) { z.burnTick = 0.33; G.combat.damageZombie(z, z.burnDps * 0.33, { burn: true, noKnock: true, color: '#ff9a3a', silent: true }); if (!z.alive) continue; }
           if (chance(dt * 14 * G.q.parts)) G.fx.fire(z.x + rand(-0.2, 0.2), 1.0 * z.scale, z.z + rand(-0.2, 0.2), 0.6 * z.scale);
         }
+        if (z.psnT > 0) {
+          // poison (Venom Rounds, Blight): stacks tick together every half second
+          z.psnT -= dt; z.psnTick -= dt;
+          if (z.psnTick <= 0) {
+            z.psnTick = 0.5;
+            G.combat.damageZombie(z, z.psnDps * z.psn * 0.5, { dot: true, noKnock: true, silent: true, noBlood: true, src: 'special', color: '#9dff6a' });
+            if (chance(0.3)) G.fx.number(z.x, 2.0 * z.scale, z.z, z.psnDps * z.psn * 0.5, '#9dff6a', false);
+            if (!z.alive) continue;
+          }
+          if (chance(dt * 7 * G.q.parts)) G.fx.add.spawn(z.x + rand(-0.25, 0.25), 1.3 * z.scale, z.z + rand(-0.25, 0.25), 0, rand(0.5, 1.1), 0, 0.6, 0.2, 0.04, 0.5, 2.4, 0.3, 0.75, 0);
+        }
         if (z.slowT > 0) z.slowT -= dt;
         if (z.stunT > 0) z.stunT -= dt;
         if (z.atkCd > 0) z.atkCd -= dt;
@@ -322,7 +333,7 @@ export function createZombies(scene) {
       const o4 = n * 4, o3 = n * 3;
       A[o4] = legs; A[o4 + 1] = armL; A[o4 + 2] = armR; A[o4 + 3] = head;
       C[o3] = z.skin; C[o3 + 1] = z.shirt; C[o3 + 2] = z.pants;
-      F[o4] = z.flash; F[o4 + 1] = z.burnT > 0 ? 0.55 + Math.sin(t * 20 + z.seed) * 0.2 : 0; F[o4 + 2] = z.slowT > 0 ? 0.5 : 0;
+      F[o4] = z.flash; F[o4 + 1] = z.burnT > 0 ? 0.55 + Math.sin(t * 20 + z.seed) * 0.2 : 0; F[o4 + 2] = z.frozenT > t ? 2.2 : z.psnT > 0 ? -0.55 - 0.08 * z.psn : z.slowT > 0 ? 0.5 : 0;
       const frenzy = z.alive && z.frenzyT > t;
       F[o4 + 3] = frenzy ? 1 : z.alive ? 0.5 + 0.5 * Math.sin(t * 3 + z.seed) : Math.max(0, 1 - z.deadT * 2);
       const swell = z.fuse >= 0 ? 1 + (0.65 - z.fuse) * 0.6 : 1;
@@ -519,7 +530,7 @@ export function createZombies(scene) {
             G.fx.explosion(sx, sz, 2.2, [2.5, 1.8, 1.0], 0.6); G.fx.ring(sx, sz, 0.5, R * 1.2, 0.5, 2, 1.2, 0.6);
             G.fx.dirt(sx, sz, 25); G.fx.shake(0.7);
             play('slam');
-            if (P.alive && Math.hypot(P.x - sx, P.z - sz) < R + P.r) { P.takeDamage(b.dmg, b); P.knock(P.x - sx, P.z - sz, 9); }
+            if (P.alive && Math.hypot(P.x - sx, P.z - sz) < R + P.r) { P.takeDamage(b.dmg, b, false, true); P.knock(P.x - sx, P.z - sz, 9); }
             G.fx.endTelegraph(b.tele); b.tele = null;
           }
           if (b.actT > 1.5) endAct(b);
@@ -577,7 +588,7 @@ export function createZombies(scene) {
             const [sx, sz] = b.at;
             G.fx.ring(sx, sz, 0.4, 3.3, 0.3, 1.2, 2.6, 0.5); G.fx.dirt(sx, sz, 14); G.fx.shake(0.35);
             play('slam', sx, sz);
-            if (P.alive && Math.hypot(P.x - sx, P.z - sz) < 3.0 + P.r) { P.takeDamage(b.dmg * 0.9, b); P.knock(P.x - b.x, P.z - b.z, 10); }
+            if (P.alive && Math.hypot(P.x - sx, P.z - sz) < 3.0 + P.r) { P.takeDamage(b.dmg * 0.9, b, false, true); P.knock(P.x - b.x, P.z - b.z, 10); }
           }
           if (b.actT > 1.05) endAct(b);
         } else if (b.act === 'barrage') {
@@ -657,7 +668,7 @@ export function createZombies(scene) {
             const [sx, sz] = b.at;
             G.fx.explosion(sx, sz, 2.0, [2.4, 1.6, 0.8], 0.6); G.fx.dirt(sx, sz, 25); G.fx.shake(0.8);
             play('slam');
-            if (P.alive && Math.hypot(P.x - sx, P.z - sz) < 2.6 + P.r) { P.takeDamage(b.dmg, b); P.knock(P.x - sx, P.z - sz, 9); }
+            if (P.alive && Math.hypot(P.x - sx, P.z - sz) < 2.6 + P.r) { P.takeDamage(b.dmg, b, false, true); P.knock(P.x - sx, P.z - sz, 9); }
             quake(sx, sz, b.dmg * 0.55);
             if (b.stage >= 2) b.wave2T = 0.5;
           }

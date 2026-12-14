@@ -34,6 +34,8 @@ export function newRun(heroId) {
     pendingLevels: 0, pendingCrates: 0, rerolls: 0,
     // special cards: the deck brought into this run and their levels; extra rarity luck; gear bonus
     deck: [], deckLv: {}, luck: 0, gearBonus: 0,
+    // gears from bounties; the lowest rarity of stat cards (Loaded Dice)
+    gearExtra: 0, minRarity: 0,
     // the survivor's record wave when the run began (new-best gear bonus); gears already announced
     rec: null, gearsSeen: 0,
   };

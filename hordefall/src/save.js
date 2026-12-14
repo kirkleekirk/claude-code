@@ -1,6 +1,7 @@
 // Persistent progress: gears, survivors, bunker perks, skill trees, special cards and the deck,
 // records and settings.
-import { HEROES, SPECIAL, SPECIAL_MAX_LV, DECK_BASE, DECK_MAX, deckPts, heroTree } from './data.js';
+import { HEROES, heroTree } from './data.js';
+import { SPECIAL, SPECIAL_MAX_LV, DECK_BASE, DECK_MAX, deckPts, DEALS, PRESETS } from './specials.js';
 
 const KEY = 'hordefall_save';
 // Version 1 lived under this key and called gears "scrap". It is read once to migrate and is
@@ -9,7 +10,7 @@ const OLD_KEY = 'hordefall_save_v1';
 
 const defaults = () => ({
   v: 2, gears: 0, unlocked: ['sarge'], hero: 'sarge', perks: {},
-  trees: {}, cards: { medic: 1 }, deck: ['medic'], deckCap: DECK_BASE, deal: null,
+  trees: {}, cards: { medic: 1 }, deck: ['medic'], deckCap: DECK_BASE, deals: [], presets: [null, null, null],
   // heroRec: each survivor's best wave since 1.1.1, which the new-best gear bonus is measured from
   best: { wave: 0, kills: 0, time: 0, level: 0 }, heroBest: {}, heroRec: {}, runs: 0, totalKills: 0,
   settings: { quality: 'auto', music: true, sfx: true, vibe: true, nums: true, fps: false },
@@ -56,7 +57,19 @@ function sanitize(d) {
     if (cards[id] && !deck.includes(id) && deckPts([...deck, id]) <= data.deckCap) deck.push(id);
   }
   data.deck = deck;
-  data.deal = isObj(d.deal) && SPECIAL[d.deal.id] ? { id: d.deal.id, used: !!d.deal.used } : null;
+  // Black Market deals: up to DEALS cards; 1.1 and 1.2 saves had a single `deal`
+  const deals = [];
+  const srcDeals = Array.isArray(d.deals) ? d.deals : isObj(d.deal) ? [d.deal] : [];
+  for (const x of srcDeals) if (isObj(x) && SPECIAL[x.id] && !deals.some((y) => y.id === x.id) && deals.length < DEALS) deals.push({ id: x.id, used: !!x.used });
+  data.deals = deals;
+  delete data.deal;
+  // saved loadouts: card ids only; whether they are owned is checked when a preset is loaded
+  const presets = [];
+  for (let i = 0; i < PRESETS; i++) {
+    const pr = Array.isArray(d.presets) ? d.presets[i] : null;
+    presets.push(isObj(pr) && Array.isArray(pr.deck) ? { deck: [...new Set(pr.deck.filter((id) => SPECIAL[id]))] } : null);
+  }
+  data.presets = presets;
   return data;
 }
 

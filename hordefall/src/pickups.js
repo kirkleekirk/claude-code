@@ -71,12 +71,13 @@ export function createPickups(scene) {
       const a = rand(0, TAU);
       list.push({ x, z, v, vx: Math.cos(a) * rand(1, 2.6), vz: Math.sin(a) * rand(1, 2.6), y: 0.8, vy: rand(2, 4), mag: false, t: 0, seed: rand(0, 10) });
     },
-    drop(type, x, z) {
+    // quiet: no SUPPLY DROP banner (the caller shows its own)
+    drop(type, x, z, quiet = false) {
       if (type !== 'crate' && items.filter((i) => i.type === type).length >= 3) return;
       const mesh = itemMesh(type);
       mesh.position.set(x, 0, z);
       items.push({ type, x, z, mesh, t: 0 });
-      if (type === 'crate') { G.fx.ring(x, z, 0.4, 3, 0.6, 3, 2, 0.5); if (G.ui) G.ui.banner('SUPPLY DROP', 'Grab the crate for a rare upgrade', 2); }
+      if (type === 'crate') { G.fx.ring(x, z, 0.4, 3, 0.6, 3, 2, 0.5); if (G.ui && !quiet) G.ui.banner('SUPPLY DROP', 'Grab the crate for a rare upgrade', 2); }
     },
     vacuumAll() { vacuum = 3; for (const g of list) g.mag = true; },
     update(dt) {
@@ -157,7 +158,8 @@ export function createPickups(scene) {
       if (G.audio) G.audio.play('crate');
       G.fx.ring(x, z, 0.3, 4, 0.5, 4, 3, 1);
       G.fx.sparks(x, 1, z, 30, 4, 3, 1, 6);
-      G.run.pendingCrates = (G.run.pendingCrates || 0) + 1;
+      // Quartermaster: one crate holds several picks
+      G.run.pendingCrates = (G.run.pendingCrates || 0) + (p.sp.crateN || 1);
     }
   }
 

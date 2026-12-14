@@ -1,7 +1,8 @@
 // DOM user interface: HUD, banners, level-up cards, menus, and the screens between runs
 // (skill trees, deck, Black Market, bunker) with their bottom sheet.
 import { G } from './state.js';
-import { HEROES, PERKS, perkCost, WEAPONS, MAX_WEAPONS, STAT_CARDS, SPECIALS, SPECIAL, SPECIAL_MAX_LV, RARITY, LANES, heroTree, DECK_MAX, DEAL_OFF, GEARS, gearPayout } from './data.js';
+import { HEROES, PERKS, perkCost, WEAPONS, MAX_WEAPONS, STAT_CARDS, RARITY, LANES, heroTree, GEARS, gearPayout } from './data.js';
+import { CATS, SPECIALS, SPECIAL, SPECIAL_MAX_LV, DECK_MAX, DEAL_OFF, PRESETS, deckPts } from './specials.js';
 import * as meta from './meta.js';
 import { icon, hydrateIcons } from './icons.js';
 import { fmtTime } from './util.js';
@@ -12,6 +13,9 @@ const hide = (id) => $(id).classList.add('hidden');
 const isShown = (id) => !$(id).classList.contains('hidden');
 const COG = () => `<span class="ico">${icon('scrap')}</span>`;
 const price = (v) => `${COG()}${v}`;
+const heroName = (id) => (HEROES.find((x) => x.id === id) || { name: id }).name;
+const catName = (id) => (CATS.find((k) => k.id === id) || { name: '' }).name;
+const statName = (id) => (STAT_CARDS.find((x) => x.id === id) || { name: id }).name;
 
 export function createUI(h) {
   hydrateIcons();
@@ -33,6 +37,14 @@ export function createUI(h) {
   click('skPrev', () => { h.hero(-1); UI.renderSkills(h.heroIdx()); });
   click('skNext', () => { h.hero(1); UI.renderSkills(h.heroIdx()); });
   click('bExpand', () => h.expandDeck());
+  click('shSort', () => { shopSort = (shopSort + 1) % SORTS.length; UI.renderShop(); });
+  const onChip = (elId, fn) => $(elId).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    e.stopPropagation(); if (G.audio) G.audio.play('click');
+    fn(b.dataset.cat);
+  });
+  onChip('shCats', (c) => { shopCat = c; UI.renderShop(); });
+  onChip('dkCats', (c) => { deckCat = c; UI.renderDeck(); });
   click('bHow', () => show('how'));
   click('bSettings', () => UI.openSettings('menu'));
   click('bPauseSettings', () => UI.openSettings('pause'));
@@ -59,6 +71,7 @@ export function createUI(h) {
   onTile('shDeal', '.deal', (id) => cardSheet(id));
   onTile('dkIn', '.stile', (id) => cardSheet(id));
   onTile('dkOwn', '.stile', (id) => cardSheet(id));
+  onTile('dkPre', '.preset', (id) => presetSheet(+id));
   onTile('skTree', '.node', (id) => nodeSheet(id));
   $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') UI.closeSheet(); });
   // swipe between survivors on the menu
@@ -100,6 +113,29 @@ export function createUI(h) {
   let lastXp = -1, lastBoss = -1, lastCd = '', lastP = -1, abState = '', comboShown = false, lastCombo = -1, lastGears = -1;
   let hintT = 0;
 
+  // ------------------------------------------------- shop / deck filters ----
+  // (they last for the session; the save does not keep them)
+  let shopCat = 'all', shopSort = 0, deckCat = 'all';
+  const SORTS = ['TYPE', 'RARITY', 'PRICE'];
+  const RANK = { legendary: 0, epic: 1, rare: 2, common: 3 };
+  const catIdx = (c) => CATS.findIndex((k) => k.id === c.cat);
+  const priceKey = (c) => { const v = meta.cardPrice(c.id); return v === Infinity ? 1e9 : v; };
+  // stable sorts, so cards keep their list order within a group
+  function sortCards(list, mode) {
+    const by = mode === 1 ? (a, b) => RANK[a.rarity] - RANK[b.rarity] || catIdx(a) - catIdx(b)
+      : mode === 2 ? (a, b) => priceKey(a) - priceKey(b)
+      : (a, b) => catIdx(a) - catIdx(b);
+    return list.slice().sort(by);
+  }
+  // a row of category chips; counts: cards per category to show beside the names
+  function chips(elId, cur, counts) {
+    $(elId).innerHTML = [{ id: 'all', name: 'ALL' }, ...CATS].map((k) => {
+      const n = counts ? (k.id === 'all' ? Object.values(counts).reduce((a, b) => a + b, 0) : counts[k.id] || 0) : null;
+      return `<button class="chipb${k.id === cur ? ' on' : ''}" data-cat="${k.id}">${k.name}${n !== null ? `<small>${n}</small>` : ''}</button>`;
+    }).join('');
+  }
+  const countBy = (list) => { const o = {}; for (const c of list) o[c.cat] = (o[c.cat] || 0) + 1; return o; };
+
   // ------------------------------------------------------- bottom sheet ----
   let sheetRender = null;
   function openSheet(render) { sheetRender = render; render(); show('sheet'); }
@@ -128,6 +164,12 @@ export function createUI(h) {
         body += `<div class="lv-row ${state}"><span>LV ${i + 1}</span><p>${c.desc(c.vals[i])}</p></div>`;
       }
       body += '</div>';
+      if (c.weapon) {
+        const ev = WEAPONS[c.weapon].evo;
+        body += `<p class="sh-note">A Black Market weapon: it rides in its <b>own slot</b>, levels up to 5 from level-up cards, and evolves into <b>${ev.name}</b> with <b>${statName(ev.needs)}</b>.</p>`;
+      }
+      if (c.start) body += `<p class="sh-note"><b class="t-start">START</b> card: applied as a run begins instead of being dealt.${c.kit ? ' Kits fill free weapon slots, in deck order.' : ''}</p>`;
+      if (c.hero) body += `<p class="sh-note">Survivor card: only dealt to <b>${heroName(c.hero)}</b>.</p>`;
       if (lv && !meta.inDeck(id) && !meta.deckFits(id)) body += `<p class="sh-note">Not enough deck power: remove a card or expand your deck.</p>`;
       const btns = [];
       const was = deal ? `<s>${meta.cardBasePrice(id)}</s> ` : '';
@@ -138,7 +180,35 @@ export function createUI(h) {
         const inD = meta.inDeck(id);
         btns.push({ html: inD ? 'REMOVE FROM DECK' : 'ADD TO DECK', cls: inD ? 'ghost' : 'primary-lite', disabled: !inD && !meta.deckFits(id), on: () => h.toggleDeck(id) });
       }
-      fillSheet({ cls: 'r-' + c.rarity, icon: c.icon, label: `${RARITY[c.rarity].name}  ·  ${c.pts} deck power${deal ? `  ·  ON SALE -${Math.round(DEAL_OFF * 100)}%` : ''}`, name: c.name }, body, btns);
+      fillSheet({ cls: 'r-' + c.rarity, icon: c.icon, label: `${catName(c.cat)}  ·  ${RARITY[c.rarity].name}  ·  ${c.pts} deck power${deal ? `  ·  ON SALE -${Math.round(DEAL_OFF * 100)}%` : ''}`, name: c.name }, body, btns);
+    });
+  }
+
+  // a saved loadout: load it, overwrite it with the current deck, or clear it
+  let presetNote = '';
+  function presetSheet(i) {
+    presetNote = '';
+    openSheet(() => {
+      const pr = meta.preset(i), s = G.save, cards = pr ? pr.deck.filter((id) => SPECIAL[id]) : [];
+      const same = pr && cards.length === s.deck.length && cards.every((id) => s.deck.includes(id));
+      let body = '';
+      if (cards.length) {
+        body += `<p class="sh-note">${cards.length} cards  ·  ${deckPts(cards)} deck power${same ? '  ·  <b>in use</b>' : ''}</p><div class="pre-list">`;
+        for (const id of cards) { const c = SPECIAL[id], own = s.cards[id]; body += `<span class="chip sp r-${c.rarity}${own ? '' : ' gone'}">${icon(c.icon)}<span>${c.name}</span></span>`; }
+        body += '</div>';
+        if (cards.some((id) => !s.cards[id])) body += `<p class="sh-note">Faded cards are not in your collection any more.</p>`;
+      } else body += `<p class="sh-note">Empty. Build a deck, then save it here to swap it back in with one tap.</p>`;
+      if (presetNote) body += `<p class="sh-note ok">${presetNote}</p>`;
+      const btns = [
+        { html: 'LOAD', cls: 'primary-lite', disabled: !cards.length || same, on: () => {
+          const left = h.loadPreset(i);
+          presetNote = left > 0 ? `Loaded. ${left} ${left === 1 ? 'card did' : 'cards did'} not fit or ${left === 1 ? 'is' : 'are'} not owned.` : 'Loaded.';
+          if (sheetRender) sheetRender();
+        } },
+        { html: cards.length ? 'SAVE OVER' : 'SAVE DECK', cls: 'gold', disabled: !s.deck.length || same, on: () => { h.savePreset(i); presetNote = 'Saved.'; if (sheetRender) sheetRender(); } },
+      ];
+      if (cards.length) btns.push({ html: 'CLEAR', cls: 'ghost', on: () => { h.clearPreset(i); presetNote = ''; if (sheetRender) sheetRender(); } });
+      fillSheet({ cls: 'k-stat', icon: 'deck', label: 'Saved loadout', name: `LOADOUT ${i + 1}` }, body, btns);
     });
   }
 
@@ -173,7 +243,8 @@ export function createUI(h) {
   function tile(c, o = {}) {
     const lv = meta.cardLevel(c.id);
     let pts = ''; for (let i = 0; i < c.pts; i++) pts += '<i></i>';
-    return `<button class="stile r-${c.rarity}${lv ? ' owned' : ''}${o.cls || ''}" data-id="${c.id}">${o.badge || ''}`
+    const tag = c.hero ? `<span class="tag hero">${heroName(c.hero)}</span>` : c.start ? '<span class="tag start">START</span>' : c.weapon ? '<span class="tag wpn">WEAPON</span>' : '';
+    return `<button class="stile r-${c.rarity}${lv ? ' owned' : ''}${o.cls || ''}" data-id="${c.id}">${o.badge || ''}${tag}`
       + `<span class="st-ico">${icon(c.icon)}</span><span class="st-name">${c.name}</span>`
       + `<span class="st-meta"><span class="pts" title="deck power">${pts}</span>${lv ? `<span class="st-lv">LV ${lv}</span>` : ''}</span>${o.foot || ''}</button>`;
   }
@@ -208,10 +279,11 @@ export function createUI(h) {
       const el = $('hSlots'); let html = '';
       const owned = G.weapons ? G.weapons.owned : [];
       const max = G.player ? G.player.maxWeapons : MAX_WEAPONS;
-      for (let i = 0; i < max; i++) {
-        const w = owned[i];
-        html += w ? `<div class="slot${w.evo ? ' evo' : ''}" title="${w.evo ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name}">${icon(WEAPONS[w.id].icon)}<em>${w.evo ? '★' : w.lv}</em></div>` : '<div class="slot empty"></div>';
-      }
+      const slot = (w, cls) => `<div class="slot${cls}${w.evo ? ' evo' : ''}" title="${w.evo ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name}">${icon(WEAPONS[w.id].icon)}<em>${w.evo ? '★' : w.lv}</em></div>`;
+      // regular slots first, then Black Market weapons in their own (gold) slots
+      const reg = owned.filter((w) => !WEAPONS[w.id].deck);
+      for (let i = 0; i < max; i++) html += reg[i] ? slot(reg[i], '') : '<div class="slot empty"></div>';
+      for (const w of owned) if (WEAPONS[w.id].deck) html += slot(w, ' bm');
       el.innerHTML = html;
     },
 
@@ -347,26 +419,46 @@ export function createUI(h) {
       const cost = meta.expandCost(), ex = $('bExpand');
       ex.innerHTML = s.deckCap >= DECK_MAX ? 'MAX' : `+1 &nbsp;${price(cost)}`;
       ex.disabled = s.deckCap >= DECK_MAX || s.gears < cost;
+      // saved loadouts
+      let pre = '';
+      for (let i = 0; i < PRESETS; i++) {
+        const pr = meta.preset(i), cards = pr ? pr.deck.filter((id) => SPECIAL[id]) : [];
+        const on = cards.length && cards.length === s.deck.length && cards.every((id) => s.deck.includes(id));
+        const icons = cards.slice(0, 4).map((id) => `<i class="r-${SPECIAL[id].rarity}">${icon(SPECIAL[id].icon)}</i>`).join('');
+        pre += `<button class="preset${on ? ' on' : ''}${cards.length ? '' : ' empty'}" data-id="${i}"><b>LOADOUT ${i + 1}</b><small>${cards.length ? `${cards.length} cards  ·  ${deckPts(cards)} power` : 'EMPTY'}</small><span class="pre-ico">${icons}</span></button>`;
+      }
+      $('dkPre').innerHTML = pre;
       const deck = s.deck.map((id) => SPECIAL[id]);
       $('dkIn').innerHTML = deck.length ? deck.map((c) => tile(c, { cls: ' indeck' })).join('') : '<p class="empty">Your deck is empty. Tap a card in your collection to add it.</p>';
-      const rest = SPECIALS.filter((c) => s.cards[c.id] && !s.deck.includes(c.id));
-      $('dkOwn').innerHTML = rest.length ? rest.map((c) => tile(c, { cls: meta.deckFits(c.id) ? '' : ' nofit' })).join('')
-        : `<p class="empty">${Object.keys(s.cards).length ? 'Every card you own is in your deck.' : 'You own no special cards yet.'} The Black Market sells more.</p>`;
+      const own = SPECIALS.filter((c) => s.cards[c.id] && !s.deck.includes(c.id));
+      $('dkCount').textContent = `·  ${Object.keys(s.cards).length} / ${SPECIALS.length} owned`;
+      chips('dkCats', deckCat, countBy(own));
+      const rest = own.filter((c) => deckCat === 'all' || c.cat === deckCat);
+      $('dkOwn').innerHTML = rest.length ? sortCards(rest, 0).map((c) => tile(c, { cls: meta.deckFits(c.id) ? '' : ' nofit' })).join('')
+        : `<p class="empty">${own.length ? 'Nothing of this kind left in your collection.' : Object.keys(s.cards).length ? 'Every card you own is in your deck.' : 'You own no special cards yet.'} The Black Market sells more.</p>`;
     },
 
     // ---------------------------------------------------- black market ----
     renderShop() {
       const s = G.save;
       $('shGears').textContent = s.gears;
-      const d = s.deal && SPECIAL[s.deal.id];
-      if (d) {
+      $('shOwned').textContent = `${Object.keys(s.cards).length} / ${SPECIALS.length} owned`;
+      // today's deals
+      let deals = '';
+      for (const dl of s.deals) {
+        const d = SPECIAL[dl.id];
+        if (!d) continue;
         const lv = meta.cardLevel(d.id);
         const what = lv >= SPECIAL_MAX_LV ? 'Max level' : lv ? `Upgrade to level ${lv + 1}` : 'New card';
-        const right = s.deal.used ? '<span class="deal-p sold">SOLD</span>' : lv >= SPECIAL_MAX_LV ? '' : `<span class="deal-p"><s>${meta.cardBasePrice(d.id)}</s>${price(meta.cardPrice(d.id))}</span>`;
-        $('shDeal').innerHTML = `<button class="deal r-${d.rarity}${s.deal.used ? ' used' : ''}" data-id="${d.id}"><span class="deal-tag">${s.deal.used ? 'NEW DEAL AFTER YOUR NEXT RUN' : `ON SALE  ·  -${Math.round(DEAL_OFF * 100)}%`}</span>`
-          + `<span class="st-ico">${icon(d.icon)}</span><span class="deal-t"><b>${d.name}</b><small>${RARITY[d.rarity].name}  ·  ${what}</small></span>${right}</button>`;
-      } else $('shDeal').innerHTML = '';
-      $('shGrid').innerHTML = SPECIALS.map((c) => {
+        const right = dl.used ? '<span class="deal-p sold">SOLD</span>' : lv >= SPECIAL_MAX_LV ? '' : `<span class="deal-p"><s>${meta.cardBasePrice(d.id)}</s>${price(meta.cardPrice(d.id))}</span>`;
+        deals += `<button class="deal r-${d.rarity}${dl.used ? ' used' : ''}" data-id="${d.id}"><span class="deal-tag">${dl.used ? 'SOLD  ·  NEW DEALS AFTER YOUR NEXT RUN' : `ON SALE  ·  -${Math.round(DEAL_OFF * 100)}%`}</span>`
+          + `<span class="st-ico">${icon(d.icon)}</span><span class="deal-t"><b>${d.name}</b><small>${catName(d.cat)}  ·  ${RARITY[d.rarity].name}  ·  ${what}</small></span>${right}</button>`;
+      }
+      $('shDeal').innerHTML = deals;
+      chips('shCats', shopCat, countBy(SPECIALS));
+      $('shSort').textContent = `SORT: ${SORTS[shopSort]}`;
+      const list = sortCards(SPECIALS.filter((c) => shopCat === 'all' || c.cat === shopCat), shopSort);
+      $('shGrid').innerHTML = list.map((c) => {
         const lv = meta.cardLevel(c.id), cost = meta.cardPrice(c.id), deal = meta.dealOn(c.id);
         let foot;
         if (lv >= SPECIAL_MAX_LV) foot = '<span class="st-foot done">MAX</span>';
@@ -402,12 +494,13 @@ export function createUI(h) {
       title.style.animation = 'none'; void title.offsetWidth; title.style.animation = '';
       set('luSub', opts.sub);
       el.innerHTML = '';
+      el.classList.toggle('four', cards.length > 3);
       // ignore taps for a moment so a finger lifting off the joystick cannot pick a card by accident
       const armAt = performance.now() + 450;
       let picked = false;
       cards.forEach((c) => {
         const b = document.createElement('button');
-        const cls = c.kind === 'special' ? `k-special r-${c.rarity}` : c.kind === 'hero' ? (c.mastery ? 'k-hero k-mastery' : 'k-hero') : c.kind === 'weapon' ? 'k-weapon' : c.kind === 'evo' ? 'k-evo' : (c.rarity && c.rarity !== 'common' ? 'r-' + c.rarity : '');
+        const cls = c.kind === 'special' ? `k-special r-${c.rarity}${c.bm ? ' bm' : ''}` : c.kind === 'hero' ? (c.mastery ? 'k-hero k-mastery' : 'k-hero') : c.kind === 'weapon' ? 'k-weapon' : c.kind === 'evo' ? 'k-evo' : (c.rarity && c.rarity !== 'common' ? 'r-' + c.rarity : '');
         b.className = 'card ' + cls;
         let pips = '';
         if (c.pips) {
@@ -439,8 +532,12 @@ export function createUI(h) {
     showPause() {
       const p = G.player, el = $('pBuild');
       let html = '';
-      for (const w of G.weapons.owned) html += w.evo ? `<span class="chip evo">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].evo.name} <b>★</b></span>` : `<span class="chip">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].name} <b>${w.lv}</b></span>`;
-      for (const id in p.specials) { const c = SPECIAL[id]; html += `<span class="chip sp r-${c.rarity}">${icon(c.icon)}<span>${c.name}${p.specials[id] > 1 ? ' ' + p.specials[id] : ''}</span></span>`; }
+      for (const w of G.weapons.owned) {
+        const bm = WEAPONS[w.id].deck ? ' bm' : '';
+        html += w.evo ? `<span class="chip evo">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].evo.name} <b>★</b></span>` : `<span class="chip${bm}">${icon(WEAPONS[w.id].icon)}${WEAPONS[w.id].name} <b>${w.lv}</b></span>`;
+      }
+      // weapon cards and kits already show as weapons
+      for (const id in p.specials) { const c = SPECIAL[id]; if (c.weapon || c.kit) continue; html += `<span class="chip sp r-${c.rarity}">${icon(c.icon)}<span>${c.name}${p.specials[id] > 1 ? ' ' + p.specials[id] : ''}</span></span>`; }
       for (const c of p.heroCards) if (p.cards[c.id]) html += `<span class="chip" style="color:var(--c-hero)">${icon(c.icon)}<span style="color:var(--bone)">${c.name}${p.cards[c.id] > 1 ? ' x' + p.cards[c.id] : ''}</span></span>`;
       for (const s of STAT_CARDS) if (p.cards[s.id]) html += `<span class="chip">${icon(s.icon)}${s.name}${p.cards[s.id] > 1 ? ' x' + p.cards[s.id] : ''}</span>`;
       el.innerHTML = html || '<span class="muted">No upgrades yet</span>';
@@ -459,6 +556,7 @@ export function createUI(h) {
       $('oBreak').innerHTML = [
         [`Wave ${r.wave}`, pay.waves], [`${r.bosses} ${r.bosses === 1 ? 'boss' : 'bosses'}`, pay.bosses], [`${r.kills} kills`, pay.kills],
         ...(pay.record ? [['New best', pay.record]] : []),
+        ...(pay.extra ? [['Bounties', pay.extra]] : []),
         ...(pay.bonus ? [[`Salvager +${Math.round(r.gearBonus * 100)}%`, pay.bonus]] : []),
       ].map(([k, v]) => `<span>${k} <b>+${v}</b></span>`).join('');
       const el = $('oGears'); el.textContent = '0';

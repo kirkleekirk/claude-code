@@ -158,15 +158,18 @@
   <div id="deck" class="screen modal hidden">
     <div class="panel wide">
       <h2>YOUR DECK</h2>
-      <p class="muted">Deck cards show up when you level up. Every 3rd level-up and every supply crate deals one.</p>
+      <p class="muted">Deck cards show up when you level up. Every 3rd level-up and every supply crate deals one. <b class="t-start">START</b> cards kick in as the run begins.</p>
       <div class="dpow">
         <div class="dpow-t"><small>DECK POWER</small><b id="dkPts">0 / 5</b></div>
         <div class="dpow-bar"><i id="dkBar"></i></div>
         <button id="bExpand" class="btn small gold-txt"></button>
       </div>
+      <div class="sec">LOADOUTS</div>
+      <div id="dkPre" class="presets"></div>
       <div class="sec">IN YOUR DECK</div>
       <div id="dkIn" class="sgrid"></div>
-      <div class="sec">COLLECTION</div>
+      <div class="sec">COLLECTION <span id="dkCount"></span></div>
+      <div id="dkCats" class="chips"></div>
       <div id="dkOwn" class="sgrid"></div>
       <div class="row foot">
         <button id="bDeckShop" class="btn"><span class="ico" data-icon="shop"></span> SHOP</button>
@@ -179,9 +182,10 @@
   <div id="shop" class="screen modal hidden">
     <div class="panel wide">
       <h2>BLACK MARKET</h2>
-      <p class="muted">Special cards for your deck. One is on sale after every run.</p>
-      <div class="gears center"><span class="ico" data-icon="scrap"></span><b id="shGears">0</b></div>
-      <div id="shDeal"></div>
+      <p class="muted">Special cards and shop-only weapons for your deck. Three are on sale after every run.</p>
+      <div class="sh-head"><div class="gears"><span class="ico" data-icon="scrap"></span><b id="shGears">0</b></div><span id="shOwned" class="sh-owned"></span></div>
+      <div id="shDeal" class="deals"></div>
+      <div class="filters"><div id="shCats" class="chips"></div><button id="shSort" class="btn small sortb"></button></div>
       <div id="shGrid" class="sgrid"></div>
       <div class="row foot">
         <button id="bShopDeck" class="btn"><span class="ico" data-icon="deck"></span> DECK</button>
@@ -227,8 +231,8 @@
         <li><b>Know the dead</b>: shoot around a <b>Riot</b> zombie's shield, or blow it up. Kill <b>Screamers</b> first: their shriek heals the horde and sends it into a frenzy. When the ground cracks under you, a <b>Burrower</b> is coming up: move.</li>
         <li><b>Gears</b> come from every wave you reach, every boss and your kills, plus a bonus for each wave past your best with that survivor. Spend them on:</li>
         <li class="sub"><b>Skills</b>: each survivor's tree of stat boosts, upgraded cards and new cards.</li>
-        <li class="sub"><b>Black Market</b>: special cards, which you can level up.</li>
-        <li class="sub"><b>Deck</b>: choose which special cards come with you. Every 3rd level-up deals one.</li>
+        <li class="sub"><b>Black Market</b>: 100 special cards, which you can level up: shop-only weapons that ride in their own slot and evolve, starting kits, and cards for attack, defense, your ability and your luck. Some belong to one survivor.</li>
+        <li class="sub"><b>Deck</b>: choose which special cards come with you, and save up to 3 loadouts. Every 3rd level-up deals one.</li>
         <li class="sub"><b>Bunker</b>: upgrades for every survivor, and new survivors.</li>
       </ul>
       <button class="btn close" data-close="how">GOT IT</button>

@@ -1,17 +1,15 @@
 // Meta progression between runs: prices and purchases for the skill trees, the Black Market,
 // the deck and the bunker. Every purchase changes G.save; the caller writes it to storage.
 import { G } from './state.js';
-import {
-  HEROES, PERKS, perkCost, SPECIALS, SPECIAL, SPECIAL_MAX_LV, specialUpCost,
-  DECK_MAX, deckCapCost, deckPts, DEAL_OFF, heroTree, treeCost,
-} from './data.js';
+import { HEROES, PERKS, perkCost, heroTree, treeCost } from './data.js';
+import { SPECIALS, SPECIAL, SPECIAL_MAX_LV, specialUpCost, DECK_MAX, deckCapCost, deckPts, DEALS, DEAL_OFF, PRESETS } from './specials.js';
 
 const S = () => G.save;
 const discount = (v) => Math.round((v * (1 - DEAL_OFF)) / 10) * 10;
 
 // ------------------------------------------------------- special cards ----
 export const cardLevel = (id) => S().cards[id] || 0;
-export const dealOn = (id) => !!(S().deal && S().deal.id === id && !S().deal.used);
+export const dealOn = (id) => S().deals.some((d) => d.id === id && !d.used);
 // price of the next step for a card: buying it, or raising its level; Infinity when maxed
 export function cardBasePrice(id) {
   const c = SPECIAL[id], lv = cardLevel(id);
@@ -25,7 +23,7 @@ export function buyCard(id) {
   const s = S(), lv = cardLevel(id), cost = cardPrice(id);
   if (!SPECIAL[id] || lv >= SPECIAL_MAX_LV || s.gears < cost) return false;
   s.gears -= cost; s.cards[id] = lv + 1;
-  if (dealOn(id)) s.deal.used = true;
+  for (const d of s.deals) if (d.id === id) d.used = true;
   // a newly bought card goes straight into the deck when it fits
   if (lv === 0 && deckFits(id)) s.deck.push(id);
   return true;
@@ -51,13 +49,41 @@ export function expandDeck() {
   return true;
 }
 
-// The Black Market puts one card on sale after every run: usually one you do not own yet.
-export function rollDeal() {
-  const s = S();
-  const fresh = SPECIALS.filter((c) => !s.cards[c.id]);
-  const upgrade = SPECIALS.filter((c) => s.cards[c.id] && s.cards[c.id] < SPECIAL_MAX_LV);
-  const from = fresh.length && (!upgrade.length || Math.random() < 0.7) ? fresh : upgrade;
-  s.deal = from.length ? { id: from[(Math.random() * from.length) | 0].id, used: false } : null;
+// Saved loadouts: a preset remembers a deck so it can be swapped back in with one tap.
+export const preset = (i) => S().presets[i] || null;
+export function savePreset(i) {
+  if (i < 0 || i >= PRESETS) return false;
+  S().presets[i] = { deck: [...S().deck] };
+  return true;
+}
+// loads the cards of a preset that you still own and that fit your deck power; returns how many
+// cards had to be left out
+export function loadPreset(i) {
+  const s = S(), pr = preset(i);
+  if (!pr) return -1;
+  const deck = [];
+  let left = 0;
+  for (const id of pr.deck) {
+    if (s.cards[id] && !deck.includes(id) && deckPts([...deck, id]) <= s.deckCap) deck.push(id); else left++;
+  }
+  s.deck = deck;
+  return left;
+}
+export const clearPreset = (i) => { S().presets[i] = null; };
+
+// The Black Market puts DEALS cards on sale after every run: mostly ones you do not own yet.
+// With keep, the deals already on offer stay and only the empty spots are filled.
+export function rollDeals(keep = false) {
+  const s = S(), deals = keep ? s.deals.slice(0, DEALS) : [];
+  while (deals.length < DEALS) {
+    const taken = (c) => deals.some((d) => d.id === c.id);
+    const fresh = SPECIALS.filter((c) => !s.cards[c.id] && !taken(c));
+    const upgrade = SPECIALS.filter((c) => s.cards[c.id] && s.cards[c.id] < SPECIAL_MAX_LV && !taken(c));
+    const from = fresh.length && (!upgrade.length || Math.random() < 0.7) ? fresh : upgrade;
+    if (!from.length) break;
+    deals.push({ id: from[(Math.random() * from.length) | 0].id, used: false });
+  }
+  s.deals = deals;
 }
 
 // ----------------------------------------------------------- skill tree ----

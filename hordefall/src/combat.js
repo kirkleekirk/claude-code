@@ -23,6 +23,8 @@ export function createCombat(scene) {
   mkPool('rocket', GEO.cyl, new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4, metalness: 0.6 }), 0.14);
   mkPool('mine', GEO.cyl, new THREE.MeshStandardMaterial({ color: 0x2b3024, roughness: 0.6, metalness: 0.4 }), 0.5);
   mkPool('flak', GEO.sph, new THREE.MeshStandardMaterial({ color: 0x4a4436, roughness: 0.45, metalness: 0.6, emissive: 0x3a1a04 }), 0.26);
+  mkPool('mortar', GEO.sph, new THREE.MeshStandardMaterial({ color: 0x2e3326, roughness: 0.5, metalness: 0.5, emissive: 0x401606 }), 0.3);
+  mkPool('acid', GEO.sph, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.6, 0.15).multiplyScalar(2.2) }), 0.26);
   const mineLedMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.1, 0.05).multiplyScalar(5) });
   function takeMesh(kind) {
     const p = pools[kind];
@@ -30,6 +32,7 @@ export function createCombat(scene) {
     if (!m) {
       m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true;
       if (kind === 'rocket') m.scale.set(0.14, 0.55, 0.14);
+      else if (kind === 'mortar') m.scale.set(0.24, 0.42, 0.24);
       else if (kind === 'molotov') m.scale.set(0.12, 0.32, 0.12);
       else if (kind === 'mine') { m.scale.set(0.5, 0.1, 0.5); const led = new THREE.Mesh(GEO.sph, mineLedMat); led.scale.set(0.25, 1.2, 0.25); led.position.y = 0.6; m.add(led); m.userData.led = led; }
       else m.scale.setScalar(p.scale);
@@ -87,7 +90,7 @@ export function createCombat(scene) {
       for (const h of holes) h.vis.root.visible = false;
       holes.length = 0;
       shots.length = 0;
-      for (const l of lobs) if (l.mesh) freeMesh(l.kind, l.mesh);
+      for (const l of lobs) { if (l.mesh) freeMesh(l.kind, l.mesh); if (l.tele) G.fx.endTelegraph(l.tele); }
       lobs.length = 0;
       for (const a of areas) if (a.disc) a.disc.visible = false;
       areas.length = 0;
@@ -101,10 +104,15 @@ export function createCombat(scene) {
       if (z.state === 'burrow' || z.state === 'emerge') return 0; // tunnelling: untouchable
       const p = P();
       if (z.state === 'rise' && z.y < -1.2) amount *= 0.5;
-      if (p && o.src !== 'bloater' && o.src !== 'nuke') amount *= p.dmgVs(z);
+      if (p && o.src !== 'bloater' && o.src !== 'nuke') amount *= p.dmgVs(z, o);
       if (z.markT > G.time) amount *= 1 + z.markK;
       if (o.src === 'primary' && p && p.mods.execute && !z.boss && (z.hp - amount) / z.maxHp < p.mods.execute) amount = Math.max(amount, z.hp);
       if (z.armor) amount *= 1 - z.armor; // boss plating
+      // Cull the Herd: any hit finishes off a zombie left below the threshold
+      if (p && p.sp.cull && !z.boss && z.hp > amount && (z.hp - amount) / z.maxHp < p.sp.cull && o.src !== 'bloater') {
+        amount = z.hp;
+        G.fx.text(z.x, 2.4 * z.scale, z.z, 'CULLED', '#ff6a4a', 15, 0.7);
+      }
       // Riot shield: bullets, blades and beams that hit it from the front mostly hit the shield.
       // Blasts, fire, lightning, auras and anything from the side or back go around it.
       if (z.shieldHp > 0 && !o.aoe && !o.burn && !o.arc && !o.dot && o.src !== 'special' && o.src !== 'nuke') {
@@ -134,11 +142,43 @@ export function createCombat(scene) {
       if (o.stun && !z.boss) z.stunT = Math.max(z.stunT, o.stun);
       if (!o.burn && !o.noBlood) G.fx.blood(z.x, 1.1 * z.scale, z.z, o.kx || rand(-1, 1), o.kz || rand(-1, 1), o.crit ? 9 : 4, z.boss ? 1.6 : 1);
       if (!o.burn && G.audio) G.audio.play(o.crit ? 'crit' : 'hit', z.x, z.z);
-      if (z.hp <= 0) C.killZombie(z, o);
+      // overkill: how far past zero this hit went (Overkill carries it on)
+      const over = -z.hp;
+      if (z.hp <= 0) C.killZombie(z, o, over);
+      // card hooks for direct hits (not damage over time, blasts from cards or enemy sources)
+      if (p && p.hk.hit.length && !o.dot && !o.burn && o.src !== 'special' && o.src !== 'nuke' && o.src !== 'bloater' && o.src !== 'chain') p.emit('hit', z, amount, o);
       return amount;
     },
 
-    killZombie(z, o = {}) {
+    // ---------------------------------------------------- status effects ----
+    // poison stacks up to 5 times; each stack deals dps for dur seconds (ticked in zombies.js)
+    poison(z, dps, dur) {
+      if (!z.alive) return;
+      z.psn = Math.min(5, (z.psnT > 0 ? z.psn : 0) + 1);
+      z.psnDps = Math.max(z.psnT > 0 ? z.psnDps : 0, dps);
+      z.psnT = Math.max(z.psnT || 0, dur); z.psnTick = z.psnTick || 0.5;
+    },
+    // frozen solid: cannot move or attack. Bosses are only slowed.
+    freeze(z, t) {
+      if (!z.alive) return;
+      if (!z.boss) z.stunT = Math.max(z.stunT, t);
+      z.slowT = Math.max(z.slowT, t + 0.8); z.slowK = Math.max(z.slowK, z.boss ? 0.45 : 0.8);
+      if (!(z.frozenT > G.time)) G.fx.sparks(z.x, 1.1 * z.scale, z.z, 6, 1.8, 3.4, 5.5, 3);
+      z.frozenT = Math.max(z.frozenT || 0, G.time + t);
+    },
+    ignite(z, dps) {
+      if (!z.alive) return;
+      const p = P();
+      z.burnT = 3.2; z.burnDps = Math.max(z.burnDps, dps * (p ? p.mods.burnMult : 1) * (G.waves ? Math.sqrt(G.waves.scale.hp) : 1));
+    },
+    // exposed: takes k more damage from everything for t seconds
+    mark(z, k, t) {
+      if (!z.alive) return;
+      if (!(z.markT > G.time)) G.fx.ring(z.x, z.z, 0.3, 1.0, 0.35, 4, 0.4, 0.3);
+      z.markK = Math.max(z.markT > G.time ? z.markK : 0, k); z.markT = Math.max(z.markT || 0, G.time + t);
+    },
+
+    killZombie(z, o = {}, over = 0) {
       if (!z.alive) return;
       z.alive = false; z.deadT = 0; z.hp = 0; z.fuse = -1;
       if (z.tele) { G.fx.endTelegraph(z.tele); z.tele = null; }
@@ -152,7 +192,7 @@ export function createCombat(scene) {
       // rewards
       if (G.pickups) {
         G.pickups.dropXP(z.x, z.z, z.xp);
-        const r = Math.random(), lowHp = p ? 1 - p.hp / p.st.maxHp : 0;
+        const r = Math.random() / (1 + (p ? p.sp.scav : 0)), lowHp = p ? 1 - p.hp / p.st.maxHp : 0;
         if (z.boss) {
           G.pickups.drop('crate', z.x, z.z);
           for (let i = 0; i < 8; i++) G.pickups.dropXP(z.x + rand(-2, 2), z.z + rand(-2, 2), 5);
@@ -178,7 +218,19 @@ export function createCombat(scene) {
         for (const o2 of near) if (o2 !== z) { o2.burnT = 3.2; o2.burnDps = Math.max(o2.burnDps, z.burnDps); }
         G.fx.ring(z.x, z.z, 0.3, 2.8, 0.3, 3, 1.2, 0.2);
       }
+      // Absolute Zero: frozen zombies shatter into ice shards
+      if (p && p.mods.shatter && z.frozenT > G.time && o.src !== 'nuke' && p.sp.chainN < 8) {
+        p.sp.chainN++;
+        const x = z.x, zz = z.z, dmg = p.mods.shatter + z.maxHp * 0.15;
+        later(0, () => {
+          if (G.mode !== 'play') return;
+          G.fx.sparks(x, 1.0, zz, 14, 2, 3.6, 6, 6);
+          C.explode(x, zz, 1.9, dmg, { src: 'chain', color: [1.4, 3, 6], heavy: 0.4, knock: 4, quiet: true });
+          if (G.audio) G.audio.play('shatter', x, zz);
+        });
+      }
       if (G.waves) G.waves.onKill(z);
+      if (p && p.hk.kill.length) p.emit('kill', z, o, Math.max(0, over));
       if (z.boss) {
         G.fx.explosion(z.x, z.z, 4, [3, 0.6, 0.3], 1.5);
         G.slowmo = 1.2; G.fx.shake(1); vibrate([60, 40, 120]);
@@ -213,22 +265,27 @@ export function createCombat(scene) {
       const disc = discs.find((d) => !d.visible) || null;
       if (disc) {
         disc.visible = true; disc.position.set(x, 0.05 + areas.length * 0.002, z); disc.scale.set(r * 2.3, 1, r * 2.3);
-        disc.material.color.copy(kind === 'acid' ? new THREE.Color(0.25, 1.2, 0.1) : new THREE.Color(1.6, 0.55, 0.1));
+        disc.material.color.copy(kind === 'acid' ? new THREE.Color(0.25, 1.2, 0.1) : kind === 'bio' ? new THREE.Color(0.55, 1.35, 0.08) : new THREE.Color(1.6, 0.55, 0.1));
       }
-      areas.push({ kind, x, z, r, dps, life, max: life, tick: 0, disc, hurtsPlayer: !!o.hurtsPlayer, src: o.src || 'gear' });
+      areas.push({ kind, x, z, r, dps, life, max: life, tick: 0, disc, hurtsPlayer: !!o.hurtsPlayer, src: o.src || 'gear', o });
     },
 
     // --------------------------------------------------- player weapons ----
     // orb: drawn as a glowing ball of radius rad; end: blast when it stops; fission: splits on its
     // first hit; pull: drags zombies along its path; skip: zombies it must not hit
+    // onHit(zombie, shot): called after each hit; home: a zombie it steers toward; eliteMul: damage
+    // multiplier against elites and bosses. Returns the shot; shot.done is set when it is gone.
     bullet(x, y, z, dx, dz, o) {
-      shots.push({
+      const s = {
         x, y, z, ox: x, oz: z, vx: dx * o.speed, vz: dz * o.speed, dx, dz, dmg: o.dmg, pierce: o.pierce || 0, range: o.range, trav: 0,
         rad: o.rad || 0.12, orb: !!o.orb, end: o.end || 0, fission: o.fission || 0, pull: o.pull || 0, split: false,
         hits: o.skip ? o.skip.slice() : [], knock: o.knock || 0.5, color: o.color, width: o.width || 0.1, len: o.len || 1.6, ignite: o.ignite || 0, burnDps: o.burnDps,
         slow: o.slow, src: o.src || 'primary', crit: o.crit ?? (P() ? P().st.crit : 0), critDmg: o.critDmg ?? (P() ? P().st.critDmg : 2), pointBlank: o.pointBlank || 0,
-        explode: o.explode || 0,
-      });
+        explode: o.explode || 0, onHit: o.onHit || null, home: o.home || null, stun: o.stun || 0, slowT: o.slowT, eliteMul: o.eliteMul || 1,
+        speed: o.speed, done: false,
+      };
+      shots.push(s);
+      return s;
     },
 
     // hitscan beam that pierces every zombie in line
@@ -295,6 +352,7 @@ export function createCombat(scene) {
       const d = Math.hypot(tx - x, tz - z);
       const flight = o.flight || clamp(0.35 + d * 0.06, 0.4, 0.95);
       const l = { kind, x, z, y: o.y ?? 1.4, sx: x, sz: z, sy: o.y ?? 1.4, tx, tz, t: 0, flight, arc: o.arc ?? (1.5 + d * 0.18), o, mesh: takeMesh(kind) };
+      if (o.tele) l.tele = G.fx.telegraph(tx, tz, o.r * (P() ? P().st.area : 1), flight, o.teleColor || 0xff7a20);
       lobs.push(l);
       return l;
     },
@@ -328,6 +386,16 @@ export function createCombat(scene) {
       for (let i = shots.length - 1; i >= 0; i--) {
         const s = shots[i];
         const ox = s.x, oz = s.z;
+        if (s.home) {
+          // homing: turn toward the target while it lives
+          if (!s.home.alive) s.home = null;
+          else {
+            const tx = s.home.x - s.x, tz = s.home.z - s.z, td = Math.hypot(tx, tz) || 1, k = Math.min(1, dt * 7);
+            let ndx = s.dx + (tx / td - s.dx) * k, ndz = s.dz + (tz / td - s.dz) * k;
+            const nl = Math.hypot(ndx, ndz) || 1; ndx /= nl; ndz /= nl;
+            s.dx = ndx; s.dz = ndz; s.vx = ndx * s.speed; s.vz = ndz * s.speed;
+          }
+        }
         s.x += s.vx * dt; s.z += s.vz * dt;
         const step = Math.hypot(s.x - ox, s.z - oz); s.trav += step;
         let dead = s.trav > s.range || Math.abs(s.x) > ARENA + 8 || Math.abs(s.z) > ARENA + 8;
@@ -343,7 +411,9 @@ export function createCombat(scene) {
             let amount = s.dmg, crit = false;
             if (s.pointBlank && p && Math.hypot(zz.x - p.x, zz.z - p.z) < 4) amount *= 1 + s.pointBlank;
             if (chance(s.crit)) { amount *= s.critDmg; crit = true; }
-            C.damageZombie(zz, amount, { kx: s.dx, kz: s.dz, knock: s.knock, crit, ignite: s.ignite, burnDps: s.burnDps, slow: s.slow, src: s.src });
+            if (s.eliteMul !== 1 && (zz.elite || zz.boss)) amount *= s.eliteMul;
+            C.damageZombie(zz, amount, { kx: s.dx, kz: s.dz, knock: s.knock, crit, ignite: s.ignite, burnDps: s.burnDps, slow: s.slow, slowT: s.slowT, stun: s.stun, src: s.src });
+            if (s.onHit) s.onHit(zz, s);
             if (s.explode) C.explode(zz.x, zz.z, s.explode.r, s.explode.dmg, { src: s.src, color: s.explode.color || [2, 3, 6], heavy: s.explode.heavy, quiet: s.explode.quiet });
             if (s.fission && !s.split) {
               // Fission: the orb splits into smaller orbs that fan out from the zombie it hit
@@ -370,7 +440,7 @@ export function createCombat(scene) {
         }
         if (dead) {
           if (s.trav <= s.range) G.fx.sparks(s.x, 1.2, s.z, s.orb ? 6 : 2, s.color[0], s.color[1], s.color[2], s.orb ? 4 : 3);
-          shots.splice(i, 1);
+          shots.splice(i, 1); s.done = true;
           if (s.end) C.explode(s.x, s.z, s.end.r, s.end.dmg, { src: s.src, color: s.end.color, heavy: s.end.heavy, quiet: s.end.quiet, knock: 5 });
           continue;
         }
@@ -417,8 +487,11 @@ export function createCombat(scene) {
         if (l.kind === 'molotov') G.fx.fire(l.x, l.y, l.z, 0.35);
         if (l.kind === 'spit') G.fx.add.spawn(l.x, l.y, l.z, 0, 0, 0, 0.25, 0.4, 0.05, 0.6, 2.4, 0.3, 0.7, 0);
         else if (l.kind === 'flak') G.fx.add.spawn(l.x, l.y, l.z, 0, 0, 0, 0.16, 0.32, 0.05, 3, 1.5, 0.4, 0.8, 0);
+        else if (l.kind === 'mortar') { if (Math.random() < 0.6) G.fx.smk.spawn(l.x, l.y + 0.3, l.z, 0, 0.3, 0, 0.5, 0.2, 0.6, 0.3, 0.3, 0.3, 0.5, 0, 0, 1); }
+        else if (l.kind === 'acid') G.fx.add.spawn(l.x, l.y, l.z, 0, 0, 0, 0.22, 0.38, 0.05, 1, 2.6, 0.2, 0.8, 0);
         if (k >= 1) {
           freeMesh(l.kind, l.mesh); lobs.splice(i, 1);
+          if (l.tele) G.fx.endTelegraph(l.tele);
           land(l);
         }
       }
@@ -503,6 +576,17 @@ export function createCombat(scene) {
           if (a.kind === 'fire') {
             G.zombies.query(a.x, a.z, a.r, near);
             for (const zz of near) C.damageZombie(zz, a.dps * 0.25, { burn: true, noKnock: true, silent: true, ignite: 0.35, burnDps: a.dps * 0.4, src: a.src });
+          } else if (a.kind === 'bio') {
+            // Bio Launcher: acid eats at everything inside and leaves it exposed
+            G.zombies.query(a.x, a.z, a.r, near);
+            const bo = a.o;
+            for (const zz of near) {
+              if (zz.y < -1) continue;
+              if (bo.corrode) C.mark(zz, bo.corrode, 0.6);
+              if (bo.slow) { zz.slowT = Math.max(zz.slowT, 0.5); zz.slowK = Math.max(zz.slowK, bo.slow); }
+              if (bo.poison && chance(0.25)) C.poison(zz, bo.poison, 3);
+              C.damageZombie(zz, a.dps * 0.25, { dot: true, noKnock: true, silent: true, noBlood: true, src: a.src, color: '#b6ff4a' });
+            }
           }
           if (a.hurtsPlayer && p && p.alive && Math.hypot(p.x - a.x, p.z - a.z) < a.r + p.r * 0.5) p.takeDamage(a.dps * 0.25, null, true);
         }
@@ -548,6 +632,14 @@ export function createCombat(scene) {
         const a = off + (i / o.shards) * TAU;
         C.bullet(l.x, 1.0, l.z, Math.cos(a), Math.sin(a), { speed: 26, dmg: o.shardDmg, pierce: 1, range: 6.5, knock: 0.6, color: [4, 2.6, 1.2], width: 0.07, len: 0.8, src: 'gear' });
       }
+    } else if (l.kind === 'mortar') {
+      C.explode(l.x, l.z, o.r, o.dmg, { src: o.src || 'gear', knock: 9, heavy: 0.9, color: [4.2, 1.8, 0.45], stun: o.stun });
+      G.fx.dirt(l.x, l.z, 14); G.fx.shake(0.12);
+    } else if (l.kind === 'acid') {
+      if (G.audio) G.audio.play('splat', l.x, l.z);
+      for (let i = 0; i < 10 * G.q.parts; i++) G.fx.drp.spawn(l.x, 0.3, l.z, rand(-3, 3), rand(1, 3), rand(-3, 3), 0.5, 0.12, 0.05, 0.5, 1.4, 0.1, 1, 1, 12, 0.5);
+      const r = o.r * (P() ? P().st.area : 1);
+      C.area('bio', l.x, l.z, r, o.dps, o.dur, { src: 'gear', corrode: o.corrode, slow: o.slow, poison: o.poison });
     } else if (l.kind === 'molotov') {
       if (G.audio) G.audio.play('glass', l.x, l.z);
       G.fx.sparks(l.x, 0.3, l.z, 10, 4, 1.6, 0.3, 5);

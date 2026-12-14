@@ -216,6 +216,7 @@ export function waveMix(w) {
 // ---------------------------------------------------------------------------
 // Weapons: secondary weapons that fire on their own. Max 4 equipped (5 with Arsenal), level 1-5.
 // lv[5] is the evolution: a level 5 weapon evolves once you also hold its evo.needs stat card.
+// deck: true marks a Black Market weapon. It only joins a run from a deck card, and has its own slot.
 // ---------------------------------------------------------------------------
 export const WEAPONS = {
   drone: {
@@ -338,7 +339,154 @@ export const WEAPONS = {
     ],
     evo: { name: 'Death Ray', needs: 'pdmg' },
   },
+
+  // ---- Black Market weapons: they only come from a deck card, and ride in their own slot ----
+  mortar: {
+    name: 'Mortar Team', icon: 'mortar', deck: true, desc: 'Shells rain down on the biggest crowds.',
+    lv: [
+      { n: 1, dmg: 70, r: 2.8, cd: 3.4, text: 'Fires 1 shell.' },
+      { n: 1, dmg: 95, r: 3.0, cd: 3.2, text: '+35% damage, bigger blasts.' },
+      { n: 2, dmg: 95, r: 3.0, cd: 3.2, text: '+1 shell.' },
+      { n: 2, dmg: 125, r: 3.3, cd: 2.9, text: '+30% damage, faster.' },
+      { n: 3, dmg: 150, r: 3.5, cd: 2.6, text: '+1 shell, +20% damage.' },
+      { n: 7, dmg: 160, r: 3.4, cd: 2.3, walk: true, text: 'A barrage of 7 shells walks straight through the thickest crowd.' },
+    ],
+    evo: { name: 'Creeping Barrage', needs: 'area' },
+  },
+  sentry: {
+    name: 'Sentry Drop', icon: 'turret', deck: true, desc: 'Drops an auto-sentry that guards the spot.',
+    lv: [
+      { n: 1, dmg: 12, rate: 5, dur: 7, cd: 10, text: 'Drops a sentry every 10s.' },
+      { n: 1, dmg: 16, rate: 5.5, dur: 8, cd: 9.5, text: '+33% damage, lasts longer.' },
+      { n: 1, dmg: 16, rate: 6.5, dur: 9, cd: 8, text: 'Fires faster, drops more often.' },
+      { n: 1, dmg: 21, rate: 6.5, dur: 10, cd: 7.5, text: '+30% damage.' },
+      { n: 2, dmg: 24, rate: 6.5, dur: 10, cd: 7, text: 'Drops 2 sentries.' },
+      { n: 2, dmg: 28, rate: 7.5, dur: 12, cd: 6.5, rockets: 40, text: 'Sentries also fire homing rockets.' },
+    ],
+    evo: { name: 'Sentry Nest', needs: 'armor' },
+  },
+  knives: {
+    name: 'Throwing Knives', icon: 'knife', deck: true, desc: 'Flings fans of knives that slice through zombies and crit often.',
+    lv: [
+      { n: 3, dmg: 11, cd: 1.1, pierce: 1, text: 'Throws 3 knives.' },
+      { n: 4, dmg: 11, cd: 1.0, pierce: 1, text: '+1 knife.' },
+      { n: 4, dmg: 16, cd: 1.0, pierce: 2, text: '+45% damage, knives pierce further.' },
+      { n: 5, dmg: 16, cd: 0.85, pierce: 2, text: '+1 knife, faster.' },
+      { n: 6, dmg: 21, cd: 0.75, pierce: 2, text: '+1 knife, +30% damage.' },
+      { n: 6, dmg: 22, cd: 0.7, pierce: 3, ring: 14, text: 'Every throw also bursts 14 knives in a ring.' },
+    ],
+    evo: { name: 'Death Blossom', needs: 'crit' },
+  },
+  disc: {
+    name: 'Ricochet Disc', icon: 'disc', deck: true, desc: 'A razor disc that bounces from zombie to zombie, harder each time.',
+    lv: [
+      { n: 1, dmg: 18, bounce: 3, cd: 1.6, text: 'Bounces 3 times.' },
+      { n: 1, dmg: 22, bounce: 4, cd: 1.5, text: '+20% damage, +1 bounce.' },
+      { n: 2, dmg: 22, bounce: 4, cd: 1.5, text: '+1 disc.' },
+      { n: 2, dmg: 28, bounce: 5, cd: 1.3, text: '+25% damage, +1 bounce.' },
+      { n: 3, dmg: 32, bounce: 5, cd: 1.2, text: '+1 disc, +15% damage.' },
+      { n: 4, dmg: 32, bounce: 7, cd: 1.1, grow: 0.15, text: 'Four discs, 7 bounces, +15% damage on every bounce.' },
+    ],
+    evo: { name: 'Razor Storm', needs: 'multi' },
+  },
+  frost: {
+    name: 'Cryo Cannon', icon: 'frost', deck: true, desc: 'Ice bolts chill zombies. Three hits freeze them solid.',
+    lv: [
+      { n: 1, dmg: 16, cd: 1.2, pierce: 1, freeze: 1.0, text: 'Fires 1 ice bolt.' },
+      { n: 1, dmg: 22, cd: 1.1, pierce: 1, freeze: 1.0, text: '+40% damage.' },
+      { n: 2, dmg: 22, cd: 1.1, pierce: 2, freeze: 1.2, text: '+1 bolt, pierces further.' },
+      { n: 2, dmg: 28, cd: 0.95, pierce: 2, freeze: 1.3, text: '+25% damage, faster.' },
+      { n: 3, dmg: 34, cd: 0.85, pierce: 3, freeze: 1.5, text: '+1 bolt, longer freeze.' },
+      { n: 4, dmg: 44, cd: 0.8, pierce: 4, freeze: 1.8, shatter: true, text: '+1 bolt. Frozen zombies shatter into ice shards when they die.' },
+    ],
+    evo: { name: 'Absolute Zero', needs: 'cdr' },
+  },
+  thumper: {
+    name: 'Thumper', icon: 'thumper', deck: true, desc: 'Pounds the ground, stunning and hurling back zombies around you.',
+    lv: [
+      { dmg: 40, r: 3.2, cd: 3.0, stun: 0.4, text: 'Slams every 3s.' },
+      { dmg: 55, r: 3.4, cd: 2.8, stun: 0.4, text: '+35% damage.' },
+      { dmg: 55, r: 3.8, cd: 2.5, stun: 0.6, text: 'Wider slams, longer stun, faster.' },
+      { dmg: 75, r: 4.0, cd: 2.3, stun: 0.6, text: '+35% damage.' },
+      { dmg: 95, r: 4.4, cd: 2.0, stun: 0.8, text: '+25% damage, widest slam.' },
+      { dmg: 110, r: 4.6, cd: 1.9, stun: 1.0, quake: 2, text: 'Every slam sends 2 aftershocks rolling outward.' },
+    ],
+    evo: { name: 'Earthshaker', needs: 'hp' },
+  },
+  ball: {
+    name: 'Ball Lightning', icon: 'ball', deck: true, desc: 'A crackling orb drifts into the horde, zapping everything near it.',
+    lv: [
+      { n: 1, dmg: 10, zaps: 2, r: 2.8, dur: 4, cd: 5.0, text: 'Releases 1 orb.' },
+      { n: 1, dmg: 13, zaps: 3, r: 3.0, dur: 4.5, cd: 4.8, text: '+30% damage, +1 zap.' },
+      { n: 1, dmg: 13, zaps: 4, r: 3.2, dur: 5, cd: 4.2, text: '+1 zap, lasts longer.' },
+      { n: 2, dmg: 16, zaps: 4, r: 3.3, dur: 5, cd: 4.2, text: '+1 orb.' },
+      { n: 2, dmg: 20, zaps: 5, r: 3.5, dur: 5.5, cd: 3.8, text: '+25% damage, +1 zap.' },
+      { n: 3, dmg: 22, zaps: 6, r: 4.0, dur: 6, cd: 3.6, pull: true, text: 'Three orbs that drag zombies into the storm.' },
+    ],
+    evo: { name: 'Storm Front', needs: 'magnet' },
+  },
+  harpoon: {
+    name: 'Harpoon Gun', icon: 'harpoon', deck: true, desc: 'Skewers the toughest zombie in range and pins everything in its path.',
+    lv: [
+      { n: 1, dmg: 60, cd: 2.6, pierce: 3, pin: 0.8, text: 'Fires 1 harpoon.' },
+      { n: 1, dmg: 80, cd: 2.4, pierce: 3, pin: 0.8, text: '+35% damage.' },
+      { n: 1, dmg: 80, cd: 2.1, pierce: 5, pin: 1.0, text: 'Pierces further, pins longer.' },
+      { n: 2, dmg: 100, cd: 2.0, pierce: 5, pin: 1.0, text: '+1 harpoon, +25% damage.' },
+      { n: 2, dmg: 125, cd: 1.8, pierce: 6, pin: 1.2, text: '+25% damage, faster.' },
+      { n: 3, dmg: 140, cd: 1.6, pierce: 8, pin: 1.4, big: 3, text: 'Three harpoons that drag their catch and deal triple damage to elites and bosses.' },
+    ],
+    evo: { name: 'Leviathan', needs: 'critdmg' },
+  },
+  bio: {
+    name: 'Bio Launcher', icon: 'bio', deck: true, desc: 'Lobs acid that pools on the ground and corrodes the zombies in it.',
+    lv: [
+      { n: 1, dps: 10, r: 2.0, dur: 4, cd: 3.2, corrode: 0.15, text: 'Zombies in the acid take +15% damage.' },
+      { n: 1, dps: 14, r: 2.2, dur: 4.5, cd: 3.0, corrode: 0.15, text: '+40% damage, bigger pools.' },
+      { n: 2, dps: 14, r: 2.2, dur: 4.5, cd: 3.0, corrode: 0.2, text: '+1 glob, stronger corrosion.' },
+      { n: 2, dps: 19, r: 2.5, dur: 5, cd: 2.7, corrode: 0.2, text: '+35% damage, bigger pools.' },
+      { n: 3, dps: 24, r: 2.7, dur: 5.5, cd: 2.5, corrode: 0.25, text: '+1 glob, +25% damage.' },
+      { n: 4, dps: 30, r: 3.0, dur: 6, cd: 2.3, corrode: 0.3, slow: 0.35, poison: 8, text: 'Pools slow zombies and poison everything inside.' },
+    ],
+    evo: { name: 'Blight', needs: 'regen' },
+  },
+  locust: {
+    name: 'Locust Swarm', icon: 'locust', deck: true, desc: 'Swarms hunt down zombies and strip them to the bone.',
+    lv: [
+      { n: 1, dps: 18, r: 1.5, dur: 6, cd: 7, text: 'Releases 1 swarm.' },
+      { n: 1, dps: 24, r: 1.6, dur: 7, cd: 7, text: '+35% damage, lasts longer.' },
+      { n: 2, dps: 24, r: 1.6, dur: 7, cd: 6.5, text: '+1 swarm.' },
+      { n: 2, dps: 32, r: 1.8, dur: 8, cd: 6.5, text: '+35% damage, bigger swarms.' },
+      { n: 3, dps: 40, r: 2.0, dur: 8, cd: 6, text: '+1 swarm, +25% damage.' },
+      { n: 3, dps: 46, r: 2.1, dur: 9, cd: 5.5, split: 8, text: 'Every kill breeds a new swarm, up to 8.' },
+    ],
+    evo: { name: 'Plague of Locusts', needs: 'xp' },
+  },
+  machete: {
+    name: 'Machete', icon: 'machete', deck: true, desc: 'Hacks at everything in front of you.',
+    lv: [
+      { dmg: 30, r: 2.6, arc: 2.2, cd: 1.0, text: 'Slashes every second.' },
+      { dmg: 40, r: 2.7, arc: 2.2, cd: 0.95, text: '+33% damage.' },
+      { dmg: 40, r: 3.0, arc: 2.6, cd: 0.85, text: 'Wider, longer slashes.' },
+      { dmg: 55, r: 3.1, arc: 2.6, cd: 0.8, text: '+35% damage.' },
+      { dmg: 70, r: 3.4, arc: 3.0, cd: 0.7, text: '+25% damage, faster.' },
+      { dmg: 78, r: 3.8, arc: 6.3, cd: 0.65, spin: true, text: 'Spinning slashes cut all the way around you, twice.' },
+    ],
+    evo: { name: 'Whirlwind', needs: 'speed' },
+  },
+  leech: {
+    name: 'Leech Beam', icon: 'leech', deck: true, desc: 'Blood beams latch onto zombies and drain them into you.',
+    lv: [
+      { beams: 1, dps: 26, range: 6, heal: 0.03, text: 'Drains 1 zombie.' },
+      { beams: 1, dps: 34, range: 6.5, heal: 0.03, text: '+30% damage.' },
+      { beams: 2, dps: 34, range: 6.5, heal: 0.035, text: '+1 beam.' },
+      { beams: 2, dps: 44, range: 7, heal: 0.035, text: '+30% damage, longer reach.' },
+      { beams: 3, dps: 54, range: 7.5, heal: 0.04, text: '+1 beam, +20% damage.' },
+      { beams: 3, dps: 62, range: 8, heal: 0.05, chain: 2, text: 'Every beam forks into 2 more zombies.' },
+    ],
+    evo: { name: 'Soul Siphon', needs: 'vamp' },
+  },
 };
+// weapon slots for regular weapons; Black Market (deck) weapons do not use them
 export const MAX_WEAPONS = 4;
 
 // ---------------------------------------------------------------------------
@@ -426,60 +574,7 @@ export function heroCards(h, tree = {}) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Special cards: bought in the Black Market, levelled up with gears, and put in a deck.
-// Deck cards join the level-up pool; every 3rd level-up and every supply crate deals one.
-// pts is the deck power a card takes up. vals are by card level [1, 2, 3].
-// apply(player, value, run) runs once, when the card is picked during a run.
-// ---------------------------------------------------------------------------
-const nth = (v) => (v === 2 ? '2nd' : v === 3 ? '3rd' : `${v}th`);
-export const SPECIALS = [
-  { id: 'phoenix', name: 'Phoenix Protocol', icon: 'flame', rarity: 'legendary', pts: 3, price: 1400, vals: [0.4, 0.55, 0.7],
-    desc: (v) => `Once per run, cheat death: rise again with <b>${pct(v)}</b> health in a blast of fire.`, apply: (p, v) => { p.sp.phoenix = v; } },
-  { id: 'arsenal', name: 'Arsenal', icon: 'rocket', rarity: 'legendary', pts: 3, price: 1500, vals: [0, 0.12, 0.25],
-    desc: (v) => `Carry a <b>5th weapon</b>.${v ? ` Weapons deal <b>+${pct(v)}</b> damage.` : ''}`, apply: (p, v) => { p.maxWeapons += 1; p.gearMul += v; } },
-  { id: 'orbital', name: 'Orbital Laser', icon: 'beam', rarity: 'legendary', pts: 3, price: 1300, vals: [12, 10, 8],
-    desc: (v) => `Every <b>${v}s</b>, an orbital laser scorches the biggest crowd.`, apply: (p, v) => { p.sp.orbital = v; p.sp.orbitalT = 1.5; } },
-  { id: 'chain', name: 'Chain Reaction', icon: 'link', rarity: 'epic', pts: 2, price: 850, vals: [0.1, 0.15, 0.2],
-    desc: (v) => `Kills have a <b>${pct(v)}</b> chance to make the corpse explode.`, apply: (p, v) => { p.sp.chain = v; } },
-  { id: 'shield', name: 'Energy Shield', icon: 'shield', rarity: 'epic', pts: 2, price: 800, vals: [14, 11, 8],
-    desc: (v) => `A shield blocks one hit, then recharges in <b>${v}s</b>.`, apply: (p, v) => { p.sp.shield = v; p.sp.shieldT = 0; } },
-  { id: 'cryo', name: 'Cryo Nova', icon: 'snow', rarity: 'epic', pts: 2, price: 850, vals: [10, 8.5, 7],
-    desc: (v) => `Every <b>${v}s</b>, freeze nearby zombies solid for 2 seconds.`, apply: (p, v) => { p.sp.cryo = v; p.sp.cryoT = 1; } },
-  { id: 'supply', name: 'Supply Line', icon: 'crate', rarity: 'epic', pts: 2, price: 950, vals: [4, 3, 2],
-    desc: (v) => `A supply crate drops after every <b>${nth(v)}</b> wave you clear.`, apply: (p, v) => { p.sp.supply = v; } },
-  { id: 'berserk', name: 'Berserker', icon: 'skull', rarity: 'epic', pts: 2, price: 700, vals: [0.3, 0.45, 0.6],
-    desc: (v) => `Below half health: <b>+${pct(v)}</b> damage and <b>+15%</b> move speed.`, apply: (p, v) => { p.sp.berserk = v; } },
-  { id: 'glass', name: 'Glass Cannon', icon: 'burst', rarity: 'epic', pts: 2, price: 700, vals: [0.3, 0.4, 0.5],
-    desc: (v) => `<b>+${pct(v)}</b> damage from every source, but <b>-25%</b> max health.`, apply: (p, v) => { p.st.dmgAll *= 1 + v; p.st.maxHp *= 0.75; p.hp = Math.min(p.hp, p.st.maxHp); } },
-  { id: 'surge', name: 'Adrenal Surge', icon: 'bolt', rarity: 'epic', pts: 2, price: 750, vals: [0.4, 0.55, 0.7],
-    desc: (v) => `Using your ability gives <b>+${pct(v)}</b> fire rate for 4 seconds.`, apply: (p, v) => { p.sp.surge = v; } },
-  { id: 'salvage', name: 'Salvager', icon: 'scrap', rarity: 'rare', pts: 1, price: 500, vals: [0.2, 0.3, 0.4],
-    desc: (v) => `Earn <b>+${pct(v)}</b> gears from this run.`, apply: (p, v, run) => { run.gearBonus += v; } },
-  { id: 'windfall', name: 'Windfall', icon: 'star', rarity: 'rare', pts: 1, price: 450, vals: [2, 3, 4],
-    desc: (v) => `Instantly gain <b>${v}</b> level-ups.`, apply: (p, v, run) => { run.level += v; run.pendingLevels += v; } },
-  { id: 'thorns', name: 'Barbed Plating', icon: 'spikes', rarity: 'rare', pts: 1, price: 400, vals: [0.4, 0.6, 0.8],
-    desc: (v) => `Zombies that hit you take damage equal to <b>${pct(v)}</b> of your max health.`, apply: (p, v) => { p.sp.thorns = v; } },
-  { id: 'medic', name: 'Field Surgeon', icon: 'plus', rarity: 'rare', pts: 1, price: 400, vals: [0.15, 0.22, 0.3],
-    desc: (v) => `Clearing a wave heals <b>${pct(v)}</b> of your health. Medkits heal 50% more.`, apply: (p, v) => { p.sp.medic = v; } },
-  { id: 'lucky', name: 'Lucky Coin', icon: 'dice', rarity: 'rare', pts: 1, price: 450, vals: [2, 3, 4],
-    desc: (v) => `<b>+${v}</b> rerolls, and rarer cards for the rest of the run.`, apply: (p, v, run) => { run.rerolls += v; run.luck += 0.1 * v; } },
-  { id: 'momentum', name: 'Momentum', icon: 'boot', rarity: 'rare', pts: 1, price: 450, vals: [0.12, 0.18, 0.25],
-    desc: (v) => `<b>+${pct(v)}</b> damage while you are moving.`, apply: (p, v) => { p.sp.momentum = v; } },
-  { id: 'hunter', name: 'Big Game Hunter', icon: 'crosshair', rarity: 'rare', pts: 1, price: 500, vals: [0.3, 0.45, 0.6],
-    desc: (v) => `<b>+${pct(v)}</b> damage to elites and bosses.`, apply: (p, v) => { p.sp.hunter = v; } },
-];
-export const SPECIAL = Object.fromEntries(SPECIALS.map((c) => [c.id, c]));
-export const SPECIAL_MAX_LV = 3;
-// gears to raise a special card from level lv to lv + 1
-export const specialUpCost = (c, lv) => (lv >= SPECIAL_MAX_LV ? Infinity : Math.round((c.price * (lv === 1 ? 0.75 : 1.5)) / 10) * 10);
-
-// Deck power: the most the cards in a deck may add up to. Expanding it costs gears.
-export const DECK_BASE = 5, DECK_MAX = 12;
-export const deckCapCost = (cap) => [250, 400, 600, 850, 1150, 1500, 1900][cap - DECK_BASE] ?? Infinity;
-export const deckPts = (ids) => ids.reduce((a, id) => a + (SPECIAL[id] ? SPECIAL[id].pts : 0), 0);
-// The Black Market discounts one card (buy or upgrade) per run.
-export const DEAL_OFF = 0.35;
+// Special cards (the Black Market and the deck) live in specials.js.
 
 // Gears a run pays: mostly for how far you got, plus bosses, kills, and a bonus for every wave
 // past the survivor's best (r.rec, their record when the run started). Roughly 70 at wave 5,
@@ -492,5 +587,6 @@ export function gearPayout(r) {
   const kills = Math.floor(r.kills / GEARS.killsPer);
   const record = r.rec == null ? 0 : GEARS.record * Math.max(0, r.wave - r.rec);
   const bonus = Math.round((waves + bosses + kills) * (r.gearBonus || 0));
-  return { waves, bosses, kills, record, bonus, total: waves + bosses + kills + record + bonus };
+  const extra = r.gearExtra || 0;  // bounties
+  return { waves, bosses, kills, record, bonus, extra, total: waves + bosses + kills + record + bonus + extra };
 }

@@ -406,7 +406,7 @@ export function makeZombieMaterials() {
         vec3 zTc = zTone < 0.5 ? zUnpack(iColors.x) : (zTone < 1.5 ? zUnpack(iColors.y) : (zTone < 2.5 ? zUnpack(iColors.z) : vec3(1.0)));
         vZCol = aCol * zTc;
         float zE = floor(aPart.w / 64.0);
-        vZEmis = zE * zUnpack(iFeat.w) * 5.0 * (0.6 + 0.4 * iFx.w) + iFx.x * vec3(1.0, 0.95, 0.9) + iFx.y * vec3(0.95, 0.28, 0.04) + iFx.z * vec3(0.04, 0.14, 0.36);`);
+        vZEmis = zE * zUnpack(iFeat.w) * 5.0 * (0.6 + 0.4 * iFx.w) + iFx.x * vec3(1.0, 0.95, 0.9) + iFx.y * vec3(0.95, 0.28, 0.04) + max(iFx.z, 0.0) * vec3(0.04, 0.14, 0.36) + max(-iFx.z, 0.0) * vec3(0.1, 0.42, 0.02);`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vZCol;\nvarying vec3 vZEmis;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vZCol;')

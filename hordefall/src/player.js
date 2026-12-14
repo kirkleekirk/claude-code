@@ -46,12 +46,19 @@ export function createPlayer(scene, def, meta = {}) {
       // Nova
       orbSize: 1, orbBlast: false, fission: 0, orbPull: false, supernova: 0,
       holeR: 1, holePull: 1, holeDmg: 1, holeMark: 0, hawking: false,
+      // special cards: ability damage and recharge multipliers, survivor specials, Absolute Zero
+      abMul: 1, cdMul: 1, fireSupport: 0, suppress: 0, dashStun: 0, dashMul: 1, twinHole: 0, shatter: 0,
     },
     // special (deck) card effects; see SPECIALS in data.js
     sp: {
       phoenix: 0, phoenixUsed: false, shield: 0, shieldT: 0, pulseT: 0, cryo: 0, cryoT: 0, orbital: 0, orbitalT: 0,
       chain: 0, chainN: 0, chainWin: 0, berserk: 0, momentum: 0, hunter: 0, surge: 0, surgeT: 0, thorns: 0, medic: 0, supply: 0,
+      dodge: 0, lastStand: 0, entrench: 0, hazmat: 0, stoic: 0, stoicN: 0, guard: 0, hasteT: 0, cull: 0, scav: 0,
+      crateN: 0, crateMin: 0, deckEvery: 0, wide: 0,
     },
+    // card hooks: lists of functions run on events (see p.on below)
+    hk: { kill: [], hit: [], dmg: [], hurt: [], ability: [], wave: [], clear: [], tick: [], shot: [] },
+    tempShield: 0, stillT: 0, calmT: 0,
     cards: {}, specials: {}, hp: 0, abCd: 0, charges: 1, shotN: 0, dash: null, flameOn: false, flameTick: 0, throwT: 0, deathT: 0,
     auraSlow: 0, auraR: 0, maxWeapons: MAX_WEAPONS, gearMul: 1, veteran: false, moving: false,
     blinkShots: 0, stormT: 1, scorchT: 0,
@@ -63,16 +70,26 @@ export function createPlayer(scene, def, meta = {}) {
 
   const prim = def.primary, ab = def.ability;
   p.range = () => prim.range * p.mods.range;
-  p.abilityMax = () => ab.cd * (1 - Math.min(0.6, p.st.cdr));
+  p.abilityMax = () => ab.cd * (1 - Math.min(0.6, p.st.cdr)) * p.mods.cdMul;
   p.abilityReady = () => p.charges > 0 && !p.dash;
   const rateMul = () => p.st.fireRate * p.mods.rate * (p.sp.surgeT > 0 ? 1 + p.sp.surge : 1);
   const lowHp = () => p.hp < p.st.maxHp * 0.5;
+  // Card hooks. Events and their arguments:
+  //   kill (zombie, hit options, overkill)   hit (zombie, damage, hit options): direct hits only
+  //   dmg (zombie, hit options) -> damage multiplier   hurt (damage, source, dot): after taking damage
+  //   ability (free): after a cast   wave: a wave starts   clear: a wave is cleared
+  //   tick (dt): every frame   shot: the primary fires
+  // A hook that damages zombies must defer itself with later(): most events fire inside loops
+  // over zombies.
+  p.on = (evt, fn) => { p.hk[evt].push(fn); };
+  p.emit = (evt, a, b, c) => { for (const fn of p.hk[evt]) fn(a, b, c); };
   // situational damage from special cards, applied to every hit the survivor lands
-  p.dmgVs = (z) => {
+  p.dmgVs = (z, o) => {
     const S = p.sp; let m = 1;
     if (S.berserk && lowHp()) m *= 1 + S.berserk;
     if (S.momentum && p.moving) m *= 1 + S.momentum;
     if (S.hunter && (z.elite || z.boss)) m *= 1 + S.hunter;
+    for (const fn of p.hk.dmg) m *= fn(z, o || {});
     return m;
   };
 
@@ -82,10 +99,18 @@ export function createPlayer(scene, def, meta = {}) {
     if (!silent && p.hp > before + 0.5) { G.fx.heal(p.x, p.z); G.fx.number(p.x, 2.4, p.z, p.hp - before, '#7dff7a'); }
   };
   p.knock = (dx, dz, f) => { const d = Math.hypot(dx, dz) || 1; p.kx += dx / d * f; p.kz += dz / d * f; };
-  p.takeDamage = (amount, src, dot = false) => {
+  p.takeDamage = (amount, src, dot = false, blast = false) => {
     if (!p.alive || G.mode !== 'play') return;
     if (!dot && (p.invuln > 0 || p.dash)) return;
     const S = p.sp;
+    if (!dot && S.dodge && chance(S.dodge)) {
+      // Evasion
+      p.invuln = 0.15;
+      G.fx.text(p.x, 2.7, p.z, 'DODGE', '#bfe8ff', 17, 0.7);
+      for (let i = 0; i < 8 * G.q.parts; i++) G.fx.smk.spawn(p.x + rand(-0.4, 0.4), rand(0.4, 1.6), p.z + rand(-0.4, 0.4), rand(-1.5, 1.5), 0.3, rand(-1.5, 1.5), 0.45, 0.4, 0.9, 0.6, 0.65, 0.7, 0.45, 0, 0, 2);
+      if (G.audio) G.audio.play('whoosh');
+      return;
+    }
     if (!dot && S.shield && S.shieldT <= 0) {
       // Energy Shield eats the hit
       S.shieldT = S.shield; p.invuln = 0.4;
@@ -93,6 +118,14 @@ export function createPlayer(scene, def, meta = {}) {
       G.fx.sparks(p.x, 1.2, p.z, 14, 1, 2.5, 5, 5);
       if (G.audio) G.audio.play('zap');
       vibrate(12);
+      return;
+    }
+    if (!dot && S.stoic && ++S.stoicN >= S.stoic) {
+      // Stoic: every Nth hit is shrugged off
+      S.stoicN = 0; p.invuln = 0.22;
+      G.fx.text(p.x, 2.7, p.z, 'SHRUGGED OFF', '#d8c8a8', 16, 0.8);
+      G.fx.ring(p.x, p.z, 0.4, 1.6, 0.3, 2.4, 2.2, 1.8);
+      if (G.audio) G.audio.play('clang');
       return;
     }
     if (!dot && S.thorns && src && src.maxHp && src.alive) {
@@ -105,6 +138,19 @@ export function createPlayer(scene, def, meta = {}) {
       });
     }
     amount *= 1 - Math.min(0.75, p.st.armor);
+    // Hazmat Suit: acid, spit, blasts and shockwaves (anything that is not a zombie's own swing)
+    if (S.hazmat && (blast || !src || !src.maxHp)) amount *= 1 - S.hazmat;
+    if (S.lastStand && p.hp < p.st.maxHp * 0.3) amount *= 1 - S.lastStand;
+    if (S.entrench && p.stillT > 0.6) amount *= 1 - S.entrench;
+    if (S.guard && !dot) amount = Math.min(amount, p.st.maxHp * S.guard);
+    if (p.tempShield > 0) {
+      // Overshield soaks damage first
+      const a = Math.min(p.tempShield, amount);
+      p.tempShield -= a; amount -= a;
+      if (!dot) { G.fx.sparks(p.x, 1.3, p.z, 6, 1.4, 3, 5, 4); if (p.tempShield <= 0) { G.fx.ring(p.x, p.z, 0.4, 2, 0.35, 1.4, 3, 5); G.fx.text(p.x, 2.7, p.z, 'SHIELD DOWN', '#7fd8ff', 16, 0.9); } }
+    }
+    p.calmT = 0;
+    if (amount <= 0) { if (!dot) p.invuln = 0.22; return; }
     p.hp -= amount; p.hurtT = 0.3;
     if (!dot) {
       p.invuln = 0.22;
@@ -115,8 +161,9 @@ export function createPlayer(scene, def, meta = {}) {
     }
     if (p.hp <= 0) {
       if (S.phoenix && !S.phoenixUsed) { rise(); return; }
-      p.hp = 0; die();
+      p.hp = 0; die(); return;
     }
+    if (p.hk.hurt.length) p.emit('hurt', amount, src, dot);
   };
   // Phoenix Protocol: back from the dead in a ring of fire
   function rise() {
@@ -130,7 +177,7 @@ export function createPlayer(scene, def, meta = {}) {
     G.zombies.query(p.x, p.z, R, tmp);
     for (const z of tmp) {
       const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
-      C().damageZombie(z, dmgAbility(150) + z.maxHp * (z.boss ? 0.05 : 0.5), { kx: dx / d, kz: dz / d, knock: 14, ignite: 1, burnDps: dmgAbility(20), src: 'special' });
+      C().damageZombie(z, dmgSpecial(150) + z.maxHp * (z.boss ? 0.05 : 0.5), { kx: dx / d, kz: dz / d, knock: 14, ignite: 1, burnDps: dmgSpecial(20), src: 'special' });
     }
     G.slowmo = 1.2; G.fx.shake(0.8); vibrate([40, 30, 90]);
     if (G.post) G.post.flash(0.8);
@@ -152,7 +199,9 @@ export function createPlayer(scene, def, meta = {}) {
   const muzzlePos = new THREE.Vector3();
   function muzzle() { model.muzzle.getWorldPosition(muzzlePos); return muzzlePos; }
   const dmgPrimary = () => prim.dmg * p.st.pDmg * p.st.dmgAll * p.mods.dmg;
-  const dmgAbility = (base) => base * p.st.aDmg * p.st.dmgAll;
+  const dmgAbility = (base) => base * p.st.aDmg * p.st.dmgAll * p.mods.abMul;
+  // timed special cards (Cryo Nova, Orbital Laser, Phoenix) grow with ability damage too
+  const dmgSpecial = (base) => base * p.st.aDmg * p.st.dmgAll;
 
   // mul scales damage; second marks the follow-up blast of Double Barrel
   function fire(target, mul = 1, second = false) {
@@ -161,6 +210,7 @@ export function createPlayer(scene, def, meta = {}) {
     const baseA = Math.atan2(dz0 / d0, dx0 / d0);
     const range = p.range() + 1.5;
     p.recoil = 1; p.shotN++;
+    if (p.hk.shot.length) p.emit('shot');
     let blink = false;
     if (p.blinkShots > 0) { p.blinkShots--; blink = true; mul *= 2; }
     if (prim.kind === 'bullet') {
@@ -179,6 +229,7 @@ export function createPlayer(scene, def, meta = {}) {
         C().bullet(m.x, 1.25, m.z, Math.cos(a), Math.sin(a), {
           speed: prim.speed * rand(0.95, 1.05), dmg, pierce: p.mods.pierce, range, knock: prim.knock, color: prim.color, width: prim.width,
           len: prim.pellets > 1 ? 1.1 : 1.8, ignite: p.mods.ignite, burnDps: dmg * 0.7, pointBlank: p.mods.pointBlank, src: 'primary', explode: frag,
+          slow: p.mods.suppress || 0,
         });
       }
       if (p.mods.fragSlug && p.shotN % p.mods.fragSlug === 0) {
@@ -300,13 +351,26 @@ export function createPlayer(scene, def, meta = {}) {
     }
     return best;
   }
+  p.densest = densest;
   p.useAbility = () => {
     if (!p.alive || !p.abilityReady() || G.mode !== 'play') return false;
     p.charges--;
     if (p.charges < p.mods.charges && p.abCd <= 0) p.abCd = p.abilityMax();
+    vibrate(15);
+    cast(false);
+    return true;
+  };
+  // a cast that costs no charge (Echo, Meltdown)
+  p.castFree = () => { if (p.alive && !p.dash) cast(true); };
+  // gives back one ability charge (Dead or Alive)
+  p.refundCharge = () => {
+    if (p.charges >= p.mods.charges) return;
+    p.charges++;
+    if (p.charges >= p.mods.charges) p.abCd = 0;
+  };
+  function cast(free) {
     if (p.sp.surge) p.sp.surgeT = 4;
     const id = ab.id;
-    vibrate(15);
     if (id === 'grenade') {
       for (let i = 0; i < p.mods.abilityCount; i++) {
         const t = densest(14) || G.zombies.nearest(p.x, p.z, 14);
@@ -315,13 +379,21 @@ export function createPlayer(scene, def, meta = {}) {
           if (!p.alive) return;
           C().lob('grenade', p.x, p.z, tx, tz, { dmg: dmgAbility(ab.dmg) * p.mods.grenadeDmg, r: ab.radius, cluster: p.mods.cluster, y: 1.6, stun: p.mods.grenadeStun, shrapnel: p.mods.shrapnel });
         });
+        // Fire Support: mortar shells follow the grenade in
+        if (i === 0) for (let k = 0; k < p.mods.fireSupport; k++) {
+          later(0.9 + k * 0.28, () => {
+            if (G.mode !== 'play') return;
+            const sx = tx + rand(-2.2, 2.2), sz = tz + rand(-2.2, 2.2);
+            C().lob('mortar', sx + 0.4, sz + 0.4, sx, sz, { y: 16, flight: 0.6, arc: 0, dmg: dmgAbility(ab.dmg) * 0.55, r: 2.2, src: 'ability', tele: true });
+          });
+        }
       }
       p.throwT = 0.35;
       if (G.audio) G.audio.play('throw');
     } else if (id === 'dash') {
       let dx = p.vx, dz = p.vz; const l = Math.hypot(dx, dz);
       if (l < 0.5) { dx = Math.sin(p.yaw); dz = Math.cos(p.yaw); } else { dx /= l; dz /= l; }
-      p.dash = { dx, dz, t: 0, dur: 0.24, hit: [], fireT: 0 };
+      p.dash = { dx, dz, t: 0, dur: 0.24, hit: [], fireT: 0, free };
       p.invuln = 0.4;
       if (G.audio) G.audio.play('dash');
     } else if (id === 'turret') {
@@ -339,19 +411,27 @@ export function createPlayer(scene, def, meta = {}) {
     } else if (id === 'singularity') {
       const t = densest(14) || G.zombies.nearest(p.x, p.z, 14);
       const x = t ? t.x : clamp(p.x + Math.sin(p.yaw) * 6, -ARENA + 2, ARENA - 2), z = t ? t.z : clamp(p.z + Math.cos(p.yaw) * 6, -ARENA + 2, ARENA - 2);
-      C().singularity(x, z, {
-        R: ab.radius * p.mods.holeR * p.st.area, pull: 3.2 * p.mods.holePull, dur: ab.duration,
-        dmg: dmgAbility(ab.dmg) * p.mods.holeDmg, blastR: 3.2 * Math.sqrt(p.mods.holeR), dps: dmgAbility(ab.dmg) * 0.15, mark: p.mods.holeMark,
-        radiate: p.mods.hawking ? (hx, hz, tg) => {
-          const dx = tg.x - hx, dz = tg.z - hz, d = Math.hypot(dx, dz) || 1;
-          orb(hx + dx / d * 0.6, hz + dz / d * 0.6, dx / d, dz / d, dmgPrimary() * 0.7, false, 'ability');
+      const hole = (hx, hz, k) => C().singularity(hx, hz, {
+        R: ab.radius * p.mods.holeR * p.st.area * (k < 1 ? 0.8 : 1), pull: 3.2 * p.mods.holePull, dur: ab.duration,
+        dmg: dmgAbility(ab.dmg) * p.mods.holeDmg * k, blastR: 3.2 * Math.sqrt(p.mods.holeR), dps: dmgAbility(ab.dmg) * 0.15 * k, mark: p.mods.holeMark,
+        radiate: p.mods.hawking ? (rx, rz, tg) => {
+          const dx = tg.x - rx, dz = tg.z - rz, d = Math.hypot(dx, dz) || 1;
+          orb(rx + dx / d * 0.6, rz + dz / d * 0.6, dx / d, dz / d, dmgPrimary() * 0.7 * k, false, 'ability');
         } : null,
       });
+      hole(x, z, 1);
+      if (p.mods.twinHole) {
+        // Twin Singularity: a second hole over another crowd, or beside the first
+        const far = G.zombies.nearest(p.x, p.z, 16, (e) => (e.x - x) ** 2 + (e.z - z) ** 2 > 36);
+        const a = rand(0, TAU);
+        const x2 = far ? far.x : clamp(x + Math.cos(a) * 6, -ARENA + 2, ARENA - 2), z2 = far ? far.z : clamp(z + Math.sin(a) * 6, -ARENA + 2, ARENA - 2);
+        later(0.25, () => { if (G.mode === 'play') hole(x2, z2, p.mods.twinHole); });
+      }
       p.throwT = 0.35;
     } else if (id === 'airstrike') airstrike(false);
     else if (id === 'napalm') napalm(1, false);
-    return true;
-  };
+    if (p.hk.ability.length) p.emit('ability', free);
+  }
   function airstrike(second) {
     const t = densest(18) || G.zombies.nearest(p.x, p.z, 18);
     if (second && !t) return;
@@ -400,7 +480,7 @@ export function createPlayer(scene, def, meta = {}) {
     G.fx.ring(p.x, p.z, 0.4, R, 0.5, 1.2, 2.6, 5);
     G.fx.ring(p.x, p.z, 0.3, R * 0.6, 0.4, 2, 3.5, 6);
     G.fx.sparks(p.x, 0.6, p.z, 28 * G.q.parts, 1.5, 3, 5, R * 1.6);
-    for (const z of tmp) C().damageZombie(z, dmgAbility(45), { stun: 2, slow: 0.6, slowT: 3.5, noKnock: true, src: 'special', color: '#aee8ff' });
+    for (const z of tmp) { C().damageZombie(z, dmgSpecial(45), { stun: 2, slow: 0.6, slowT: 3.5, noKnock: true, src: 'special', color: '#aee8ff' }); if (z.alive) C().freeze(z, 2); }
     if (G.audio) G.audio.play('zap');
   }
   function orbitalStrike() {
@@ -414,7 +494,7 @@ export function createPlayer(scene, def, meta = {}) {
       if (G.mode !== 'play') return;
       G.fx.bolt([x, 22, z, x, 0.2, z], 0.9, 6, 1.5, 3.5, 0.35);
       G.fx.bolt([x, 22, z, x, 0.2, z], 0.3, 8, 8, 8, 0.25);
-      C().explode(x, z, R, dmgAbility(240), { src: 'special', knock: 9, color: [5, 1.2, 2.8], heavy: 1.2 });
+      C().explode(x, z, R, dmgSpecial(240), { src: 'special', knock: 9, color: [5, 1.2, 2.8], heavy: 1.2 });
       G.fx.shake(0.3);
     });
   }
@@ -445,12 +525,14 @@ export function createPlayer(scene, def, meta = {}) {
       p.abCd -= dt;
       if (p.abCd <= 0) { p.charges++; p.abCd = p.charges < p.mods.charges ? p.abilityMax() : 0; if (G.audio) G.audio.play('ready'); }
     }
-    p.invuln -= dt; p.hurtT -= dt; p.throwT -= dt;
+    p.invuln -= dt; p.hurtT -= dt; p.throwT -= dt; p.calmT += dt;
     if (p.st.regen > 0) p.hp = Math.min(p.st.maxHp, p.hp + p.st.regen * dt);
 
     // special cards and mastery cards that act on a timer
     const S = p.sp;
     if (S.surgeT > 0) S.surgeT -= dt;
+    if (S.hasteT > 0) S.hasteT -= dt;
+    if (p.hk.tick.length) p.emit('tick', dt);
     S.chainWin -= dt; if (S.chainWin <= 0) { S.chainWin = 0.5; S.chainN = 0; }
     if (S.shield) {
       if (S.shieldT > 0) {
@@ -463,7 +545,7 @@ export function createPlayer(scene, def, meta = {}) {
     if (p.mods.storm && (p.stormT -= dt) <= 0) stormStrike();
 
     // movement
-    const maxSp = def.stats.speed * p.st.speed * (S.berserk && lowHp() ? 1.15 : 1);
+    const maxSp = def.stats.speed * p.st.speed * (S.berserk && lowHp() ? 1.15 : 1) * (S.hasteT > 0 ? 1.25 : 1);
     let ix = input.x, iz = input.z;
     if (p.dash) {
       const d = p.dash; d.t += dt;
@@ -483,7 +565,14 @@ export function createPlayer(scene, def, meta = {}) {
         G.fx.ring(p.x, p.z, 0.4, R, 0.35, 3, 2, 1.2);
         G.fx.dirt(p.x, p.z, 12); G.fx.shake(0.25);
         G.zombies.query(p.x, p.z, R, tmp);
-        for (const z of tmp) { const dx = z.x - p.x, dz = z.z - p.z, dd = Math.hypot(dx, dz) || 1; C().damageZombie(z, dmgAbility(ab.dmg) * 0.7, { kx: dx / dd, kz: dz / dd, knock: 12, src: 'ability', aoe: true }); }
+        const stun = p.mods.dashStun;
+        for (const z of tmp) { const dx = z.x - p.x, dz = z.z - p.z, dd = Math.hypot(dx, dz) || 1; C().damageZombie(z, dmgAbility(ab.dmg) * 0.7 * p.mods.dashMul, { kx: dx / dd, kz: dz / dd, knock: 12, src: 'ability', aoe: true, stun }); }
+        if (stun) {
+          // Thunderclap
+          G.fx.ring(p.x, p.z, 0.3, R * 1.1, 0.3, 1.6, 3.2, 7);
+          for (let i = 0; i < 4; i++) { const a = rand(0, TAU), r2 = rand(1, R); G.fx.zap(p.x + Math.cos(a) * r2, 9, p.z + Math.sin(a) * r2, p.x + Math.cos(a) * r2, 0.3, p.z + Math.sin(a) * r2, 0.12, [1.6, 3.2, 7], 0.16); }
+          if (G.audio) G.audio.play('thunderZap');
+        }
         if (p.mods.dashZap) {
           const first = G.zombies.nearest(p.x, p.z, 7);
           if (first) C().arc(p.x, 1.2, p.z, first, dmgAbility(ab.dmg) * 0.7, p.mods.dashZap - 1, 5, { src: 'ability', stun: 0.4, width: 0.16 });
@@ -510,6 +599,7 @@ export function createPlayer(scene, def, meta = {}) {
     const tgt = p.target;
     const speedNow = Math.hypot(p.vx, p.vz);
     p.moving = speedNow > 1.2;
+    p.stillT = speedNow < 0.5 && !p.dash ? p.stillT + dt : 0;
     if (tgt) p.aimYaw = Math.atan2(tgt.x - p.x, tgt.z - p.z);
     else if (speedNow > 0.4) p.aimYaw = Math.atan2(p.vx, p.vz);
     p.yaw = dampAngle(p.yaw, p.aimYaw, tgt ? 20 : 10, dt);
@@ -558,6 +648,7 @@ export function createPlayer(scene, def, meta = {}) {
     // HP bar above the head
     const f = p.hp / p.st.maxHp;
     G.fx.bar(p.x, 2.45, p.z, f, 46, f > 0.5 ? '#6dff5a' : f > 0.25 ? '#ffc93a' : '#ff3a2a');
+    if (p.tempShield > 0.5) G.fx.bar(p.x, 2.45, p.z, Math.min(1, p.tempShield / p.st.maxHp), 46, '#7fd8ff', 'rgba(0,0,0,.65)', -9);
   };
 
   p.dispose = () => { scene.remove(model.root, spot, spot.target, lantern); if (G.audio) G.audio.flame(false); };

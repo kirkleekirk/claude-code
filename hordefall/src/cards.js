@@ -1,7 +1,8 @@
 // Level-up cards: survivor signature cards, weapons, universal stat boosts and special cards
 // from the player's deck.
 import { G } from './state.js';
-import { STAT_CARDS, HEAL_CARD, WEAPONS, RARITY, RARITIES, SPECIAL } from './data.js';
+import { STAT_CARDS, HEAL_CARD, WEAPONS, RARITY, RARITIES } from './data.js';
+import { SPECIAL } from './specials.js';
 import { weightedPick } from './util.js';
 
 function rollRarity(minIdx = 0, luck = 0) {
@@ -11,12 +12,16 @@ function rollRarity(minIdx = 0, luck = 0) {
   return minIdx;
 }
 
-// deck cards brought into this run that have not been picked yet
-export const deckLeft = (p) => (G.run ? G.run.deck.filter((id) => SPECIAL[id] && !p.specials[id]) : []);
+// deck cards brought into this run that have not been picked yet. START cards were applied when
+// the run began, and survivor specials only turn up for their own survivor.
+export const deckLeft = (p) => (G.run ? G.run.deck.filter((id) => {
+  const c = SPECIAL[id];
+  return c && !c.start && !p.specials[id] && (!c.hero || c.hero === p.def.id);
+}) : []);
 
 // opts: minRarity, luck, crate (supply crate), deckDraw (one card is dealt from the deck)
 export function rollCards(p, n = 3, opts = {}) {
-  const minR = opts.minRarity || 0;
+  const minR = Math.max(opts.minRarity || 0, (G.run && G.run.minRarity) || 0);
   const luck = (opts.luck || 0) + ((G.run && G.run.luck) || 0);
   const pool = [];
   // signature cards (after skill-tree upgrades and unlocks)
@@ -25,12 +30,14 @@ export function rollCards(p, n = 3, opts = {}) {
     if (taken < c.max) pool.push({ key: 'h:' + c.id, kind: 'hero', w: (c.mastery ? 1.0 : 1.25) + (opts.crate ? 1 : 0), def: c, taken });
   }
   // weapons. New ones share the weight 7 weapons had, so more weapons do not crowd out other cards.
-  const owned = G.weapons.owned, ids = Object.keys(WEAPONS), share = 7 / ids.length;
+  // Black Market weapons only join from the deck, but level up like any other once they are in.
+  const owned = G.weapons.owned, regular = G.weapons.regular();
+  const ids = Object.keys(WEAPONS), share = 7 / ids.filter((id) => !WEAPONS[id].deck).length;
   for (const id of ids) {
     const lv = G.weapons.level(id);
     if (lv >= 5) continue;
-    if (lv === 0 && owned.length >= p.maxWeapons) continue;
-    pool.push({ key: 'w:' + id, kind: 'weapon', w: lv > 0 ? 2.0 : (owned.length === 0 ? 1.6 : 0.85) * share, id, lv });
+    if (lv === 0 && (WEAPONS[id].deck || regular >= p.maxWeapons)) continue;
+    pool.push({ key: 'w:' + id, kind: 'weapon', w: lv > 0 ? 2.0 : (regular === 0 ? 1.6 : 0.85) * share, id, lv });
   }
   // weapon evolutions: a level 5 weapon plus its catalyst stat card. One is always dealt.
   const evos = [];
@@ -42,7 +49,9 @@ export function rollCards(p, n = 3, opts = {}) {
   for (const s of STAT_CARDS) pool.push({ key: 's:' + s.id, kind: 'stat', w: s.id === 'multi' ? 0.5 : 0.72, def: s });
   if (p.hp < p.st.maxHp * 0.5) pool.push({ key: 'heal', kind: 'heal', w: 2.5, def: HEAL_CARD });
   // the deck
-  const deck = deckLeft(p).map((id) => ({ key: 'x:' + id, kind: 'special', w: 0.55 + (opts.crate ? 0.6 : 0), def: SPECIAL[id] }));
+  // a big deck shares the weight a deck of 6 would have, so it does not crowd out everything else
+  const left = deckLeft(p), dw = 0.55 * Math.min(1, 6 / Math.max(1, left.length));
+  const deck = left.map((id) => ({ key: 'x:' + id, kind: 'special', w: dw + (opts.crate ? 0.6 : 0), def: SPECIAL[id] }));
   pool.push(...deck);
 
   const out = [];
@@ -85,8 +94,10 @@ function build(c, p, minR, luck, drawn) {
   }
   if (c.kind === 'special') {
     const d = c.def, lv = G.run.deckLv[d.id] || 1, v = d.vals[lv - 1];
-    return { key: c.key, kind: 'special', rarity: d.rarity, label: `${drawn ? 'Deck draw' : 'Deck'}  ·  ${RARITY[d.rarity].name}${lv > 1 ? `  ·  Lv ${lv}` : ''}`,
-      name: d.name, icon: d.icon, desc: d.desc(v), deck: true,
+    let desc = d.desc(v);
+    if (d.weapon && WEAPONS[d.weapon].evo) desc += `<span class="evo-hint">Evolves with ${STAT_CARDS.find((s) => s.id === WEAPONS[d.weapon].evo.needs).name}${p.cards[WEAPONS[d.weapon].evo.needs] ? ' (owned)' : ''}</span>`;
+    return { key: c.key, kind: 'special', rarity: d.rarity, label: `${drawn ? 'Deck draw' : 'Deck'}  ·  ${d.weapon ? 'Weapon' : RARITY[d.rarity].name}${lv > 1 ? `  ·  Lv ${lv}` : ''}`,
+      name: d.name, icon: d.icon, desc, deck: true, bm: !!d.weapon,
       apply: () => { d.apply(p, v, G.run); p.specials[d.id] = lv; if (G.ui) G.ui.updateSlots(); } };
   }
   if (c.kind === 'heal') {
