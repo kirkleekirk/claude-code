@@ -63,25 +63,27 @@ RR.EnemyArt = (function () {
     tunic: S.blob([[-26, -46], [0, -52], [27, -46], [33, -24], [26, -16, 1], [20, -8, 1], [12, -14, 1], [4, -6, 1], [-4, -13, 1], [-12, -5, 1], [-20, -12, 1], [-30, -6], [-32, -24]], 0.15),
     sash: S.blob([[-28, -40], [-20, -46], [34, -18], [28, -10]], 0.1),
     navel: S.taper([[18, 0], [21, 3], [18, 6]], 2.4, { start: 0.3, end: 0.3 }),
-    belt: S.blob([[-29, 2], [0, 7], [35, 2], [35, 10], [0, 15], [-29, 10]], 0.12),
-    buckle: S.rrect(11, 2, 12, 11, 2),
-    head: S.blob([[-40, -96], [4, -108], [42, -98], [54, -70], [56, -36], [48, -6], [24, 6], [-12, 6], [-38, -4], [-50, -34], [-52, -70]], 0.17),
+    belt: S.blob([[-30, 2, 1], [0, 7], [36, 2, 1], [36, 10, 1], [0, 15], [-30, 10, 1]], 0.12),
+    buckle: S.poly([[11, 2], [23, 2], [23, 13], [11, 13]]),
+    head: S.blob([[-40, -96], [4, -108], [42, -98], [54, -70], [56, -36], [48, -6], [24, 6], [-12, 6], [-40, -2, 1], [-50, -34], [-52, -70]], 0.17),
     ear: S.blob([[-38, -58], [-86, -82, 1], [-46, -30]], 0.2),
     earIn: S.blob([[-44, -54], [-74, -72, 1], [-48, -38]], 0.2),
     pot: S.blob([[-46, -86], [-42, -124, 1], [42, -126, 1], [50, -90], [2, -84]], 0.12),
-    potRim: S.blob([[-54, -94], [0, -97], [58, -94], [58, -80], [0, -78], [-54, -80]], 0.12),
-    potHandle: S.rrect(-94, -116, 46, 11, 5),
+    potRim: S.blob([[-57, -94, 1], [0, -97], [61, -94, 1], [61, -80, 1], [0, -78], [-57, -80, 1]], 0.12),
+    potHandle: S.poly([[-94, -116], [-48, -114], [-48, -103], [-94, -105]]),
     dent: S.curve([[10, -118], [16, -108], [26, -112]]),
-    mask: S.blob([[4, -82], [40, -88], [62, -64], [64, -26], [52, 0], [22, 6], [4, -12], [-2, -48]], 0.18),
+    mask: S.blob([[2, -84, 1], [38, -90], [61, -76, 1], [66, -42], [59, -10, 1], [31, 7, 1], [8, -8], [-2, -46]], 0.16),
+    brow: S.taper([[6, -76], [34, -81], [58, -70]], 3.4, { start: 0.15, end: 0.3 }),
     grin: S.poly([[10, -30], [20, -22], [28, -28], [36, -20], [44, -28], [54, -22], [60, -30], [56, -16], [40, -10], [22, -12], [12, -20]]),
     teeth: [S.poly([[22, -22], [27, -27], [30, -19]]), S.poly([[40, -21], [44, -27], [48, -20]])],
-    grain: [S.curve([[10, -70], [20, -76], [32, -74]]), S.curve([[46, -78], [54, -72], [58, -62]]), S.curve([[6, -40], [6, -32], [10, -26]])],
-    crack: S.poly([[60, -46], [52, -42], [55, -36]], false),
-    strap: S.curve([[2, -60], [-20, -66], [-46, -66]]),
-    shoulderPad: S.blob([[-14, 3], [-12, -9], [0, -14], [13, -9], [15, 3], [0, 7]], 0.22),
-    cleaverBlade: S.blob([[6, -9, 1], [60, -9, 1], [66, -2], [64, 24, 1], [10, 26, 1]], 0.1),
+    grain: [S.taper([[46, -64], [54, -58], [60, -48]], 2.6, { start: 0.3, end: 0.3 }), S.taper([[6, -40], [7, -32], [11, -24]], 2.6, { start: 0.3, end: 0.3 })],
+    crack: S.poly([[64, -44], [55, -41], [58, -34], [52, -30]], false),
+    strap: S.taper([[2, -60], [-20, -66], [-47, -66]], 4.2, { start: 0.1, end: 0.25 }),
+    shoulderPad: S.blob([[-16, 3, 1], [-12, -9], [0, -14], [13, -9], [17, 3, 1], [0, 0]], 0.2),
+    padLame: S.blob([[-14, 9, 1], [-13, 1], [13, 1], [15, 9, 1], [0, 6]], 0.2),
+    cleaverBlade: S.poly([[6, -9], [58, -9], [66, -1], [64, 24], [10, 26]]),
     cleaverHole: S.circle(54, 1, 4.2),
-    cleaverGrip: S.rrect(-16, -4.5, 24, 9, 4),
+    cleaverGrip: S.poly([[-16, -4.5], [8, -4.5], [8, 4.5], [-16, 4.5]]),
     cleaverEdge: S.taper([[12, 22], [40, 23], [63, 21]], 3, { start: 0.1, end: 0.1 }),
     nicks: [S.poly([[26, 26], [30, 20], [34, 26]]), S.poly([[48, 25], [51, 21], [54, 25]])],
   };
@@ -101,6 +103,7 @@ RR.EnemyArt = (function () {
     RR.Spring.step(st.belly, RR.M.clamp(vy * 0.04, -0.2, 0.2), 0.22, 0.7);
   }
   const NO_SHEEN = { cuff: 0, bend: 0.85, sheen: false };
+  const WRAPS = [0.64, 0.78, 0.92]; // shin wrappings
   function drawGrunt(DL, R, sk, st, o) {
     const M = R.M, d = R.d, sc = R.scale, p = R.pose, I = RR.Rig.I;
     const skin = sk.skinCol;
@@ -110,9 +113,9 @@ RR.EnemyArt = (function () {
     A.hand(DL, 6, M.handB, skin, { shade: 0.7 });
     // legs
     const lB = R.legB, lF = R.legF;
-    DL.tube(10, lB.ax, lB.ay, lB.jx, lB.jy, lB.bx, lB.by, d.legW * sc, HORDE.ragDark, HORDE.wrap, NO_SHEEN);
+    DL.tube(10, lB.ax, lB.ay, lB.jx, lB.jy, lB.bx, lB.by, d.legW * sc, HORDE.ragDark, HORDE.wrap, NO_SHEEN).lames = WRAPS;
     A.smallBoot(DL, 11, M.bootB, HORDE.boot);
-    DL.tube(14, lF.ax, lF.ay, lF.jx, lF.jy, lF.bx, lF.by, d.legW * sc, HORDE.ragDark, HORDE.wrap, NO_SHEEN);
+    DL.tube(14, lF.ax, lF.ay, lF.jx, lF.jy, lF.bx, lF.by, d.legW * sc, HORDE.ragDark, HORDE.wrap, NO_SHEEN).lames = WRAPS;
     A.smallBoot(DL, 15, M.bootF, HORDE.boot);
     // torso: belly underneath, ragged tunic and sash over it, belt below
     const jig = 1 + st.belly.x;
@@ -134,6 +137,7 @@ RR.EnemyArt = (function () {
     const aF = R.armF;
     DL.tube(40 + wz, aF.ax, aF.ay, aF.jx, aF.jy, aF.bx, aF.by, d.armW * sc, skin, HORDE.leather, { cuff: 3 * sc, sheen: false });
     Mx.compose(tmp2, M.torso, d.shFX, d.shFY + 1, 0.1, 1, 1);
+    DL.shape(40.95 + Math.max(0, wz), tmp2, GRUNT.padLame, HORDE.ironDk, { shade: 0.6 });
     DL.shape(41 + Math.max(0, wz), tmp2, GRUNT.shoulderPad, HORDE.iron, { shade: 0.6, detail: padDetail });
     A.hand(DL, 42 + wz, M.handF, skin, { shade: 0.7 });
   }
@@ -144,10 +148,11 @@ RR.EnemyArt = (function () {
     line(ctx, it.m, S.poly([[-14, -30], [-8, -24]], false)); line(ctx, it.m, S.poly([[-10, -32], [-16, -24]], false));
   }
   function earDetail(ctx, it) { fill(ctx, it.m, GRUNT.earIn, it.data.earIn); }
-  function headDetail(ctx, it) { line(ctx, it.m, GRUNT.strap, HORDE.leatherDk, 3); }
+  function headDetail(ctx, it) { fill(ctx, it.m, GRUNT.strap, HORDE.leatherDk); }
   function maskDetail(ctx, it) {
     const { sk, o } = it.data, m = it.m;
-    for (const g of GRUNT.grain) line(ctx, m, g, sk.maskSh, 2.2);
+    for (const g of GRUNT.grain) fill(ctx, m, g, sk.maskSh);
+    fill(ctx, m, GRUNT.brow, sk.maskSh);
     line(ctx, m, GRUNT.crack, INK, 2);
     fill(ctx, m, GRUNT.grin, INK);
     for (const t of GRUNT.teeth) fill(ctx, m, t, HORDE.bone);

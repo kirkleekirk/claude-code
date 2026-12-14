@@ -7,7 +7,7 @@ _Read this first when resuming. Kept current at every gate._
 |---|---|
 | M0 Bibles / architecture | ✅ `docs/M0_DESIGN.md` |
 | M1 Engine + Animation Lab + Style Proof | ✅ Gate 1 passed (`docs/GATES.md`) |
-| M2 Knight complete | ✅ Gate 2 (`docs/GATES.md`): restyle, 116 clips, gritty world, Muster screen |
+| M2 Knight complete | ✅ Gate 2 (`docs/GATES.md`): restyle, 116 clips, gritty world, Muster screen; Gate 2b sharp-line pass on knights and grunt |
 | M3 Combat feel sandbox | ⏭ next |
 | M4–M8 | pending |
 
@@ -20,8 +20,8 @@ Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bon
 
 ## Files (load order = `index.html`)
 - `src/engine/core.js` — `RR` namespace, math, easing (`plant`, `hold`, `outBackBig`…), colour (`shade` → base/shadow/light/dark), matrices, RNG, pool, springs, `RR.INK`, `RR.LIGHT`, `RR.LINE`.
-- `src/engine/pen.js` — path builders (`RR.Shape`), display list `RR.Pen.List` with two-pass outline render (`outline:false`, `paint:false`, `flash`).
-- `src/engine/rig.js` — 41-channel pose, solver (FK arms, IK legs, rubber hose), spring chains.
+- `src/engine/pen.js` — path builders (`RR.Shape`), display list `RR.Pen.List` with two-pass outline render (`outline:false`, `paint:false`, `flash`); mitred joins inside a render (restored to round after); tubes take `lames` (plate joint lines).
+- `src/engine/rig.js` — 41-channel pose, solver (FK arms, IK legs, rubber hose), spring chains (`maxBend` keeps ribbons from folding).
 - `src/engine/anim.js` — clip compile/sample (per-key ease, stepped channels, `bl` blade pseudo-channel, drag), `Player` (events, blend, cancel windows).
 - `src/engine/puppet.js` — Player + procedural life layers + root motion (`rootDX`).
 - `src/engine/app.js` — canvas/letterbox/DPR, `RR.Layer`, scene stack with iris wipe, fixed 60 Hz loop.
@@ -53,6 +53,10 @@ Lab URL extras: `char=knight|grunt&clip=…&sheet=10&t=…&speed=…&onion=1&bon
   palette, khaki haze, war debris, hard chiselled lettering, matte FX (no glossy bubbles).
 - Keep the iconic four-card select screen (done as the Muster screen); never use the
   crossover DLC characters as design references. Never copy reference images into the repo.
+- Characters: "sharp lines where they were needed". Domes and limbs stay full and round,
+  but rims, cut-outs, plate edges, hilts and tips end in crisp corners. Author corners as
+  poly vertices or blob points `[x, y, 1]` (the ink pass mitres them); use tapered ink
+  (`S.taper`) for interior lines; no glossy streaks; plate limbs carry lames (Gate 2b).
 
 ## Next (M3 — Combat feel sandbox)
 Knight controller beyond idle/walk/light1: full light chain, heavy, launcher, air attacks,

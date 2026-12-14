@@ -153,7 +153,7 @@ RR.Rig = (function () {
     return Object.assign({
       n, lens: lens.slice(), rest: rest.map(a => a * D2R), ang: new Float64Array(n), vel: new Float64Array(n),
       prev: new Float64Array(n), ax: 0, ay: 0, pax: 0, pay: 0, ppax: 0, ppay: 0, init: false,
-      k: 0.12, damp: 0.78, grav: 0.012, inertia: 0.0035, stiffFalloff: 0.8, face: 1, pts: new Float64Array((n + 1) * 2),
+      k: 0.12, damp: 0.78, grav: 0.012, inertia: 0.0035, stiffFalloff: 0.8, maxBend: 0, face: 1, pts: new Float64Array((n + 1) * 2),
       kick: 0,
     }, o || {});
   }
@@ -190,6 +190,15 @@ RR.Rig = (function () {
       tq -= (velX * dy - velY * dx) * c.inertia * 1.2;     // and a little air drag
       c.vel[i] = (c.vel[i] + tq) * c.damp;
       c.ang[i] += c.vel[i];
+      // a joint may not fold past maxBend from its parent: a wide ribbon bent tighter than
+      // its own half-width turns its inner edge inside out and shows an ink hole
+      if (i > 0 && c.maxBend) {
+        const rel = RR.M.wrapAngle(c.ang[i] - c.ang[i - 1]);
+        if (rel > c.maxBend || rel < -c.maxBend) {
+          c.ang[i] = c.ang[i - 1] + (rel > 0 ? c.maxBend : -c.maxBend);
+          c.vel[i] *= 0.4;
+        }
+      }
       k *= c.stiffFalloff;
     }
   }

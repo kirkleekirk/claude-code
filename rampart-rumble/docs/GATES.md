@@ -118,3 +118,39 @@ pad buttons have not been pressed on hardware); how anything sounds; GPU frame t
   follow-through; a few holds (light 3's thrust) are stiff. Tuned in context at M3.
 
 **Gate 2: PASS for function; art items under 9 are listed above and carried into M3/M4.**
+
+## Gate 2b — Sharp-line pass on the characters (user feedback)
+User note: "the art style still seems too smooth (talking about the characters) — the old
+design had sharp lines where they were needed … it still doesn't feel complete."
+Our reading: keep the full, round domes and limbs, but every rim, cut-out, plate edge, hilt
+and tip must end in a crisp corner or point, as the original's character art does.
+
+### What changed
+| Area | Before | After |
+|---|---|---|
+| Ink pipeline (`pen.js`) | Round joins rounded every corner, even ones authored sharp | Mitred joins (limit 3.2, so tips under ~36° bevel instead of spiking); joins restored to round after each character render |
+| Helmets | Rounded capsule; rounded face slots; a glossy white streak | Bucket silhouette with a straight rim and two sharp bottom corners; crisp cut-outs (cut-corner great-helm opening, raked sallet slit, Y-slot, cut-chin burgonet, chamfered eye bands); brims and crests with sharp tips; a thin matte lit plane replaces the gloss; interior lines are tapered ink strokes |
+| Limbs | Smooth tubes | Plate armour shows lames (a crisp joint line with a lit edge); leather and cloth stay plain |
+| Pauldrons | Round blobs | Domed plates with two sharp wing tips over a second lame; fur caps bristle |
+| Hands / boots | Round mittens; rounded boots | Gauntlet fists with square knuckles, finger splits and a thumb plate; boots with a square cuff, a pointed toe, a black sole band and a toe-cap seam |
+| Swords / shields / belt | Round pommels and blob guards; rounded door; soft belt | Flared cross-guards, faceted pommels, square grips; square kite top corners and door; square-cut belt and buckle; pointed pouch flap |
+| Capes / plumes | Rounded tips | Plume tips come to a point, the short cape ends in a swallowtail, the crest is cut square; chains have a bend limit so a whipped plume can't fold into an ink hole (a fold seen in one frame, now fixed) |
+| Mask Grunt | Round mask, blob pad, rounded cleaver nose | Carved mask with a square brow, angled cheeks and a pointed chin; crisp pot rim and handle; two-plate shoulder pad; shin wrappings; square cleaver |
+
+The Bucket Helm first got a pointed-arch opening; at 2× it read like a hood with eye holes,
+so it became a cut-corner great-helm opening instead. Face openings stay our own designs
+(no copied face plate or ear discs).
+
+### Verified (headless Chromium, `file://`)
+- `node tools/check.js test`: 7/7 pass, no console errors.
+- Lineup of all 9 presets, action sheets (light/heavy/run/jump/dash/launch/knockdown/cast)
+  for all three sword classes, Mask Grunt idle/walk/hurt, Muster with 4 cards, Animation
+  Lab, Harrowfield play scene: no errors, no stray miter spikes, no ribbon folds.
+- Render cost unchanged within noise (play scene: 26.2 ms after vs 28.7 ms before, headless
+  software rendering; not a GPU timing).
+- Before/after: `docs/gates/gate2b_sharp_lineup.jpg`, `docs/gates/gate2b_sharp_play.jpg`
+  (our own renders only).
+
+### Scores
+- **Character line work: 9 / 10** — crisp where the reference is crisp, full where it is
+  full. Nit: at play scale the finger splits on the fists are only a hint.

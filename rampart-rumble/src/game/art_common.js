@@ -31,7 +31,7 @@ RR.Art = (function () {
   }
 
   /* Ribbon through world points P (flat array x0,y0,x1,y1…), half-widths W per point.
-     end: 'round' | 'point' | 'zig' | 'flat' */
+     end: 'round' | 'point' (a sharp tip) | 'zig' | 'flat' | 'notch' (a swallowtail) */
   function ribbon(ctx, P, W, n, dx, dy, end, startCap) {
     const L = ribbon.L, R = ribbon.R;
     for (let i = 0; i < n; i++) {
@@ -52,7 +52,8 @@ RR.Art = (function () {
     const px = P[(n - 2) * 2] + dx, py = P[(n - 2) * 2 + 1] + dy;
     let fx = ex - px, fy = ey - py; const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
     const we = W[n - 1];
-    if (end === 'point') ctx.quadraticCurveTo(ex + fx * we * 1.4, ey + fy * we * 1.4, R[(n - 1) * 2], R[(n - 1) * 2 + 1]);
+    if (end === 'point') { ctx.lineTo(ex + fx * we * 1.7, ey + fy * we * 1.7); ctx.lineTo(R[(n - 1) * 2], R[(n - 1) * 2 + 1]); }
+    else if (end === 'notch') { ctx.lineTo(ex - fx * we * 0.7, ey - fy * we * 0.7); ctx.lineTo(R[(n - 1) * 2], R[(n - 1) * 2 + 1]); }
     else if (end === 'zig') {
       const lx = L[(n - 1) * 2], ly = L[(n - 1) * 2 + 1], rx = R[(n - 1) * 2], ry = R[(n - 1) * 2 + 1];
       const teeth = 3;
@@ -277,16 +278,20 @@ RR.Art = (function () {
   emblem.m = Mx.make();
 
   /* ---------------------------------------------------------- hands, boots */
+  /* Hand-local: +x runs out along the forearm, -y is the thumb side. A blocky gauntlet fist:
+     a rounded back, a square knuckle face with two crisp corners, finger splits, a thumb plate. */
   const HAND = {
-    mitten: S.blob([[-9, -9], [1, -12.5], [10, -10], [14.5, -2], [13, 8], [4, 12.5], [-7, 11], [-12.5, 2]], 0.19),
-    // thumb line: an arc on the knuckle side
-    thumb: S.taper([[-4, -8], [3, -5], [7, -9]], 3.2, { start: 0.3, end: 0.3 }),
-    open: S.blob([[-9, -10], [4, -13], [16, -11], [20, -3], [17, 6], [6, 12], [-6, 11], [-12, 2]], 0.2),
+    mitten: S.blob([[-10, -10], [2, -12.5], [11, -12, 1], [15.5, -5], [15.5, 6], [11, 12, 1], [-1, 12.5], [-11, 9.5], [-13, 0]], 0.17),
+    thumb: S.taper([[-5, -9.5], [3, -6.5], [9, -10]], 3.4, { start: 0.25, end: 0.35 }),
+    splits: [S.taper([[9, -2.5], [15.5, -2.5]], 2.6, { start: 0.5, end: 0 }), S.taper([[9, 4], [15.5, 4]], 2.6, { start: 0.5, end: 0 })],
+    open: S.blob([[-9, -10], [4, -13], [16, -11, 1], [20, -3], [17, 6, 1], [6, 12], [-6, 11], [-12, 2]], 0.2),
   };
+  function handDetail(ctx, it) {
+    Pen.fillLocal(ctx, it.m, HAND.thumb, RR.INK);
+    for (const sp of HAND.splits) Pen.fillLocal(ctx, it.m, sp, RR.INK);
+  }
   function hand(DL, z, m, fill, opts) {
-    return DL.shape(z, m, HAND.mitten, fill, Object.assign({
-      detail: (ctx, it) => { Pen.fillLocal(ctx, it.m, HAND.thumb, it.sh.shadow); },
-    }, opts));
+    return DL.shape(z, m, HAND.mitten, fill, Object.assign({ detail: handDetail }, opts));
   }
   const BOOT = {
     std: S.blob([[-10, -12], [9, -12], [13, -3], [24, 2], [33, 7], [34.5, 15, 1], [-14, 16, 1], [-15.5, 3]], 0.17),
@@ -294,10 +299,12 @@ RR.Art = (function () {
     soleLine: S.taper([[-13, 11], [10, 11.5], [33, 10.5]], 2.6, { start: 0.08, end: 0.1 }),
     toeHi: S.ellipse(22, 3, 7, 3.2, 0.3),
   };
-  /* the classic small dark boot (sole at y = +12 below the ankle) */
-  BOOT.small = S.blob([[-10, -9], [7, -9], [11, -2], [19, 2], [22, 8], [21, 12, 1], [-12, 12, 1], [-13, 1]], 0.18);
-  BOOT.smallSole = S.taper([[-12, 9.5], [6, 10], [21, 9.5]], 2.6, { start: 0.08, end: 0.1 });
-  function smallBootDetail(ctx, it) { Pen.fillLocal(ctx, it.m, BOOT.smallSole, RR.INK); }
+  /* the classic small dark boot (sole at y = +12 below the ankle): a square-cut cuff, a toe
+     that comes to a blunt point, a crisp black sole band and one toe-cap seam */
+  BOOT.small = S.blob([[-11, -10, 1], [8, -10, 1], [10, -3], [17, 0], [23, 4], [26, 12, 1], [-13, 12, 1], [-13, 1]], 0.16);
+  BOOT.smallSole = S.poly([[-14, 8.5], [27, 8.5], [27, 13], [-14, 13]]);
+  BOOT.smallSeam = S.taper([[9, -4], [12, 2], [13, 8]], 2.6, { start: 0.3, end: 0.1 });
+  function smallBootDetail(ctx, it) { Pen.fillLocal(ctx, it.m, BOOT.smallSole, RR.INK); Pen.fillLocal(ctx, it.m, BOOT.smallSeam, RR.INK); }
   function smallBoot(DL, z, m, fill) { return DL.shape(z, m, BOOT.small, fill, { shade: 0.7, detail: smallBootDetail }); }
   function boot(DL, z, m, fill, cuffCol, opts) {
     DL.shape(z, m, BOOT.std, fill, Object.assign({
