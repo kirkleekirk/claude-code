@@ -48,6 +48,7 @@ RR.Letter = (function () {
     '!': [0.22, 'l 0.11,0 0.11,0.64', 'd 0.11,0.98'],
     '?': [0.54, 'c 0,0.18 0.16,0.02 0.36,0 0.52,0.14 0.5,0.34 0.27,0.5 0.27,0.66', 'd 0.27,0.98'],
     '.': [0.22, 'd 0.11,0.98'],
+    '\u00b7': [0.22, 'd 0.11,0.55'],
     ',': [0.22, 'l 0.13,0.9 0.06,1.14'],
     "'": [0.2, 'l 0.1,0 0.08,0.26'],
     '-': [0.42, 'l 0,0.56 0.42,0.56'],
@@ -111,7 +112,7 @@ RR.Letter = (function () {
   }
 
   /** Draw lettering. Baseline at y. o: { fill, fill2, outline, ow, weight, align, wobble, bounce,
-      time, tilt, spacing, shadow, hi, alpha, squash, stagger, rotate, slant, jitter, soft } */
+      time, tilt, spacing, shadow, hi, alpha, squash, stagger, out, rotate, slant, jitter, soft } */
   function draw(ctx, text, x, y, size, o = {}) {
     text = String(text);
     const soft = !!o.soft, fill = o.fill || '#ffffff', ink = o.outline || RR.INK;
@@ -141,6 +142,10 @@ RR.Letter = (function () {
       if (o.stagger !== undefined) { // pop-in per letter: stagger = progress 0..1+
         const u = RR.M.clamp01((o.stagger * (text.length + 3) - i) / 3);
         sc = u <= 0 ? 0 : RR.Ease.outBackBig(u);
+      }
+      if (o.out !== undefined) { // pop-out per letter, last letter first: out = progress 0..1+
+        const v = RR.M.clamp01((o.out * (text.length + 3) - (text.length - 1 - i)) / 3);
+        sc *= 1 - RR.Ease.inBack(v);
       }
       letters.push({ g, x: cx, w, by, rot, sc });
       cx += w + sp * size;

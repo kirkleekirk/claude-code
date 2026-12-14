@@ -56,7 +56,7 @@ RR.EnemyArt = (function () {
   const GRUNT = {
     dims: RR.Rig.makeDims({
       hipY: -56, legFX: 7, legFY: 2, legBX: -7, thigh: 23, shin: 22, ankleH: 12, footFX: 11, footBX: -11, footBY: -2,
-      neckX: 4, neckY: -44, shFX: 11, shFY: -34, shBX: -11, shBY: -36, upper: 18, fore: 16, armW: 18, legW: 20,
+      neckX: 4, neckY: -44, shFX: -15, shFXr: 12, shFY: -34, shFYr: -30, shBX: 15, shBY: -37, upper: 18, fore: 16, armW: 18, legW: 20,
       handR: 13, handOff: 6, headCX: 6, headCY: -54, headRX: 42, headRY: 50, headS: 0.92, nrK: 0.7, poseK: 0.85,
     }),
     torso: S.blob([[-24, -44], [0, -50], [26, -44], [36, -18], [34, 4], [14, 13], [-12, 12], [-30, 2], [-31, -22]], 0.2),
@@ -86,6 +86,12 @@ RR.EnemyArt = (function () {
     cleaverGrip: S.poly([[-16, -4.5], [8, -4.5], [8, 4.5], [-16, 4.5]]),
     cleaverEdge: S.taper([[12, 22], [40, 23], [63, 21]], 3, { start: 0.1, end: 0.1 }),
     nicks: [S.poly([[26, 26], [30, 20], [34, 26]]), S.poly([[48, 25], [51, 21], [54, 25]])],
+    // three-quarter planes (same camera as the knights): the back third of every form turns
+    // away from the light into its shadow tone, and the pot's flat top catches the light
+    headSide: S.blob([[-150, 40, 1], [-24, 40, 1], [-27, -50], [-25, -150, 1], [-150, -150, 1]], 0.25),
+    potTop: S.blob([[-150, -118, 1], [-44, -118], [-10, -113], [24, -113], [52, -119], [150, -119, 1], [150, -200, 1], [-150, -200, 1]], 0.2),
+    bodySide: S.blob([[-80, 40, 1], [-13, 40, 1], [-15, -14], [-13, -70, 1], [-80, -70, 1]], 0.25),
+    bladeBevel: S.poly([[0, 8], [80, 8], [80, 40], [0, 40]]),
   };
   function buildGrunt(variant = {}) {
     const skin = variant.skin || SKIN.moss, mask = variant.mask || HORDE.wood;
@@ -136,19 +142,26 @@ RR.EnemyArt = (function () {
     DL.shape(39.2 + wz, M.weapon, GRUNT.cleaverBlade, '#8f939e', { shade: 0.7, detail: cleaverDetail });
     const aF = R.armF;
     DL.tube(40 + wz, aF.ax, aF.ay, aF.jx, aF.jy, aF.bx, aF.by, d.armW * sc, skin, HORDE.leather, { cuff: 3 * sc, sheen: false });
-    Mx.compose(tmp2, M.torso, d.shFX, d.shFY + 1, 0.1, 1, 1);
+    // the pad rides the near shoulder, which hangs from the back edge and twists forward to reach
+    Mx.compose(tmp2, M.torso, aF.shx - 1, aF.shy + 1 + 4 * aF.tw, 0.1, 1.08 - 0.12 * aF.tw, 1.08 - 0.12 * aF.tw);
     DL.shape(40.95 + Math.max(0, wz), tmp2, GRUNT.padLame, HORDE.ironDk, { shade: 0.6 });
     DL.shape(41 + Math.max(0, wz), tmp2, GRUNT.shoulderPad, HORDE.iron, { shade: 0.6, detail: padDetail });
     A.hand(DL, 42 + wz, M.handF, skin, { shade: 0.7 });
   }
-  function beltDetail(ctx, it) { fill(ctx, it.m, GRUNT.buckle, HORDE.iron); line(ctx, it.m, GRUNT.buckle); }
-  function bellyDetail(ctx, it) { fill(ctx, it.m, GRUNT.navel, INK); }
+  const side = (ctx, it, plane) => fill(ctx, it.m, plane, it.sh.shadow);
+  const SASH_SH = C.shade(HORDE.sash).shadow;
+  function beltDetail(ctx, it) { side(ctx, it, GRUNT.bodySide); fill(ctx, it.m, GRUNT.buckle, HORDE.iron); line(ctx, it.m, GRUNT.buckle); }
+  function bellyDetail(ctx, it) { side(ctx, it, GRUNT.bodySide); fill(ctx, it.m, GRUNT.navel, INK); }
   function tunicDetail(ctx, it) {
-    fill(ctx, it.m, GRUNT.sash, HORDE.sash); line(ctx, it.m, GRUNT.sash);
+    side(ctx, it, GRUNT.bodySide);
+    fill(ctx, it.m, GRUNT.sash, HORDE.sash);
+    // the sash wraps round the body into the same side shadow
+    ctx.save(); ctx.beginPath(); Pen.emit(ctx, GRUNT.sash, it.m); ctx.clip(); fill(ctx, it.m, GRUNT.bodySide, SASH_SH); ctx.restore();
+    line(ctx, it.m, GRUNT.sash);
     line(ctx, it.m, S.poly([[-14, -30], [-8, -24]], false)); line(ctx, it.m, S.poly([[-10, -32], [-16, -24]], false));
   }
   function earDetail(ctx, it) { fill(ctx, it.m, GRUNT.earIn, it.data.earIn); }
-  function headDetail(ctx, it) { fill(ctx, it.m, GRUNT.strap, HORDE.leatherDk); }
+  function headDetail(ctx, it) { side(ctx, it, GRUNT.headSide); fill(ctx, it.m, GRUNT.strap, HORDE.leatherDk); }
   function maskDetail(ctx, it) {
     const { sk, o } = it.data, m = it.m;
     for (const g of GRUNT.grain) fill(ctx, m, g, sk.maskSh);
@@ -158,9 +171,13 @@ RR.EnemyArt = (function () {
     for (const t of GRUNT.teeth) fill(ctx, m, t, HORDE.bone);
     holeEyes(ctx, m, o, sk.mask, [44, -58, 7, 8.5, 1], [20, -58, 6, 8, -1]);
   }
-  function potDetail(ctx, it) { line(ctx, it.m, GRUNT.dent, C.shade(HORDE.iron).shadow, 2.4); dot(ctx, it.m, -30, -112, 2.4); dot(ctx, it.m, 30, -114, 2.4); }
-  function rimDetail(ctx, it) { for (const x of [-34, 0, 34]) dot(ctx, it.m, x, -87, 2.4); }
+  function potDetail(ctx, it) {
+    side(ctx, it, GRUNT.headSide); fill(ctx, it.m, GRUNT.potTop, C.mix(it.sh.base, it.sh.light, 0.75));
+    line(ctx, it.m, GRUNT.dent, it.sh.shadow, 2.4); dot(ctx, it.m, -30, -108, 2.4); dot(ctx, it.m, 30, -110, 2.4);
+  }
+  function rimDetail(ctx, it) { side(ctx, it, GRUNT.headSide); for (const x of [-34, 0, 34]) dot(ctx, it.m, x, -87, 2.4); }
   function cleaverDetail(ctx, it) {
+    fill(ctx, it.m, GRUNT.bladeBevel, it.sh.shadow);
     fill(ctx, it.m, GRUNT.cleaverEdge, '#b9bcc6'); fill(ctx, it.m, GRUNT.cleaverHole, INK); dot(ctx, it.m, 14, 0, 2.4);
     for (const n of GRUNT.nicks) fill(ctx, it.m, n, INK);
   }

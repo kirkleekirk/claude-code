@@ -49,7 +49,7 @@ RR.Rig = (function () {
     const M = {};
     ['base', 'root', 'hip', 'torsoU', 'torso', 'neck', 'head', 'handF', 'handB', 'weapon', 'shield',
       'bootF', 'bootB', 'rootL'].forEach(k => (M[k] = Mx.make()));
-    const limb = () => ({ ax: 0, ay: 0, jx: 0, jy: 0, bx: 0, by: 0 });
+    const limb = () => ({ ax: 0, ay: 0, jx: 0, jy: 0, bx: 0, by: 0, shx: 0, shy: 0, hx: 0, tw: 0 });
     return {
       d: dims, M, pose: newPose(),
       armF: limb(), armB: limb(), legF: limb(), legB: limb(),
@@ -69,11 +69,25 @@ RR.Rig = (function () {
     o[0] = rotM[0]; o[1] = rotM[1]; o[2] = rotM[2]; o[3] = rotM[3]; o[4] = x; o[5] = y; return o;
   }
 
+  /* Three-quarter view (the classic brawler camera): the NEAR arm hangs from the back edge of
+     the body, the FAR arm from the front edge. When the near arm reaches forward the chest
+     twists toward the foe and that shoulder slides forward to shFXr (dims with shFXr only),
+     so a full extension keeps its reach. limb.shx: the solved shoulder x (torso units);
+     limb.hx: the hand centre x (torso units), used to decide which side of the body it is on. */
   function solveArm(R, limb, shx, shy, a1, a2, a3, handM, isFront) {
     const d = R.d, p = R.pose, T = R.M.torsoU;
     const tsx = p[I.tsx], tsy = p[I.tsy];
-    const sx = shx * d.torsoW * tsx, sy = shy * d.torsoH * tsy;
     const A1 = a1 * D2R, A2 = (a1 + a2) * D2R, H = (a1 + a2 + a3) * D2R;
+    let tw = 0;
+    if (isFront && d.shFXr !== undefined) {
+      const ext = (Math.sin(A1) * d.upper + Math.sin(A2) * d.fore) / (d.upper + d.fore);
+      const t = RR.M.clamp((ext - 0.5) / 0.42, 0, 1);
+      tw = t * t * (3 - 2 * t);
+      // twisting toward the camera also drops the shoulder (seen from a little above)
+      shx += (d.shFXr - shx) * tw; shy += ((d.shFYr ?? shy) - shy) * tw;
+    }
+    limb.shx = shx; limb.shy = shy; limb.tw = tw;
+    const sx = shx * d.torsoW * tsx, sy = shy * d.torsoH * tsy;
     const ex = sx + Math.sin(A1) * d.upper, ey = sy + Math.cos(A1) * d.upper;
     const wx = ex + Math.sin(A2) * d.fore, wy = ey + Math.cos(A2) * d.fore;
     limb.ax = Mx.tx(T, sx, sy); limb.ay = Mx.ty(T, sx, sy);
@@ -81,6 +95,7 @@ RR.Rig = (function () {
     limb.bx = Mx.tx(T, wx, wy); limb.by = Mx.ty(T, wx, wy);
     // hand centre sits a little past the wrist along the forearm
     const hx = wx + Math.sin(A2) * d.handOff, hy = wy + Math.cos(A2) * d.handOff;
+    limb.hx = hx / (d.torsoW * tsx);
     Mx.compose(handM, T, hx, hy, Math.PI / 2 - H, 1, 1);
     return H;
   }

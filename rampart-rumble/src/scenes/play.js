@@ -5,7 +5,7 @@
 'use strict';
 
 RR.PlayScene = (function () {
-  const S = { W: null, paused: false, k: null };
+  const S = { W: null, paused: false, k: null, t: 0, name: 'HARROWFIELD HAMLET', where: 'CINDER VALE  ·  1-1' };
 
   /** demo autopilot: approach the nearest grunt, line up in depth, swing, repeat */
   function autopilot(k) {
@@ -38,7 +38,7 @@ RR.PlayScene = (function () {
     }
     S.W.add(new RR.Grunt({ x: 1120, z: 170 }));
     S.W.add(new RR.Grunt({ x: 1430, z: 70 }));
-    S.paused = false;
+    S.paused = false; S.t = 0;
   };
   /** RR.Touch shows its stick and buttons while this is true */
   S.touchPad = () => !S.paused;
@@ -47,19 +47,50 @@ RR.PlayScene = (function () {
     if (S.paused) { if (pause || I.menu.confirm || I.mouse.pressed) S.paused = false; return; }
     if (pause) { S.paused = true; return; }
     if (K('F2').pressed) { RR.Scenes.go(RR.LabScene, {}); return; }
+    S.t++;
     S.W.update();
   };
+  /* the level card: the stage name pops in letter by letter over a torn banner, holds, then the
+     letters pop back out (last first) and the banner snaps shut, clearing the screen for the
+     fight. Nothing fades through half-alpha (half-transparent outlines ghost over each other).
+     The controls hint lingers at the bottom a little longer. */
+  const CARD_IN = 12, CARD_OUT = 200, CARD_POP = 26, HINT_OUT = 600;
+  function drawCard(ctx) {
+    const t = S.t, out = RR.M.clamp01((t - CARD_OUT) / CARD_POP);
+    if (t < CARD_IN || out >= 1) return;
+    const cx = RR.W / 2, cy = 300;
+    // the banner unrolls from the middle as the card arrives and rolls up once the name has gone
+    const open = RR.Ease.outBack(RR.M.clamp01((t - CARD_IN) / 12)) * (1 - RR.Ease.inBack(RR.M.clamp01((out - 0.55) / 0.45)));
+    const w = (RR.Letter.measure(S.name, 92) + 70) * Math.max(0, open), h = 122;
+    if (open > 0.02) {
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(cx - w / 2 - 40, cy - h / 2); ctx.lineTo(cx + w / 2 + 40, cy - h / 2); ctx.lineTo(cx + w / 2 + 6, cy); ctx.lineTo(cx + w / 2 + 40, cy + h / 2);
+      ctx.lineTo(cx - w / 2 - 40, cy + h / 2); ctx.lineTo(cx - w / 2 - 6, cy); ctx.closePath();
+      ctx.fillStyle = '#2a1d17'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = RR.INK; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - w / 2, cy - h / 2 + 11); ctx.lineTo(cx + w / 2, cy - h / 2 + 11); ctx.moveTo(cx - w / 2, cy + h / 2 - 11); ctx.lineTo(cx + w / 2, cy + h / 2 - 11);
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#8a7240'; ctx.stroke();
+      ctx.restore();
+    }
+    RR.Letter.draw(ctx, S.where, cx, cy - h / 2 - 16, 34, { fill: '#efd27a', stagger: (t - CARD_IN - 6) / 18, out: out * 1.6 });
+    RR.Letter.draw(ctx, S.name, cx, cy + 38, 92, { fill: '#efd27a', stagger: (t - CARD_IN) / 34, out });
+  }
+  function hintText(touch) {
+    return touch ? 'Left thumb moves   ·   the sword button swings   ·   II pauses'
+      : 'A / D / W / S move   ·   J swing (keep tapping for a four-hit combo)   ·   Esc pause';
+  }
   S.render = function (ctx, alpha) {
     S.W.render(ctx, S.paused ? 0 : alpha);
-    RR.Letter.draw(ctx, 'HARROWFIELD HAMLET', 44, 74, 44, { fill: '#efd27a', align: 'left' });
     const touch = RR.Touch.visible();
-    RR.Text.draw(ctx, touch ? 'Left thumb moves   ·   the sword button swings   ·   II pauses'
-      : 'A / D / W / S move   ·   J swing   ·   Esc pause   ·   F2 Animation Lab', 42, 108, 22, { fill: '#fff6e0' });
+    drawCard(ctx);
+    const ha = RR.M.clamp01((S.t - 30) / 20) * (1 - RR.M.clamp01((S.t - HINT_OUT) / 60));
+    if (ha > 0.01 && !S.paused) RR.Text.draw(ctx, hintText(touch), RR.W / 2, RR.H - 34, 24, { fill: '#fff6e0', align: 'center', alpha: ha });
     RR.Touch.draw(ctx);
     if (S.paused) {
       ctx.fillStyle = 'rgba(36,24,26,0.55)'; ctx.fillRect(0, 0, RR.W, RR.H);
       RR.Letter.draw(ctx, 'PAUSED', RR.W / 2, RR.H / 2, 110, { fill: '#efd27a', wobble: 0.03, time: RR.Time.real });
       RR.Text.draw(ctx, touch ? 'Tap to carry on' : 'Press Esc or Enter, or click, to carry on', RR.W / 2, RR.H / 2 + 80, 30, { fill: '#fff', align: 'center' });
+      RR.Text.draw(ctx, hintText(touch), RR.W / 2, RR.H / 2 + 136, 24, { fill: '#e8dcc4', align: 'center' });
+      if (!touch) RR.Text.draw(ctx, 'F2 opens the Animation Lab', RR.W / 2, RR.H / 2 + 176, 22, { fill: '#c9bba0', align: 'center' });
     }
   };
   S.onBlur = function () { S.paused = true; };

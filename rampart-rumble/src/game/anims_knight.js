@@ -15,16 +15,20 @@ RR.KnightAnims = (function () {
   const ALL = ['light', 'heavy', 'spell', 'jump', 'guard', 'dash'];
 
   /* ------------------------------------------------------------- ready poses
-     broad: sword up and forward, kite shield in front of the hip.
-     great: greatsword resting on the shoulder, blade behind the head, heavy stance.
-     rapier: en garde, blade levelled at the foe, off hand (buckler) on the hip. */
+     (three-quarter camera: the near sword arm hangs at the back edge of the chest, the far
+     arm holds the shield out in front of the body)
+     broad: arm hanging, fist at the hip, the sword in a low guard across the waist so the chest
+            and its emblem show above it; kite shield held out at the front of the body.
+     great: greatsword resting on the near shoulder, blade behind the head, heavy stance.
+     rapier: en garde, elbow bent at the hip and the blade levelled at the foe, buckler low
+            at the front. */
   const POSE = {
-    broad: { fa1: 16, fa2: 62, bl: 128, ba1: 56, ba2: 26, ba3: -6, tr: 3, nr: -2, hy: 1, wz: 0 },
-    great: { fa1: 50, fa2: 104, bl: 236, ba1: 24, ba2: 34, ba3: -4, tr: 6, nr: 1, hy: 4, flx: 3, blx: -5, wz: -10 },
-    rapier: { fa1: 66, fa2: 18, bl: 98, ba1: -34, ba2: 40, ba3: 14, tr: -3, nr: -5, hy: 6, flx: 10, blx: -8, wz: 0 },
+    broad: { fa1: -2, fa2: 59, bl: 82, ba1: 55, ba2: 8, ba3: 0, tr: 3, nr: -2, hy: 1, wz: 0 },
+    great: { fa1: 10, fa2: 150, bl: 232, ba1: 50, ba2: 10, ba3: -4, tr: 6, nr: 1, hy: 4, flx: 3, blx: -5, wz: -10 },
+    rapier: { fa1: 12, fa2: 68, bl: 97, ba1: 45, ba2: 20, ba3: 8, tr: -3, nr: -5, hy: 6, flx: 10, blx: -8, wz: 0 },
   };
   /* class-agnostic neutral used by hurt / item / emote clips */
-  const NEUTRAL = { fa1: 24, fa2: 50, bl: 120, ba1: 40, ba2: 30, ba3: 0, tr: 2, nr: 0, hy: 2, wz: 0, shz: 0, eye: 0 };
+  const NEUTRAL = { fa1: 0, fa2: 62, bl: 108, ba1: 45, ba2: 25, ba3: 0, tr: 2, nr: 0, hy: 2, wz: 0, shz: 0, eye: 0 };
   /* lying on the back, body centred over the actor (root pivots at the soles) */
   const LYING = { r: -84, x: 80, y: -30, hy: 0, tr: -4, nr: -10, fa1: 120, fa2: 30, bl: 150, ba1: 150, ba2: 20, flx: 6, fly: -2, blx: -8, bly: -6, wz: 0, shz: 0 };
   /* tumble: rotate about the body centre, not the soles */

@@ -14,16 +14,16 @@ RR.Art = (function () {
     const d = it.data;
     if (pass === 0) {
       ctx.beginPath(); d.emit(ctx, 0, 0, d);
-      ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = RR.LINE.outer * 2; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = RR.LINE.outer * 2 * Pen.ls; ctx.fill(); ctx.stroke();
       return;
     }
     const flash = o && o.flash > 0.5;
     const sh = C.shade(d.fill);
     ctx.beginPath(); d.emit(ctx, 0, 0, d);
-    ctx.lineWidth = RR.LINE.part * 2; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = RR.LINE.part * 2 * Pen.ls; ctx.strokeStyle = INK; ctx.stroke();
     ctx.save(); ctx.clip();
     ctx.fillStyle = flash ? '#ffe9d6' : sh.shadow; ctx.fill();
-    const k = (d.shadeK || 7);
+    const k = (d.shadeK || 7) * Pen.ls;
     ctx.beginPath(); d.emit(ctx, RR.LIGHT.x * k, RR.LIGHT.y * k, d);
     ctx.fillStyle = flash ? '#fff7ea' : sh.base; ctx.fill();
     if (d.detail && !flash) d.detail(ctx, d, sh);
@@ -88,7 +88,7 @@ RR.Art = (function () {
   function eye(ctx, m, cx, cy, rx, ry, e, o) {
     const expr = o.expr, lid = o.lid || 0, px = o.px || 0, py = o.py || 0, style = o.style || 'determined';
     const side = o.side || 1, t = o.time || 0, pupilR = o.pupil || Math.min(rx, ry) * 0.48;
-    const ink = o.ink || INK, white = o.white || EYE_WHITE, w = RR.LINE.detail;
+    const ink = o.ink || INK, white = o.white || EYE_WHITE, w = RR.LINE.detail * Pen.ls;
     const P = (x, y) => [Mx.tx(m, x, y), Mx.ty(m, x, y)];
     const s = Mx.scaleOf(m);
     const line = (pts, lw = w * 1.15) => {
@@ -271,9 +271,9 @@ RR.Art = (function () {
   function emblem(ctx, m, id, x, y, size, col, bg) {
     const em = EMBLEMS[id] || EMBLEMS.chevron;
     const mm = Mx.compose(emblem.m, m, x, y, 0, size / 20, size / 20);
-    if (bg) { ctx.beginPath(); Pen.emit(ctx, S.circle(0, 0, 13), mm); ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = RR.LINE.detail; ctx.strokeStyle = INK; ctx.stroke(); }
+    if (bg) { ctx.beginPath(); Pen.emit(ctx, S.circle(0, 0, 13), mm); ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = RR.LINE.detail * Pen.ls; ctx.strokeStyle = INK; ctx.stroke(); }
     ctx.beginPath(); Pen.emit(ctx, em, mm); ctx.fillStyle = col; ctx.fill();
-    ctx.lineWidth = RR.LINE.detail * 0.9; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = RR.LINE.detail * 0.9 * Pen.ls; ctx.strokeStyle = INK; ctx.stroke();
   }
   emblem.m = Mx.make();
 

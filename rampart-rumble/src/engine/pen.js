@@ -178,6 +178,7 @@ RR.Pen = (function () {
       kind: 'shape', z: 0, m: M.make(), cmds: null, fill: '#ff00ff', sh: null, shade: 1, line: true, sil: true, sheen: true,
       hi: null, hiAlpha: 1, metal: false, detail: null, data: null, flat: false,
       ax: 0, ay: 0, jx: 0, jy: 0, bx: 0, by: 0, w: 10, fill2: null, bend: 0.8, cuff: 0, lames: null, fn: null, order: 0,
+      ls: 1,
     };
   }
   function List(cap = 96) {
@@ -186,11 +187,14 @@ RR.Pen = (function () {
     let n = 0;
     const L = {
       items, get count() { return n; },
-      reset() { n = 0; },
+      /* ink scale for the items added next: a puppet sets its own body scale here so its
+         lines keep the same weight relative to the body at any size (Flash-style strokes) */
+      ls: 1,
+      reset() { n = 0; L.ls = 1; },
       /** add a shaded shape. m is copied. */
       shape(z, m, cmds, fill, opts) {
         const it = items[n] || (items[n] = makeItem()); n++;
-        it.kind = 'shape'; it.z = z; it.order = n; M.copy(it.m, m); it.cmds = cmds; it.fill = fill;
+        it.kind = 'shape'; it.z = z; it.order = n; it.ls = L.ls; M.copy(it.m, m); it.cmds = cmds; it.fill = fill;
         it.sh = RR.Color.shade(fill);
         it.shade = 1; it.line = true; it.sil = true; it.hi = null; it.hiAlpha = 1; it.metal = false;
         it.detail = null; it.data = null; it.flat = false;
@@ -199,7 +203,7 @@ RR.Pen = (function () {
       },
       tube(z, ax, ay, jx, jy, bx, by, w, fill, fill2, opts) {
         const it = items[n] || (items[n] = makeItem()); n++;
-        it.kind = 'tube'; it.z = z; it.order = n; it.ax = ax; it.ay = ay; it.jx = jx; it.jy = jy; it.bx = bx; it.by = by;
+        it.kind = 'tube'; it.z = z; it.order = n; it.ls = L.ls; it.ax = ax; it.ay = ay; it.jx = jx; it.jy = jy; it.bx = bx; it.by = by;
         it.w = w; it.fill = fill; it.fill2 = fill2 || fill; it.sh = RR.Color.shade(fill); it.bend = 0.8; it.cuff = 0;
         it.sil = true; it.line = true; it.flat = false; it.detail = null; it.data = null; it.sheen = true; it.lames = null;
         if (opts) Object.assign(it, opts);
@@ -207,7 +211,7 @@ RR.Pen = (function () {
       },
       fn(z, m, fn, data, opts) {
         const it = items[n] || (items[n] = makeItem()); n++;
-        it.kind = 'fn'; it.z = z; it.order = n; M.copy(it.m, m); it.fn = fn; it.data = data; it.sil = true;
+        it.kind = 'fn'; it.z = z; it.order = n; it.ls = L.ls; M.copy(it.m, m); it.fn = fn; it.data = data; it.sil = true;
         it.line = true; it.flat = false; it.detail = null;
         if (opts) Object.assign(it, opts);
         return it;
@@ -227,9 +231,10 @@ RR.Pen = (function () {
         // ---- pass 1: silhouette (union of per-part dilations = exact outer outline)
         if (!(o && o.outline === false)) {
           ctx.fillStyle = RR.INK; ctx.strokeStyle = RR.INK;
-          const ow = RR.LINE.outer * 2 * (o && o.lineScale || 1);
+          const os = RR.LINE.outer * 2 * (o && o.lineScale || 1);
           for (let i = 0; i < sorted.length; i++) {
             const it = sorted[i]; if (!it.sil) continue;
+            const ow = os * it.ls; LS = it.ls;
             if (it.kind === 'shape') {
               ctx.beginPath(); emit(ctx, it.cmds, it.m); ctx.lineWidth = ow; ctx.fill(); ctx.stroke();
             } else if (it.kind === 'tube') {
@@ -240,27 +245,30 @@ RR.Pen = (function () {
         // ---- pass 2: paint
         if (!(o && o.paint === false)) {
           for (let i = 0; i < sorted.length; i++) {
-            const it = sorted[i];
+            const it = sorted[i]; LS = it.ls;
             if (it.kind === 'shape') paintShape(ctx, it, flash, o);
             else if (it.kind === 'tube') paintTube(ctx, it, flash, o);
             else if (it.fn) it.fn(ctx, it, 1, o);
           }
         }
         // hand the context back with the joins every other painter expects
-        ctx.lineJoin = 'round'; ctx.miterLimit = 10;
+        ctx.lineJoin = 'round'; ctx.miterLimit = 10; LS = 1;
       },
     };
     return L;
   }
 
   const MITER = 3.2;
+  /* the ink scale of the item being painted (see List.ls); detail painters read it via lw() */
+  let LS = 1;
+  const lw = w => w * LS;
   function lightShift(k) { return [RR.LIGHT.x * k, RR.LIGHT.y * k]; }
   const FLASH = '#fff7ea';
 
   function paintShape(ctx, it, flash, o) {
     const c = it.cmds, m = it.m;
     ctx.beginPath(); emit(ctx, c, m);
-    if (it.line) { ctx.lineWidth = RR.LINE.part * 2 * (o && o.lineScale || 1); ctx.strokeStyle = RR.INK; ctx.stroke(); }
+    if (it.line) { ctx.lineWidth = RR.LINE.part * 2 * LS * (o && o.lineScale || 1); ctx.strokeStyle = RR.INK; ctx.stroke(); }
     const sh = it.sh;
     const base = flash > 0.5 ? FLASH : sh.base;
     if (it.flat || !it.shade) {
@@ -272,7 +280,7 @@ RR.Pen = (function () {
     ctx.fillStyle = flash > 0.5 ? '#ffe9d6' : sh.shadow; ctx.fill();
     // base re-fill shifted toward the light: the uncovered crescent is the shadow
     const bb = c.bb, size = Math.min(bb[2] - bb[0], bb[3] - bb[1]) * RR.Mat.scaleOf(m);
-    const k = RR.M.clamp(size * 0.16 * it.shade, 2.5, 14);
+    const k = RR.M.clamp(size * 0.16 * it.shade, 2.5 * LS, 14 * LS);
     const s = lightShift(k);
     ctx.beginPath(); emit(ctx, c, m, s[0], s[1]); ctx.fillStyle = base; ctx.fill();
     if (it.metal && flash <= 0.5) metalStrips(ctx, it);
@@ -340,7 +348,7 @@ RR.Pen = (function () {
   function paintTube(ctx, it, flash, o) {
     const w = it.w;
     if (it.line) {
-      ctx.beginPath(); tubePath(ctx, it); ctx.lineWidth = w + RR.LINE.part * 2 * (o && o.lineScale || 1); ctx.strokeStyle = RR.INK; ctx.stroke();
+      ctx.beginPath(); tubePath(ctx, it); ctx.lineWidth = w + RR.LINE.part * 2 * LS * (o && o.lineScale || 1); ctx.strokeStyle = RR.INK; ctx.stroke();
     }
     const sh1 = RR.Color.shade(it.fill), sh2 = RR.Color.shade(it.fill2);
     const s = lightShift(w * 0.19);
@@ -366,28 +374,28 @@ RR.Pen = (function () {
       const L = it.cuff;
       ctx.beginPath(); ctx.moveTo(mid[0] - dx * L * 0.1, mid[1] - dy * L * 0.1); ctx.lineTo(mid[0] + dx * L, mid[1] + dy * L);
       ctx.lineCap = 'butt';
-      ctx.lineWidth = w + 5 + RR.LINE.part * 2; ctx.strokeStyle = RR.INK; ctx.stroke();
-      ctx.lineWidth = w + 5; ctx.strokeStyle = flash > 0.5 ? FLASH : sh2.base; ctx.stroke();
+      ctx.lineWidth = w + 5 * LS + RR.LINE.part * 2 * LS; ctx.strokeStyle = RR.INK; ctx.stroke();
+      ctx.lineWidth = w + 5 * LS; ctx.strokeStyle = flash > 0.5 ? FLASH : sh2.base; ctx.stroke();
       ctx.lineCap = 'round';
     }
     // lames: the plate joints of an articulated limb, each an ink line across the tube that
     // bows toward the far end (it wraps a cylinder) with a lit edge just above it
     if (it.lames && flash <= 0.5) {
       tubeCtrl(it, C);
-      const L = it.lames, lw = RR.LINE.detail;
+      const L = it.lames, lwd = RR.LINE.detail * LS;
       for (let i = 0; i < L.length; i++) {
         const t = L[i], u = 1 - t;
         const px = u * u * it.ax + 2 * u * t * C[0] + t * t * it.bx, py = u * u * it.ay + 2 * u * t * C[1] + t * t * it.by;
         let tx = 2 * u * (C[0] - it.ax) + 2 * t * (it.bx - C[0]), ty = 2 * u * (C[1] - it.ay) + 2 * t * (it.by - C[1]);
         const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-        const hw = w / 2 + 1, bow = w * 0.2;
+        const hw = w / 2 + LS, bow = w * 0.2;
         ctx.beginPath(); ctx.moveTo(px - ty * hw, py + tx * hw);
         ctx.quadraticCurveTo(px + tx * bow * 2, py + ty * bow * 2, px + ty * hw, py - tx * hw);
-        ctx.lineWidth = lw; ctx.strokeStyle = RR.INK; ctx.stroke();
-        const sh = t < 0.5 ? sh1 : sh2, k = 2.4;
-        ctx.beginPath(); ctx.moveTo(px - ty * (hw - 3) - tx * k, py + tx * (hw - 3) - ty * k);
-        ctx.quadraticCurveTo(px + tx * (bow * 2 - k), py + ty * (bow * 2 - k), px + ty * (hw - 3) - tx * k, py - tx * (hw - 3) - ty * k);
-        ctx.lineWidth = 1.6; ctx.strokeStyle = sh.light; ctx.stroke();
+        ctx.lineWidth = lwd; ctx.strokeStyle = RR.INK; ctx.stroke();
+        const sh = t < 0.5 ? sh1 : sh2, k = 2.4 * LS, e = 3 * LS;
+        ctx.beginPath(); ctx.moveTo(px - ty * (hw - e) - tx * k, py + tx * (hw - e) - ty * k);
+        ctx.quadraticCurveTo(px + tx * (bow * 2 - k), py + ty * (bow * 2 - k), px + ty * (hw - e) - tx * k, py - tx * (hw - e) - ty * k);
+        ctx.lineWidth = 1.6 * LS; ctx.strokeStyle = sh.light; ctx.stroke();
       }
     }
     if (it.detail) it.detail(ctx, it, o);
@@ -396,12 +404,12 @@ RR.Pen = (function () {
   /* ----------------------------------------------- helpers for detail painters
      All take local-space coordinates and the item's matrix so line weight stays uniform. */
   function strokeLocal(ctx, m, cmds, w, col = RR.INK) {
-    ctx.beginPath(); emit(ctx, cmds, m); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+    ctx.beginPath(); emit(ctx, cmds, m); ctx.lineWidth = w * LS; ctx.strokeStyle = col; ctx.stroke();
   }
   function fillLocal(ctx, m, cmds, col) { ctx.beginPath(); emit(ctx, cmds, m); ctx.fillStyle = col; ctx.fill(); }
   function lineLocal(ctx, m, x1, y1, x2, y2, w, col = RR.INK) {
     ctx.beginPath(); ctx.moveTo(RR.Mat.tx(m, x1, y1), RR.Mat.ty(m, x1, y1)); ctx.lineTo(RR.Mat.tx(m, x2, y2), RR.Mat.ty(m, x2, y2));
-    ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+    ctx.lineWidth = w * LS; ctx.strokeStyle = col; ctx.stroke();
   }
   function dotLocal(ctx, m, x, y, r, col = RR.INK) {
     ctx.beginPath(); ctx.arc(RR.Mat.tx(m, x, y), RR.Mat.ty(m, x, y), r * RR.Mat.scaleOf(m), 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
@@ -413,5 +421,5 @@ RR.Pen = (function () {
     ctx.quadraticCurveTo(x, y, x - r * 0.7, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.closePath();
     ctx.fillStyle = col; ctx.fill();
   }
-  return { emit, List, strokeLocal, fillLocal, lineLocal, dotLocal, glint, tubePath, scratch };
+  return { emit, List, strokeLocal, fillLocal, lineLocal, dotLocal, glint, tubePath, scratch, lw, get ls() { return LS; } };
 })();

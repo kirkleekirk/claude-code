@@ -32,19 +32,32 @@ RR.KnightArt = (function () {
        mouth: [x, y, size] or null when covered   plume: [x, y, angle°] socket or null
        col: 'primary' (the knight's colour) or a fixed colour   front/back: decor shapes */
   const HELMETS = {};
-  function helmet(id, def) { HELMETS[id] = Object.assign({ col: 'primary', shape: BOX, hi: HELM_HI, mouth: null, plume: null }, def); }
+  function helmet(id, def) { HELMETS[id] = Object.assign({ col: 'primary', shape: BOX, planes: BOX_PLANES, mouth: null, plume: null }, def); }
   /* the bucket: a tall can, about 1.35 times taller than wide (the classic big-helmet read).
      A flat crown with round shoulders, near-straight sides that flare a touch, and a straight
      rim with two sharp bottom corners. The face sits low, eyes about three quarters of the way
      down, under a tall forehead of plain colour. */
-  const BOX = S.blob([[-42, -141], [6, -148], [46, -141], [54, -123], [55, -60], [57, 0, 1], [3, 4], [-53, 0, 1], [-52, -60], [-51, -123]], 0.16);
-  const CAPSULE = S.blob([[-38, -141], [4, -149], [42, -139], [52, -110], [53, -48], [50, -6], [36, 4], [4, 7], [-30, 4], [-46, -6], [-50, -48], [-50, -110]], 0.17);
-  /* the mail coif drapes to a crisp hem with sharp shoulder points */
-  const COIF = S.blob([[-34, -134], [4, -143], [40, -133], [51, -102], [53, -48], [59, 3, 1], [30, -1], [4, 5], [-26, -1], [-56, 3, 1], [-50, -48], [-48, -102]], 0.17);
-  /* no gloss: the can's planes instead. The lit side plane runs down the back cheek and turns
-     across the flat top as a band, with one crisp edge where it meets the front (clipped to the
-     helmet, so the outer points can sit anywhere past the silhouette) */
-  const HELM_HI = S.blob([[-95, 8, 1], [-39, 8, 1], [-38, -60], [-37, -112], [-30, -125], [-10, -131], [20, -132], [46, -129], [64, -125, 1], [64, -175, 1], [-95, -175, 1]], 0.18);
+  /* every helmet ends in a straight chin line: a level rim between two sharp corners */
+  const BOX = S.blob([[-42, -141], [6, -148], [46, -141], [54, -123], [55, -60], [57, 2, 1], [-53, 2, 1], [-52, -60], [-51, -123]], 0.16);
+  const CAPSULE = S.blob([[-38, -141], [4, -149], [42, -139], [52, -110], [53, -48], [51, -10], [44, 3, 1], [-40, 3, 1], [-47, -10], [-50, -48], [-50, -110]], 0.17);
+  /* the mail coif drapes to a level hem with sharp shoulder points */
+  const COIF = S.blob([[-34, -134], [4, -143], [40, -133], [51, -102], [53, -48], [59, 3, 1], [-56, 3, 1], [-50, -48], [-48, -102]], 0.17);
+  /* The can's planes (the reference look: a box seen from a little above, in three-quarter
+     view). The back cheek is a SIDE plane in shadow with one crisp edge where it turns into
+     the front; the lid shows as a lit TOP plane above a shallow arc; the front plane carries
+     the face. Markings wrap round: any part of an opening that crosses onto the side plane
+     takes the shadow tone. Both are clipped to the helmet, so outer points sit past it.
+       lid: the arc of the lid's front edge, back to front   edge: [x at top, x at the chin, bow] */
+  function planes(lid, edge) {
+    const [et, eb, bow] = edge, a = lid[0], z = lid[lid.length - 1];
+    return {
+      top: S.blob([[-150, a[1] + 4, 1], ...lid, [150, z[1] + 4, 1], [150, -240, 1], [-150, -240, 1]], 0.2),
+      side: S.blob([[-150, 40, 1], [eb, 40, 1], [(et + eb) / 2 - (bow || 0), -60], [et, -150, 1], [-150, -150, 1]], 0.25),
+    };
+  }
+  const BOX_PLANES = planes([[-53, -121], [-34, -131], [-4, -136], [26, -136], [48, -130], [57, -121]], [-20, -22, 0]);
+  const CAPSULE_PLANES = planes([[-51, -114], [-32, -128], [0, -135], [30, -133], [49, -122], [55, -110]], [-21, -24, 3]);
+  const COIF_PLANES = planes([[-50, -106], [-32, -121], [0, -128], [30, -126], [47, -114], [54, -102]], [-20, -23, 3]);
   /* hand-inked interior line: a filled stroke that tapers to sharp ends */
   const ink = (pts, w = 3.6, s = 0.3, e = 0.3) => S.taper(pts, w, { start: s, end: e });
   function mail(ctx, m, col) {
@@ -63,21 +76,19 @@ RR.KnightArt = (function () {
     name: 'Bucket Helm',
     // a barbute T: the face fills the low front of the can down to the rim, and a sight slot
     // rises out of it to a lancet point (sharp at the tip, square at the shoulders)
-    face: S.poly([[-18, 8], [-18, -54], [12, -64], [12, -98], [21, -112], [30, -98], [30, -64], [51, -56], [53, 8]]),
+    // the T's low band wraps round the cheek to the pivot boss (in the side plane's shadow)
+    face: S.poly([[-43, 8], [-43, -51], [-18, -55], [12, -64], [12, -98], [21, -112], [30, -98], [30, -64], [51, -56], [53, 8]]),
     eyes: [37, -36, 3, -36, 1.42], mouth: [21, -16, 1], plume: [-6, -145, -100],
     front: [{ cmds: BOSS, col: 'primaryDark', z: 0.5 }],
-    detail(ctx, m) {
-      fillL(ctx, m, this._rim, INK);
-      bolt(ctx, m, -41, -4); bolt(ctx, m, -27, -2.5);
-    },
-    _rim: ink([[-52, -12], [-14, -7], [24, -7], [56, -12]], 3.6, 0.12, 0.12),
   });
 
   helmet('sallet', {
     name: 'Round Sallet',
-    shape: S.blob([[-38, -140], [6, -148], [42, -138], [52, -110], [53, -50], [57, 0, 1], [30, 3], [-36, 6], [-82, 12, 1], [-60, -12], [-51, -52], [-48, -112]], 0.16),
-    // the vision slit: a straight brow edge, the front end raked back to a sharp upper corner
-    face: S.poly([[-14, -55], [50, -55], [41, -25], [-14, -25]]),
+    shape: S.blob([[-38, -140], [6, -148], [42, -138], [52, -110], [53, -50], [57, 2, 1], [-30, 4], [-82, 12, 1], [-60, -12], [-51, -52], [-48, -112]], 0.16),
+    planes: CAPSULE_PLANES,
+    // the vision slit: a straight brow edge, the front end raked back to a sharp upper corner,
+    // the back end running round the side of the bowl
+    face: S.poly([[-34, -56], [50, -55], [41, -25], [-34, -27]]),
     eyes: [31, -40, 8, -40, 1.1], plume: [-10, -145, -104],
     front: [{ cmds: S.ellipse(-46, -44, 8, 10), col: 'primaryDark', z: 0.5 }],
     detail(ctx, m) {
@@ -114,7 +125,7 @@ RR.KnightArt = (function () {
 
   helmet('snout', {
     name: 'Snoutface Bascinet',
-    face: S.poly([[-8, -66], [44, -66], [49, -56], [44, -46], [-8, -46]]),
+    face: S.poly([[-36, -67], [44, -66], [49, -56], [44, -46], [-36, -47]]),
     eyes: [31, -56, 9, -56, 0.98], plume: [-8, -145, -100],
     front: [{ cmds: S.blob([[6, -43, 1], [44, -48], [96, -27, 1], [46, 1], [8, -6, 1]], 0.2), col: 'primary', z: 1, holes: [[56, -28], [67, -24], [58, -17], [69, -13]], ridge: ink([[14, -30], [52, -32], [90, -27]], 3, 0.1, 0.5) }],
     detail(ctx, m) { bolt(ctx, m, -36, -48); bolt(ctx, m, -36, -24); },
@@ -122,8 +133,8 @@ RR.KnightArt = (function () {
 
   helmet('frog', {
     name: 'Froggmouth',
-    shape: S.blob([[-38, -141], [6, -149], [42, -139], [54, -120], [84, -92, 1], [68, -58], [57, 0, 1], [3, 4], [-53, 0, 1], [-51, -50], [-50, -110]], 0.16),
-    face: S.poly([[4, -119], [60, -119], [67, -112], [60, -105], [4, -105]]),
+    shape: S.blob([[-38, -141], [6, -149], [42, -139], [54, -120], [84, -92, 1], [68, -58], [57, 2, 1], [-53, 2, 1], [-51, -50], [-50, -110]], 0.16),
+    face: S.poly([[-32, -120], [60, -119], [67, -112], [60, -105], [-32, -106]]),
     eyes: [40, -111, 18, -111, 0.92], plume: [-20, -139, -110],
     detail(ctx, m) {
       fillL(ctx, m, this._jaw, INK);
@@ -133,7 +144,7 @@ RR.KnightArt = (function () {
   });
 
   helmet('crown', {
-    name: 'Tin Crown', col: METAL.steel, shape: COIF, hi: null,
+    name: 'Tin Crown', col: METAL.steel, shape: COIF, planes: COIF_PLANES,
     face: S.svg('M -8 -48 C -8 -70 6 -80 19 -80 C 32 -80 46 -70 46 -48 C 46 -24 34 -8 19 -6 C 4 -8 -8 -24 -8 -48 Z'),
     eyes: [31, -44, 8, -44, 1.08], mouth: [19, -21, 0.95],
     front: [{ cmds: S.poly([[-34, -124], [-38, -162], [-20, -144], [-4, -170], [12, -146], [28, -170], [40, -144], [52, -162], [48, -124]]), col: 'trim', z: 1, gems: [[-4, -138], [28, -138]] }],
@@ -141,7 +152,7 @@ RR.KnightArt = (function () {
   });
 
   helmet('kettle', {
-    name: 'Kettle Brim', col: METAL.iron, shape: COIF, hi: null,
+    name: 'Kettle Brim', col: METAL.iron, shape: COIF, planes: COIF_PLANES,
     face: S.svg('M -9 -44 C -9 -62 5 -70 18 -70 C 31 -70 45 -62 45 -44 C 45 -24 33 -8 18 -6 C 3 -8 -9 -24 -9 -44 Z'),
     eyes: [30, -42, 7, -42, 1.08], mouth: [18, -20, 0.95], plume: [6, -154, -96],
     front: [
@@ -152,7 +163,7 @@ RR.KnightArt = (function () {
   });
 
   helmet('clucker', {
-    name: 'Clucker Cap', col: '#f4f1ea', shape: CAPSULE,
+    name: 'Clucker Cap', col: '#f4f1ea', shape: CAPSULE, planes: CAPSULE_PLANES,
     // a mascot hood: the face peers out of the bird's gaping beak
     face: S.blob([[-6, -62, 1], [50, -62, 1], [52, -40], [48, -20, 1], [-4, -20, 1], [-8, -40]], 0.12),
     eyes: [33, -44, 6, -44, 1.15], mouth: [19, -28, 0.85],
@@ -189,7 +200,7 @@ RR.KnightArt = (function () {
     name: "Squire's Plate", weight: 'medium',
     detail(ctx, m, sk) {
       fillL(ctx, m, this._fold, C.shade(sk.bodyCol).shadow);
-      A.emblem(ctx, m, sk.emblem, 4, -26, 24, sk.col.primary, null);
+      A.emblem(ctx, m, sk.emblem, 6, -24, 19, sk.col.primary, null);
     },
     _fold: ink([[-16, -40], [-18, -24], [-14, -8]], 3, 0.3, 0.4),
   });
@@ -263,7 +274,7 @@ RR.KnightArt = (function () {
     spiky: S.blob([[-13, 10, 1], [-12, 1], [12, 1], [13, 10, 1], [0, 7]], 0.2),
   };
   const CAP_LINE = { cap: ink([[-8, -3], [0, -8], [8, -3]], 2.6), big: ink([[-12, -5], [0, -13], [12, -5]], 3), spiky: null };
-  const CAP_COL = { fur: '#f1ede4', leaf: '#557a37' };
+  const CAP_COL = { fur: '#cbd6e0', leaf: '#557a37', spiky: '#6a6976' };
 
   /* ================================================================= SWORDS
      Weapon-local: grip at origin, blade along +x. Flat muted steel, no shine strips. */
@@ -356,15 +367,20 @@ RR.KnightArt = (function () {
   /* ================================================================== BUILD
      The classic proportions: short legs and arms, a small body, the helmet nearly three fifths
      of the height. poseK shrinks clip offsets (keyed for a longer body) to fit. */
+  /* The camera (the reference look): three-quarter view from a little above, so the body
+     squares up to the viewer. The near (sword) arm hangs from the BACK edge of a wide chest
+     under a big pauldron and twists forward to shFXr only when it reaches out; the far (shield)
+     arm hangs from the front edge, behind the chest, and holds the shield out in front.
+     Feet planted apart. */
   const DIMS = {
-    hipY: -54, legFX: 6, legFY: 2, legBX: -6, legBY: 0, thigh: 22, shin: 22, ankleH: 12, footFX: 11, footBX: -10, footBY: -2,
-    neckX: 2, neckY: -50, shFX: 8, shFY: -38, shBX: -7, shBY: -40, upper: 17, fore: 15, armW: 20, legW: 19, handR: 14, handOff: 5,
-    headCX: 3, headCY: -74, headRX: 45, headRY: 66, headS: 0.9, nrK: 0.6, poseK: 0.76, torsoW: 1.16,
+    hipY: -54, legFX: 8, legFY: 2, legBX: -8, legBY: 0, thigh: 22, shin: 22, ankleH: 12, footFX: 14, footBX: -13, footBY: -2,
+    neckX: 2, neckY: -50, shFX: -34, shFXr: 22, shFY: -40, shFYr: -35, shBX: 16, shBY: -41, upper: 17, fore: 15, armW: 20, legW: 19, handR: 14, handOff: 5,
+    headCX: 3, headCY: -74, headRX: 45, headRY: 66, headS: 0.9, headW: 1.05, nrK: 0.6, poseK: 0.76, torsoW: 1.36,
   };
   const BUILDS = {
     standard: {},
-    stocky: { torsoW: 1.28, torsoH: 0.94, headW: 1.06, thigh: 19, shin: 19, hipY: -47, legW: 21, armW: 22, footFX: 10, footBX: -9, poseK: 0.68 },
-    lanky: { torsoW: 1.04, torsoH: 1.08, headW: 0.95, thigh: 26, shin: 26, hipY: -62, upper: 19, fore: 17, legW: 16, armW: 17, poseK: 0.84 },
+    stocky: { torsoW: 1.48, torsoH: 0.94, headW: 1.11, thigh: 19, shin: 19, hipY: -47, legW: 21, armW: 22, footFX: 13, footBX: -12, poseK: 0.68 },
+    lanky: { torsoW: 1.22, torsoH: 1.08, headW: 1.0, thigh: 26, shin: 26, hipY: -62, upper: 19, fore: 17, legW: 16, armW: 17, poseK: 0.84 },
   };
 
   /** Build a skin from a loadout:
@@ -420,14 +436,14 @@ RR.KnightArt = (function () {
       if (i === 1) ctx.moveTo(ax - ty * d.W[0] * 0.25, ay + tx * d.W[0] * 0.25);
       ctx.lineTo(bx - ty * w, by + tx * w);
     }
-    ctx.lineWidth = RR.LINE.detail; ctx.strokeStyle = sh.dark; ctx.globalAlpha = 0.5; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.lineWidth = Pen.lw(RR.LINE.detail); ctx.strokeStyle = sh.dark; ctx.globalAlpha = 0.5; ctx.stroke(); ctx.globalAlpha = 1;
   }
   function plumeDetail(ctx, d, sh) {
     // the quill: a smooth spine through the chain midpoints, fading out before the tip
     const P = d.P, n = d.n;
     ctx.beginPath(); ctx.moveTo(P[2], P[3]);
     for (let i = 2; i < n - 1; i++) ctx.quadraticCurveTo(P[i * 2], P[i * 2 + 1], (P[i * 2] + P[i * 2 + 2]) / 2, (P[i * 2 + 1] + P[i * 2 + 3]) / 2);
-    ctx.lineWidth = 2.2; ctx.strokeStyle = sh.dark; ctx.globalAlpha = 0.55; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.lineWidth = Pen.lw(2.2); ctx.strokeStyle = sh.dark; ctx.globalAlpha = 0.55; ctx.stroke(); ctx.globalAlpha = 1;
   }
 
   /* advance soft parts one tick (after rig solve) */
@@ -455,7 +471,7 @@ RR.KnightArt = (function () {
 
   /* ================================================================== DRAW
      o: { expr, lid, px, py, time, flash, alpha }
-     Layers: cape 0 · flap 4 · back arm 5, hand 6, cap 6.5 · shield 7 (45 when raised) ·
+     Layers: cape 0 · flap 4 · far arm 5, hand 6, cap 6.5 · shield 7 (26 held out front, 45 raised) ·
      legs 10/14, boots 11/15 · pelvis 12.5 · tunic 20 · pouch 21.5 · belt 22 · skirt 23 ·
      plume 30 · scarf 31 · helmet 32 (decor ±) · sword 39 · front arm 40, cap 41, hand 42. */
   const tmp = Mx.make();
@@ -472,12 +488,13 @@ RR.KnightArt = (function () {
       cd.fill = col.primary;
       DL.fn(sk.cape.scarf ? 31 : 0, M.torso, A.softPainter, cd);
     }
-    // ---- back arm, hand, shoulder cap, shield
+    // ---- far arm, hand and shoulder cap behind the chest; the shield comes round in front of
+    // the body whenever the far hand is out past the chest (raised: in front of everything)
     const armB = R.armB;
     DL.tube(5, armB.ax, armB.ay, armB.jx, armB.jy, armB.bx, armB.by, d.armW * sc, lb.sleeve, lb.gauntlet, { cuff: 3 * sc, sheen: false, lames: lb.armL });
     A.hand(DL, 6, M.handB, lb.hand, { shade: 0.7 });
-    shoulderCap(DL, 6.5, M.torso, d.shBX - 1, d.shBY + 2, (p[I.ba1] - 20) * 0.004, 0.9, sk);
-    drawShield(DL, p[I.shz] > 0.5 ? 45 : 7, M.shield, sk);
+    shoulderCap(DL, 6.5, R, armB.shx + 2, d.shBY + 2, (p[I.ba1] - 20) * 0.004, 1.1, sk);
+    drawShield(DL, p[I.shz] > 0.5 ? 45 : armB.hx > 12 ? 26 : 7, M.shield, sk);
     // ---- legs and boots
     const legB = R.legB, legF = R.legF;
     DL.tube(10, legB.ax, legB.ay, legB.jx, legB.jy, legB.bx, legB.by, d.legW * sc, lb.pants, lb.greave, NO_SHEEN).lames = lb.legL;
@@ -511,7 +528,7 @@ RR.KnightArt = (function () {
     // ---- helmet with its face, plus decor in front and behind
     const h = sk.h;
     if (h.back) decor(DL, h.back, M.head, sk);
-    const head = DL.shape(32, M.head, h.shape, sk.helmCol, { shade: 0.6, hi: h.hi, hiAlpha: 0.5, detail: helmetDetail, data: o });
+    const head = DL.shape(32, M.head, h.shape, sk.helmCol, { shade: 0.32, detail: helmetDetail, data: o });
     head.skin = sk;
     if (h.front) decor(DL, h.front, M.head, sk);
     // ---- sword, front arm, front cap, front hand
@@ -522,7 +539,8 @@ RR.KnightArt = (function () {
     drawSword(DL, 39 + (wz === 0 && upright ? -10 : wz), M.weapon, sk.sw, o);
     const armF = R.armF;
     DL.tube(40 + wz, armF.ax, armF.ay, armF.jx, armF.jy, armF.bx, armF.by, d.armW * sc, lb.sleeve, lb.gauntlet, { cuff: 3 * sc, sheen: false, lames: lb.armL });
-    shoulderCap(DL, 41 + Math.max(0, wz), M.torso, d.shFX + 1, d.shFY + 1, (p[I.fa1] - 20) * 0.006, 1, sk);
+    // the near pauldron: big, on the back edge of the chest, riding the shoulder as it twists
+    shoulderCap(DL, 41 + Math.max(0, wz), R, armF.shx - 1, armF.shy + 1 + 7 * armF.tw, (p[I.fa1] - 20) * 0.006, 1.45 - 0.25 * armF.tw, sk);
     A.hand(DL, 42 + wz, M.handF, lb.hand, { shade: 0.7 });
   }
 
@@ -549,22 +567,27 @@ RR.KnightArt = (function () {
     if (f.gems) for (const [x, y] of f.gems) { Pen.dotLocal(ctx, it.m, x, y, 5.6, INK); Pen.dotLocal(ctx, it.m, x, y, 3.6, '#b8343c'); }
   }
 
-  function shoulderCap(DL, z, mt, x, y, rot, s, sk) {
+  /* placed in torso units but drawn unstretched, so every build wears the same size cap */
+  function shoulderCap(DL, z, R, x, y, rot, s, sk) {
     const kind = sk.ar.cap; if (!kind || kind === 'none') return;
-    Mx.compose(tmp, mt, x, y, rot, s, s);
+    const d = R.d, p = R.pose, I = RR.Rig.I;
+    Mx.compose(tmp, R.M.torsoU, x * d.torsoW * p[I.tsx], y * d.torsoH * p[I.tsy], rot, s, s);
     if (LAMES[kind]) DL.shape(z - 0.05, tmp, LAMES[kind], sk.lameCol, { shade: 0.6 });
     DL.shape(z, tmp, CAPS[kind], sk.capCol, { shade: 0.6, detail: kind === 'fur' ? furDetail : CAP_LINE[kind] ? capDetail : null, data: kind });
   }
   function capDetail(ctx, it) { fillL(ctx, it.m, CAP_LINE[it.data], it.sh.light); }
   const FUR_TUFTS = [ink([[-11, 0], [-8, 4], [-4, 1]], 2.4), ink([[1, -1], [4, 4], [8, 0]], 2.4)];
-  function furDetail(ctx, it) { for (const t of FUR_TUFTS) fillL(ctx, it.m, t, '#b8b2a6'); }
+  function furDetail(ctx, it) { for (const t of FUR_TUFTS) fillL(ctx, it.m, t, '#97a6b6'); }
 
 
   const BELT = S.blob([[-31, -9, 1], [0, -6], [32, -10, 1], [32, -1, 1], [0, 3], [-31, 0, 1]], 0.15);
   const BUCKLE = S.poly([[11, -12], [23, -12], [23, 0], [11, 0]]);
   const BUCKLE_HOLE = S.poly([[14, -9], [20, -9], [20, -3], [14, -3]]);
   function beltDetail(ctx, it) { const sk = it.data; fillL(ctx, it.m, BUCKLE, sk.col.trim); detailLine(ctx, it.m, BUCKLE); fillL(ctx, it.m, BUCKLE_HOLE, LEATHER_DK); detailLine(ctx, it.m, BUCKLE_HOLE, INK, 2); }
-  function tunicDetail(ctx, it) { const sk = it.data; sk.ar.detail(ctx, it.m, sk); }
+  /* the chest is a box too: its near side turns away from the light, a plane of shadow down
+     the back edge (under the near pauldron) */
+  const TUNIC_SIDE = S.blob([[-80, 40, 1], [-17, 40, 1], [-19, -14], [-17, -70, 1], [-80, -70, 1]], 0.25);
+  function tunicDetail(ctx, it) { const sk = it.data; fillL(ctx, it.m, TUNIC_SIDE, it.sh.shadow); sk.ar.detail(ctx, it.m, sk); }
 
   const SKIRTS = {
     tabard: S.blob([[-26, -3], [0, 0], [30, -4], [31, 8], [20, 14, 1], [10, 9], [0, 14, 1], [-10, 9], [-20, 13, 1], [-28, 5]], 0.12),
@@ -601,16 +624,20 @@ RR.KnightArt = (function () {
   const faceOpts = { expr: 0, lid: 0, px: 0, py: 0, style: 'determined', time: 0, skin: SKIN };
   function helmetDetail(ctx, it, ro) {
     const sk = it.skin, h = sk.h, m = it.m, o = it.data || {};
+    const flash = ro && ro.flash > 0.5, pl = h.planes;
+    // the planes go under every marking: side in shadow, then the lit lid over it
+    if (pl && !flash) { fillL(ctx, m, pl.side, it.sh.shadow); fillL(ctx, m, pl.top, C.mix(it.sh.base, it.sh.light, 0.75)); }
     if (h.detail) h.detail.call(h, ctx, m, sk);
-    const flash = ro && ro.flash > 0.5;
     // face opening: ink rim, skin fill, then work inside it
     ctx.beginPath(); Pen.emit(ctx, h.face, m);
-    ctx.lineWidth = RR.LINE.part * 2; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = RR.LINE.part * 2 * Pen.ls; ctx.strokeStyle = INK; ctx.stroke();
     ctx.fillStyle = flash ? '#fff7ea' : SKIN_SH; ctx.fill();
     ctx.save(); ctx.clip();
     const k = 6 * Mx.scaleOf(m);
     ctx.beginPath(); Pen.emit(ctx, h.face, m, -RR.LIGHT.x * k, -RR.LIGHT.y * k);
     ctx.fillStyle = flash ? '#fff7ea' : SKIN; ctx.fill();
+    // where the opening wraps round onto the side plane it sits in that plane's shadow
+    if (pl && !flash) fillL(ctx, m, pl.side, SKIN_SH);
     const e = h.eyes, s = e[4];
     faceOpts.expr = o.expr | 0; faceOpts.lid = o.lid || 0; faceOpts.px = o.px || 0; faceOpts.py = o.py || 0;
     faceOpts.style = sk.eyes; faceOpts.time = o.time || 0;
@@ -627,8 +654,11 @@ RR.KnightArt = (function () {
     DL.shape(z, m, sw.guardShape, sw.guard, { shade: 0.6 });
     if (sw.bell) DL.shape(z + 0.05, m, sw.bell, sw.guard, { shade: 0.6 });
   }
+  /* a blade has two planes: the bevel below the spine sits in shadow */
+  const BEVEL = S.poly([[-40, 0.4], [240, 0.4], [240, 40], [-40, 40]]);
   function bladeDetail(ctx, it) {
     const sw = it.data, sh = it.sh;
+    if (!sw.wood) fillL(ctx, it.m, BEVEL, C.mix(sh.base, sh.shadow, 0.75));
     if (sw.fuller) fillL(ctx, it.m, sw.fuller, sh.shadow);
     if (sw.nails) for (const [x, y] of sw.nails) bolt(ctx, it.m, x, y, 2.4);
     if (sw.wood) detailLine(ctx, it.m, WOOD_GRAIN, sh.dark, 2.2);
@@ -642,6 +672,9 @@ RR.KnightArt = (function () {
 
   function drawShield(DL, z, m, sk) {
     const sh = sk.shd;
+    // its thickness: an edge band on the side that turns toward the camera
+    Mx.compose(tmp, m, -5, 1, 0, 1, 1);
+    DL.shape(z - 0.05, tmp, sh.shape, C.adjust(sh.rim, -0.12), { shade: 0.25 });
     DL.shape(z, m, sh.shape, sh.rim, { shade: 0.6 });
     if (!sh._inner) sh._inner = S.xform(sh.shape, sh.em[0] * 0.12, sh.em[1] * 0.12, 0, 0.8, 0.85);
     DL.shape(z + 0.1, m, sh._inner, sk.shieldFace, { shade: 0.7, detail: shieldDetail, data: sk });

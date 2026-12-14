@@ -138,6 +138,8 @@ RR.Puppet = function (art) {
     },
     draw(DL, o) {
       P.drawOpts(o);
+      // ink keeps its weight relative to the body at any display size (close-ups included)
+      DL.ls = P.R.scale;
       art.draw(DL, P.R, art.skin, art.soft, o);
     },
   };
