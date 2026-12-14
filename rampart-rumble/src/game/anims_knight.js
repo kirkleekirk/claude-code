@@ -610,7 +610,8 @@ RR.KnightAnims = (function () {
 
   /* ===================================================================== CASTS (per class)
      The blade is the wand: spells leave from the sword tip (event 'cast').
-     charge: blade upright before the visor, eyes shut, knees bent, trembling with power.
+     charge: blade raised on a diagonal past the visor's front edge (clear of the tall face),
+             eyes shut, knees bent, trembling with power.
      ember: snap-thrust the blade forward like a pistol shot. frost: wide back-swing, then a
             sweeping slash that throws the lance. storm: blade to the sky, lightning hits, point.
      thorn: drive the blade into the ground; brambles burst. umbra: crouch, shield sweeps across
@@ -619,7 +620,7 @@ RR.KnightAnims = (function () {
     const tr = (t, s) => [t, 'inOutSine', { hdx: 0.8 * s, tr: 1 + s, hy: 9 + s }];
     return {
       len: 24, loop: true, blend: 4, drag: 0.8, life: { shift: 0, look: 0, breathe: 0 },
-      keys: [[0, 'inOutSine', X(b, { fa1: 60, fa2: 92, bl: 178, wz: 0, tr: 2, nr: 6, hy: 10, eye: 1, ba1: 30, ba2: 50, flx: (b.flx || 0) + 4, blx: (b.blx || 0) - 6 })], tr(6, 1), tr(12, -1), tr(18, 1)],
+      keys: [[0, 'inOutSine', X(b, { fa1: 72, fa2: 58, bl: 152, wz: 0, tr: 2, nr: 6, hy: 10, eye: 1, ba1: 30, ba2: 50, flx: (b.flx || 0) + 4, blx: (b.blx || 0) - 6 })], tr(6, 1), tr(12, -1), tr(18, 1)],
       ev: [[0, 'fx', 'charge']],
     };
   }

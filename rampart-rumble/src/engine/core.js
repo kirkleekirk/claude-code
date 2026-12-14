@@ -121,7 +121,10 @@ RR.Color = (function () {
     if (c) return c;
     const [r, g, b] = hexToRgb(hex);
     const [h, s, l] = rgbToHsl(r, g, b);
-    const sh = hslToRgb(hueToward(h, 255, 14), Math.min(1, s * 1.08 + 0.02), l * 0.7);
+    // near-whites shade to a light, nearly neutral grey (the reference's white markings turn
+    // pale grey on the side plane); keeping their saturation would turn the shadow tan
+    const w = RR.M.clamp01((l - 0.78) / 0.15), ws = w * w * (3 - 2 * w), s1 = Math.min(1, s * 1.08 + 0.02);
+    const sh = hslToRgb(hueToward(h, 255, 14), s1 + (Math.min(s1, 0.2) - s1) * ws, l * (0.7 + 0.14 * ws));
     const hi = hslToRgb(hueToward(h, 55, 6), s * 0.9, Math.min(0.97, l + 0.16 + (1 - l) * 0.08));
     const dk = hslToRgb(hueToward(h, 255, 20), Math.min(1, s * 1.1), l * 0.48);
     c = { base: hex, shadow: toHex(...sh), light: toHex(...hi), dark: toHex(...dk) };

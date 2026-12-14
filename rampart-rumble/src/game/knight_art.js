@@ -13,7 +13,7 @@ RR.KnightArt = (function () {
   const S = RR.Shape, Pen = RR.Pen, Mx = RR.Mat, A = RR.Art, C = RR.Color;
   const INK = RR.INK;
   const METAL = { steel: '#a9aebb', iron: '#6a6976', dark: '#4a4955', bronze: '#bf8a4c', gold: '#e6b93c', copper: '#c27a52' };
-  const SKIN = '#f6f0e6', SKIN_SH = '#dcd0c1';
+  const SKIN = '#f6f0e6', SKIN_SH = '#d6cabb';
   const LEATHER = '#6e4a32', LEATHER_DK = '#4a3022';
 
   const detailLine = (ctx, m, cmds, col = INK, w = RR.LINE.detail) => Pen.strokeLocal(ctx, m, cmds, w, col);
@@ -76,8 +76,9 @@ RR.KnightArt = (function () {
     name: 'Bucket Helm',
     // a barbute T: the face fills the low front of the can down to the rim, and a sight slot
     // rises out of it to a lancet point (sharp at the tip, square at the shoulders)
-    // the T's low band wraps round the cheek to the pivot boss (in the side plane's shadow)
-    face: S.poly([[-43, 8], [-43, -51], [-18, -55], [12, -64], [12, -98], [21, -112], [30, -98], [30, -64], [51, -56], [53, 8]]),
+    // the T's low band wraps all the way round the cheek to the back edge (in the side plane's
+    // shadow), with the pivot boss sitting on it
+    face: S.poly([[-70, 8], [-70, -50], [-18, -55], [12, -64], [12, -98], [21, -112], [30, -98], [30, -64], [51, -56], [53, 8]]),
     eyes: [37, -36, 3, -36, 1.42], mouth: [21, -16, 1], plume: [-6, -145, -100],
     front: [{ cmds: BOSS, col: 'primaryDark', z: 0.5 }],
   });
