@@ -11,6 +11,7 @@ RR.Knight = class extends RR.Actor {
     this.trail = RR.FX.Trail(40);
     this.applyGear();
     this.buf = { light: 0 };
+    this.combo = 0; // place in the light chain (1-4)
     this.ax = { x: 0, y: 0 };
     this.walkSpd = 4.6; this.depthSpd = 2.9;
     this.auto = o.auto || null;
@@ -40,6 +41,13 @@ RR.Knight = class extends RR.Actor {
     this.state = 'attack'; this.st = 0; this.buf.light = 0; this.mvx = 0; this.mvz = 0; this.atk = null;
     this.play(name, { blend: 2 });
   }
+  /** the light chain: 1, 2, 3, then the finisher, then round again. A held direction turns the
+      knight between swings, so a combo can switch sides. */
+  lightNext(inp) {
+    if (Math.abs(inp.x) > 0.2) this.face = inp.x > 0 ? 1 : -1;
+    this.combo = this.combo % 4 + 1;
+    this.attack('light' + this.combo);
+  }
   tick(W) {
     const inp = this.readInput();
     if (inp.light) this.buf.light = 8; else if (this.buf.light > 0) this.buf.light--;
@@ -47,7 +55,7 @@ RR.Knight = class extends RR.Actor {
     const t0 = this.pup.anim.t;
     switch (this.state) {
       case 'idle': case 'walk': {
-        if (this.buf.light) { this.attack('light1'); break; }
+        if (this.buf.light) { this.combo = 0; this.lightNext(inp); break; }
         const moving = Math.abs(inp.x) + Math.abs(inp.y) > 0.1;
         const tx = inp.x * this.walkSpd, tz = inp.y * this.depthSpd;
         this.mvx += (tx - this.mvx) * 0.5; this.mvz += (tz - this.mvz) * 0.5;
@@ -61,7 +69,7 @@ RR.Knight = class extends RR.Actor {
         break;
       }
       case 'attack': {
-        if (this.buf.light && this.pup.anim.inWindow('light')) { this.attack('light1'); break; }
+        if (this.buf.light && this.pup.anim.inWindow('light')) { this.lightNext(inp); break; }
         if (this.pup.anim.done) { this.state = 'idle'; this.st = 0; this.atk = null; this.play('idle', { blend: 6 }); }
         break;
       }

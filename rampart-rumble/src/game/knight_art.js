@@ -41,8 +41,10 @@ RR.KnightArt = (function () {
   const CAPSULE = S.blob([[-38, -141], [4, -149], [42, -139], [52, -110], [53, -48], [50, -6], [36, 4], [4, 7], [-30, 4], [-46, -6], [-50, -48], [-50, -110]], 0.17);
   /* the mail coif drapes to a crisp hem with sharp shoulder points */
   const COIF = S.blob([[-34, -134], [4, -143], [40, -133], [51, -102], [53, -48], [59, 3, 1], [30, -1], [4, 5], [-26, -1], [-56, 3, 1], [-50, -48], [-48, -102]], 0.17);
-  /* no gloss: one thin lit plane down the lit cheek, cut square at the rim and sharp at the crown */
-  const HELM_HI = S.blob([[-44, -14, 1], [-38, -14, 1], [-37, -104], [-31, -127], [-20, -138, 1], [-34, -132], [-42, -116]], 0.18);
+  /* no gloss: the can's planes instead. The lit side plane runs down the back cheek and turns
+     across the flat top as a band, with one crisp edge where it meets the front (clipped to the
+     helmet, so the outer points can sit anywhere past the silhouette) */
+  const HELM_HI = S.blob([[-95, 8, 1], [-39, 8, 1], [-38, -60], [-37, -112], [-30, -125], [-10, -131], [20, -132], [46, -129], [64, -125, 1], [64, -175, 1], [-95, -175, 1]], 0.18);
   /* hand-inked interior line: a filled stroke that tapers to sharp ends */
   const ink = (pts, w = 3.6, s = 0.3, e = 0.3) => S.taper(pts, w, { start: s, end: e });
   function mail(ctx, m, col) {
@@ -356,13 +358,13 @@ RR.KnightArt = (function () {
      of the height. poseK shrinks clip offsets (keyed for a longer body) to fit. */
   const DIMS = {
     hipY: -54, legFX: 6, legFY: 2, legBX: -6, legBY: 0, thigh: 22, shin: 22, ankleH: 12, footFX: 11, footBX: -10, footBY: -2,
-    neckX: 2, neckY: -50, shFX: 8, shFY: -38, shBX: -7, shBY: -40, upper: 17, fore: 15, armW: 17, legW: 19, handR: 13, handOff: 5,
-    headCX: 3, headCY: -74, headRX: 45, headRY: 66, headS: 0.9, nrK: 0.6, poseK: 0.76, torsoW: 1.08,
+    neckX: 2, neckY: -50, shFX: 8, shFY: -38, shBX: -7, shBY: -40, upper: 17, fore: 15, armW: 20, legW: 19, handR: 14, handOff: 5,
+    headCX: 3, headCY: -74, headRX: 45, headRY: 66, headS: 0.9, nrK: 0.6, poseK: 0.76, torsoW: 1.16,
   };
   const BUILDS = {
     standard: {},
-    stocky: { torsoW: 1.2, torsoH: 0.94, headW: 1.06, thigh: 19, shin: 19, hipY: -47, legW: 21, armW: 19, footFX: 10, footBX: -9, poseK: 0.68 },
-    lanky: { torsoW: 0.98, torsoH: 1.08, headW: 0.95, thigh: 26, shin: 26, hipY: -62, upper: 19, fore: 17, legW: 16, armW: 15, poseK: 0.84 },
+    stocky: { torsoW: 1.28, torsoH: 0.94, headW: 1.06, thigh: 19, shin: 19, hipY: -47, legW: 21, armW: 22, footFX: 10, footBX: -9, poseK: 0.68 },
+    lanky: { torsoW: 1.04, torsoH: 1.08, headW: 0.95, thigh: 26, shin: 26, hipY: -62, upper: 19, fore: 17, legW: 16, armW: 17, poseK: 0.84 },
   };
 
   /** Build a skin from a loadout:
@@ -509,7 +511,7 @@ RR.KnightArt = (function () {
     // ---- helmet with its face, plus decor in front and behind
     const h = sk.h;
     if (h.back) decor(DL, h.back, M.head, sk);
-    const head = DL.shape(32, M.head, h.shape, sk.helmCol, { shade: 0.6, hi: h.hi, hiAlpha: 0.38, detail: helmetDetail, data: o });
+    const head = DL.shape(32, M.head, h.shape, sk.helmCol, { shade: 0.6, hi: h.hi, hiAlpha: 0.5, detail: helmetDetail, data: o });
     head.skin = sk;
     if (h.front) decor(DL, h.front, M.head, sk);
     // ---- sword, front arm, front cap, front hand

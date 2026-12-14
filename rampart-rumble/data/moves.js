@@ -11,7 +11,7 @@
 RR.DATA = RR.DATA || {};
 RR.DATA.hurt = {
   knight: { w: 34, h: 218, zr: 24 },
-  grunt: { w: 32, h: 152, zr: 24 },
+  grunt: { w: 32, h: 160, zr: 24 },
 };
 
 (function () {

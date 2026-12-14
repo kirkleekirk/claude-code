@@ -57,7 +57,7 @@ RR.EnemyArt = (function () {
     dims: RR.Rig.makeDims({
       hipY: -56, legFX: 7, legFY: 2, legBX: -7, thigh: 23, shin: 22, ankleH: 12, footFX: 11, footBX: -11, footBY: -2,
       neckX: 4, neckY: -44, shFX: 11, shFY: -34, shBX: -11, shBY: -36, upper: 18, fore: 16, armW: 18, legW: 20,
-      handR: 13, handOff: 6, headCX: 6, headCY: -54, headRX: 42, headRY: 50, headS: 0.86, nrK: 0.7, poseK: 0.85,
+      handR: 13, handOff: 6, headCX: 6, headCY: -54, headRX: 42, headRY: 50, headS: 0.92, nrK: 0.7, poseK: 0.85,
     }),
     torso: S.blob([[-24, -44], [0, -50], [26, -44], [36, -18], [34, 4], [14, 13], [-12, 12], [-30, 2], [-31, -22]], 0.2),
     tunic: S.blob([[-26, -46], [0, -52], [27, -46], [33, -24], [26, -16, 1], [20, -8, 1], [12, -14, 1], [4, -6, 1], [-4, -13, 1], [-12, -5, 1], [-20, -12, 1], [-30, -6], [-32, -24]], 0.15),
