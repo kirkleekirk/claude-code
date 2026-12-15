@@ -56,7 +56,7 @@ RR.EnemyArt = (function () {
   const GRUNT = {
     dims: RR.Rig.makeDims({
       hipY: -56, legFX: 7, legFY: 2, legBX: -7, thigh: 23, shin: 22, ankleH: 12, footFX: 11, footBX: -11, footBY: -2,
-      neckX: 4, neckY: -44, shFX: -15, shFXr: 12, shFY: -34, shFYr: -30, shBX: 15, shBY: -37, upper: 18, fore: 16, armW: 18, legW: 20,
+      neckX: 4, neckY: -44, shFX: -15, shFXr: -3, shFY: -34, shFYr: -32, shBX: 15, shBY: -37, upper: 18, fore: 16, armW: 18, legW: 20,
       handR: 13, handOff: 6, headCX: 6, headCY: -54, headRX: 42, headRY: 50, headS: 0.92, nrK: 0.7, poseK: 0.85,
     }),
     torso: S.blob([[-24, -44], [0, -50], [26, -44], [36, -18], [34, 4], [14, 13], [-12, 12], [-30, 2], [-31, -22]], 0.2),
@@ -143,7 +143,7 @@ RR.EnemyArt = (function () {
     const aF = R.armF;
     DL.tube(40 + wz, aF.ax, aF.ay, aF.jx, aF.jy, aF.bx, aF.by, d.armW * sc, skin, HORDE.leather, { cuff: 3 * sc, sheen: false });
     // the pad rides the near shoulder, which hangs from the back edge and twists forward to reach
-    Mx.compose(tmp2, M.torso, aF.shx - 1, aF.shy + 1 + 4 * aF.tw, 0.1, 1.08 - 0.12 * aF.tw, 1.08 - 0.12 * aF.tw);
+    Mx.compose(tmp2, M.torso, aF.shx - 1, aF.shy + 1 + 2 * aF.tw, 0.1, 1.08 - 0.05 * aF.tw, 1.08 - 0.05 * aF.tw);
     DL.shape(40.95 + Math.max(0, wz), tmp2, GRUNT.padLame, HORDE.ironDk, { shade: 0.6 });
     DL.shape(41 + Math.max(0, wz), tmp2, GRUNT.shoulderPad, HORDE.iron, { shade: 0.6, detail: padDetail });
     A.hand(DL, 42 + wz, M.handF, skin, { shade: 0.7 });

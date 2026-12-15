@@ -1,6 +1,6 @@
 /* Rampart Rumble — keyframe animation: compile, sample, blend, events (Animation Bible §2.3).
    Clip source format:
-     { len, loop, next, blend, drag, base:'otherClip'|poseObj,
+     { len, loop, next, blend, drag, wdrag, base:'otherClip'|poseObj,
        keys: [[t, ease, {ch:v…}, {ch:'easeOverride'…}?], …],
        ev: [[t, type, arg], …], cancel: [[from, to, [tags…]], …], trail: [from, to] }
    `ease` names how the pose ARRIVES at that key. Missing channels inherit from the previous key. */
@@ -52,6 +52,7 @@ RR.Anim = (function () {
     const c = {
       name, len: src.len || (times[nk - 1] + 1), loop: !!src.loop, next: src.next || null,
       blend: src.blend === undefined ? 4 : src.blend, drag: src.drag === undefined ? 1 : src.drag,
+      wdrag: src.wdrag === undefined ? null : src.wdrag,
       times, eases, over, vals, nk,
       ev: (src.ev || []).slice().sort((a, b) => a[0] - b[0]),
       cancel: src.cancel || [], trail: src.trail || null, tags: src.tags || {}, src,
@@ -88,15 +89,20 @@ RR.Anim = (function () {
   }
   const ALL = Array.from({ length: N }, (_, i) => i);
   const HEAD = R.GROUP.head, BACK = R.GROUP.backArm, WRIST = R.GROUP.wrist;
-  /** full sample with overlap drag: head lags 1.5f, back arm 2f, wrist 1f (× clip.drag) */
+  // rotation channels only ever used through sin/cos (a whole turn either way is the same
+  // pose); the arm angles are left alone: pauldrons and the shield read them linearly
+  const ANG = ['r', 'hr', 'tr', 'nr', 'fa3', 'wr', 'flr', 'blr'].map(n => I[n]);
+  /** full sample with overlap drag: head lags 1.5f, back arm 2f, wrist 1f (× clip.drag; the
+      wrist × clip.wdrag when given: strikes keep the blade nearly locked to the arm so the
+      contact pose lands on its frame) */
   function sample(c, t, out) {
     sampleInto(c, t, out, ALL);
-    const d = c.drag;
+    const d = c.drag, wd = c.wdrag === null ? d : c.wdrag;
     if (d > 0) {
       sampleInto(c, t - 1.5 * d, out, HEAD);
       sampleInto(c, t - 2 * d, out, BACK);
-      sampleInto(c, t - 1 * d, out, WRIST);
     }
+    if (wd > 0) sampleInto(c, t - wd, out, WRIST);
     return out;
   }
 
@@ -111,7 +117,12 @@ RR.Anim = (function () {
         if (!c) { console.warn('missing clip', name); return; }
         if (o && o.restart === false && P.name === name) return;
         const bl = o && o.blend !== undefined ? o.blend : c.blend;
-        if (P.clip && bl > 0) { P.from.set(P.out); P.blendT = 0; P.blendLen = bl; } else P.blendLen = 0;
+        if (P.clip && bl > 0) {
+          P.from.set(P.out); P.blendT = 0; P.blendLen = bl;
+          // a clip may end a whole turn round (a blade swung over the top back onto the
+          // shoulder): take the short way to the new clip's first pose instead of unwinding it
+          for (const i of ANG) { const d = P.from[i] - c.vals[i]; if (d > 180 || d < -180) P.from[i] -= 360 * Math.round(d / 360); }
+        } else P.blendLen = 0;
         P.clip = c; P.name = name; P.t = (o && o.t) || 0; P.prevT = P.t; P.speed = (o && o.speed) || 1; P.done = false;
         // fire frame-0 events immediately
         fire(P, -1, P.t);

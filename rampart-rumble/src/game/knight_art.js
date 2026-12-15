@@ -370,12 +370,13 @@ RR.KnightArt = (function () {
      of the height. poseK shrinks clip offsets (keyed for a longer body) to fit. */
   /* The camera (the reference look): three-quarter view from a little above, so the body
      squares up to the viewer. The near (sword) arm hangs from the BACK edge of a wide chest
-     under a big pauldron and twists forward to shFXr only when it reaches out; the far (shield)
+     under a big pauldron; as the arm swings forward the chest turns a little and the shoulder
+     eases toward shFXr (a short way: it never slides across the chest); the far (shield)
      arm hangs from the front edge, behind the chest, and holds the shield out in front.
      Feet planted apart. */
   const DIMS = {
     hipY: -54, legFX: 8, legFY: 2, legBX: -8, legBY: 0, thigh: 22, shin: 22, ankleH: 12, footFX: 14, footBX: -13, footBY: -2,
-    neckX: 2, neckY: -50, shFX: -34, shFXr: 22, shFY: -40, shFYr: -35, shBX: 16, shBY: -41, upper: 17, fore: 15, armW: 20, legW: 19, handR: 14, handOff: 5,
+    neckX: 2, neckY: -50, shFX: -34, shFXr: -14, shFY: -40, shFYr: -38, shBX: 16, shBY: -41, upper: 17, fore: 15, armW: 20, legW: 19, handR: 14, handOff: 5,
     headCX: 3, headCY: -74, headRX: 45, headRY: 66, headS: 0.9, headW: 1.05, nrK: 0.6, poseK: 0.76, torsoW: 1.36,
   };
   const BUILDS = {
@@ -536,12 +537,14 @@ RR.KnightArt = (function () {
     const wz = p[I.wz] || 0;
     // a blade standing upright would cross the tall face: tuck it behind the helmet instead,
     // the fist staying in front (reads as the sword held up beside the head)
-    const mw = M.weapon, upright = -mw[1] / (Math.hypot(mw[0], mw[1]) || 1) > 0.8;
-    drawSword(DL, 39 + (wz === 0 && upright ? -10 : wz), M.weapon, sk.sw, o);
+    // (with hysteresis, so a blade hovering near the threshold never flickers across the face)
+    const mw = M.weapon, up = -mw[1] / (Math.hypot(mw[0], mw[1]) || 1);
+    st.tuck = st.tuck ? up > 0.74 : up > 0.84;
+    drawSword(DL, 39 + (wz === 0 && st.tuck ? -10 : wz), M.weapon, sk.sw, o);
     const armF = R.armF;
     DL.tube(40 + wz, armF.ax, armF.ay, armF.jx, armF.jy, armF.bx, armF.by, d.armW * sc, lb.sleeve, lb.gauntlet, { cuff: 3 * sc, sheen: false, lames: lb.armL });
     // the near pauldron: big, on the back edge of the chest, riding the shoulder as it twists
-    shoulderCap(DL, 41 + Math.max(0, wz), R, armF.shx - 1, armF.shy + 1 + 7 * armF.tw, (p[I.fa1] - 20) * 0.006, 1.45 - 0.25 * armF.tw, sk);
+    shoulderCap(DL, 41 + Math.max(0, wz), R, armF.shx - 1, armF.shy + 1 + 3 * armF.tw, (p[I.fa1] - 20) * 0.006, 1.45 - 0.1 * armF.tw, sk);
     A.hand(DL, 42 + wz, M.handF, lb.hand, { shade: 0.7 });
   }
 

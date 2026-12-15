@@ -80,8 +80,9 @@ RR.Rig = (function () {
     const A1 = a1 * D2R, A2 = (a1 + a2) * D2R, H = (a1 + a2 + a3) * D2R;
     let tw = 0;
     if (isFront && d.shFXr !== undefined) {
-      const ext = (Math.sin(A1) * d.upper + Math.sin(A2) * d.fore) / (d.upper + d.fore);
-      const t = RR.M.clamp((ext - 0.5) / 0.42, 0, 1);
+      // driven by where the upper arm points (not how straight the arm is), so the chest turns
+      // steadily with the swing instead of snapping when the elbow straightens
+      const t = RR.M.clamp((Math.sin(A1) - 0.15) / 0.8, 0, 1);
       tw = t * t * (3 - 2 * t);
       // twisting toward the camera also drops the shoulder (seen from a little above)
       shx += (d.shFXr - shx) * tw; shy += ((d.shFYr ?? shy) - shy) * tw;
