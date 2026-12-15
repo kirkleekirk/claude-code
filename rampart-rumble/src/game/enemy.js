@@ -31,8 +31,8 @@ RR.Enemy = class extends RR.Actor {
     if (d < 8) { this.mvx = 0; this.mvz = 0; return true; }
     this.mvx = (dx / d) * sp; this.mvz = (dz / d) * sp * 0.7;
     if (Math.abs(dx) > 4) this.face = dx > 0 ? 1 : -1;
-    const nat = (this.pup.anim.clip.src.speed || 3) * this.s;
-    this.pup.anim.speed = RR.M.clamp(Math.hypot(this.mvx, this.mvz) / nat, 0.5, 1.6);
+    const nat = (this.pup.anim.clip.src.speed || 3) * (this.pup.R.d.poseK || 1) * this.s;
+    this.pup.anim.speed = RR.M.clamp(Math.hypot(this.mvx, this.mvz) / nat, 0.5, 1.8);
     return false;
   }
 };

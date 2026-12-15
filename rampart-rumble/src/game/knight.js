@@ -62,8 +62,9 @@ RR.Knight = class extends RR.Actor {
         if (moving) {
           if (Math.abs(inp.x) > 0.2) this.face = inp.x > 0 ? 1 : -1;
           if (this.state !== 'walk') { this.state = 'walk'; this.st = 0; this.play('walk', { blend: 5 }); }
-          const sp = Math.hypot(this.mvx, this.mvz * 1.25), nat = (this.pup.anim.clip.src.speed || 4) * this.s;
-          this.pup.anim.speed = RR.M.clamp(sp / nat, 0.55, 1.8);
+          // the cycle's planted foot travels speed × poseK (clip offsets are scaled to the body) × s
+          const sp = Math.hypot(this.mvx, this.mvz * 1.25), nat = (this.pup.anim.clip.src.speed || 4) * (this.pup.R.d.poseK || 1) * this.s;
+          this.pup.anim.speed = RR.M.clamp(sp / nat, 0.55, 2);
         } else if (this.state !== 'idle') { this.state = 'idle'; this.st = 0; this.play('idle', { blend: 8 }); }
         if (!moving && Math.abs(this.mvx) < 0.2) this.mvx = 0;
         break;
