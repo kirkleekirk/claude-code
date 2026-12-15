@@ -167,6 +167,10 @@ RR.Audio = (function () {
     },
     /** call from any user gesture */
     unlock() {
+      // Escape and a pad connecting are not user gestures to the browser: making the context then
+      // only earns an autoplay warning, so wait for a key, click or tap that is one
+      const ua = navigator.userActivation;
+      if (ua && !ua.isActive && !ua.hasBeenActive) return;
       if (!ac) {
         const Ctor = window.AudioContext || window.webkitAudioContext;
         if (!Ctor) return;

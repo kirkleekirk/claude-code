@@ -126,6 +126,10 @@ RR.Puppet = function (art) {
     solve(x, y, face, scale) {
       if (face !== P.face) { P.face = face; P.turned(); }
       R0.solve(P.R, x, y, face, scale, P.final);
+      // the weapon tip (glints, ground rings, spell bolts): the blade runs along the weapon
+      // bone's +x for the skin's blade length (a stand-in reach when the skin has none)
+      const m = P.R.M.weapon, sk = art.skin, len = sk && sk.sw ? sk.sw.len : 60, pt = P.R.pts;
+      pt.tipX = RR.Mat.tx(m, len, 0); pt.tipY = RR.Mat.ty(m, len, 0);
       return P.R;
     },
     stepSoft() { if (art.stepSoft) art.stepSoft(P.R, art.skin, art.soft); },

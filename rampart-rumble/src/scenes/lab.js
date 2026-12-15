@@ -4,7 +4,7 @@
    fill layers, weapon trails, timeline (keys / events / cancel windows), contact sheets.
    Keys: Space play · ←/→ step (Shift ×10) · ↑/↓ speed · Tab/PgDn next clip · O onion ·
    B bones · H boxes · P pivots · V layer mode · C contact sheet · G gear preset · K background ·
-   L loop · R restart · Esc back. URL: ?scene=lab&char=knight&clip=…&sheet=10&t=12&speed=0.25 */
+   L loop · R restart · Esc/F2 back to the fight (when opened from one). URL: ?scene=lab&char=knight&clip=…&sheet=10&t=12&speed=0.25 */
 'use strict';
 
 RR.LabScene = (function () {
@@ -35,7 +35,9 @@ RR.LabScene = (function () {
 
   /* knight clips carry a sword-class suffix; list the equipped class's clips plus shared ones */
   const CLS_RE = /_(broad|great|rapier)$/;
-  function gearCls() { const sw = RR.KnightArt.SWORDS[GEAR_PRESETS[L.gearI].sword]; return sw ? sw.cls : 'broad'; }
+  /* the loadout on show: the player's own knight when the Lab was opened from a fight, else a preset */
+  const gear = () => L.lo || GEAR_PRESETS[L.gearI];
+  function gearCls() { const sw = RR.KnightArt.SWORDS[gear().sword]; return sw ? sw.cls : 'broad'; }
   function clipsFor(id) {
     const p = CHARS[id].prefix;
     let list = Object.keys(RR.Anim.clips).filter(n => n.startsWith(p));
@@ -43,7 +45,7 @@ RR.LabScene = (function () {
     return list.sort();
   }
   function nextGear() {
-    L.gearI = (L.gearI + 1) % GEAR_PRESETS.length;
+    if (L.lo) L.lo = null; else L.gearI = (L.gearI + 1) % GEAR_PRESETS.length;
     L.clips = clipsFor(L.charId);
     const swapped = L.clip.replace(CLS_RE, '_' + gearCls());
     if (RR.Anim.clips[swapped]) L.clip = swapped;
@@ -51,7 +53,7 @@ RR.LabScene = (function () {
   }
   function make() {
     const def = CHARS[L.charId];
-    const pup = def.make(GEAR_PRESETS[L.gearI]);
+    const pup = def.make(gear());
     return pup;
   }
   function bladeLen(pup) { return pup.art.skin && pup.art.skin.sw ? pup.art.skin.sw.len : 70; }
@@ -97,6 +99,9 @@ RR.LabScene = (function () {
   }
   const sampleTmp = RR.Rig.newPose();
   function setClip(name) { L.clip = name; reset(0); }
+  /* the Lab can be left when it sits over another scene (opened from a fight with F2) */
+  const canLeave = () => L.back && RR.Scenes.stack.length > 1;
+  function leave() { if (canLeave()) { RR.Audio && RR.Audio.sfx('wipe'); RR.Scenes.pop(); } }
 
   const S = {
     enter(arg) {
@@ -112,6 +117,8 @@ RR.LabScene = (function () {
       L.onion = q.get('onion') === '1'; L.bones = q.get('bones') === '1'; L.boxes = q.get('boxes') === '1';
       L.bg = +(q.get('bg') || 0);
       L.fromTitle = !!arg.fromTitle;
+      // opened over a fight (F2): show that knight's own gear, and Esc pops back to the fight
+      L.back = !!arg.back; L.lo = arg.lo || null;
       if (L.bg && !L.scene) L.scene = RR.BG.build({ theme: 'hamlet', width: 4000, seed: 3 });
       L.cam = RR.Camera(); L.cam.snap();
       reset(+(q.get('t') || 0));
@@ -136,7 +143,7 @@ RR.LabScene = (function () {
       if (K('KeyR').pressed) reset(0);
       if (K('KeyG').pressed && CHARS[L.charId].gear) nextGear();
       if (K('KeyK').pressed) { L.bg = L.bg ? 0 : 1; if (L.bg && !L.scene) L.scene = RR.BG.build({ theme: 'hamlet', width: 4000, seed: 3 }); }
-      if (K('Escape').pressed && RR.TitleScene) RR.Scenes.go(RR.TitleScene);
+      if (K('Escape').pressed || K('F2').pressed) leave();
       if (L.scene) RR.BG.update(L.scene);
       if (L.playing && !L.sheet) {
         L.acc += L.speed;
@@ -274,8 +281,8 @@ RR.LabScene = (function () {
     }
     if (CHARS[L.charId].gear) {
       const gy = RR.H - 196;
-      RR.Text.draw(ctx, 'GEAR PRESET (G): ' + (L.gearI + 1) + '/' + GEAR_PRESETS.length, 36, gy, 18, { fill: '#c9b8a6', ow: 0 });
-      const gp = GEAR_PRESETS[L.gearI];
+      RR.Text.draw(ctx, L.lo ? 'YOUR KNIGHT (G: presets)' : 'GEAR PRESET (G): ' + (L.gearI + 1) + '/' + GEAR_PRESETS.length, 36, gy, 18, { fill: '#c9b8a6', ow: 0 });
+      const gp = gear();
       RR.Text.draw(ctx, `${gp.helmet} · ${gp.armor} · ${gp.sword}`, 36, gy + 26, 16, { fill: '#fff3d6', ow: 0 });
       RR.Text.draw(ctx, `${gp.shield} · ${gp.cape} · ${gp.plume} · ${gp.build}`, 36, gy + 48, 16, { fill: '#fff3d6', ow: 0 });
       if (RR.UI.chip(ctx, 'gearN', 36, gy + 62, 170, 34, 'Next gear', false)) nextGear();
@@ -286,6 +293,7 @@ RR.LabScene = (function () {
       [['All', 'Sil', 'Paint'][L.layer], L.layer > 0, () => (L.layer = (L.layer + 1) % 3)], ['Sheet', !!L.sheet, () => (L.sheet = L.sheet ? 0 : 10)], ['BG', !!L.bg, () => { L.bg = L.bg ? 0 : 1; if (L.bg && !L.scene) L.scene = RR.BG.build({ theme: 'hamlet', width: 4000, seed: 3 }); }]];
     let tx = 432;
     for (const [n, on, fn] of tg) { if (RR.UI.chip(ctx, 'tg' + n, tx, 24, 104, 38, n, on)) fn(); tx += 112; }
+    if (canLeave() && RR.UI.chip(ctx, 'tgBack', RR.W - 150, 24, 126, 38, 'Back (Esc)', false)) leave();
     // title + frame info
     RR.Text.draw(ctx, `${L.clip}   f ${p.anim.t.toFixed(1)} / ${c.len}   ${L.speed.toFixed(2)}×   ${c.loop ? 'loop' : 'one-shot'}`, 436, 98, 26, { fill: '#fff' });
     // timeline

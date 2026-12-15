@@ -46,7 +46,7 @@ RR.PlayScene = (function () {
     const I = RR.Input, K = I.key, pause = I.anyDevicePressed('pause'); // Esc, a pad's Start, the touch II button
     if (S.paused) { if (pause || I.menu.confirm || I.mouse.pressed) S.paused = false; return; }
     if (pause) { S.paused = true; return; }
-    if (K('F2').pressed) { RR.Scenes.go(RR.LabScene, {}); return; }
+    if (K('F2').pressed) { RR.Scenes.go(RR.LabScene, { back: true, lo: S.k && S.k.lo }, { push: true }); return; }
     S.t++;
     S.W.update();
   };
@@ -94,5 +94,7 @@ RR.PlayScene = (function () {
     }
   };
   S.onBlur = function () { S.paused = true; };
+  /* back from the Animation Lab: wait on the pause card rather than dropping straight into the fight */
+  S.resume = function () { S.paused = true; };
   return S;
 })();
