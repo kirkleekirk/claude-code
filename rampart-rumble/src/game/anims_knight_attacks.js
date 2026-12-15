@@ -52,7 +52,7 @@ RR.KnightAttacks = (function () {
       len: 26,
       keys: [
         [0, 'outQuad', X(b, { fa1: 55, fa2: 0, bl: 66, tr: 11, hx: 3, x: 0, wz: 0 })],
-        [4, 'outCubic', { fa1: -26, fa2: 16, bl: -50, tr: 13, hx: 2, hy: 6, nr: 4, eye: 8, sy: 0.96, sx: 1.03, flx: 6, blx: -6, ba1: 30 }],
+        [4, 'outCubic', { fa1: -30, fa2: 20, bl: -64, tr: 13, hx: 2, hy: 6, nr: 4, eye: 8, sy: 0.96, sx: 1.03, flx: 6, blx: -6, ba1: 30 }],
         [6, 'outQuad', { fa1: 112, fa2: 8, bl: 112, wsx: 1.45, tr: -3, hx: -1, hy: 0, nr: -5, sy: 1.05, sx: 0.97, x: 8, eye: 3, flx: 12, blx: -8, ba1: 72, ba2: 10 }],
         [9, 'outQuad', { fa1: 122, bl: 124, wsx: 1.12, x: 9 }],
         [13, 'outQuad', { fa1: 130, fa2: 12, bl: 134, wsx: 1, tr: -5, nr: -6, x: 10 }],
@@ -90,7 +90,7 @@ RR.KnightAttacks = (function () {
         [11, 'outQuad', { y: -34, hy: 0, sy: 1.08, sx: 0.94, fa1: 198, fa2: 30, bl: 228, tr: -7, nr: -4, x: 12, fly: -14, bly: -10, flx: 8, blx: -8 }],
         [13, 'inOutSine', { y: -38, fa1: 202, bl: 232, sy: 1.04, sx: 0.97 }],
         [15, 'outQuad', { y: -14, hy: 5, sy: 0.98, sx: 1.02, fa1: 98, fa2: 0, bl: 106, wsx: 1.55, tr: 14, nr: 4, x: 24, fly: -6, bly: -4, flx: 18, blx: -12, wz: 0, eye: 3, ba1: 20, ba2: 50 }, { y: 'inQuad' }],
-        [17, 'inQuad', { y: 0, hy: 15, sy: 0.87, sx: 1.1, fa1: 66, fa2: -2, bl: 84, wsx: 1.15, tr: 20, nr: 8, x: 30, fly: 0, bly: 0, flx: 22, blx: -14 }],
+        [17, 'inQuad', { y: 0, hy: 15, sy: 0.87, sx: 1.1, fa1: 66, fa2: -2, bl: 80, wsx: 1.15, tr: 16, nr: 2, x: 30, fly: 0, bly: 0, flx: 22, blx: -14 }],
         [20, 'hold', { wsx: 1 }],
         [27, 'outQuad', { hy: 9, sy: 0.97, sx: 1.02, tr: 13, bl: 80 }],
         [33, 'outBack', { fa1: 26, fa2: 60, bl: 124, tr: 4, hy: 3, nr: -2, flx: 8, blx: -6, sy: 1, sx: 1, ba1: 56, ba2: 26, eye: 0 }],
@@ -159,7 +159,7 @@ RR.KnightAttacks = (function () {
       keys: [
         [0, 'outQuad', X(b, AIR, { hy: 3 })],
         [5, 'outCubic', { y: -12, fa1: 176, fa2: 4, bl: 136, ba1: 160, ba2: 10, tr: -6, nr: -6, eye: 8, fly: -10, bly: -10, sy: 1.06, sx: 0.95 }],
-        [9, 'outExpo', { y: 0, fa1: 14, fa2: -6, bl: 0, ba1: -6, ba2: 20, tr: 12, nr: 6, fly: -20, bly: -20, hy: 6, sy: 1.08, sx: 0.94, wsx: 1.3, eye: 3 }],
+        [9, 'outExpo', { y: 0, fa1: 50, fa2: -10, bl: 14, ba1: -6, ba2: 20, tr: 12, nr: 6, fly: -20, bly: -20, hy: 6, sy: 1.08, sx: 0.94, wsx: 1.3, eye: 3 }],
         [14, 'inOutSine', { wsx: 1.15 }],
       ],
       ev: [[0, 'float', 10], [9, 'slam'], [9, 'sfx', 'swingHeavy']], trail: [6, 14],
@@ -167,9 +167,9 @@ RR.KnightAttacks = (function () {
     C.k_slamland_broad = atk('broad', {
       len: 30, rootMotion: false,
       keys: [
-        [0, 'hold', X(b, { hy: 20, sy: 0.84, sx: 1.14, tr: 18, nr: 10, fa1: 12, fa2: -4, bl: 0, ba1: -6, ba2: 20, flx: 16, blx: -16, fly: 0, bly: 0, eye: 3, wsx: 1, y: 0 })],
+        [0, 'hold', X(b, { hy: 20, sy: 0.84, sx: 1.14, tr: 14, nr: 2, fa1: 50, fa2: -8, bl: 16, ba1: -6, ba2: 20, flx: 16, blx: -16, fly: 0, bly: 0, eye: 3, wsx: 0.8, y: 0 })],
         [6, 'outQuad', { hy: 16, sy: 0.92, sx: 1.06 }],
-        [14, 'outQuad', { hy: 8, tr: 8, fa1: 30, fa2: 30, bl: 70, sy: 1, sx: 1, ba1: 40 }],
+        [14, 'outQuad', { hy: 8, tr: 8, fa1: 30, fa2: 30, bl: 70, wsx: 1, sy: 1, sx: 1, ba1: 40 }],
         [30, 'outBack', X(b, { flx: 0, blx: 0, eye: 0 })],
       ],
       ev: [[0, 'hit', 'bs_slam'], [0, 'shake', 0.45], [0, 'dust', 'ring'], [0, 'sfx', 'slam'], [0, 'fx', 'ring'], [4, 'hitoff']],
@@ -219,23 +219,30 @@ RR.KnightAttacks = (function () {
       ev: [[6, 'sfx', 'hup'], [8, 'sfx', 'swingHeavy'], [10, 'hit', 'gs_l2'], [15, 'hitoff'], [18, 'step', 'F']],
       cancel: [[20, 36, ALL]], trail: [8, 18],
     });
-    /* L3 — Whirl: coil with the blade low behind, swing it out level and let it carry the knight
-       round a full turn (cartoon turn: sx 1 → 0 → −1 → 0 → 1), hitting all around. */
+    /* L3 — Whirl: coil with the blade low behind, whip it over (short, past the helmet) and
+       level through the foe on the hit frame, then let it carry the knight round one full turn,
+       always the same way round. No paper-thin frames: the facing snaps on the two frames where
+       the pose is mirror-symmetric (blade pointing straight at the camera, then straight away
+       from it, foreshortened), so the turn reads as a solid body spinning, not a card flipping. */
     C.k_light3_great = atk('great', {
-      len: 40,
+      len: 40, wdrag: 0,
       keys: [
         [0, 'outQuad', X(g, { x: 0, sx: 1 })],
         [8, 'outCubic', { fa1: -30, fa2: 60, bl: 260, tr: -4, hy: 10, nr: 4, eye: 8, flx: 8, blx: -10, ba1: 60, sx: 1.04, sy: 0.95 }],
-        [10, 'outQuad', { fa1: 92, fa2: 0, bl: 94, wz: 0, wsx: 1.45, tr: 8, hy: 8, x: 10, eye: 3, ba1: -20, sy: 1, sx: 1 }],
-        [14, 'inQuad', { sx: 0.3, x: 14, wsx: 1.2 }],
-        [17, 'outQuad', { sx: -1, x: 18 }],
-        [20, 'inQuad', { sx: -0.3, x: 20 }],
-        [23, 'outQuad', { sx: 1, x: 22 }],
-        [25, 'hold', { wsx: 1 }],
+        [9, 'inQuad', { fa1: 146, fa2: 12, bl: 178, wsx: 0.5, tr: 2, hy: 9, nr: 2, ba1: 20, sx: 1, sy: 1 }],
+        [10, 'outQuad', { fa1: 92, fa2: 0, bl: 94, wz: 0, wsx: 1.45, tr: 8, hy: 8, x: 10, eye: 3, ba1: -20 }],
+        [11, 'outQuad', { fa1: 84, bl: 82, wsx: 1.25, x: 12 }],
+        [13, 'inQuad', { fa1: 40, fa2: 4, bl: 12, wsx: 0.5, tr: 3, sx: 0.88, sy: 1.03, x: 14, ba1: 10 }],
+        [14, 'outQuad', { fa1: 36, bl: 6, wsx: 0.45, sx: -0.88, x: 15 }, { sx: 'hold' }],
+        [17, 'outQuad', { fa1: 92, fa2: 0, bl: 92, wsx: 1.4, tr: 8, sx: -1, sy: 1, x: 18, ba1: -20 }],
+        [19, 'inQuad', { fa1: 146, fa2: 10, bl: 174, wsx: 0.5, tr: 4, sx: -0.88, sy: 1.03, x: 20, ba1: 10 }],
+        [20, 'outQuad', { fa1: 150, bl: 182, wsx: 0.45, sx: 0.88, x: 21 }, { sx: 'hold' }],
+        [23, 'outQuad', { fa1: 94, fa2: 0, bl: 96, wsx: 1.35, tr: 8, sx: 1, sy: 1, x: 22, ba1: -20 }],
+        [25, 'outQuad', { fa1: 86, bl: 86, wsx: 1 }],
         [32, 'outBack', { fa1: 46, fa2: 102, bl: 232, wz: -10, tr: 7, hy: 5, eye: 0, ba1: 24, flx: 6, blx: -6 }],
         [40, 'inOutCubic', X(g, { x: 22, sx: 1 })],
       ],
-      ev: [[7, 'sfx', 'hup'], [9, 'sfx', 'spin'], [10, 'hit', 'gs_l3'], [25, 'hitoff'], [17, 'step', 'B'], [23, 'step', 'F']],
+      ev: [[7, 'sfx', 'hup'], [9, 'sfx', 'spin'], [10, 'hit', 'gs_l3'], [25, 'hitoff'], [14, 'step', 'B'], [20, 'step', 'F']],
       cancel: [[30, 40, ALL]], trail: [9, 25],
     });
     /* L4 — Bonk: a long heave overhead (10f, then a 4f straining hold), the blade comes down
@@ -248,9 +255,9 @@ RR.KnightAttacks = (function () {
         [10, 'outCubic', { fa1: 196, fa2: 20, bl: 216, tr: -12, hy: 12, nr: -6, sy: 0.9, sx: 1.08, eye: 8, ba1: 150, ba2: 20, flx: 8, blx: -12, r: -2 }],
         [14, 'inOutSine', { fa1: 200, bl: 220, tr: -13, hy: 13, sy: 0.89, r: -3 }],
         [17, 'outQuad', { fa1: 118, fa2: 0, bl: 104, wsx: 1.45, wz: 0, tr: 6, hy: 6, nr: 3, sy: 1.02, sx: 0.98, x: 16, eye: 3, ba1: 60, ba2: 30, flx: 16, blx: -12, r: 1 }],
-        [19, 'inQuad', { fa1: 62, fa2: -4, bl: 100, wsx: 1, tr: 24, hy: 18, nr: 10, sy: 0.86, sx: 1.12, x: 24, flx: 24, blx: -16, r: 3, ba1: -20, ba2: 30 }],
+        [19, 'inQuad', { fa1: 62, fa2: -4, bl: 100, wsx: 1, tr: 17, hy: 15, nr: -3, sy: 0.88, sx: 1.09, x: 24, flx: 24, blx: -16, r: 2, ba1: -20, ba2: 30 }],
         [24, 'hold', {}],
-        [30, 'outQuad', { tr: 20, hy: 12, sy: 0.95, sx: 1.04 }],
+        [30, 'outQuad', { tr: 14, hy: 10, nr: -1, sy: 0.95, sx: 1.04 }],
         [34, 'inOutSine', { fa1: 70, fa2: 50, bl: 126, tr: 12, hy: 8, r: 0 }],
         [40, 'outBack', { fa1: 46, fa2: 100, bl: 232, wz: -10, tr: 7, hy: 5, nr: 1, eye: 0, sy: 1, sx: 1, ba1: 24, ba2: 34, flx: 6, blx: -6 }],
         [48, 'inOutCubic', X(g, { x: 24 })],
@@ -325,10 +332,10 @@ RR.KnightAttacks = (function () {
     C.k_slamland_great = atk('great', {
       len: 40, rootMotion: false,
       keys: [
-        [0, 'hold', X(g, { hy: 10, fa1: 110, fa2: 0, bl: 84, wsx: 1.4, wz: 0, tr: 14, nr: 6, fly: 0, bly: 0, flx: 16, blx: -16, eye: 3, y: 0 })],
-        [2, 'outExpo', { hy: 22, sy: 0.84, sx: 1.15, tr: 30, nr: 14, fa1: 60, fa2: -4, bl: 98, wsx: 1.1, ba1: -20 }],
+        [0, 'hold', X(g, { hy: 10, fa1: 110, fa2: 0, bl: 82, wsx: 1.4, wz: 0, tr: 12, nr: 2, fly: 0, bly: 0, flx: 16, blx: -16, eye: 3, y: 0 })],
+        [2, 'outExpo', { hy: 22, sy: 0.84, sx: 1.15, tr: 20, nr: -2, fa1: 60, fa2: -4, bl: 88, wsx: 1.1, ba1: -20 }],
         [8, 'outQuad', { hy: 18, sy: 0.92, sx: 1.06, wsx: 1 }],
-        [20, 'outQuad', { hy: 10, tr: 16, sy: 1, sx: 1, fa1: 56, bl: 84 }],
+        [20, 'outQuad', { hy: 10, tr: 13, nr: 0, sy: 1, sx: 1, fa1: 56, bl: 81 }],
         [26, 'inOutSine', { fa1: 70, fa2: 50, bl: 126, tr: 12, hy: 8 }],
         [32, 'outBack', { fa1: 46, fa2: 100, bl: 232, wz: -10, tr: 7, hy: 5, nr: 1, eye: 0, ba1: 24, flx: 6, blx: -6 }],
         [40, 'inOutCubic', X(g)],
@@ -389,9 +396,9 @@ RR.KnightAttacks = (function () {
       keys: [
         [0, 'outQuad', X(r, { x: 0 })],
         [5, 'outCubic', { fa1: 30, fa2: 80, bl: 94, tr: -8, hx: -6, hy: 12, nr: -6, eye: 8, flx: 4, blx: -4, ba1: -50, ba2: 20, sy: 0.95, sx: 1.04 }],
-        [7, 'outQuad', { fa1: 92, fa2: 0, bl: 104, wsx: 1.7, tr: 16, hx: 14, hy: 16, x: 48, flx: 40, blx: -30, ba1: -80, ba2: 0, nr: 4, eye: 3, sy: 0.97, sx: 1.06 }],
+        [7, 'outQuad', { fa1: 92, fa2: 0, bl: 98, wsx: 1.7, tr: 9, hx: 10, hy: 19, x: 48, flx: 42, blx: -32, ba1: -80, ba2: 0, nr: -2, eye: 3, sy: 0.97, sx: 1.06 }],
         [11, 'outQuad', { wsx: 1.2 }],
-        [18, 'outQuad', { wsx: 1, tr: 12, x: 50 }],
+        [18, 'outQuad', { wsx: 1, tr: 7, x: 50 }],
         [24, 'outBack', { fa1: 66, fa2: 18, bl: 98, tr: -3, hx: 0, hy: 6, flx: 10, blx: -8, ba1: -34, ba2: 40, sy: 1, sx: 1, x: 52, eye: 0 }],
         [30, 'inOutCubic', X(r, { x: 52 })],
       ],
@@ -457,7 +464,7 @@ RR.KnightAttacks = (function () {
       keys: [
         [0, 'outQuad', X(r, AIR, { hy: 6 })],
         [5, 'outCubic', { y: -10, fa1: 160, fa2: 6, bl: 138, tr: -6, nr: -8, eye: 8, sy: 1.05, sx: 0.96 }],
-        [8, 'outExpo', { y: 0, fa1: 6, fa2: 0, bl: 2, wsx: 1.4, tr: 4, nr: 6, eye: 3, fly: -22, bly: -18, sy: 1.08, sx: 0.94 }],
+        [8, 'outExpo', { y: 0, fa1: 46, fa2: -6, bl: 10, wsx: 1.4, tr: 4, nr: 6, eye: 3, fly: -22, bly: -18, sy: 1.08, sx: 0.94 }],
         [12, 'inOutSine', { wsx: 1.2 }],
       ],
       ev: [[0, 'float', 8], [8, 'slam'], [8, 'sfx', 'swing']], trail: [5, 12],
@@ -465,9 +472,9 @@ RR.KnightAttacks = (function () {
     C.k_slamland_rapier = atk('rapier', {
       len: 26, rootMotion: false,
       keys: [
-        [0, 'hold', X(r, { hy: 16, sy: 0.86, sx: 1.12, tr: 12, nr: 8, fa1: 10, fa2: 0, bl: 2, fly: 0, bly: 0, flx: 12, blx: -12, eye: 3, wsx: 1, y: 0 })],
+        [0, 'hold', X(r, { hy: 16, sy: 0.86, sx: 1.12, tr: 10, nr: 2, fa1: 48, fa2: -6, bl: 14, fly: 0, bly: 0, flx: 12, blx: -12, eye: 3, wsx: 0.72, y: 0 })],
         [5, 'outQuad', { hy: 12, sy: 0.94, sx: 1.05 }],
-        [12, 'outExpo', { hy: 2, sy: 1.05, sx: 0.97, tr: -4, fa1: 90, fa2: 0, bl: 120 }],
+        [12, 'outExpo', { hy: 2, sy: 1.05, sx: 0.97, tr: -4, fa1: 90, fa2: 0, bl: 120, wsx: 1 }],
         [26, 'outBack', X(r, { eye: 0, sy: 1, sx: 1 })],
       ],
       ev: [[0, 'hit', 'rs_slam'], [0, 'shake', 0.3], [0, 'dust', 'ring'], [0, 'sfx', 'slam'], [3, 'hitoff'], [12, 'sfx', 'shing']],

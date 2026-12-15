@@ -417,7 +417,8 @@ RR.KnightArt = (function () {
       st.cape = RR.Rig.makeChain(sk.cape.lens, sk.cape.rest, { k: sk.cape.scarf ? 0.05 : 0.07, damp: 0.86, grav: sk.cape.scarf ? 0.02 : 0.035, inertia: 0.006, stiffFalloff: 0.9, maxBend: (sk.cape.scarf ? 55 : 42) * Math.PI / 180 });
     }
     if (sk.plume) {
-      const pc = { k: 0.3, damp: 0.74, grav: 0.004, inertia: 0.0032, stiffFalloff: 0.8, maxBend: (sk.plume.twin ? 50 : 40) * Math.PI / 180 };
+      // stiff and well damped: a soft plume rang at the walk's step rhythm and flopped flat
+      const pc = { k: 0.5, damp: 0.62, grav: 0.004, inertia: 0.0018, stiffFalloff: 0.86, maxBend: (sk.plume.twin ? 38 : 28) * Math.PI / 180 };
       st.plume = RR.Rig.makeChain(sk.plume.lens, [sk.h.plume[2] + sk.plume.rest[0], ...sk.plume.rest.slice(1)], pc);
       if (sk.plume.twin) st.plume2 = RR.Rig.makeChain(sk.plume.lens, [sk.h.plume[2] - 22 + sk.plume.rest[0], ...sk.plume.rest.slice(1)], pc);
     }
@@ -698,12 +699,12 @@ RR.KnightArt = (function () {
   /** a ready-to-animate knight puppet for a loadout */
   function puppet(lo) {
     const sk = build(lo);
-    return RR.Puppet({ dims: sk.dims, skin: sk, soft: makeSoft(sk), draw, stepSoft, life: { weight: WEIGHT[sk.weight] || 1 } });
+    return RR.Puppet({ dims: sk.dims, skin: sk, soft: makeSoft(sk), draw, stepSoft, life: { weight: WEIGHT[sk.weight] || 1, leanK: 0.9, leanMax: 6 } });
   }
   /** runtime gear swap on a live puppet (keeps its animation state); returns the new skin */
   function reskin(pup, lo) {
     const sk = build(lo);
-    pup.reskin({ dims: sk.dims, skin: sk, soft: makeSoft(sk), life: { weight: WEIGHT[sk.weight] || 1 } });
+    pup.reskin({ dims: sk.dims, skin: sk, soft: makeSoft(sk), life: { weight: WEIGHT[sk.weight] || 1, leanK: 0.9, leanMax: 6 } });
     return sk;
   }
 

@@ -92,14 +92,14 @@ RR.Anim = (function () {
   // rotation channels only ever used through sin/cos (a whole turn either way is the same
   // pose); the arm angles are left alone: pauldrons and the shield read them linearly
   const ANG = ['r', 'hr', 'tr', 'nr', 'fa3', 'wr', 'flr', 'blr'].map(n => I[n]);
-  /** full sample with overlap drag: head lags 1.5f, back arm 2f, wrist 1f (× clip.drag; the
+  /** full sample with overlap drag: head lags 1f, back arm 2f, wrist 1f (× clip.drag; the
       wrist × clip.wdrag when given: strikes keep the blade nearly locked to the arm so the
       contact pose lands on its frame) */
   function sample(c, t, out) {
     sampleInto(c, t, out, ALL);
     const d = c.drag, wd = c.wdrag === null ? d : c.wdrag;
     if (d > 0) {
-      sampleInto(c, t - 1.5 * d, out, HEAD);
+      sampleInto(c, t - d, out, HEAD);
       sampleInto(c, t - 2 * d, out, BACK);
     }
     if (wd > 0) sampleInto(c, t - wd, out, WRIST);

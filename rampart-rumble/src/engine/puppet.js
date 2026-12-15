@@ -105,8 +105,8 @@ RR.Puppet = function (art) {
         p[I.nr] += P.look.y * L.headLook * mk;
       }
       // 5 lean into movement + turn pop
-      if (ml) { p[I.tr] += P.lean * ml; p[I.nr] -= P.lean * 0.4 * ml; p[I.r] += P.lean * 0.15 * ml; }
-      if (P.turnT > 0) { const u = P.turnT / 6; p[I.sx] *= 1 - 0.22 * Math.sin(u * Math.PI); p[I.sy] *= 1 + 0.06 * Math.sin(u * Math.PI); }
+      if (ml) { p[I.tr] += P.lean * ml; p[I.nr] -= P.lean * 0.6 * ml; p[I.r] += P.lean * 0.1 * ml; }
+      if (P.turnT > 0) { const u = P.turnT / 6; p[I.sx] *= 1 - 0.12 * Math.sin(u * Math.PI); p[I.sy] *= 1 + 0.04 * Math.sin(u * Math.PI); }
       // 6 landing compression (volume-preserving squash on the soles)
       const lq = P.land.x;
       p[I.sy] *= 1 - lq; p[I.sx] *= 1 + lq * 0.7;

@@ -38,13 +38,13 @@ RR.KnightAnims = (function () {
     broad: { idle: { len: 96, k: 1 }, walk: {}, run: {} },
     great: {
       idle: { len: 120, k: 1.25 },
-      walk: { len: 24, S: 22, lift: 12, D: 0.6, toe: 18, heel: 12, bob: 6.5, lean: 6, twist: 2, rock: 2.6, swingF: 4, swingB: 18, elbowF: 3, elbowB: 10, squash: 0.06, nod: 2.8, bladeSwing: 4, hxSwing: 2 },
-      run: { len: 18, S: 30, lift: 20, D: 0.46, bob: 9, lean: 12, swingF: 6, swingB: 30, elbowF: 4, bladeSwing: 5 },
+      walk: { len: 24, S: 22, lift: 12, D: 0.6, toe: 18, heel: 12, bob: 6.5, lean: 4, twist: 1.2, rock: 1.2, swingF: 4, swingB: 18, elbowF: 3, elbowB: 10, squash: 0.06, nod: 1.4, bladeSwing: 4, hxSwing: 2 },
+      run: { len: 18, S: 30, lift: 20, D: 0.46, bob: 9, lean: 10, swingF: 6, swingB: 30, elbowF: 4, bladeSwing: 5 },
     },
     rapier: {
       idle: { len: 64, k: 1.1 },
-      walk: { len: 18, S: 20, lift: 15, D: 0.54, toe: 24, heel: 14, bob: 4, lean: 3, twist: 2, rock: 1.2, swingF: 4, swingB: 8, elbowF: 3, elbowB: 6, squash: 0.04, nod: 1.8, bladeSwing: 3, hxSwing: 1 },
-      run: { len: 14, S: 30, lift: 24, D: 0.4, bob: 6, lean: 16, swingF: 10, swingB: 22, bladeSwing: 6 },
+      walk: { len: 18, S: 20, lift: 15, D: 0.54, toe: 24, heel: 14, bob: 4, lean: 2, twist: 1.2, rock: 0.7, swingF: 4, swingB: 8, elbowF: 3, elbowB: 6, squash: 0.04, nod: 1, bladeSwing: 3, hxSwing: 1 },
+      run: { len: 14, S: 30, lift: 24, D: 0.4, bob: 6, lean: 12, swingF: 10, swingB: 22, bladeSwing: 6 },
     },
   };
 
@@ -132,13 +132,13 @@ RR.KnightAnims = (function () {
      Walk: determined waddle — body drops on contact, pops on passing, heels strike, toes roll,
      head nods a beat late. Run: leaning sprint with pumping arms and a hop of flight per step.
      Dash: a coiled push-off (2f squash, 4f explosive stretch) that hands over to the run. */
-  const WALK_BASE = { len: 20, S: 21, lift: 14, D: 0.56, toe: 22, heel: 14, bob: 5.2, lean: 5, twist: 3, rock: 1.8, swingF: 10, swingB: 16, elbowF: 7, elbowB: 9, squash: 0.05, nod: 2.4, bladeSwing: 8, hxSwing: 1.4 };
-  const RUN_BASE = { len: 16, S: 30, lift: 24, D: 0.42, toe: 30, heel: 10, bob: 8, lean: 14, twist: 5, rock: 2, swingF: 26, swingB: 34, elbowF: 14, elbowB: 16, squash: 0.08, nod: 3.5, bladeSwing: 14, hxSwing: 2, hop: 4 };
+  const WALK_BASE = { len: 20, S: 21, lift: 14, D: 0.56, toe: 22, heel: 14, bob: 5.2, lean: 3, twist: 1.5, rock: 0.8, swingF: 10, swingB: 16, elbowF: 7, elbowB: 9, squash: 0.05, nod: 1.2, bladeSwing: 8, hxSwing: 1.4 };
+  const RUN_BASE = { len: 16, S: 30, lift: 24, D: 0.42, toe: 30, heel: 10, bob: 8, lean: 11, twist: 3, rock: 1.1, swingF: 26, swingB: 34, elbowF: 14, elbowB: 16, squash: 0.08, nod: 2, bladeSwing: 14, hxSwing: 2, hop: 4 };
   function walk(b, t) {
-    return RR.AnimGen.walk(X(WALK_BASE, t, { base: X(b, { hy: b.hy + 1 }), drag: 1.3 }));
+    return RR.AnimGen.walk(X(WALK_BASE, t, { base: X(b, { hy: b.hy + 1 }), drag: 0.7 }));
   }
   function run(b, t) {
-    return RR.AnimGen.walk(X(RUN_BASE, t, { base: X(b, { hy: b.hy + 3, fa2: b.fa2 + 14, ba2: b.ba2 + 30, nr: b.nr + 2 }), drag: 1.1, blend: 4 }));
+    return RR.AnimGen.walk(X(RUN_BASE, t, { base: X(b, { hy: b.hy + 3, fa2: b.fa2 + 14, ba2: b.ba2 + 30, nr: b.nr + 2 }), drag: 0.7, blend: 4 }));
   }
   function dash(b) {
     return {
