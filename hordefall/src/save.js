@@ -1,7 +1,7 @@
 // Persistent progress: gears, survivors, bunker perks, skill trees, special cards and the deck,
 // records and settings.
 import { HEROES, heroTree } from './data.js';
-import { SPECIAL, SPECIAL_MAX_LV, DECK_BASE, DECK_MAX, deckPts, DEALS, PRESETS } from './specials.js';
+import { SPECIAL, SPECIAL_MAX_LV, DECK_BASE, DECK_MAX, deckPts, SHOP_SIZE, PRESETS } from './specials.js';
 
 const KEY = 'hordefall_save';
 // Version 1 lived under this key and called gears "scrap". It is read once to migrate and is
@@ -10,7 +10,7 @@ const OLD_KEY = 'hordefall_save_v1';
 
 const defaults = () => ({
   v: 2, gears: 0, unlocked: ['sarge'], hero: 'sarge', perks: {},
-  trees: {}, cards: { medic: 1 }, deck: ['medic'], deckCap: DECK_BASE, deals: [], presets: [null, null, null],
+  trees: {}, cards: { medic: 1 }, deck: ['medic'], deckCap: DECK_BASE, shop: { stock: [], free: 1, paid: 0 }, presets: [null, null, null],
   // heroRec: each survivor's best wave since 1.1.1, which the new-best gear bonus is measured from
   best: { wave: 0, kills: 0, time: 0, level: 0 }, heroBest: {}, heroRec: {}, runs: 0, totalKills: 0,
   settings: { quality: 'auto', music: true, sfx: true, vibe: true, nums: true, fps: false },
@@ -57,12 +57,14 @@ function sanitize(d) {
     if (cards[id] && !deck.includes(id) && deckPts([...deck, id]) <= data.deckCap) deck.push(id);
   }
   data.deck = deck;
-  // Black Market deals: up to DEALS cards; 1.1 and 1.2 saves had a single `deal`
-  const deals = [];
-  const srcDeals = Array.isArray(d.deals) ? d.deals : isObj(d.deal) ? [d.deal] : [];
-  for (const x of srcDeals) if (isObj(x) && SPECIAL[x.id] && !deals.some((y) => y.id === x.id) && deals.length < DEALS) deals.push({ id: x.id, used: !!x.used });
-  data.deals = deals;
-  delete data.deal;
+  // Black Market stock (1.4). Saves from 1.1 to 1.3 had one `deal` or three `deals`: their unsold
+  // deals become the first deals of the new stock (main.js fills it when it is empty).
+  const sh = isObj(d.shop) ? d.shop : {}, stock = [];
+  const srcStock = Array.isArray(sh.stock) ? sh.stock
+    : (Array.isArray(d.deals) ? d.deals : isObj(d.deal) ? [d.deal] : []).filter((x) => isObj(x) && !x.used).map((x) => ({ id: x.id, deal: true }));
+  for (const x of srcStock) if (isObj(x) && SPECIAL[x.id] && !stock.some((y) => y.id === x.id) && stock.length < SHOP_SIZE) stock.push({ id: x.id, deal: !!x.deal, sold: !!x.sold });
+  data.shop = { stock, free: int(sh.free ?? 1, 0, 1), paid: int(sh.paid ?? 0, 0, 99), fresh: !Array.isArray(sh.stock) };
+  delete data.deals; delete data.deal;
   // saved loadouts: card ids only; whether they are owned is checked when a preset is loaded
   const presets = [];
   for (let i = 0; i < PRESETS; i++) {

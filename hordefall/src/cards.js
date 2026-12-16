@@ -1,8 +1,9 @@
-// Level-up cards: survivor signature cards, weapons, universal stat boosts and special cards
-// from the player's deck.
+// Run cards: survivor signature cards, weapons, universal stat boosts, special cards from the
+// player's deck and strains. They are dealt in sets of one kind (see rollSet).
 import { G } from './state.js';
 import { STAT_CARDS, HEAL_CARD, WEAPONS, RARITY, RARITIES } from './data.js';
 import { SPECIAL } from './specials.js';
+import { strainCards, mutateCard } from './strains.js';
 import { weightedPick } from './util.js';
 
 function rollRarity(minIdx = 0, luck = 0) {
@@ -19,48 +20,49 @@ export const deckLeft = (p) => (G.run ? G.run.deck.filter((id) => {
   return c && !c.start && !p.specials[id] && (!c.hero || c.hero === p.def.id);
 }) : []);
 
-// opts: minRarity, luck, crate (supply crate), deckDraw (one card is dealt from the deck)
-export function rollCards(p, n = 3, opts = {}) {
-  const minR = Math.max(opts.minRarity || 0, (G.run && G.run.minRarity) || 0);
-  const luck = (opts.luck || 0) + ((G.run && G.run.luck) || 0);
-  const pool = [];
-  // signature cards (after skill-tree upgrades and unlocks)
+// ---- pools: one per kind of card ----
+function heroPool(p, crate) {
+  const out = [];
   for (const c of p.heroCards) {
     const taken = p.cards[c.id] || 0;
-    if (taken < c.max) pool.push({ key: 'h:' + c.id, kind: 'hero', w: (c.mastery ? 1.0 : 1.25) + (opts.crate ? 1 : 0), def: c, taken });
+    if (taken < c.max) out.push({ key: 'h:' + c.id, kind: 'hero', w: (c.mastery ? 1.0 : 1.25) + (crate ? 1 : 0), def: c, taken });
   }
-  // weapons. New ones share the weight 7 weapons had, so more weapons do not crowd out other cards.
-  // Black Market weapons only join from the deck, but level up like any other once they are in.
-  const owned = G.weapons.owned, regular = G.weapons.regular();
+  return out;
+}
+// weapons. New ones share the weight 7 weapons had, so more weapons do not crowd out other cards.
+// Black Market weapons only join from the deck, but level up like any other once they are in.
+function weaponPool(p) {
+  const out = [], regular = G.weapons.regular();
   const ids = Object.keys(WEAPONS), share = 7 / ids.filter((id) => !WEAPONS[id].deck).length;
   for (const id of ids) {
     const lv = G.weapons.level(id);
     if (lv >= 5) continue;
     if (lv === 0 && (WEAPONS[id].deck || regular >= p.maxWeapons)) continue;
-    pool.push({ key: 'w:' + id, kind: 'weapon', w: lv > 0 ? 2.0 : (regular === 0 ? 1.6 : 0.85) * share, id, lv });
+    out.push({ key: 'w:' + id, kind: 'weapon', w: lv > 0 ? 2.0 : (regular === 0 ? 1.6 : 0.85) * share, id, lv });
   }
-  // weapon evolutions: a level 5 weapon plus its catalyst stat card. One is always dealt.
-  const evos = [];
-  for (const w of owned) {
-    const ev = WEAPONS[w.id].evo;
-    if (ev && w.lv === 5 && !w.evo && p.cards[ev.needs]) evos.push({ key: 'e:' + w.id, kind: 'evo', id: w.id });
-  }
-  // stats
-  for (const s of STAT_CARDS) pool.push({ key: 's:' + s.id, kind: 'stat', w: s.id === 'multi' ? 0.5 : 0.72, def: s });
-  if (p.hp < p.st.maxHp * 0.5) pool.push({ key: 'heal', kind: 'heal', w: 2.5, def: HEAL_CARD });
-  // the deck
-  // a big deck shares the weight a deck of 6 would have, so it does not crowd out everything else
-  const left = deckLeft(p), dw = 0.55 * Math.min(1, 6 / Math.max(1, left.length));
-  const deck = left.map((id) => ({ key: 'x:' + id, kind: 'special', w: dw + (opts.crate ? 0.6 : 0), def: SPECIAL[id] }));
-  pool.push(...deck);
-
+  return out;
+}
+// weapon evolutions: a level 5 weapon plus its catalyst stat card
+function evoPool(p) {
   const out = [];
-  if (opts.deckDraw && deck.length) {
-    const c = deck[(Math.random() * deck.length) | 0];
-    pool.splice(pool.indexOf(c), 1);
-    out.push(build(c, p, minR, luck, true));
+  for (const w of G.weapons.owned) {
+    const ev = WEAPONS[w.id].evo;
+    if (ev && w.lv === 5 && !w.evo && p.cards[ev.needs]) out.push({ key: 'e:' + w.id, kind: 'evo', id: w.id });
   }
-  if (evos.length && out.length < n) out.push(build(evos[(Math.random() * evos.length) | 0], p, minR, luck, false));
+  return out;
+}
+function statPool(p) {
+  const out = STAT_CARDS.map((s) => ({ key: 's:' + s.id, kind: 'stat', w: s.id === 'multi' ? 0.5 : 0.72, def: s }));
+  if (p.hp < p.st.maxHp * 0.5) out.push({ key: 'heal', kind: 'heal', w: 2.5, def: HEAL_CARD });
+  return out;
+}
+// a big deck shares the weight a deck of 6 would have, so it does not crowd out everything else
+function deckPool(p, crate) {
+  const left = deckLeft(p), dw = 0.55 * Math.min(1, 6 / Math.max(1, left.length));
+  return left.map((id) => ({ key: 'x:' + id, kind: 'special', w: dw + (crate ? 0.6 : 0), def: SPECIAL[id] }));
+}
+function draw(pool, n, p, minR, luck, out = []) {
+  pool = pool.filter((c) => !out.some((o) => o.key === c.key));
   let guard = 0;
   while (out.length < n && pool.length && guard++ < 60) {
     const c = weightedPick(pool, (x) => x.w);
@@ -69,6 +71,66 @@ export function rollCards(p, n = 3, opts = {}) {
     if (card) out.push(card);
   }
   return out;
+}
+
+// ---- card sets: every pick in a run deals cards of ONE kind ----
+export const SET_INFO = {
+  ability: { title: 'ABILITY CARDS', sub: 'Signature upgrades for your survivor' },
+  training: { title: 'TRAINING', sub: 'Universal upgrades' },
+  arsenal: { title: 'ARSENAL', sub: 'Add a weapon, or upgrade one you carry' },
+  market: { title: 'BLACK MARKET', sub: 'A card from your deck' },
+  stock: { title: 'BLACK MARKET', sub: 'Your deck is spent: rare stock instead' },
+  strain: { title: 'THE STRAIN AWAKENS', sub: 'Choose what grows in your blood' },
+  mutate: { title: 'MUTATION', sub: 'Your strain grows stronger' },
+};
+// type: ability | training | arsenal | market | crate | strain | mutate. A set that has nothing
+// left to deal falls back to another kind; the result says which kind it became.
+export function rollSet(p, type, n = 3, opts = {}) {
+  const run = G.run;
+  const minR = Math.max(opts.minRarity || 0, (run && run.minRarity) || 0);
+  const luck = (opts.luck || 0) + ((run && run.luck) || 0);
+  const crate = type === 'crate';
+  if (type === 'strain') return { kind: 'strain', cards: strainCards(p, n, opts.not || []) };
+  if (type === 'mutate') return { kind: 'mutate', cards: [mutateCard(p)] };
+  if (type === 'ability') {
+    const pool = heroPool(p, false);
+    if (pool.length) return { kind: 'ability', cards: draw(statPool(p), n, p, minR, luck, draw(pool, n, p, minR, luck)) };
+    type = 'training';
+  }
+  if (type === 'arsenal') {
+    const evos = evoPool(p), pool = weaponPool(p), out = [];
+    // evolutions first; then at least one upgrade and one new weapon when there are both
+    while (evos.length && out.length < n) out.push(build(evos.splice((Math.random() * evos.length) | 0, 1)[0], p, minR, luck, false));
+    const ups = pool.filter((c) => c.lv > 0), fresh = pool.filter((c) => c.lv === 0);
+    if (out.length < n && ups.length) draw(ups, out.length + 1, p, minR, luck, out);
+    if (out.length < n && fresh.length) draw(fresh, out.length + 1, p, minR, luck, out);
+    draw(pool, n, p, minR, luck, out);
+    if (out.length) return { kind: 'arsenal', cards: out };
+    type = 'training';  // every slot full and every weapon maxed
+  }
+  if (type === 'market' || crate) {
+    const pool = deckPool(p, crate);
+    if (pool.length) return { kind: 'market', cards: draw(pool, n, p, minR, luck) };
+    // no deck cards left: rare stock, epic or better (a crate: rare or better, Quartermaster epic)
+    return { kind: 'stock', cards: draw(statPool(p), n, p, Math.max(minR, crate ? (p.sp.crateMin || 1) : 2), luck + 0.8) };
+  }
+  return { kind: 'training', cards: draw(statPool(p), n, p, minR, luck) };
+}
+
+// The old mixed deal (debug and tests): opts: minRarity, luck, crate, deckDraw
+export function rollCards(p, n = 3, opts = {}) {
+  const minR = Math.max(opts.minRarity || 0, (G.run && G.run.minRarity) || 0);
+  const luck = (opts.luck || 0) + ((G.run && G.run.luck) || 0);
+  const deck = deckPool(p, opts.crate), evos = evoPool(p);
+  const pool = [...heroPool(p, opts.crate), ...weaponPool(p), ...statPool(p), ...deck];
+  const out = [];
+  if (opts.deckDraw && deck.length) {
+    const c = deck[(Math.random() * deck.length) | 0];
+    pool.splice(pool.indexOf(c), 1);
+    out.push(build(c, p, minR, luck, true));
+  }
+  if (evos.length && out.length < n) out.push(build(evos[(Math.random() * evos.length) | 0], p, minR, luck, false));
+  return draw(pool, n, p, minR, luck, out);
 }
 
 function build(c, p, minR, luck, drawn) {

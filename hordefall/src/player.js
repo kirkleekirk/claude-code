@@ -192,7 +192,14 @@ export function createPlayer(scene, def, meta = {}) {
   }
   p.addXP = (v) => {
     const run = G.run; run.xp += v * p.st.xpGain;
-    while (run.xp >= run.xpNext) { run.xp -= run.xpNext; run.level++; run.xpNext = xpFor(run.level); run.pendingLevels++; }
+    let up = false;
+    while (run.xp >= run.xpNext) { run.xp -= run.xpNext; run.level++; run.xpNext = xpFor(run.level); run.pendingLevels++; up = true; }
+    // the cards wait for the prepare phase after the wave; for now, a cue
+    if (up && G.mode === 'play') {
+      G.fx.text(p.x, 2.9, p.z, 'LEVEL UP', '#9dff6a', 20, 1.1);
+      G.fx.ring(p.x, p.z, 0.3, 2.4, 0.4, 1.2, 3.2, 1);
+      if (G.audio) G.audio.play('levelup');
+    }
   };
 
   // ------------------------------------------------------------ weapons ----

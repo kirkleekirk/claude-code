@@ -544,7 +544,7 @@ export function heroTree(h) {
     { id: 's2', name: 'Body Armor', icon: 'shield', cost: C4, desc: (r) => `+${2 * r}% damage resistance`, apply: (p, r) => { p.st.armor += 0.02 * r; } },
     { id: 's3', name: 'Fleet Foot', icon: 'boot', cost: C3, desc: (r) => `+${3 * r}% move speed`, apply: (p, r) => { p.st.speed += 0.03 * r; } },
     { id: 's4', name: 'Field Medicine', icon: 'plus', cost: C3B, desc: (r) => `Regenerate ${(0.3 * r).toFixed(1)} health per second`, apply: (p, r) => { p.st.regen += 0.3 * r; } },
-    { id: 's5', name: 'Veteran', icon: 'star', cost: [900], desc: () => 'Start every run with a free level-up and +1 reroll', apply: (p) => { p.veteran = true; } },
+    { id: 's5', name: 'Veteran', icon: 'star', cost: [900], desc: () => 'Start every run with an extra pick and +1 reroll', apply: (p) => { p.veteran = true; } },
     { id: 'p1', name: k.p1, icon: 'crosshair', cost: C5, desc: (r) => `+${4 * r}% ${h.primary.name} damage`, apply: (p, r) => { p.st.pDmg += 0.04 * r; } },
     { id: 'p2', kind: 'upgrade', card: card(t.p2), cost: [350] },
     { id: 'p3', kind: 'unlock', card: card(t.p3), cost: [500] },

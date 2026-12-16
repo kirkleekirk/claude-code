@@ -10,16 +10,33 @@ cards and a bigger deck.
 - **Move:** drag anywhere on the screen (floating joystick), or WASD / arrow keys.
 - **Shoot:** automatic. Your survivor's primary weapon fires at the nearest zombie in range.
 - **Ability:** the big button bottom-right (Space / E on a keyboard).
-- **Level up:** kill zombies, grab the green experience gems, then choose 1 of 3 cards:
-  - signature cards for your survivor (red; mastery cards from the skill tree in orange);
-  - weapons that fire on their own, up to 4 (5 with Arsenal), each to level 5. A level 5
-    weapon **evolves** once you also hold the stat card its level 5 card names (Combat Drone
-    and Fire Rate make a Drone Swarm, for example); its evolution card is then always dealt;
-  - universal stats: primary damage, ability damage, max health, damage resistance, fire rate,
-    move speed, crits, cooldown, blast radius, regeneration, lifesteal, multishot...
-  - special cards from your deck (purple and gold, marked DECK).
+- **Level up:** kill zombies and grab the green experience gems. Level-ups are banked during a
+  wave (the **+** next to your level) and cashed in after it, in the **prepare phase**. Every
+  level is one set of 3 cards of a single kind:
+  - **Arsenal** (the wave's first set): a new weapon, or the next level of one you carry. Up to
+    4 weapons (5 with Arsenal), each to level 5. A level 5 weapon **evolves** once you also hold
+    the stat card its level 5 card names (Combat Drone and Fire Rate make a Drone Swarm, for
+    example); its evolution is then always dealt in your Arsenal sets.
+  - **Ability** and **Training** sets take turns after that: your survivor's signature cards
+    (red; mastery cards from the skill tree in orange), and universal stats (primary damage,
+    ability damage, max health, resistance, fire rate, speed, crits, cooldown, blast radius,
+    regeneration, lifesteal, multishot...). Rarity (common → legendary) scales a stat card.
+  - **Black Market** sets deal a card from your deck: first in the prepare phases before waves
+    3, 7, 9, 11 and every second wave after. Supply crates deal one too (rare stock once your
+    deck is spent).
+  - Before wave 1 you **gear up**: one ability card and your first weapon.
+  - Every prepare phase gives 2 free refreshes; rerolls from cards and perks come on top.
+- **Strains:** before wave 4 the infection in your blood awakens: choose 1 of 3 run-long powers.
+  Before wave 7 it **mutates** into a stronger form.
 
-  Rarity (common → legendary) scales how strong a card is. Rerolls are limited.
+  | Strain | Awakened (wave 4) | Mutated (wave 7) |
+  | --- | --- | --- |
+  | Rage | quick kills stack +2% damage, up to 15 | up to 30 stacks, each +1% fire rate and speed |
+  | Iron | +30% max health, +8% resistance | +15% more health, an iron shell every 8s |
+  | Blood | kills heal 1.5% | kills heal 2.5%, overflow becomes an overshield |
+  | Volt | lightning every 3s, arcs to 3 | every 1.5s, arcs to 5 and stuns |
+  | Void | a rift every 20 kills | a bigger rift every 10 kills |
+  | Ash | hits can ignite, burning zombies take +15% | burning zombies explode |
 - **Every 5th wave** brings a boss, and three take turns: the Abomination (slams, charges,
   summons runners), the Hive Mother (acid barrages, hatching broods, an acid trail) and the
   Juggernaut (shockwaves and charges behind armor plates that break off in stages). Each one
@@ -42,9 +59,10 @@ are spent on the main menu:
   the level-up pool, ending in a mastery card. Each node needs the one above it.
   A full tree costs 10,790 gears.
 - **Shop (Black Market):** 100 special cards in six categories (weapons, attack, defense,
-  ability, utility, survivor), each rare, epic or legendary and levelled up to 3. Filter the
-  shop by category and sort it by type, rarity or price. Three cards are on sale at 35% off
-  after every run.
+  ability, utility, survivor), each rare, epic or legendary and levelled up to 3. The shop
+  stocks **9 at a time, 3 of them 35% off**; new stock arrives after every run, and one restock
+  between runs is free (then 75 gears, 150, ...). The catalog tab lists all 100. Cards you own
+  level up any time from the deck screen.
   - **12 shop-only weapons** that ride in their own gold slot and evolve like the others:
     Mortar Team, Sentry Drop, Throwing Knives, Ricochet Disc, Cryo Cannon, Thumper, Ball
     Lightning, Harpoon Gun, Bio Launcher, Locust Swarm, Machete and Leech Beam.
@@ -53,9 +71,9 @@ are spent on the main menu:
     overkill, culling, bounties, shields, dodges, extra crates, rerolls and more.
   - 12 survivor cards (two per survivor), only dealt to that survivor.
 - **Deck:** choose which special cards you bring into a run. Each card costs deck points
-  (rare 1, epic 2, legendary 3); the deck starts at 5 points and expands to 20. Every
-  third level-up and every supply crate deals one card from your deck, and the rest can
-  turn up in any level-up. Save up to **3 loadouts** and switch between them in one tap.
+  (rare 1, epic 2, legendary 3); the deck starts at 5 points and expands to 20. Deck cards are
+  dealt in Black Market sets and supply crates. Save up to **3 loadouts** and switch between
+  them in one tap.
 - **Bunker:** permanent perks for every survivor, and new survivors to unlock.
 
 | Survivor | Primary | Ability |
@@ -155,12 +173,12 @@ src/        game code (ES modules, bundled by esbuild)
   world.js      city, lighting, rain, fog       models.js   procedural meshes, GPU-animated zombies
   zombies.js    horde AI and the boss           player.js   survivors, abilities
   weapons.js    weapons                         combat.js   projectiles, damage, effects of hits
-  waves.js      wave pacing and difficulty      cards.js    level-up card rolls
+  waves.js      wave pacing and difficulty      cards.js    card sets
   pickups.js    gems, health, crates            fx.js       particles, decals, numbers
   post.js       bloom and colour grading        audio.js    procedural WebAudio sound and music
   ui.js         HUD and menus                   data.js     survivors, zombies, weapons, cards,
                                                             skill trees, economy
-  specials.js   the 100 shop cards, deck rules
+  specials.js   the 100 shop cards, deck rules  strains.js  the six strains
   meta.js       shop, deck, trees, bunker       save.js     save data and migration
 web/        index.html shell and style.css
 scripts/    build-web.mjs, serve.mjs

@@ -1,5 +1,5 @@
 // Special cards: bought in the Black Market, levelled up with gears and carried in the deck.
-// Deck cards join the level-up pool; every 3rd level-up and every supply crate deals one.
+// Deck cards are dealt in Black Market sets during a run's prepare phases, and from supply crates.
 // START cards are equipped as the run begins instead. Weapon cards bring Black Market weapons
 // (see WEAPONS in data.js), which ride in their own slot.
 //
@@ -378,7 +378,7 @@ export const SPECIALS = [
     desc: (v) => `Supply crates let you take <b>${v.n} cards</b>${v.m >= 2 ? ', and their upgrades are Epic or better' : ''}.`,
     apply: (p, v) => { p.sp.crateN = v.n; p.sp.crateMin = v.m; } }),
   card('utility', E, { id: 'widehand', name: 'Wide Hand', icon: 'fan', price: 1000, vals: [0.3, 0.6, 1],
-    desc: (v) => (v >= 1 ? 'Level-ups always offer a <b>4th card</b>.' : `Level-ups have a <b>${pct(v)}</b> chance to offer a <b>4th card</b>.`),
+    desc: (v) => (v >= 1 ? 'Card sets always offer a <b>4th card</b>.' : `Card sets have a <b>${pct(v)}</b> chance to offer a <b>4th card</b>.`),
     apply: (p, v) => { p.sp.wide = v; } }),
   card('utility', E, { id: 'promotion', name: 'Field Promotion', icon: 'medal', price: 700, vals: [1, 2, 3],
     desc: (v) => `Killing a boss grants <b>${v}</b> free level-up${v > 1 ? 's' : ''}.`,
@@ -392,9 +392,9 @@ export const SPECIALS = [
   card('utility', R, { id: 'headstart', name: 'Head Start', icon: 'chevrons', start: true, price: 450, vals: [1, 2, 3],
     desc: (v) => `Start every run with <b>${v}</b> free level-up${v > 1 ? 's' : ''}.`,
     apply: (p, v, run) => { run.level += v; run.pendingLevels += v; run.xpNext = xpFor(run.level); } }),
-  card('utility', R, { id: 'cardshark', name: 'Card Shark', icon: 'cards', price: 500, vals: [{ n: 2, r: 0 }, { n: 2, r: 2 }, { n: 1, r: 2 }],
-    desc: (v) => `Your deck deals a card every <b>${v.n === 1 ? '' : nth(v.n) + ' '}level-up</b>${v.r ? `, and <b>+${v.r}</b> rerolls` : ''}.`,
-    apply: (p, v, run) => { p.sp.deckEvery = v.n; run.rerolls += v.r; } }),
+  card('utility', R, { id: 'cardshark', name: 'Card Shark', icon: 'cards', start: true, price: 500, vals: [{ n: 1, r: 0 }, { n: 1, r: 2 }, { n: 2, r: 2 }],
+    desc: (v) => `Start every run with <b>${v.n}</b> Black Market pick${v.n > 1 ? 's' : ''} from your deck${v.r ? `, and <b>+${v.r}</b> rerolls` : ''}.`,
+    apply: (p, v, run) => { p.sp.openMarket = v.n; run.rerolls += v.r; } }),
   card('utility', R, { id: 'gambler', name: 'Gambler', icon: 'dice', price: 350, vals: [3, 2, 1],
     desc: (v) => `Gain a <b>reroll</b> for every ${v === 1 ? '' : nth(v) + ' '}wave you clear.`,
     apply: (p, v, run) => { let n = 0; p.on('clear', () => { if (++n >= v) { n = 0; run.rerolls++; G.fx.text(p.x, 2.9, p.z, '+1 REROLL', '#ffd23a', 20, 1.4); } }); } }),
@@ -529,7 +529,9 @@ export const DECK_BASE = 5, DECK_MAX = 20;
 const CAP_COST = [250, 400, 600, 850, 1150, 1500, 1900, 2300, 2700, 3100, 3500, 3900, 4300, 4700, 5200];
 export const deckCapCost = (cap) => CAP_COST[cap - DECK_BASE] ?? Infinity;
 export const deckPts = (ids) => ids.reduce((a, id) => a + (SPECIAL[id] ? SPECIAL[id].pts : 0), 0);
-// The Black Market puts DEALS cards on sale after every run, each discounted by DEAL_OFF once.
-export const DEALS = 3, DEAL_OFF = 0.35;
+// The Black Market stocks SHOP_SIZE cards at a time and DEALS of them are on sale, DEAL_OFF off.
+// New stock arrives after every run; one restock between runs is free, then each costs more.
+export const SHOP_SIZE = 9, DEALS = 3, DEAL_OFF = 0.35;
+export const restockCost = (paid) => 75 * (paid + 1);
 // saved deck loadouts
 export const PRESETS = 3;

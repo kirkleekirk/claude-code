@@ -80,6 +80,15 @@ export function createPickups(scene) {
       if (type === 'crate') { G.fx.ring(x, z, 0.4, 3, 0.6, 3, 2, 0.5); if (G.ui && !quiet) G.ui.banner('SUPPLY DROP', 'Grab the crate for a rare upgrade', 2); }
     },
     vacuumAll() { vacuum = 3; for (const g of list) g.mag = true; },
+    // a cleared wave: crates still lying around are collected, so none is lost to the prepare phase
+    collectCrates() {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (it.type !== 'crate') continue;
+        scene.remove(it.mesh); items.splice(i, 1);
+        collect('crate', it.x, it.z);
+      }
+    },
     update(dt) {
       const p = G.player;
       pickSeqT -= dt; if (pickSeqT <= 0) pickSeq = 0;
@@ -158,8 +167,9 @@ export function createPickups(scene) {
       if (G.audio) G.audio.play('crate');
       G.fx.ring(x, z, 0.3, 4, 0.5, 4, 3, 1);
       G.fx.sparks(x, 1, z, 30, 4, 3, 1, 6);
-      // Quartermaster: one crate holds several picks
-      G.run.pendingCrates = (G.run.pendingCrates || 0) + (p.sp.crateN || 1);
+      // opened in the next prepare phase (Quartermaster: take several cards from it)
+      G.run.pendingCrates = (G.run.pendingCrates || 0) + 1;
+      if (G.ui) G.ui.banner('SUPPLY CRATE', 'Opens when the wave is cleared', 1.8);
     }
   }
 

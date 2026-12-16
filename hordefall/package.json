@@ -1,6 +1,6 @@
 {
   "name": "hordefall",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Hordefall - top-down 3D zombie wave survival shooter (Android / web)",
   "type": "module",

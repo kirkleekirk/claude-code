@@ -1,7 +1,7 @@
 // Wave director: endless scaling waves, a boss every 5th wave, short breathers.
-import { G, ARENA } from './state.js';
+import { G } from './state.js';
 import { waveMix, GEARS, ZTYPES, bossFor } from './data.js';
-import { weightedPick, chance, rand, clamp } from './util.js';
+import { weightedPick, chance, rand } from './util.js';
 
 export function createWaves() {
   const W = {
@@ -76,32 +76,35 @@ export function createWaves() {
           if (W.quietT > 12) W.quietT = 0;
         } else W.quietT = 0;
         if (W.toSpawn <= 0 && !W.bossPending && G.zombies.alive <= 0) {
-          W.state = 'break'; W.breakT = 4.2;
+          // a short breather to pull in the gems, then the prepare phase deals this wave's cards
+          W.state = 'break'; W.breakT = 1.5;
           if (G.ui) G.ui.waveCleared(W.wave);
           if (G.audio) { G.audio.play('clear'); G.audio.setIntensity(0); }
-          if (G.pickups) G.pickups.vacuumAll();
+          if (G.pickups) { G.pickups.vacuumAll(); G.pickups.collectCrates(); }
           const p = G.player;
           if (p) {
             p.heal(p.st.maxHp * (0.08 + p.sp.medic));
-            if (p.sp.supply && !W.isBoss && W.wave % p.sp.supply === 0) supplyDrop(p);
+            if (p.sp.supply && !W.isBoss && W.wave % p.sp.supply === 0) supplyDrop();
             if (p.hk.clear.length) p.emit('clear');
           }
         }
       } else if (W.state === 'break') {
         W.breakT -= dt;
+        if (W.breakT <= 0) { W.state = 'prep'; if (W.onPrepare) W.onPrepare(); else W.ready(); }
+      } else if (W.state === 'count') {
+        W.breakT -= dt;
         if (W.breakT <= 0) W.next();
       }
     },
     onKill() { W.quietT = 0; },
+    // the prepare phase is over: a short countdown, then the next wave
+    ready() { W.state = 'count'; W.breakT = 2.4; if (G.ui) G.ui.banner(`WAVE ${W.wave + 1}`, W.isBossNext ? 'Something big is coming...' : 'Get ready', 2.0, W.isBossNext); },
+    get isBossNext() { return (W.wave + 1) % 5 === 0; },
   };
-  // Supply Line: a crate lands a few steps from the survivor
-  function supplyDrop(p) {
-    for (let i = 0; i < 12; i++) {
-      const a = rand(0, Math.PI * 2), d = rand(3, 5);
-      const x = clamp(p.x + Math.cos(a) * d, -ARENA + 2, ARENA - 2), z = clamp(p.z + Math.sin(a) * d, -ARENA + 2, ARENA - 2);
-      if (!G.world.colliders.blocked(x, z, 0.9)) { G.pickups.drop('crate', x, z); return; }
-    }
-    G.pickups.drop('crate', p.x, p.z);
+  // Supply Line: a crate comes with the wave's cards
+  function supplyDrop() {
+    G.run.pendingCrates = (G.run.pendingCrates || 0) + 1;
+    if (G.ui) G.ui.banner('SUPPLY LINE', 'A crate arrives with your cards', 1.8);
   }
   return W;
 }

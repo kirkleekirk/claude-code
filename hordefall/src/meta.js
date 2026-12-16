@@ -2,14 +2,18 @@
 // the deck and the bunker. Every purchase changes G.save; the caller writes it to storage.
 import { G } from './state.js';
 import { HEROES, PERKS, perkCost, heroTree, treeCost } from './data.js';
-import { SPECIALS, SPECIAL, SPECIAL_MAX_LV, specialUpCost, DECK_MAX, deckCapCost, deckPts, DEALS, DEAL_OFF, PRESETS } from './specials.js';
+import { SPECIALS, SPECIAL, SPECIAL_MAX_LV, specialUpCost, DECK_MAX, deckCapCost, deckPts, SHOP_SIZE, DEALS, DEAL_OFF, PRESETS, restockCost } from './specials.js';
+import { weightedPick } from './util.js';
 
 const S = () => G.save;
 const discount = (v) => Math.round((v * (1 - DEAL_OFF)) / 10) * 10;
 
 // ------------------------------------------------------- special cards ----
 export const cardLevel = (id) => S().cards[id] || 0;
-export const dealOn = (id) => S().deals.some((d) => d.id === id && !d.used);
+// the Black Market's stock: SHOP_SIZE entries { id, deal, sold }
+const stockOf = (id) => S().shop.stock.find((e) => e.id === id && !e.sold);
+export const inStock = (id) => !!stockOf(id);
+export const dealOn = (id) => { const e = stockOf(id); return !!(e && e.deal); };
 // price of the next step for a card: buying it, or raising its level; Infinity when maxed
 export function cardBasePrice(id) {
   const c = SPECIAL[id], lv = cardLevel(id);
@@ -19,11 +23,13 @@ export function cardPrice(id) {
   const base = cardBasePrice(id);
   return dealOn(id) && base !== Infinity ? discount(base) : base;
 }
+// new cards can only be bought while the Black Market stocks them; owned ones level up any time
+export const canBuy = (id) => cardLevel(id) > 0 || inStock(id);
 export function buyCard(id) {
   const s = S(), lv = cardLevel(id), cost = cardPrice(id);
-  if (!SPECIAL[id] || lv >= SPECIAL_MAX_LV || s.gears < cost) return false;
+  if (!SPECIAL[id] || lv >= SPECIAL_MAX_LV || s.gears < cost || !canBuy(id)) return false;
   s.gears -= cost; s.cards[id] = lv + 1;
-  for (const d of s.deals) if (d.id === id) d.used = true;
+  const e = stockOf(id); if (e) e.sold = true;
   // a newly bought card goes straight into the deck when it fits
   if (lv === 0 && deckFits(id)) s.deck.push(id);
   return true;
@@ -71,19 +77,39 @@ export function loadPreset(i) {
 }
 export const clearPreset = (i) => { S().presets[i] = null; };
 
-// The Black Market puts DEALS cards on sale after every run: mostly ones you do not own yet.
-// With keep, the deals already on offer stay and only the empty spots are filled.
-export function rollDeals(keep = false) {
-  const s = S(), deals = keep ? s.deals.slice(0, DEALS) : [];
-  while (deals.length < DEALS) {
-    const taken = (c) => deals.some((d) => d.id === c.id);
-    const fresh = SPECIALS.filter((c) => !s.cards[c.id] && !taken(c));
-    const upgrade = SPECIALS.filter((c) => s.cards[c.id] && s.cards[c.id] < SPECIAL_MAX_LV && !taken(c));
-    const from = fresh.length && (!upgrade.length || Math.random() < 0.7) ? fresh : upgrade;
-    if (!from.length) break;
-    deals.push({ id: from[(Math.random() * from.length) | 0].id, used: false });
+// A fresh stock: cards you do not own yet, rares more often than legendaries, at most 3 of a
+// category. A nearly complete collection fills the rest with upgrades. DEALS of them go on sale.
+// seed: entries to keep (used when an old save is migrated).
+const SHOP_W = { rare: 5, epic: 3, legendary: 1.6 };
+export function rollShop(seed = []) {
+  const s = S(), stock = seed.filter((e) => SPECIAL[e.id] && cardLevel(e.id) < SPECIAL_MAX_LV).slice(0, SHOP_SIZE), per = {};
+  const has = (c) => stock.some((e) => e.id === c.id);
+  for (const e of stock) per[SPECIAL[e.id].cat] = (per[SPECIAL[e.id].cat] || 0) + 1;
+  let fresh = SPECIALS.filter((c) => !s.cards[c.id] && !has(c));
+  while (stock.length < SHOP_SIZE && fresh.length) {
+    const spread = fresh.filter((c) => (per[c.cat] || 0) < 3);
+    const c = weightedPick(spread.length ? spread : fresh, (x) => SHOP_W[x.rarity] || 1);
+    fresh = fresh.filter((x) => x !== c); per[c.cat] = (per[c.cat] || 0) + 1;
+    stock.push({ id: c.id, deal: false, sold: false });
   }
-  s.deals = deals;
+  const ups = SPECIALS.filter((c) => s.cards[c.id] && s.cards[c.id] < SPECIAL_MAX_LV && !has(c));
+  while (stock.length < SHOP_SIZE && ups.length) stock.push({ id: ups.splice((Math.random() * ups.length) | 0, 1)[0].id, deal: false, sold: false });
+  // deals: keep the seed's, then put random others on sale until there are DEALS
+  const off = stock.filter((e) => !e.deal);
+  for (let n = stock.filter((e) => e.deal).length; n < DEALS && off.length; n++) off.splice((Math.random() * off.length) | 0, 1)[0].deal = true;
+  const rank = { rare: 0, epic: 1, legendary: 2 };
+  stock.sort((a, b) => rank[SPECIAL[a.id].rarity] - rank[SPECIAL[b.id].rarity] || SPECIAL[a.id].price - SPECIAL[b.id].price);
+  s.shop.stock = stock;
+}
+// after every run: new stock, and the free restock comes back
+export function newStock() { const sh = S().shop; sh.free = 1; sh.paid = 0; rollShop(); }
+export const restockPrice = () => (S().shop.free > 0 ? 0 : restockCost(S().shop.paid));
+export function restock() {
+  const s = S(), cost = restockPrice();
+  if (s.gears < cost) return false;
+  if (s.shop.free > 0) s.shop.free--; else { s.gears -= cost; s.shop.paid++; }
+  rollShop();
+  return true;
 }
 
 // ----------------------------------------------------------- skill tree ----
@@ -117,8 +143,8 @@ export function buyPerk(id) {
 export function affordable(heroIdx) {
   const s = S(), g = s.gears, h = HEROES[heroIdx];
   const skills = s.unlocked.includes(h.id) && heroTree(h).some((n) => { const st = nodeState(h, n); return !st.lock && st.cost <= g; });
-  const shop = SPECIALS.some((c) => cardPrice(c.id) <= g);
+  const shop = s.shop.stock.some((e) => !e.sold && cardPrice(e.id) <= g);
   const bunker = PERKS.some((pk) => (s.perks[pk.id] || 0) < pk.max && perkCost(s.perks[pk.id] || 0) <= g);
-  const deck = expandCost() <= g;
+  const deck = expandCost() <= g || SPECIALS.some((c) => s.cards[c.id] && cardPrice(c.id) <= g);
   return { skills, shop, bunker, deck };
 }

@@ -9,14 +9,15 @@ import { createPlayer, xpFor } from './player.js';
 import { createWeapons } from './weapons.js';
 import { createPickups } from './pickups.js';
 import { createWaves } from './waves.js';
-import { rollCards, deckLeft } from './cards.js';
+import { rollCards, rollSet, deckLeft, SET_INFO } from './cards.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
 import { createPost } from './post.js';
 import { createSave } from './save.js';
 import { HEROES, gearPayout } from './data.js';
-import { SPECIALS, SPECIAL, DEALS } from './specials.js';
+import { SPECIALS, SPECIAL } from './specials.js';
+import { STRAIN_WAVE, MUTATE_WAVE } from './strains.js';
 import * as meta from './meta.js';
 import { buildBoss, buildHive, buildJuggernaut, buildDrone, buildTurret, buildCrate } from './models.js';
 import { clamp, damp } from './util.js';
@@ -33,7 +34,7 @@ const _f = new THREE.Vector3(), _look = new THREE.Vector3();
 
 let renderer, scene, camera;
 let heroIdx = 0, viewD = 30, focusBias = 0, menuT = 0, dyingT = 0, curPR = 1, lastT = 0;
-let needsRender = true, curCrate = false;
+let needsRender = true;
 let frameAcc = 0, frameN = 0, fastWin = 0, slowWin = 0, autoDowngraded = false, fpsT = 0, fpsN = 0;
 let W = 1, H = 1;
 
@@ -57,7 +58,8 @@ function resolveQuality() {
 async function boot() {
   const store = createSave();
   G.store = store; G.save = store.data; G.settings = store.data.settings;
-  if (G.save.deals.length < DEALS) { meta.rollDeals(true); store.write(); }
+  // the Black Market's stock: filled on first boot, and seeded with an older save's deals
+  { const sh = G.save.shop, fill = sh.fresh || !sh.stock.length; delete sh.fresh; if (fill) { meta.rollShop(sh.stock); store.write(); } }
   const bootUI = (f, m) => { $('bootFill').style.width = Math.round(f * 100) + '%'; if (m) $('bootMsg').textContent = m; };
   bootUI(0.05, 'Waking the dead...');
   try { await Promise.race([document.fonts.load('20px "Bebas Neue"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* fonts are optional */ }
@@ -148,7 +150,7 @@ async function boot() {
     window.__SPECIAL = SPECIAL;
     // start a fresh run as a survivor (tests)
     window.__restart = (heroId) => { const i = HEROES.findIndex((x) => x.id === heroId); if (i >= 0) heroIdx = i; startRun(); };
-    window.__cards = () => openCards(false);
+    window.__cards = () => openPrepare(false);
   }
   lastT = performance.now();
   requestAnimationFrame(loop);
@@ -312,10 +314,15 @@ function startRun() {
   G.ui.startRun(def);
   G.post.desat = 0; G.post.low = 0;
   G.mode = 'play';
+  G.waves.onPrepare = () => openPrepare(false);
+  vibrate(20);
+  openPrepare(true);
+}
+// the first wave starts once the opening draft is done
+function beginWaves() {
   G.waves.start();
   const w0 = parseInt(params.get('wave'), 10);
   if (w0 > 1) { G.waves.wave = w0 - 1; G.waves.next(); }
-  vibrate(20);
 }
 function startDying() {
   G.mode = 'dying'; dyingT = 0;
@@ -326,7 +333,7 @@ function endRun(abandoned) {
   const r = G.run, s = G.save;
   const pay = gearPayout(r);
   s.gears += pay.total; s.runs = (s.runs || 0) + 1; s.totalKills = (s.totalKills || 0) + r.kills;
-  meta.rollDeals();
+  meta.newStock();
   const b = s.best;
   const record = r.wave > b.wave || (r.wave === b.wave && r.kills > b.kills);
   if (record) Object.assign(b, { wave: r.wave, kills: r.kills, time: Math.floor(r.time), level: r.level });
@@ -338,49 +345,100 @@ function endRun(abandoned) {
   G.ui.showGameOver({ wave: r.wave, kills: r.kills, time: r.time, level: r.level, bosses: r.bossesKilled, combo: r.bestCombo, pay, gearBonus: r.gearBonus, gearExtra: r.gearExtra, record });
 }
 
-function checkLevelUp() {
-  const run = G.run;
-  if (run.pendingCrates > 0) { run.pendingCrates--; openCards(true); return true; }
-  if (run.pendingLevels > 0) { run.pendingLevels--; openCards(false); return true; }
-  return false;
-}
-function openCards(crate, rerolled) {
-  G.mode = 'levelup';
-  curCrate = crate;
-  G.input.reset();
-  const p = G.player;
+// ------------------------------------------------------- prepare phase ----
+// Cards are dealt between waves (and once before wave 1) in sets of ONE kind. Each level gained
+// during the wave is one set: the wave's first is an ARSENAL pick (on Black Market waves a deck
+// pick comes first), the rest take turns as ABILITY and TRAINING sets. Supply crates add a set
+// each. The Strain is chosen before wave 4 and mutates before wave 7. Each phase comes with two
+// free refreshes.
+const marketWave = (w) => w === 3 || w === 7 || (w >= 9 && w % 2 === 1);
+const FREE_REFRESH = 2;
+let phase = null, lastCards = null;
+
+function openPrepare(opening) {
+  const run = G.run, p = G.player, w = opening ? 1 : run.wave + 1;
+  const q = [];
+  if (opening) {
+    // gear up: one signature card and a first weapon (Card Shark: deck picks first)
+    for (let i = 0; i < (p.sp.openMarket || 0); i++) q.push({ type: 'market' });
+    q.push({ type: 'ability' }, { type: 'arsenal' });
+  } else {
+    if (w === STRAIN_WAVE && !p.strain) q.push({ type: 'strain' });
+    if (w === MUTATE_WAVE && p.strain && p.strain.stage === 1) q.push({ type: 'mutate' });
+  }
+  phase = { w, opening, queue: q, step: 0, market: !opening && marketWave(w), didMarket: false, didArsenal: opening };
+  run.free = FREE_REFRESH;
+  G.mode = 'levelup'; G.input.reset();
+  G.ui.clearBanners();
   if (p.flameOn) { p.flameOn = false; G.audio.flame(false); }
-  if (!rerolled) { G.audio.play(crate ? 'crate' : 'levelup'); vibrate(25); }
-  const run = G.run, lvl = run.level - run.pendingLevels;
-  // every 3rd level-up (Card Shark: more often) and every supply crate deals a card from the deck
-  const deckDraw = (crate || lvl % (p.sp.deckEvery || 3) === 0) && deckLeft(p).length > 0;
-  // Wide Hand: sometimes a 4th card
-  const n = Math.random() < p.sp.wide ? 4 : 3;
-  const cards = rollCards(p, n, crate ? { minRarity: p.sp.crateMin || 1, luck: 0.8, crate: true, deckDraw } : { luck: 0, deckDraw });
-  lastCards = cards;
-  const more = run.pendingLevels + run.pendingCrates;
-  G.ui.showCards(cards, {
-    title: crate ? 'SUPPLY CRATE' : `LEVEL ${lvl}`,
-    sub: (crate ? 'Rare finds inside' : deckDraw ? 'Deck draw' : 'Choose an upgrade') + (more ? `  ·  ${more} more` : ''),
-    crate,
+  G.audio.play('levelup'); vibrate(25);
+  nextSet();
+}
+// the kind of set the next level gained deals in this phase
+function levelType() {
+  if (phase.market && !phase.didMarket && deckLeft(G.player).length) { phase.didMarket = true; return 'market'; }
+  if (!phase.didArsenal) { phase.didArsenal = true; return 'arsenal'; }
+  return G.run.lvlTurn++ % 2 ? 'training' : 'ability';
+}
+// banked level-ups, then crates, join the end of the queue (a pick can add more, e.g. Windfall)
+function bankToQueue() {
+  const run = G.run, q = phase.queue;
+  while (run.pendingLevels > 0) { run.pendingLevels--; q.push({ type: levelType(), level: run.level - run.pendingLevels }); }
+  while (run.pendingCrates > 0) { run.pendingCrates--; q.push({ type: 'crate', take: G.player.sp.crateN || 1 }); }
+}
+function nextSet() {
+  bankToQueue();
+  const set = phase.queue.shift();
+  if (!set) { endPrepare(); return; }
+  phase.cur = set; phase.step++;
+  dealSet(false);
+}
+function dealSet(rerolled) {
+  const set = phase.cur, p = G.player;
+  const n = set.type === 'mutate' ? 1 : Math.random() < p.sp.wide ? 4 : 3;
+  const opts = set.type === 'crate' ? { minRarity: p.sp.crateMin || 1, luck: 0.8 } : {};
+  if (set.type === 'strain' && rerolled && set.cards) opts.not = set.cards.map((c) => c.key.slice(3));
+  const r = rollSet(p, set.type, n, opts);
+  set.cards = r.cards; set.kind = r.kind;
+  if (!r.cards.length) { nextSet(); return; }
+  if (rerolled) G.audio.play('pick');
+  showSet();
+}
+function showSet() {
+  const set = phase.cur, info = SET_INFO[set.kind];
+  lastCards = set.cards;
+  let title = info.title, sub = info.sub;
+  if (set.type === 'crate') { title = 'SUPPLY CRATE'; sub = (set.kind === 'market' ? 'Deck cards inside' : 'Rare finds inside') + (set.take > 1 ? `  ·  take ${set.take}` : ''); }
+  if (set.level) sub = `Level ${set.level}  ·  ${sub}`;
+  const steps = phase.step + phase.queue.length + G.run.pendingLevels + G.run.pendingCrates;
+  G.ui.showCards(set.cards, {
+    title, sub, kind: set.kind, crate: set.type === 'crate',
+    head: phase.opening ? 'GEAR UP' : `PREPARE  ·  WAVE ${phase.w}`, step: phase.step, steps,
+    noReroll: set.type === 'mutate',
   }, pickCard);
 }
 function pickCard(card) {
   card.apply();
   G.audio.play('pick'); vibrate(12);
-  if (G.run.pendingCrates > 0 || G.run.pendingLevels > 0) { checkLevelUp(); return; }
+  const set = phase.cur;
+  // a crate with Quartermaster: take more cards from the same set
+  if (set.take > 1) {
+    set.take--;
+    set.cards = set.cards.filter((c) => c !== card);
+    if (set.cards.length) { showSet(); return; }
+  }
+  nextSet();
+}
+function endPrepare() {
+  const opening = phase.opening;
+  phase = null;
   G.ui.hideCards();
   G.mode = 'play';
   const p = G.player;
   p.invuln = Math.max(p.invuln, 0.9);
-  // shove nearby zombies back so the run never resumes with the survivor cornered
-  const tmp = []; G.zombies.query(p.x, p.z, 4.5, tmp);
-  for (const z of tmp) {
-    const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1, k = (1 - d / 4.5) * 26 / Math.sqrt(z.mass);
-    z.kx += dx / d * k; z.kz += dz / d * k;
-  }
   G.fx.ring(p.x, p.z, 0.4, 4.8, 0.45, 0.8, 3.2, 1.2);
   lastT = performance.now();
+  if (opening) beginWaves(); else G.waves.ready();
 }
 
 const handlers = {
@@ -411,6 +469,12 @@ const handlers = {
     return true;
   },
   expandDeck() { return meta.expandDeck() && bought(15); },
+  restock() {
+    if (!meta.restock()) return false;
+    G.store.write(); G.audio.play('crate'); vibrate([15, 30, 15]);
+    G.ui.refreshMeta(heroIdx);
+    return true;
+  },
   // saved loadouts
   savePreset(i) { if (!meta.savePreset(i)) return false; G.store.write(); G.audio.play('pick'); vibrate(10); G.ui.refreshMeta(heroIdx); return true; },
   loadPreset(i) {
@@ -431,8 +495,10 @@ const handlers = {
   togglePause() { if (G.mode === 'play') handlers.pause(); else if (G.mode === 'paused' && !G.ui.isShown('settings')) handlers.resume(); },
   quit() { if (G.mode === 'paused') { G.ui.hide('pause'); endRun(true); } },
   reroll() {
-    if (G.mode !== 'levelup' || !G.run || G.run.rerolls <= 0) return;
-    G.run.rerolls--; openCards(curCrate, true);
+    const run = G.run;
+    if (G.mode !== 'levelup' || !run || !phase || !phase.cur || phase.cur.type === 'mutate') return;
+    if (run.free > 0) run.free--; else if (run.rerolls > 0) run.rerolls--; else return;
+    dealSet(true);
   },
   settings(key) {
     G.store.write();
@@ -443,7 +509,7 @@ const handlers = {
   resetProgress() {
     const d = G.store.reset();
     G.save = d; G.settings = d.settings;
-    meta.rollDeals(); G.store.write();
+    meta.newStock(); G.store.write();
     heroIdx = 0;
     if (G.mode === 'menu') { makePlayer(HEROES[0], HERO_SPOT.x, HERO_SPOT.z); G.ui.renderMenu(0); }
   },
@@ -514,7 +580,6 @@ function stepGame(rawDt, sim) {
   if (G.mode === 'play') {
     if (!sim) G.ui.hud(rawDt);
     if (!p.alive) startDying();
-    else checkLevelUp();
   } else if (G.mode === 'dying') {
     dyingT += rawDt;
     G.post.desat = Math.min(1, dyingT / 1.6);
@@ -524,14 +589,14 @@ function stepGame(rawDt, sim) {
 }
 
 // Debug-only (?debug): fast headless simulation with a simple kiting bot, used to tune balance.
-let lastCards = null;
 function simulate(seconds, opts = {}) {
-  const dt = 1 / 30, input = { x: 0, z: 0 }, sim = { input }, log = [];
+  const dt = 1 / 30, input = { x: 0, z: 0 }, sim = { input }, log = [], sets = {};
   let t = 0, lastWave = 0;
   while (t < seconds && G.mode !== 'over') {
     if (G.mode === 'levelup') {
       const pref = (c) => (c.kind === 'evo' ? 5 : c.kind === 'special' ? 3.2 : c.kind === 'weapon' ? 3 : c.kind === 'hero' ? 2.5 : c.kind === 'heal' ? 2 : 1) + Math.random();
       const c = lastCards.slice().sort((a, b) => pref(b) - pref(a))[0];
+      sets[phase.cur.kind] = (sets[phase.cur.kind] || 0) + 1;
       pickCard(c);
       continue;
     }
@@ -556,7 +621,7 @@ function simulate(seconds, opts = {}) {
     if (G.run && G.run.wave !== lastWave) { lastWave = G.run.wave; log.push({ w: lastWave, t: +G.run.time.toFixed(0), lv: G.run.level, k: G.run.kills, hp: Math.round(p.hp), max: Math.round(p.st.maxHp) }); }
   }
   const r = G.run;
-  return { mode: G.mode, wave: r.wave, time: +r.time.toFixed(1), level: r.level, kills: r.kills, hp: Math.round(G.player.hp), gear: G.weapons.owned.map((w) => w.id + w.lv).join(','), cards: Object.keys(G.player.cards).length, log };
+  return { mode: G.mode, wave: r.wave, time: +r.time.toFixed(1), level: r.level, kills: r.kills, hp: Math.round(G.player.hp), gear: G.weapons.owned.map((w) => w.id + w.lv).join(','), cards: Object.keys(G.player.cards).length, strain: G.player.strain ? G.player.strain.id + G.player.strain.stage : '', sets, log };
 }
 
 function stepMenu(rawDt) {

@@ -21,7 +21,7 @@
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="xp">
-        <div class="lv"><small>LV</small><b id="hLevel">1</b></div>
+        <div class="lv"><small>LV</small><b id="hLevel">1</b><span id="hBank" class="bank hidden"></span></div>
         <div class="xpbar"><i id="hXp"></i></div>
         <button id="bPause" class="icon-btn" aria-label="Pause"></button>
       </div>
@@ -92,6 +92,8 @@
   <!-- Level up -->
   <div id="levelup" class="screen modal hidden">
     <div class="lu-head">
+      <div class="lu-phase" id="luHead">PREPARE</div>
+      <div class="lu-dots" id="luDots"></div>
       <div class="lu-title" id="luTitle">LEVEL UP</div>
       <div class="lu-sub" id="luSub">Choose an upgrade</div>
     </div>
@@ -158,7 +160,7 @@
   <div id="deck" class="screen modal hidden">
     <div class="panel wide">
       <h2>YOUR DECK</h2>
-      <p class="muted">Deck cards show up when you level up. Every 3rd level-up and every supply crate deals one. <b class="t-start">START</b> cards kick in as the run begins.</p>
+      <p class="muted">Your deck is dealt in <b>Black Market</b> sets before waves 3, 7, 9, 11 and every second wave after, and in supply crates. <b class="t-start">START</b> cards kick in as the run begins.</p>
       <div class="dpow">
         <div class="dpow-t"><small>DECK POWER</small><b id="dkPts">0 / 5</b></div>
         <div class="dpow-bar"><i id="dkBar"></i></div>
@@ -182,11 +184,18 @@
   <div id="shop" class="screen modal hidden">
     <div class="panel wide">
       <h2>BLACK MARKET</h2>
-      <p class="muted">Special cards and shop-only weapons for your deck. Three are on sale after every run.</p>
+      <p class="muted">Nine cards in stock, three of them on sale. New stock arrives after every run.</p>
       <div class="sh-head"><div class="gears"><span class="ico" data-icon="scrap"></span><b id="shGears">0</b></div><span id="shOwned" class="sh-owned"></span></div>
-      <div id="shDeal" class="deals"></div>
-      <div class="filters"><div id="shCats" class="chips"></div><button id="shSort" class="btn small sortb"></button></div>
-      <div id="shGrid" class="sgrid"></div>
+      <div class="sh-tabs"><button id="shTabStock" class="tabb on">IN STOCK</button><button id="shTabCat" class="tabb">CATALOG</button></div>
+      <div id="shStockWrap">
+        <div id="shStock" class="sgrid stock"></div>
+        <div class="restock"><span id="shRestockTxt"></span><button id="bRestock" class="btn small gold"></button></div>
+      </div>
+      <div id="shCatWrap" class="hidden">
+        <p class="muted sh-catnote">All 100 cards. New ones can only be bought while they are in stock; cards you own level up any time.</p>
+        <div class="filters"><div id="shCats" class="chips"></div><button id="shSort" class="btn small sortb"></button></div>
+        <div id="shGrid" class="sgrid"></div>
+      </div>
       <div class="row foot">
         <button id="bShopDeck" class="btn"><span class="ico" data-icon="deck"></span> DECK</button>
         <button class="btn" data-close="shop">BACK</button>
@@ -225,14 +234,17 @@
         <li><b>Move</b> by dragging anywhere on the screen (or WASD / arrow keys).</li>
         <li><b>Your primary weapon fires by itself</b> at the closest zombie in range. Stay close enough to shoot, far enough to live.</li>
         <li><b>Ability</b>: tap the round button (or Space) when it is charged.</li>
-        <li><b>Glowing shards</b> are experience. Fill the bar to level up and pick 1 of 3 cards: survivor cards, new weapons or stat boosts.</li>
+        <li><b>Glowing shards</b> are experience. Level-ups are banked during a wave (the <b>+</b> next to your level) and cashed in after it, in the <b>prepare phase</b>.</li>
+        <li class="sub">Every level is one set of 3 cards of a single kind. The wave's first is your <b>Arsenal</b> (a new weapon or a weapon upgrade); the rest take turns as <b>Ability</b> sets (your survivor's signature cards) and <b>Training</b> sets (stat boosts). You get 2 free refreshes per phase.</li>
+        <li class="sub">Before wave 1 you <b>gear up</b> with an ability card and a first weapon. On Black Market waves (3, 7, 9, 11, then every second wave) a card from your deck comes first.</li>
+        <li class="sub">Before wave 4 a <b>Strain</b> awakens in your blood: choose 1 of 3 run-long powers. Before wave 7 it <b>mutates</b> into a stronger form.</li>
         <li><b>Evolutions</b>: a level 5 weapon evolves once you also hold the stat card its level 5 card names. Its evolution card is then always dealt.</li>
         <li>Clear every wave to advance. A <b>boss</b> rises every 5th wave and drops a supply crate: the Abomination, the Hive Mother and the Juggernaut take turns. From wave 10 the horde gets tougher with every wave.</li>
         <li><b>Know the dead</b>: shoot around a <b>Riot</b> zombie's shield, or blow it up. Kill <b>Screamers</b> first: their shriek heals the horde and sends it into a frenzy. When the ground cracks under you, a <b>Burrower</b> is coming up: move.</li>
         <li><b>Gears</b> come from every wave you reach, every boss and your kills, plus a bonus for each wave past your best with that survivor. Spend them on:</li>
         <li class="sub"><b>Skills</b>: each survivor's tree of stat boosts, upgraded cards and new cards.</li>
-        <li class="sub"><b>Black Market</b>: 100 special cards, which you can level up: shop-only weapons that ride in their own slot and evolve, starting kits, and cards for attack, defense, your ability and your luck. Some belong to one survivor.</li>
-        <li class="sub"><b>Deck</b>: choose which special cards come with you, and save up to 3 loadouts. Every 3rd level-up deals one.</li>
+        <li class="sub"><b>Black Market</b>: 9 of the 100 special cards are in stock at a time, 3 of them on sale; new stock after every run, plus one free restock. Owned cards level up from your deck. The cards: shop-only weapons that ride in their own slot and evolve, starting kits, and cards for attack, defense, your ability and your luck. Some belong to one survivor.</li>
+        <li class="sub"><b>Deck</b>: choose which special cards come with you, and save up to 3 loadouts. They are dealt in Black Market sets and supply crates.</li>
         <li class="sub"><b>Bunker</b>: upgrades for every survivor, and new survivors.</li>
       </ul>
       <button class="btn close" data-close="how">GOT IT</button>
