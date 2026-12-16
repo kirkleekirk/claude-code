@@ -7,6 +7,7 @@ import { buildZombieGeometry, makeZombieMaterials, buildBoss, buildHive, buildJu
 import { SpatialHash } from './spatial.js';
 import { makeDiscTexture } from './textures.js';
 import { rand, pick, clamp, damp, dampAngle, TAU, smooth, chance } from './util.js';
+const ONE = { hp: 1, dmg: 1, spd: 1, chill: 0 };
 
 const MAX = 260;
 const GROUND_DISC = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -41,16 +42,16 @@ export function createZombies(scene) {
     spawn(type, x, z, opts = {}) {
       if (Z.list.length >= MAX - 2) return null;
       const d = ZTYPES[type];
-      const w = G.waves ? G.waves.scale : { hp: 1, dmg: 1, spd: 1 };
+      const w = G.waves ? G.waves.scale : { hp: 1, dmg: 1, spd: 1 }, M = G.waves ? G.waves.map : ONE;
       const elite = !!opts.elite;
       const s = rand(d.scale[0], d.scale[1]) * (elite ? 1.28 : 1) * (opts.scaleMul || 1);
-      const hp = d.hp * w.hp * (elite ? 4.2 : 1) * (opts.hpMul || 1);
+      const hp = d.hp * w.hp * M.hp * (elite ? 4.2 : 1) * (opts.hpMul || 1);
       const burrow = !!d.burrow && opts.rise !== false;
       const zz = {
         type, d, x, z, vx: 0, vz: 0, kx: 0, kz: 0, y: opts.rise === false ? 0 : -1.7,
-        yaw: rand(0, TAU), speed: rand(d.speed[0], d.speed[1]) * w.spd * (elite ? 1.08 : 1),
+        yaw: rand(0, TAU), speed: rand(d.speed[0], d.speed[1]) * w.spd * M.spd * (elite ? 1.08 : 1),
         hp, maxHp: hp, r: d.radius * s / ((d.scale[0] + d.scale[1]) / 2), scale: s, mass: d.mass * (elite ? 2.5 : 1),
-        dmg: d.dmg * w.dmg * (elite ? 1.4 : 1), xp: (opts.xp ?? d.xp) * (elite ? 5 : 1), elite,
+        dmg: d.dmg * w.dmg * M.dmg * (elite ? 1.4 : 1), xp: (opts.xp ?? d.xp) * (elite ? 5 : 1), elite,
         phase: rand(0, TAU), seed: rand(0, 100), state: burrow ? 'burrow' : opts.rise === false ? 'walk' : 'rise', stateT: 0, riseDur: 1,
         atkCd: rand(0.3, 1), atkT: 0, flash: 0, burnT: 0, burnDps: 0, burnTick: 0, slowT: 0, slowK: 0, stunT: 0,
         deadT: 0, fuse: -1, spitCd: rand(1, 2.5), wander: rand(-0.6, 0.6), stuckT: 0, progT: rand(0, 2), lastDist: 99, noProg: 0,
@@ -68,7 +69,7 @@ export function createZombies(scene) {
 
     spawnBoss(x, z, kind = 'abomination') {
       const def = BOSSES[kind] || BOSSES.abomination;
-      const w = G.waves ? G.waves.scale : { hp: 1, dmg: 1, spd: 1 };
+      const w = G.waves ? G.waves.scale : { hp: 1, dmg: 1, spd: 1 }, M = G.waves ? G.waves.map : ONE;
       const model = def.id === 'hive' ? buildHive() : def.id === 'juggernaut' ? buildJuggernaut() : buildBoss(pick([0x5b6650, 0x665648, 0x4c5a58]));
       model.root.scale.setScalar(def.scale);
       // coloured glow under the boss so it always reads, even in the dark
@@ -76,11 +77,12 @@ export function createZombies(scene) {
       glow.scale.set(5.5 / def.scale, 1, 5.5 / def.scale); glow.position.y = 0.06; glow.renderOrder = 3;
       model.root.add(glow);
       scene.add(model.root);
-      const hp = def.hp * w.hp * (1 + (G.run ? G.run.bossesKilled : 0) * 0.35);
+      const bk = (v) => 1 + (v - 1) * 0.7;  // bosses take the map's toughness at 70%
+      const hp = def.hp * w.hp * bk(M.hp) * (1 + (G.run ? G.run.bossesKilled : 0) * 0.35);
       const P = G.player;
       const b = {
         type: 'boss', kind: def.id, d: def, x, z, vx: 0, vz: 0, kx: 0, kz: 0, y: -3.5, yaw: P ? Math.atan2(P.x - x, P.z - z) : 0, speed: def.speed * Math.min(1.3, w.spd),
-        hp, maxHp: hp, r: def.radius, scale: def.scale, mass: 40, dmg: def.dmg * w.dmg, xp: def.xp, elite: false,
+        hp, maxHp: hp, r: def.radius, scale: def.scale, mass: 40, dmg: def.dmg * w.dmg * bk(M.dmg), xp: def.xp, elite: false,
         phase: 0, seed: 0, state: 'rise', stateT: 0, atkCd: 3, atkT: 0, flash: 0, burnT: 0, burnDps: 0, burnTick: 0,
         slowT: 0, slowK: 0, stunT: 0, deadT: 0, alive: true, boss: true, model, act: null, actT: 0, tele: null, lane: null, enraged: false, hitId: 0,
         nextAct: 3.5, chargeDir: [0, 0], windT: 0.9, chargeN: 0, shots: 0, trailT: 1.5, wave2T: 0,
@@ -227,7 +229,10 @@ export function createZombies(scene) {
         const reach = z.r + (P ? P.r : 0.4) + 0.38;
         if (z.atkT > 0) {
           z.atkT -= dt; spd *= 0.25;
-          if (z.atkT <= 0 && !z.d.ranged && P && P.alive && dist < reach + 0.45) P.takeDamage(z.dmg * (frenzy ? 1 + FRENZY.dmg : 1), z);
+          if (z.atkT <= 0 && !z.d.ranged && P && P.alive && dist < reach + 0.45) {
+            P.takeDamage(z.dmg * (frenzy ? 1 + FRENZY.dmg : 1), z);
+            if (G.waves.map.chill) P.chill(G.waves.map.chill);  // Whiteout: frostbitten hands slow you
+          }
         } else if (!z.d.ranged && dist < reach && z.atkCd <= 0 && z.stunT <= 0) {
           z.atkT = 0.34; z.atkCd = 1.05;
           if (z.type === 'brute' && G.audio) G.audio.play('growl', z.x, z.z);
@@ -376,7 +381,9 @@ export function createZombies(scene) {
     if (P && P.alive) { dx = P.x - z.x; dz = P.z - z.z; dist = Math.hypot(dx, dz) || 0.001; dx /= dist; dz /= dist; }
     const spd = B.speed * Math.min(1.25, G.waves ? G.waves.scale.spd : 1);
     const arrived = dist < 2.0 || z.burrowT > 7 || !P || !P.alive;
-    if (!arrived || G.world.colliders.blocked(z.x, z.z, 0.6)) {
+    const blocked = G.world.colliders.blocked(z.x, z.z, 0.6);
+    if (arrived && blocked && z.burrowT > 9) G.world.collide(z, 0.8);  // wedged against props: squeeze out and surface
+    else if (!arrived || blocked) {
       const wob = arrived ? 0 : Math.sin(G.time * 2.3 + z.seed) * 0.55, c = Math.cos(wob), s = Math.sin(wob);
       z.x += (dx * c - dz * s) * spd * dt; z.z += (dx * s + dz * c) * spd * dt;
       const lim = ARENA - 1; z.x = clamp(z.x, -lim, lim); z.z = clamp(z.z, -lim, lim);

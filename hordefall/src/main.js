@@ -1,7 +1,8 @@
 // Hordefall: boot, render loop, camera, game flow (menu -> run -> level-ups -> death).
 import * as THREE from 'three';
 import { G, QUALITY, newRun, vibrate, timers, runTimers } from './state.js';
-import { buildWorld } from './world.js';
+import { buildWorld, disposeWorld } from './world.js';
+import { MAP, mapOf, mapRec } from './maps.js';
 import { createFX } from './fx.js';
 import { createZombies } from './zombies.js';
 import { createCombat } from './combat.js';
@@ -88,9 +89,11 @@ async function boot() {
   bootUI(0.12, 'Spilling blood...');
   await nextFrame();
   G.fx = createFX(scene);
-  bootUI(0.25, 'Burning the city...');
+  // the map: ?map= for testing, else the one picked last time
+  G.mapId = MAP[params.get('map')] ? params.get('map') : MAP[G.save.map] ? G.save.map : 'city';
+  bootUI(0.25, G.mapId === 'frost' ? 'Freezing the outpost...' : 'Burning the city...');
   await nextFrame();
-  G.world = buildWorld(scene);
+  G.world = buildWorld(scene, G.mapId);
   bootUI(0.6, 'Raising the horde...');
   await nextFrame();
   G.zombies = createZombies(scene);
@@ -99,6 +102,7 @@ async function boot() {
   G.weapons = createWeapons(scene);
   G.waves = createWaves();
   G.audio = createAudio();
+  G.audio.setWeather(G.world.weather);
   G.post = createPost(renderer, scene, camera);
   G.input = createInput({ onAbility: () => handlers.ability(), onPause: () => handlers.togglePause() });
   G.ui = createUI(handlers);
@@ -244,7 +248,7 @@ function gameCamera(rawDt) {
   camera.position.set(C.x + sx, D * SIN_P + sz * 0.3, C.z + D * COS_P + sz);
   _look.set(C.x + sx * 0.5, 0.6, C.z - focusBias * C.zoom + sz * 0.5);
   camera.lookAt(_look);
-  scene.fog.density = 0.44 / D;
+  scene.fog.density = 0.44 / D * G.world.fogK * (1 + G.world.gust * 0.6);
 }
 function menuCamera(t) {
   const portrait = camera.aspect < 1;
@@ -254,7 +258,7 @@ function menuCamera(t) {
   // landscape: aim to the survivor's side so they stand left of the centred menu
   const side = portrait ? 0 : Math.min(3, 0.9 * camera.aspect);
   camera.lookAt(HERO_SPOT.x + Math.cos(a) * side, portrait ? 0.55 : 1.05, HERO_SPOT.z - Math.sin(a) * side);
-  scene.fog.density = 0.032;
+  scene.fog.density = 0.032 * G.world.fogK;
   return a;
 }
 function shadowFocus(x, z) {
@@ -288,13 +292,41 @@ function toMenu(first) {
   G.input.reset();
   if (!first) needsRender = true;
 }
+// Switch the arena from the menu: the old world is disposed and the new one built behind the
+// loading screen, then its shaders are compiled so the first frames do not hitch.
+let switching = false;
+async function switchMap(id) {
+  if (!MAP[id] || id === G.mapId || switching || G.mode !== 'menu') return;
+  switching = true;
+  G.save.map = id; G.store.write();
+  const boot = $('boot');
+  boot.classList.remove('done', 'hidden');
+  G.ui.boot(0.35, id === 'frost' ? 'Into the whiteout...' : 'Back to the city...');
+  await nextFrame(); await nextFrame();
+  disposeWorld(G.world);
+  G.mapId = id;
+  G.world = buildWorld(scene, id);
+  G.audio.setWeather(G.world.weather);
+  G.ui.boot(0.85, 'Compiling shaders...');
+  await nextFrame();
+  menuCamera(menuT);
+  try { renderer.compile(scene, camera); } catch (e) { /* not fatal */ }
+  G.ui.boot(1, '');
+  G.ui.renderMenu(heroIdx);
+  needsRender = true;
+  G.ui.bootDone();
+  switching = false;
+}
+
 function startRun() {
   const def = HEROES[heroIdx];
   if (!G.save.unlocked.includes(def.id) && !params.has('debug')) return;
   G.save.hero = def.id; G.store.write();
   resetWorldState();
   const run = G.run = newRun(def.id);
-  run.rec = G.save.heroRec[def.id] || 0;  // waves past this pay the new-best bonus
+  const M = mapOf(G.mapId);
+  run.map = M.id; run.gearMul = M.gears; run.xpMul = M.xp;
+  run.rec = mapRec(G.save, M.id).heroRec[def.id] || 0;  // waves past this pay the new-best bonus
   run.rerolls = 1 + (G.save.perks.luck || 0);
   run.deck = G.save.deck.slice();
   for (const id of run.deck) run.deckLv[id] = G.save.cards[id] || 1;
@@ -334,15 +366,15 @@ function endRun(abandoned) {
   const pay = gearPayout(r);
   s.gears += pay.total; s.runs = (s.runs || 0) + 1; s.totalKills = (s.totalKills || 0) + r.kills;
   meta.newStock();
-  const b = s.best;
+  const rec = mapRec(s, r.map), b = rec.best;  // records are kept per map
   const record = r.wave > b.wave || (r.wave === b.wave && r.kills > b.kills);
   if (record) Object.assign(b, { wave: r.wave, kills: r.kills, time: Math.floor(r.time), level: r.level });
-  const hb = s.heroBest[r.heroId] || 0; if (r.wave > hb) s.heroBest[r.heroId] = r.wave;
-  if (r.wave > (s.heroRec[r.heroId] || 0)) s.heroRec[r.heroId] = r.wave;
+  const hb = rec.heroBest[r.heroId] || 0; if (r.wave > hb) rec.heroBest[r.heroId] = r.wave;
+  if (r.wave > (rec.heroRec[r.heroId] || 0)) rec.heroRec[r.heroId] = r.wave;
   G.store.write();
   G.mode = 'over';
   $('over').querySelector('h2').textContent = abandoned ? 'RUN OVER' : 'YOU DIED';
-  G.ui.showGameOver({ wave: r.wave, kills: r.kills, time: r.time, level: r.level, bosses: r.bossesKilled, combo: r.bestCombo, pay, gearBonus: r.gearBonus, gearExtra: r.gearExtra, record });
+  G.ui.showGameOver({ wave: r.wave, kills: r.kills, time: r.time, level: r.level, bosses: r.bossesKilled, combo: r.bestCombo, pay, gearBonus: r.gearBonus, gearExtra: r.gearExtra, record, map: r.map });
 }
 
 // ------------------------------------------------------- prepare phase ----
@@ -446,6 +478,7 @@ const handlers = {
   retry() { if (G.mode === 'over') startRun(); },
   toMenu() { toMenu(false); },
   heroIdx: () => heroIdx,
+  map(id) { switchMap(id); },
   hero(dir) {
     if (G.mode !== 'menu') return;
     heroIdx = (heroIdx + dir + HEROES.length) % HEROES.length;

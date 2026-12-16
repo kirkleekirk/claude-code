@@ -4,6 +4,7 @@ import { G } from './state.js';
 import { HEROES, PERKS, perkCost, WEAPONS, MAX_WEAPONS, STAT_CARDS, RARITY, LANES, heroTree, GEARS, gearPayout } from './data.js';
 import { CATS, SPECIALS, SPECIAL, SPECIAL_MAX_LV, DECK_MAX, DEAL_OFF, PRESETS, deckPts } from './specials.js';
 import { STRAIN } from './strains.js';
+import { MAPS, mapOf, mapRec } from './maps.js';
 import * as meta from './meta.js';
 import { icon, hydrateIcons } from './icons.js';
 import { fmtTime } from './util.js';
@@ -26,6 +27,12 @@ export function createUI(h) {
 
   const click = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); if (G.audio) { G.audio.unlock(); G.audio.play('click'); } fn(e); });
   click('bPlay', () => h.play());
+  // map picker on the menu
+  $('mMaps').addEventListener('click', (e) => {
+    const b = e.target.closest('.map'); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.map !== G.mapId) { if (G.audio) G.audio.play('click'); h.map(b.dataset.map); }
+  });
   click('bUnlock', () => h.unlock());
   click('bPrev', () => h.hero(-1));
   click('bNext', () => h.hero(1));
@@ -271,8 +278,9 @@ export function createUI(h) {
     clearBanners() { bannerQ.length = 0; bannerOn = false; bannerEl.classList.remove('show'); },
     bossSpawn(b) { UI.banner(b.d.name, 'Boss incoming', 2.4, true); },
     bossDead() {
-      if (G.run) G.run.gearsSeen += GEARS.boss;
-      UI.banner('BOSS SLAIN', `Supply crate dropped  ·  +${GEARS.boss} gears`, 2.6);
+      const g = Math.round(GEARS.boss * (G.run ? G.run.gearMul || 1 : 1));
+      if (G.run) G.run.gearsSeen += g;
+      UI.banner('BOSS SLAIN', `Supply crate dropped  ·  +${g} gears`, 2.6);
     },
     // WAVE N CLEARED, with the gears earned since the last announcement
     waveCleared(wave) {
@@ -298,6 +306,8 @@ export function createUI(h) {
     startRun(def) {
       UI.closeAllModals(); hide('menu'); show('hud');
       $('bAbility').querySelector('.ab-icon').innerHTML = icon(def.ability.icon);
+      const gm = G.run ? G.run.gearMul || 1 : 1;
+      $('hGearMul').textContent = `×${gm}`; $('hGearMul').classList.toggle('hidden', gm <= 1);
       set('abName', def.ability.name.toUpperCase());
       hide('bossBar'); UI.updateSlots(); UI.clearBanners();
       $('hint').classList.remove('gone'); hintT = 0;
@@ -386,8 +396,12 @@ export function createUI(h) {
         $('bUnlock').disabled = !can;
         $('bUnlock').innerHTML = `UNLOCK &nbsp;${price(d.cost)}`;
       } else { show('bPlay'); hide('bUnlock'); }
-      const b = save.best;
-      $('mBest').textContent = b.wave > 0 ? `Best: wave ${b.wave}  ·  ${b.kills} kills  ·  ${fmtTime(b.time)}` : 'The dead are waiting.';
+      $('mMaps').innerHTML = MAPS.map((m) => `<button class="map${m.id === G.mapId ? ' on' : ''}${m.hard ? ' hard' : ''}" data-map="${m.id}">`
+        + `<span class="mi">${icon(m.hard ? 'snow' : 'drop')}</span><span class="mt"><b>${m.name}</b>`
+        + `<small>${m.hard ? `HARD · ${icon('scrap')}×${m.gears} · XP ×${m.xp}` : 'NORMAL'}</small></span></button>`).join('');
+      const b = mapRec(save, G.mapId).best, M = mapOf(G.mapId);
+      $('mBest').textContent = b.wave > 0 ? `Best: wave ${b.wave}  ·  ${b.kills} kills  ·  ${fmtTime(b.time)}`
+        : M.hard ? 'No one has walked out of the whiteout.' : 'The dead are waiting.';
       const can = meta.affordable(idx);
       $('dSkills').classList.toggle('hidden', !can.skills);
       $('dShop').classList.toggle('hidden', !can.shop);
@@ -598,6 +612,7 @@ export function createUI(h) {
         ...(pay.record ? [['New best', pay.record]] : []),
         ...(pay.extra ? [['Bounties', pay.extra]] : []),
         ...(pay.bonus ? [[`Salvager +${Math.round(r.gearBonus * 100)}%`, pay.bonus]] : []),
+        ...(pay.map ? [[`${mapOf(r.map).name} ×${mapOf(r.map).gears}`, pay.map]] : []),
       ].map(([k, v]) => `<span>${k} <b>+${v}</b></span>`).join('');
       const el = $('oGears'); el.textContent = '0';
       const t0 = performance.now(), dur = 900;

@@ -588,5 +588,7 @@ export function gearPayout(r) {
   const record = r.rec == null ? 0 : GEARS.record * Math.max(0, r.wave - r.rec);
   const bonus = Math.round((waves + bosses + kills) * (r.gearBonus || 0));
   const extra = r.gearExtra || 0;  // bounties
-  return { waves, bosses, kills, record, bonus, extra, total: waves + bosses + kills + record + bonus + extra };
+  const base = waves + bosses + kills + record + bonus + extra;
+  const map = Math.round(base * ((r.gearMul || 1) - 1));  // hard maps pay more (Whiteout x1.75)
+  return { waves, bosses, kills, record, bonus, extra, map, total: base + map };
 }

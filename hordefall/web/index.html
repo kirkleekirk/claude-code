@@ -34,7 +34,7 @@
         <div class="counters">
           <div><span class="ico" data-icon="skull"></span><b id="hKills">0</b></div>
           <div><span class="ico" data-icon="clock"></span><b id="hTime">0:00</b></div>
-          <div class="g" id="hGearsRow"><span class="ico" data-icon="scrap"></span><b id="hGears">0</b></div>
+          <div class="g" id="hGearsRow"><span class="ico" data-icon="scrap"></span><b id="hGears">0</b><em id="hGearMul" class="gmul hidden"></em></div>
         </div>
       </div>
       <div id="bossBar" class="boss hidden"><div class="boss-name" id="bossName">ABOMINATION</div><div class="boss-track"><i id="bossFill"></i></div></div>
@@ -77,6 +77,7 @@
       <button id="bNext" class="arrow" aria-label="Next survivor">&#8250;</button>
     </div>
     <div class="menu-actions">
+      <div class="maps" id="mMaps"></div>
       <button id="bPlay" class="btn primary">PLAY</button>
       <button id="bUnlock" class="btn gold hidden"></button>
       <div class="tiles">
@@ -231,6 +232,7 @@
     <div class="panel">
       <h2>HOW TO PLAY</h2>
       <ul class="how">
+        <li><b>Pick a map</b> under your survivor. <b>Whiteout</b> is the hard one: tougher, faster, bigger waves, more elites, and every hit chills you. It pays <b>1.75× gears</b> and <b>1.4× experience</b>.</li>
         <li><b>Move</b> by dragging anywhere on the screen (or WASD / arrow keys).</li>
         <li><b>Your primary weapon fires by itself</b> at the closest zombie in range. Stay close enough to shoot, far enough to live.</li>
         <li><b>Ability</b>: tap the round button (or Space) when it is charged.</li>

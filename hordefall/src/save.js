@@ -2,6 +2,7 @@
 // records and settings.
 import { HEROES, heroTree } from './data.js';
 import { SPECIAL, SPECIAL_MAX_LV, DECK_BASE, DECK_MAX, deckPts, SHOP_SIZE, PRESETS } from './specials.js';
+import { MAPS, MAP } from './maps.js';
 
 const KEY = 'hordefall_save';
 // Version 1 lived under this key and called gears "scrap". It is read once to migrate and is
@@ -13,6 +14,8 @@ const defaults = () => ({
   trees: {}, cards: { medic: 1 }, deck: ['medic'], deckCap: DECK_BASE, shop: { stock: [], free: 1, paid: 0 }, presets: [null, null, null],
   // heroRec: each survivor's best wave since 1.1.1, which the new-best gear bonus is measured from
   best: { wave: 0, kills: 0, time: 0, level: 0 }, heroBest: {}, heroRec: {}, runs: 0, totalKills: 0,
+  // the map picked on the menu; records on every map but the city (1.5)
+  map: 'city', maps: {},
   settings: { quality: 'auto', music: true, sfx: true, vibe: true, nums: true, fps: false },
 });
 
@@ -30,6 +33,20 @@ function sanitize(d) {
     heroRec: {},
   };
   if (isObj(d.heroRec)) for (const h of HEROES) { const w = int(d.heroRec[h.id], 0, 9999); if (w) data.heroRec[h.id] = w; }
+  // maps (1.5): the picked map, and each other map's own records
+  data.map = MAP[d.map] ? d.map : 'city';
+  data.maps = {};
+  for (const m of MAPS) {
+    if (m.id === 'city') continue;
+    const src = isObj(d.maps) && isObj(d.maps[m.id]) ? d.maps[m.id] : {};
+    const rec = { best: { ...def.best }, heroBest: {}, heroRec: {} };
+    if (isObj(src.best)) for (const k in rec.best) rec.best[k] = int(src.best[k], 0, 1e9);
+    for (const h of HEROES) {
+      const a = int(isObj(src.heroRec) ? src.heroRec[h.id] : 0, 0, 9999); if (a) rec.heroRec[h.id] = a;
+      const b = int(isObj(src.heroBest) ? src.heroBest[h.id] : 0, 0, 9999); if (b) rec.heroBest[h.id] = b;
+    }
+    data.maps[m.id] = rec;
+  }
   // v1 -> v2: scrap became gears
   data.gears = int(typeof d.gears === 'number' ? d.gears : d.scrap, 0, 1e9);
   delete data.scrap;

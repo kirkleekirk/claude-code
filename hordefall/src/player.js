@@ -99,6 +99,13 @@ export function createPlayer(scene, def, meta = {}) {
     if (!silent && p.hp > before + 0.5) { G.fx.heal(p.x, p.z); G.fx.number(p.x, 2.4, p.z, p.hp - before, '#7dff7a'); }
   };
   p.knock = (dx, dz, f) => { const d = Math.hypot(dx, dz) || 1; p.kx += dx / d * f; p.kz += dz / d * f; };
+  // Whiteout: a zombie's blow chills you (slower for a moment); frost crystals mark it
+  p.chillT = 0;
+  p.chill = (t) => {
+    if (!p.alive) return;
+    if (p.chillT <= 0) { G.fx.ring(p.x, p.z, 0.4, 1.3, 0.75, 0.9, 1.3, 1.6); G.fx.text(p.x, 2.4, p.z, 'CHILLED', '#aee8ff', 13, 0.6); }
+    p.chillT = Math.max(p.chillT, t);
+  };
   p.takeDamage = (amount, src, dot = false, blast = false) => {
     if (!p.alive || G.mode !== 'play') return;
     if (!dot && (p.invuln > 0 || p.dash)) return;
@@ -191,7 +198,7 @@ export function createPlayer(scene, def, meta = {}) {
     spot.intensity = 0;
   }
   p.addXP = (v) => {
-    const run = G.run; run.xp += v * p.st.xpGain;
+    const run = G.run; run.xp += v * p.st.xpGain * (run.xpMul || 1);
     let up = false;
     while (run.xp >= run.xpNext) { run.xp -= run.xpNext; run.level++; run.xpNext = xpFor(run.level); run.pendingLevels++; up = true; }
     // the cards wait for the prepare phase after the wave; for now, a cue
@@ -552,7 +559,8 @@ export function createPlayer(scene, def, meta = {}) {
     if (p.mods.storm && (p.stormT -= dt) <= 0) stormStrike();
 
     // movement
-    const maxSp = def.stats.speed * p.st.speed * (S.berserk && lowHp() ? 1.15 : 1) * (S.hasteT > 0 ? 1.25 : 1);
+    if (p.chillT > 0) p.chillT -= dt;
+    const maxSp = def.stats.speed * p.st.speed * (S.berserk && lowHp() ? 1.15 : 1) * (S.hasteT > 0 ? 1.25 : 1) * (p.chillT > 0 ? 0.72 : 1);
     let ix = input.x, iz = input.z;
     if (p.dash) {
       const d = p.dash; d.t += dt;

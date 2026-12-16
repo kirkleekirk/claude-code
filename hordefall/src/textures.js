@@ -197,6 +197,157 @@ export function makeGroundTextures(size = 2048) {
   return { map, rough };
 }
 
+// Whiteout's ground: deep snow with drifts and wind ripples, plowed roads with ruts and slush,
+// a frozen lake (NW), trampled snow around the depot (NE) and the camp (SE), footprints, blood.
+export function makeSnowGroundTextures(size = 2048) {
+  const R = mulberry32(4242);
+  const [c, g] = canvas(size);
+  const [rc, rg] = canvas(size / 2);
+  const S = size / (WORLD * 2), P = (v) => (v + WORLD) * S;
+  const rS = (size / 2) / (WORLD * 2), RP = (v) => (v + WORLD) * rS;
+  rg.fillStyle = 'rgb(228,228,228)'; rg.fillRect(0, 0, size / 2, size / 2);
+
+  // ---- snow: soft drifts, sparkle speckle, wind ripples ----
+  g.fillStyle = '#b3bfcc'; g.fillRect(0, 0, size, size);
+  const soft = (x, z, r, col, sq = 0.4 + R() * 0.5, rot = R() * 3) => {
+    g.save(); g.translate(P(x), P(z)); g.rotate(rot); g.scale(1, sq);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, r * S);
+    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * S, 0, 7); g.fill(); g.restore();
+  };
+  for (let k = 0; k < 300; k++) soft((R() * 2 - 1) * WORLD, (R() * 2 - 1) * WORLD, 2 + R() * 7, R() < 0.5 ? 'rgba(236,243,250,.4)' : 'rgba(58,82,120,.28)');
+  noiseSpeckle(g, size, R, 30000, ['#c2ccd7', '#a1aebd', '#d0d9e2', '#94a2b2'], 1, 3);
+  for (let k = 0; k < 1100; k++) {
+    const x = (R() * 2 - 1) * WORLD, z = (R() * 2 - 1) * WORLD, l = 1 + R() * 4, a = 0.25 + (R() - 0.5) * 0.35;
+    g.strokeStyle = R() < 0.5 ? 'rgba(238,244,252,.3)' : 'rgba(74,92,120,.17)'; g.lineWidth = 0.6 + R();
+    g.beginPath(); g.moveTo(P(x), P(z));
+    g.quadraticCurveTo(P(x + Math.cos(a) * l * 0.5), P(z + Math.sin(a) * l * 0.5 + 0.25), P(x + Math.cos(a) * l), P(z + Math.sin(a) * l));
+    g.stroke();
+  }
+
+  // ---- frozen lake: dark ice, white cracks, snow blown across it, a drift ring on the shore ----
+  const LX = -26, LZ = -26, LA = 13, LB = 10.5;
+  g.save(); g.translate(P(LX), P(LZ)); g.scale(1, LB / LA);
+  { const gr = g.createRadialGradient(0, 0, 0, 0, 0, LA * S);
+    gr.addColorStop(0, '#2a3d50'); gr.addColorStop(0.7, '#36506a'); gr.addColorStop(0.9, '#647b91'); gr.addColorStop(1, 'rgba(167,178,191,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, LA * S, 0, 7); g.fill(); }
+  g.restore();
+  const inLake = (x, z, k = 1) => ((x - LX) / (LA * k)) ** 2 + ((z - LZ) / (LB * k)) ** 2 < 1;
+  for (let k = 0; k < 9000; k++) {
+    const x = LX + (R() * 2 - 1) * LA, z = LZ + (R() * 2 - 1) * LB;
+    if (!inLake(x, z, 0.92)) continue;
+    g.fillStyle = R() < 0.5 ? 'rgba(20,32,46,.5)' : 'rgba(120,150,180,.25)'; g.fillRect(P(x), P(z), 1 + R() * 2, 1 + R() * 2);
+  }
+  for (let k = 0; k < 26; k++) { // blown snow streaks over the ice
+    const x = LX + (R() * 2 - 1) * LA * 0.8, z = LZ + (R() * 2 - 1) * LB * 0.8;
+    if (inLake(x, z, 0.85)) soft(x, z, 1 + R() * 2.5, 'rgba(200,214,228,.4)', 0.25, 0.3);
+  }
+  for (let k = 0; k < 34; k++) { // cracks
+    let x = LX + (R() * 2 - 1) * LA * 0.7, z = LZ + (R() * 2 - 1) * LB * 0.7, a = R() * 6.28;
+    if (!inLake(x, z, 0.8)) continue;
+    g.strokeStyle = `rgba(215,232,248,${0.35 + R() * 0.35})`; g.lineWidth = 0.6 + R() * 1.2;
+    g.beginPath(); g.moveTo(P(x), P(z));
+    for (let i = 0, n = 5 + (R() * 9) | 0; i < n; i++) {
+      a += (R() - 0.5) * 0.9; x += Math.cos(a) * (0.5 + R() * 1.4); z += Math.sin(a) * (0.5 + R() * 1.4);
+      if (!inLake(x, z, 0.92)) break;
+      g.lineTo(P(x), P(z));
+    }
+    g.stroke();
+  }
+  for (let k = 0; k < 70; k++) { // shore drifts
+    const a = R() * 6.28, x = LX + Math.cos(a) * LA * (0.95 + R() * 0.12), z = LZ + Math.sin(a) * LB * (0.95 + R() * 0.12);
+    soft(x, z, 1 + R() * 1.8, 'rgba(226,236,246,.45)', 0.5, a);
+  }
+  rg.save(); rg.translate(RP(LX), RP(LZ)); rg.scale(1, LB / LA);
+  rg.fillStyle = 'rgb(52,52,52)'; rg.beginPath(); rg.arc(0, 0, LA * rS * 0.9, 0, 7); rg.fill(); rg.restore();
+
+  // ---- trampled snow at the fuel depot (NE) and the army camp (SE) ----
+  const trample = (x0, z0, x1, z1, n) => {
+    for (let k = 0; k < n; k++) soft(x0 + R() * (x1 - x0), z0 + R() * (z1 - z0), 1 + R() * 3, R() < 0.6 ? 'rgba(96,104,114,.3)' : 'rgba(80,70,60,.22)');
+  };
+  trample(12, -40, 40, -12, 90); trample(12, 12, 38, 38, 110);
+  g.strokeStyle = 'rgba(70,78,90,.45)'; g.lineWidth = 0.32 * S;
+  for (let k = 0; k < 7; k++) { // tracks of the camp's vehicles
+    let x = 10 + R() * 28, z = 9, a = R() * 0.6 - 0.3;
+    for (const off of [0, 1.1]) {
+      let xx = x + off, zz = z, aa = a; const r2 = mulberry32(k * 7 + 1);
+      g.beginPath(); g.moveTo(P(xx), P(zz));
+      for (let i = 0; i < 18; i++) { aa += (r2() - 0.5) * 0.15; xx += Math.sin(aa) * 2.4; zz += Math.cos(aa) * 2.4; g.lineTo(P(xx), P(zz)); }
+      g.stroke();
+    }
+  }
+
+  // ---- plowed roads: packed grey snow, slush in the wheel paths, berms of piled snow ----
+  const roadCols = ['#6d7681', '#565f6a', '#7a838d', '#4e5761'];
+  g.fillStyle = '#616a75';
+  g.fillRect(0, P(-6), size, 12 * S); g.fillRect(P(-6), 0, 12 * S, size);
+  noiseSpeckleRect(g, R, 0, P(-6), size, 12 * S, 26000, roadCols, 1, 2);
+  noiseSpeckleRect(g, R, P(-6), 0, 12 * S, size, 26000, roadCols, 1, 2);
+  // ruts: wobbly dark wheel paths with wet slush between
+  for (const lane of [-3, 3]) for (const off of [-0.85, 0.85]) {
+    for (const vert of [false, true]) {
+      g.strokeStyle = 'rgba(52,58,66,.55)'; g.lineWidth = (0.45 + R() * 0.2) * S;
+      g.beginPath();
+      for (let v = -WORLD; v <= WORLD; v += 2) {
+        const w = lane + off + Math.sin(v * 0.21 + lane) * 0.25;
+        if (vert) { if (v === -WORLD) g.moveTo(P(w), P(v)); else g.lineTo(P(w), P(v)); }
+        else { if (v === -WORLD) g.moveTo(P(v), P(w)); else g.lineTo(P(v), P(w)); }
+      }
+      g.stroke();
+    }
+  }
+  for (let k = 0; k < 60; k++) { // dark slush puddles on the road
+    const on = R() < 0.5, x = on ? (R() * 2 - 1) * 55 : (R() * 2 - 1) * 4.5, z = on ? (R() * 2 - 1) * 4.5 : (R() * 2 - 1) * 55;
+    soft(x, z, 0.6 + R() * 1.6, 'rgba(40,46,54,.45)', 0.6);
+    rg.fillStyle = 'rgba(70,70,70,.8)'; rg.beginPath(); rg.arc(RP(x), RP(z), (0.5 + R()) * rS, 0, 7); rg.fill();
+  }
+  // berms: bright piled snow just outside the road edges
+  for (const s of [-1, 1]) {
+    const e = s * 6;
+    const gh = g.createLinearGradient(0, P(e), 0, P(e + s * 1.8));
+    gh.addColorStop(0, 'rgba(236,242,250,.85)'); gh.addColorStop(1, 'rgba(236,242,250,0)');
+    g.fillStyle = gh; g.fillRect(0, Math.min(P(e), P(e + s * 1.8)), size, 1.8 * S);
+    const gv = g.createLinearGradient(P(e), 0, P(e + s * 1.8), 0);
+    gv.addColorStop(0, 'rgba(236,242,250,.85)'); gv.addColorStop(1, 'rgba(236,242,250,0)');
+    g.fillStyle = gv; g.fillRect(Math.min(P(e), P(e + s * 1.8)), 0, 1.8 * S, size);
+  }
+  // the intersection: churned, no berms
+  g.fillStyle = '#5e6772'; g.fillRect(P(-6), P(-6), 12 * S, 12 * S);
+  noiseSpeckleRect(g, R, P(-6), P(-6), 12 * S, 12 * S, 6000, roadCols, 1, 2);
+  for (let k = 0; k < 10; k++) soft((R() * 2 - 1) * 5, (R() * 2 - 1) * 5, 1 + R() * 2, 'rgba(44,50,58,.4)');
+  // old lane paint peeking through the slush
+  g.fillStyle = 'rgba(200,160,50,.35)';
+  for (let v = -40; v < 40; v += 4.5) {
+    if (Math.abs(v) < 8 || R() < 0.45) continue;
+    g.fillRect(P(v), P(-0.25), 1.6 * S, 0.12 * S); g.fillRect(P(-0.25), P(v), 0.12 * S, 1.6 * S);
+  }
+  // fresh powder blowing over everything
+  noiseSpeckle(g, size, R, 14000, ['rgba(240,246,252,.5)', 'rgba(220,230,240,.4)'], 1, 2);
+  rg.fillStyle = 'rgba(160,160,160,.6)';
+  rg.fillRect(0, RP(-6), size / 2, 12 * rS); rg.fillRect(RP(-6), 0, 12 * rS, size / 2);
+
+  // ---- footprints wandering through the snow ----
+  for (let k = 0; k < 26; k++) {
+    let x = (R() * 2 - 1) * 40, z = (R() * 2 - 1) * 40, a = R() * 6.28;
+    for (let i = 0; i < 40; i++) {
+      a += (R() - 0.5) * 0.35; x += Math.cos(a) * 0.55; z += Math.sin(a) * 0.55;
+      const side = i % 2 ? 1 : -1, fx = x + Math.cos(a + 1.57) * 0.16 * side, fz = z + Math.sin(a + 1.57) * 0.16 * side;
+      g.fillStyle = 'rgba(70,86,108,.45)'; g.beginPath(); g.ellipse(P(fx), P(fz), 0.13 * S, 0.07 * S, a, 0, 7); g.fill();
+    }
+  }
+  // ---- blood: bright on snow ----
+  for (let k = 0; k < 16; k++) {
+    const x = (R() * 2 - 1) * 38, z = (R() * 2 - 1) * 38;
+    for (let i = 0; i < 10; i++) soft(x + (R() - 0.5) * 2.5, z + (R() - 0.5) * 2.5, 0.4 + R() * 1.1, 'rgba(120,8,12,.55)', 0.7);
+    for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(110,6,10,.7)'; g.beginPath(); g.arc(P(x + (R() - 0.5) * 4), P(z + (R() - 0.5) * 4), (0.04 + R() * 0.1) * S, 0, 7); g.fill(); }
+  }
+
+  const map = tex(c);
+  map.anisotropy = 8;
+  const rough = tex(rc, { srgb: false });
+  return { map, rough };
+}
+
 function noiseSpeckle(g, size, R, n, cols, a, b) { noiseSpeckleRect(g, R, 0, 0, size, size, n, cols, a, b); }
 
 // Grain is drawn with repeating noise patterns (fast), plus a few coloured speckles.
@@ -391,7 +542,7 @@ export function makeSwirlTexture(size = 256) {
 }
 
 // Building facade with window grid; emissive twin marks a few lit windows.
-export function makeFacadeTextures(seed, base = '#3a3632') {
+export function makeFacadeTextures(seed, base = '#3a3632', frost = false) {
   const R = mulberry32(seed);
   const [c, g] = canvas(256);
   const [ec, eg] = canvas(256);
@@ -414,7 +565,13 @@ export function makeFacadeTextures(seed, base = '#3a3632') {
       g.fillStyle = warm ? '#a8743c' : '#6d86a8'; g.fillRect(x, y, 36, 36);
     }
     if (R() < 0.2) { g.fillStyle = 'rgba(70,50,30,.9)'; g.fillRect(x, y + 20 + R() * 10, 36, 16); } // boarded
+    if (frost) { // snow on the sill, frost creeping up the glass
+      g.fillStyle = 'rgba(226,234,244,.95)'; g.fillRect(x - 3, y + 36, 42, 4);
+      const gr = g.createLinearGradient(0, y + 36, 0, y + 22); gr.addColorStop(0, 'rgba(200,220,240,.35)'); gr.addColorStop(1, 'rgba(200,220,240,0)');
+      g.fillStyle = gr; g.fillRect(x, y + 22, 36, 14);
+    }
   }
+  if (frost) { g.fillStyle = 'rgba(226,234,244,.8)'; for (let y = 0; y < 256; y += 64) g.fillRect(0, y + 58, 256, 2); }
   // grime streaks
   for (let i = 0; i < 25; i++) {
     const x = R() * 256; const gr = g.createLinearGradient(0, 0, 0, 256);

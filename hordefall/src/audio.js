@@ -21,6 +21,8 @@ export function createAudio() {
   let ends = [];
   let flame = null, musicTimer = 0, nextStep = 0, step = 0, nextBell = 0, nextMoan = 0, nextSiren = 0;
   let intensity = 0, wantIntensity = 0;
+  // weather bed: rain in the city, a howling wind in the whiteout (gusts swell it)
+  let weather = 'rain', amb = null, gustK = 0;
 
   const A = {
     get ready() { return !!ctx; },
@@ -43,6 +45,11 @@ export function createAudio() {
       musVerb.gain.setTargetAtTime(s.music ? 1 : 0, t, 0.2);
     },
     setIntensity(k) { wantIntensity = k; },
+    setWeather(kind) { weather = kind; applyWeather(); },
+    gust(k) {
+      if (!amb || Math.abs(k - gustK) < 0.03) return;
+      gustK = k; applyWeather(0.6);
+    },
     play(name, x, z) {
       if (!ctx || ctx.state !== 'running' || !G.settings.sfx) return;
       const now = ctx.currentTime;
@@ -656,6 +663,24 @@ export function createAudio() {
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lg = ctx.createGain(); lg.gain.value = 0.06;
     lfo.connect(lg); lg.connect(wg.gain); lfo.start();
     wind.connect(wl); wl.connect(wg); wg.connect(ambBus); wind.start();
+    // howl: band-passed noise whose pitch wanders, silent until the whiteout
+    const howl = ctx.createBufferSource(); howl.buffer = white; howl.loop = true;
+    const hb = ctx.createBiquadFilter(); hb.type = 'bandpass'; hb.frequency.value = 520; hb.Q.value = 7;
+    const hlfo = ctx.createOscillator(); hlfo.frequency.value = 0.11; const hlg = ctx.createGain(); hlg.gain.value = 260;
+    hlfo.connect(hlg); hlg.connect(hb.frequency); hlfo.start();
+    const hg = ctx.createGain(); hg.gain.value = 0;
+    howl.connect(hb); hb.connect(hg); hg.connect(ambBus); howl.start();
+    amb = { rg, wg, wl, lg, hg };
+    applyWeather(0.01);
+  }
+  function applyWeather(tc = 1.5) {
+    if (!amb) return;
+    const t = ctx.currentTime, snow = weather === 'snow', g = gustK;
+    amb.rg.gain.setTargetAtTime(snow ? 0 : 0.075, t, tc);
+    amb.wg.gain.setTargetAtTime(snow ? 0.2 + g * 0.22 : 0.12, t, tc);
+    amb.lg.gain.setTargetAtTime(snow ? 0.1 : 0.06, t, tc);
+    amb.wl.frequency.setTargetAtTime(snow ? 520 + g * 500 : 380, t, tc);
+    amb.hg.gain.setTargetAtTime(snow ? 0.05 + g * 0.11 : 0, t, tc);
   }
   function flameLoop() {
     const s = ctx.createBufferSource(); s.buffer = brown; s.loop = true; s.playbackRate.value = 1.6;
@@ -710,7 +735,7 @@ export function createAudio() {
       nextMoan += rnd(7, 16);
     }
     while (nextSiren < ahead) {
-      if (G.settings.sfx) siren(nextSiren);
+      if (G.settings.sfx) { if (weather === 'snow') howlFar(nextSiren); else siren(nextSiren); }
       nextSiren += rnd(45, 80);
     }
     // rhythm
@@ -758,6 +783,17 @@ export function createAudio() {
     const o = osc(t, dur, { type: 'sawtooth', f: 150 * r, f2: 95 * r, vol: 0.06, lp: 520, a: 0.4, dest: g, send: musVerb });
     vibrato(o.v, t, dur, 5, 6);
     nz(t, dur, { type: 'bandpass', f: 500 * r, f2: 300 * r, q: 3, vol: 0.05, a: 0.4, dest: g });
+  }
+  // far off in the whiteout, something howls back
+  function howlFar(t) {
+    const g = ctx.createGain(); g.gain.value = 0.5; g.connect(ambBus);
+    for (const [dt, f0, det] of [[0, 360, 0], [0.4, 345, 9]]) {
+      const o = osc(t + dt, 4.2, { type: 'triangle', f: f0, vol: 0.02, a: 0.7, lp: 900, dest: g, send: musVerb });
+      o.v.detune.value = det;
+      o.v.frequency.linearRampToValueAtTime(f0 * 1.6, t + dt + 1.1);
+      o.v.frequency.linearRampToValueAtTime(f0 * 1.5, t + dt + 2.8);
+      o.v.frequency.linearRampToValueAtTime(f0 * 1.15, t + dt + 4.2);
+    }
   }
   function siren(t) {
     const g = ctx.createGain(); g.gain.value = 0.5; g.connect(ambBus);

@@ -207,6 +207,27 @@ button:focus-visible{outline:2px solid var(--toxic);outline-offset:3px}
   .lu-title{font-size:40px}
   .hero-kit{display:none}.btn.primary{min-height:50px}
   .tile{min-height:44px;flex-direction:row;font-size:16px}.tile .ico{width:18px;height:18px}
+  .logo p{display:none}.menu-actions{gap:7px;margin-top:8px}
+}
+
+/* ---------- Map picker (1.5) ---------- */
+.maps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.map{display:flex;align-items:center;gap:9px;min-height:52px;padding:6px 10px;border-radius:12px;text-align:left;color:var(--bone);
+  background:rgba(14,17,19,.8);border:1px solid rgba(255,255,255,.12);box-shadow:0 3px 0 rgba(0,0,0,.5);transition:transform .08s,border-color .15s,background .15s}
+.map:active{transform:translateY(2px)}
+.map .mi{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:#9fb3c8}
+.map .mi svg{width:20px;height:20px}
+.map .mt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.map b{font:19px/1 'Bebas Neue';letter-spacing:.08em}
+.map small{font-size:10.5px;letter-spacing:.06em;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:2px}
+.map small .ico,.map small svg{width:11px;height:11px;color:var(--gold)}
+.map.on{border-color:rgba(255,255,255,.55);background:rgba(36,42,48,.9)}
+.map.hard small{color:#9fd8ff}
+.map.hard.on{border-color:#8fd3ff;background:linear-gradient(180deg,rgba(40,70,96,.92),rgba(18,30,44,.92));box-shadow:0 3px 0 rgba(0,0,0,.5),0 0 18px rgba(120,200,255,.35)}
+.map.hard .mi{color:#bfe6ff;background:rgba(140,210,255,.12)}
+.gmul{font:15px/1 'Bebas Neue';font-style:normal;color:#9fd8ff;margin-left:4px;letter-spacing:.04em}
+@media (max-height:520px) and (orientation:landscape){
+  .map{min-height:34px;padding:3px 9px}.map .mi{display:none}.map b{font-size:16px}.map small{font-size:9.5px}
 }
 
 /* ---------- Menu tiles ---------- */
