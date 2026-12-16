@@ -325,7 +325,7 @@ export const SPECIALS = [
     } }),
   card('ability', R, { id: 'killswitch', name: 'Kill Switch', icon: 'recharge', price: 450, vals: [0.08, 0.12, 0.16],
     desc: (v) => `Every kill cuts <b>${v}s</b> off your ability's recharge.`,
-    apply: (p, v) => { p.on('kill', () => { if (p.charges < p.mods.charges && p.abCd > 0) p.abCd = Math.max(0.01, p.abCd - v); }); } }),
+    apply: (p, v) => { p.on('kill', () => p.cutRecharge(v)); } }),
   card('ability', R, { id: 'stim', name: 'Combat Stim', icon: 'pill', price: 400, vals: [0.05, 0.07, 0.09],
     desc: (v) => `Using your ability heals <b>${pct(v)}</b> of your health.`, apply: (p, v) => { p.on('ability', () => p.heal(p.st.maxHp * v)); } }),
   card('ability', R, { id: 'smoke', name: 'Smoke Screen', icon: 'smoke', price: 450, vals: [0.8, 1.1, 1.4],
@@ -344,7 +344,7 @@ export const SPECIALS = [
     apply: (p, v) => { p.on('ability', () => repulse(p.x, p.z, v * p.st.area, 18)); } }),
   card('ability', R, { id: 'painengine', name: 'Pain Engine', icon: 'heartbolt', price: 400, vals: [0.5, 0.8, 1.1],
     desc: (v) => `Taking a hit cuts <b>${v}s</b> off your ability's recharge.`,
-    apply: (p, v) => { p.on('hurt', (a, s, dot) => { if (!dot && p.charges < p.mods.charges && p.abCd > 0) p.abCd = Math.max(0.01, p.abCd - v); }); } }),
+    apply: (p, v) => { p.on('hurt', (a, s, dot) => { if (!dot) p.cutRecharge(v); }); } }),
 
   // ------------------------------------------------------------ utility ----
   card('utility', E, { id: 'supply', name: 'Supply Line', icon: 'crate', price: 950, vals: [4, 3, 2],
@@ -507,6 +507,25 @@ export const SPECIALS = [
         later(0, () => { if (p.alive && G.mode === 'play') { p.castFree(); G.fx.text(p.x, 2.9, p.z, 'MELTDOWN', '#ff8a3a', 22, 1.3); } });
       });
     } }),
+  card('hero', E, { id: 'discharge', hero: 'rivet', name: 'Core Discharge', icon: 'core', price: 850, vals: [80, 110, 140],
+    desc: (v) => `When the missile pods run dry, your reactor vents: <b>${v}</b> damage to every zombie within 4.5m, and they are thrown back.`,
+    apply: (p, v) => {
+      p.on('empty', () => later(0, () => {
+        if (!p.alive || G.mode !== 'play') return;
+        const R2 = 4.5 * p.st.area;
+        G.fx.ring(p.x, p.z, 0.4, R2, 0.45, 4, 2.2, 0.6); G.fx.ring(p.x, p.z, 0.3, R2 * 0.6, 0.35, 4, 3, 1.2);
+        G.fx.sparks(p.x, 1.3, p.z, 24, 4, 2.4, 0.8, 8);
+        for (const z of around(p.x, p.z, R2)) {
+          const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz) || 1;
+          C().damageZombie(z, pd(p, v), { src: 'special', kx: dx / d, kz: dz / d, knock: 12, aoe: true, color: '#ffc27a' });
+        }
+        G.fx.shake(0.3);
+        if (G.audio) G.audio.play('boomSmall');
+      }));
+    } }),
+  card('hero', R, { id: 'painter', hero: 'rivet', name: 'Target Painter', icon: 'lockon', price: 450, vals: [0.2, 0.3, 0.4],
+    desc: (v) => `Missiles <b>mark</b> what they hit: marked zombies take <b>+${pct(v)}</b> damage from everything for 4s.`,
+    apply: (p, v) => { p.on('hit', (z, a, o) => { if (o.tag === 'msl') C().mark(z, v, 4); }); } }),
   card('hero', L, { id: 'twinhole', hero: 'nova', name: 'Twin Singularity', icon: 'vortex', price: 1300, vals: [0.5, 0.65, 0.8],
     desc: (v) => `Your singularity tears open a <b>second black hole</b> at ${pct(v)} strength.`, apply: (p, v) => { p.mods.twinHole = v; } }),
   card('hero', E, { id: 'antimatter', hero: 'nova', name: 'Antimatter', icon: 'atom', price: 800, vals: [0.15, 0.22, 0.3],

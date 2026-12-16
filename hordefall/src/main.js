@@ -104,7 +104,7 @@ async function boot() {
   G.audio = createAudio();
   G.audio.setWeather(G.world.weather);
   G.post = createPost(renderer, scene, camera);
-  G.input = createInput({ onAbility: () => handlers.ability(), onPause: () => handlers.togglePause() });
+  G.input = createInput({ onAbility: () => handlers.ability(), onAbilityUp: () => handlers.abilityUp(), onPause: () => handlers.togglePause() });
   G.ui = createUI(handlers);
 
   const want = params.get('hero') || G.save.hero;
@@ -400,7 +400,7 @@ function openPrepare(opening) {
   }
   phase = { w, opening, queue: q, step: 0, market: !opening && marketWave(w), didMarket: false, didArsenal: opening };
   run.free = FREE_REFRESH;
-  G.mode = 'levelup'; G.input.reset();
+  G.mode = 'levelup'; G.input.reset(); p.holdAb = false;
   G.ui.clearBanners();
   if (p.flameOn) { p.flameOn = false; G.audio.flame(false); }
   G.audio.play('levelup'); vibrate(25);
@@ -517,10 +517,16 @@ const handlers = {
     return left;
   },
   clearPreset(i) { meta.clearPreset(i); G.store.write(); G.ui.refreshMeta(heroIdx); return true; },
-  ability() { if (G.mode === 'play' && G.player) G.player.useAbility(); },
+  // the ability button went down / came up. A held ability (Rivet's missiles) fires while it is down.
+  ability() {
+    const p = G.player;
+    if (G.mode !== 'play' || !p) return;
+    if (p.def.ability.hold) p.holdAb = true; else p.useAbility();
+  },
+  abilityUp() { if (G.player) G.player.holdAb = false; },
   pause() {
     if (G.mode !== 'play') return;
-    G.mode = 'paused'; G.input.reset();
+    G.mode = 'paused'; G.input.reset(); G.player.holdAb = false;
     if (G.player.flameOn) { G.player.flameOn = false; G.audio.flame(false); }
     G.ui.showPause();
   },
@@ -647,7 +653,9 @@ function simulate(seconds, opts = {}) {
       if (l > 1e-4) { ax /= l; az /= l; const k = near < 9 ? 1 : 0.35; const tx = -az, tz = ax; ax = (ax * 0.8 + tx * 0.6) * k; az = (az * 0.8 + tz * 0.6) * k; }
       ax -= p.x * 0.02; az -= p.z * 0.02;
       const m = Math.hypot(ax, az); input.x = m > 1 ? ax / m : ax; input.z = m > 1 ? az / m : az;
-      if (near < 30 && p.abilityReady()) p.useAbility();
+      // a held ability: keep the button down while anything is within 10m
+      if (p.def.ability.hold) p.holdAb = near < 100;
+      else if (near < 30 && p.abilityReady()) p.useAbility();
     }
     stepGame(dt, sim);
     t += dt;

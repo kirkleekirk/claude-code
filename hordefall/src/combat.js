@@ -25,6 +25,8 @@ export function createCombat(scene) {
   mkPool('flak', GEO.sph, new THREE.MeshStandardMaterial({ color: 0x4a4436, roughness: 0.45, metalness: 0.6, emissive: 0x3a1a04 }), 0.26);
   mkPool('mortar', GEO.sph, new THREE.MeshStandardMaterial({ color: 0x2e3326, roughness: 0.5, metalness: 0.5, emissive: 0x401606 }), 0.3);
   mkPool('acid', GEO.sph, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.6, 0.15).multiplyScalar(2.2) }), 0.26);
+  // Rivet's micro-missiles: a slim grey body with a hot exhaust trail
+  mkPool('micro', GEO.cyl, new THREE.MeshStandardMaterial({ color: 0xb4bac0, roughness: 0.4, metalness: 0.3, emissive: 0x5a2a08 }), 1);
   const mineLedMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.1, 0.05).multiplyScalar(5) });
   function takeMesh(kind) {
     const p = pools[kind];
@@ -32,6 +34,7 @@ export function createCombat(scene) {
     if (!m) {
       m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true;
       if (kind === 'rocket') m.scale.set(0.14, 0.55, 0.14);
+      else if (kind === 'micro') m.scale.set(0.09, 0.42, 0.09);
       else if (kind === 'mortar') m.scale.set(0.24, 0.42, 0.24);
       else if (kind === 'molotov') m.scale.set(0.12, 0.32, 0.12);
       else if (kind === 'mine') { m.scale.set(0.5, 0.1, 0.5); const led = new THREE.Mesh(GEO.sph, mineLedMat); led.scale.set(0.25, 1.2, 0.25); led.position.y = 0.6; m.add(led); m.userData.led = led; }
@@ -253,7 +256,7 @@ export function createCombat(scene) {
         let amount = dmg * fall * (o.zombieDmgMul || 1);
         let crit = false;
         if (p && o.src !== 'bloater' && chance(p.st.crit * 0.5)) { amount *= p.st.critDmg; crit = true; }
-        C.damageZombie(zz, amount, { kx: dx / d, kz: dz / d, knock: o.knock ?? 6, crit, ignite: o.ignite, burnDps: o.burnDps, src: o.src, noBlood: false, stun: o.stun, slow: o.stun ? 0.5 : 0, slowT: (o.stun || 0) + 0.5, aoe: true });
+        C.damageZombie(zz, amount, { kx: dx / d, kz: dz / d, knock: o.knock ?? 6, crit, ignite: o.ignite, burnDps: o.burnDps, src: o.src, noBlood: false, stun: o.stun, slow: o.stun ? 0.5 : 0, slowT: (o.stun || 0) + 0.5, aoe: true, tag: o.tag });
       }
       if (o.hurtsPlayer && p && p.alive) {
         const d = Math.hypot(p.x - x, p.z - z);
@@ -359,6 +362,11 @@ export function createCombat(scene) {
     rocket(x, z, dx, dz, o) {
       lobs.push({ kind: 'rocket', x, z, y: 1.4, vx: dx * 6, vz: dz * 6, t: 0, o, target: null, mesh: takeMesh('rocket') });
     },
+    // A micro-missile: it leaves the pod with o.vx/vy/vz (up and out), then turns and dives onto
+    // its target. With no target it comes down on o.tx, o.tz. o: dmg, r, cluster, loud
+    missile(x, y, z, target, o) {
+      lobs.push({ kind: 'micro', x, y, z, vx: o.vx, vy: o.vy, vz: o.vz, t: 0, o, target, mesh: takeMesh('micro') });
+    },
     spit(zz, tx, tz) {
       const l = C.lob('spit', zz.x, zz.z, tx + rand(-0.6, 0.6), tz + rand(-0.6, 0.6), { y: 1.5 * zz.scale, dmg: zz.dmg, flight: 0.85, arc: 3.2 });
       if (G.audio) G.audio.play('spit', zz.x, zz.z);
@@ -457,6 +465,10 @@ export function createCombat(scene) {
       for (let i = lobs.length - 1; i >= 0; i--) {
         const l = lobs[i];
         l.t += dt;
+        if (l.kind === 'micro') {
+          if (missileStep(l, dt)) { freeMesh('micro', l.mesh); lobs.splice(i, 1); }
+          continue;
+        }
         if (l.kind === 'rocket') {
           const o = l.o;
           if (!l.target || !l.target.alive) l.target = G.zombies.nearest(l.x, l.z, 16);
@@ -603,6 +615,47 @@ export function createCombat(scene) {
     for (let i = 0; i < 10 * G.q.parts; i++) G.fx.drp.spawn(sx, 1.0 * z.scale, sz, rand(-3, 3), rand(1.5, 4), rand(-3, 3), 0.8, 0.13, 0.06, 0.16, 0.19, 0.23, 1, 1, 14, 0.8);
     G.fx.text(z.x, 2.7 * z.scale, z.z, 'SHIELD BROKEN', '#9fd8ff', 17, 1.0);
     if (G.audio) G.audio.play('shatter', z.x, z.z);
+  }
+
+  // Rivet's micro-missiles. For a moment they keep their launch velocity (up and out of the pod),
+  // then they steer harder and harder onto the target and dive. Returns true once it has blown up.
+  const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3();
+  function missileStep(l, dt) {
+    const o = l.o;
+    let tg = l.target;
+    if (tg && (!tg.alive || tg.y < -0.9 || tg.state === 'burrow')) tg = l.target = null;
+    // lost its target: lock onto whatever is nearest to where it is, else come down on the aim point
+    if (!tg && !l.dumb) { tg = l.target = G.zombies.nearest(l.x, l.z, 6) || null; if (!tg) l.dumb = true; }
+    const sp = Math.min(25, 10 + l.t * 30);
+    const tall = tg ? (tg.scale || 1) * (tg.boss ? 1.6 : 1) : 1;
+    const tx = tg ? tg.x : o.tx, ty = tg ? 0.9 * tall : 0, tz = tg ? tg.z : o.tz;
+    if (l.t > 0.1) {
+      const dx = tx - l.x, dy = ty - l.y, dz = tz - l.z, d = Math.hypot(dx, dy, dz) || 1;
+      const k = Math.min(1, dt * (3 + l.t * 14));
+      l.vx += (dx / d * sp - l.vx) * k; l.vy += (dy / d * sp - l.vy) * k; l.vz += (dz / d * sp - l.vz) * k;
+      const vl = Math.hypot(l.vx, l.vy, l.vz) || 1, s = sp / vl;
+      l.vx *= s; l.vy *= s; l.vz *= s;
+    }
+    l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt;
+    // the body points along its flight; a hot flare and a thin smoke trail behind it
+    const vl = Math.hypot(l.vx, l.vy, l.vz) || 1;
+    _dir.set(l.vx / vl, l.vy / vl, l.vz / vl);
+    l.mesh.position.set(l.x, l.y, l.z); l.mesh.quaternion.setFromUnitVectors(_up, _dir);
+    const bx = l.x - _dir.x * 0.22, by = l.y - _dir.y * 0.22, bz = l.z - _dir.z * 0.22;
+    G.fx.add.spawn(bx, by, bz, 0, 0, 0, 0.1, 0.5, 0.12, 5, 2.4, 0.7, 1, 0);
+    G.fx.add.spawn(bx - _dir.x * 0.25, by - _dir.y * 0.25, bz - _dir.z * 0.25, 0, 0, 0, 0.16, 0.26, 0.05, 4, 1.4, 0.35, 0.8, 0);
+    if (Math.random() < 0.8 * G.q.parts) G.fx.smk.spawn(bx, by, bz, rand(-0.2, 0.2), 0.25, rand(-0.2, 0.2), 0.75, 0.14, 0.55, 0.5, 0.5, 0.52, 0.5, 0, 0, 1);
+    // it blows up next to its target, on the ground, or when the fuel runs out
+    let boom = l.y < 0.12 || l.t > 2.6;
+    if (tg && (tg.x - l.x) ** 2 + (tg.z - l.z) ** 2 < (tg.r + 0.3) ** 2 && l.y < 2.2 * tall) boom = true;
+    if (!boom) return false;
+    C.explode(l.x, l.z, o.r, o.dmg, { src: 'ability', knock: 3.5, color: [4.2, 2.0, 0.55], heavy: 0.32, quiet: true, tag: 'msl' });
+    if (G.audio) G.audio.play('mslHit', l.x, l.z);
+    for (let k = 0; k < (o.cluster || 0); k++) {
+      const a = rand(0, TAU), d = rand(1.4, 2.6);
+      C.lob('bomblet', l.x, l.z, l.x + Math.cos(a) * d, l.z + Math.sin(a) * d, { y: 0.5, dmg: o.dmg * 0.4, r: o.r * 0.7, flight: 0.4, arc: 1.4 });
+    }
+    return true;
   }
 
   function land(l) {

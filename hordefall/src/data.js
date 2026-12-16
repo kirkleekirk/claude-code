@@ -166,6 +166,34 @@ export const HEROES = [
       { id: 'hawking', name: 'Hawking Radiation', icon: 'burst', max: 1, mastery: true, desc: 'An open singularity <b>fires plasma orbs</b> at every zombie near it.', apply: (p) => { p.mods.hawking = true; } },
     ],
   },
+  {
+    // A prototype exosuit bolted together from scrap. Each arm carries an autocannon that picks its
+    // own zombie, so the two guns fire two different ways at once. The ability is held, not tapped:
+    // the shoulder pods fire micro-missiles for as long as the button is down, then reload.
+    id: 'rivet', name: 'RIVET', title: 'Scrap-Built Exosuit', cost: 2800,
+    look: { skin: 0x7d8288, jacket: 0x9aa1a8, pants: 0x646a71, accent: 0xb08a50, hat: 0x5a6066, pack: 0x2c2f33, head: 'bucket', weapon: 'twinarms', suit: true, glow: 0xffa64a },
+    stats: { hp: 150, speed: 4.6, armor: 0.12 },
+    primary: { name: 'Twin Autocannons', desc: 'A cannon on each arm, each locked onto its own zombie. The barrels spin up the longer they fire.', kind: 'twin', dmg: 7, rate: 5, range: 9.5, speed: 40, spread: 0.06, knock: 0.6, color: [5, 2.7, 0.9], width: 0.1, sound: 'autocannon' },
+    ability: { id: 'missiles', hold: true, name: 'Micro Missiles', hud: 'Missiles', icon: 'missiles', cd: 9, ammo: 20, rate: 9, dmg: 26, radius: 1.5, desc: 'HOLD the button: the shoulder pods fire homing micro-missiles for as long as you hold it. They reload when you let go.' },
+    skill: { p1: 'Machinist', p4: 'Servo Motors', a1: 'Warhead Tuning', a4: 'Rapid Reload', rate: 'fire rate' },
+    tree: { p2: 'tungsten', p3: 'shoulder', p5: 'redline', a2: 'pods', a3: 'clusterpods', a5: 'autoloader' },
+    cards: [
+      { id: 'tungsten', name: 'Tungsten Rounds', icon: 'pierce', max: 2, desc: 'Cannon rounds pass through <b>+1</b> more zombie.', apply: (p) => { p.mods.pierce += 1; },
+        up: { name: 'Tungsten Rounds Mk II', desc: 'Cannon rounds pass through <b>+1</b> more zombie and hit <b>15%</b> harder.', apply: (p) => { p.mods.pierce += 1; p.mods.dmg *= 1.15; } } },
+      { id: 'servos', name: 'Overclocked Servos', icon: 'clock', max: 2, desc: 'The barrels spin up <b>twice as fast</b> and top out <b>15%</b> faster.', apply: (p) => { p.mods.spinRate *= 2; p.mods.spinTop += 0.15; } },
+      { id: 'calibre', name: 'Heavy Calibre', icon: 'bullet', max: 2, desc: '<b>+30%</b> cannon damage.', apply: (p) => { p.mods.dmg *= 1.3; } },
+      { id: 'heshells', name: 'HE Shells', icon: 'burst', max: 1, desc: 'Every <b>5th</b> round from each arm is an <b>explosive shell</b>.', apply: (p) => { p.mods.heShell = 5; } },
+      { id: 'pods', name: 'Extended Pods', icon: 'missiles', max: 2, desc: 'The pods hold <b>+8</b> missiles.', apply: (p) => { p.mods.ammo += 8; },
+        up: { name: 'Extended Pods Mk II', desc: 'The pods hold <b>+12</b> missiles and reload <b>15%</b> faster.', apply: (p) => { p.mods.ammo += 12; p.mods.reload *= 1.15; } } },
+      { id: 'warheads', name: 'Shaped Charges', icon: 'warhead', max: 2, desc: 'Missiles hit <b>35%</b> harder with <b>20%</b> bigger blasts.', apply: (p) => { p.mods.mslDmg *= 1.35; p.mods.mslR *= 1.2; } },
+    ],
+    extra: [
+      { id: 'shoulder', name: 'Shoulder Mount', icon: 'turret', max: 1, desc: 'A third gun on your back joins in, firing at a <b>third zombie</b>.', apply: (p) => { p.mods.shoulder = true; } },
+      { id: 'redline', name: 'Redline', icon: 'flame', max: 1, mastery: true, desc: 'Once the barrels are fully spun up, every round <b>bursts into flame</b> where it hits.', apply: (p) => { p.mods.redline = true; } },
+      { id: 'clusterpods', name: 'Cluster Warheads', icon: 'grenade', max: 1, desc: 'Every missile scatters <b>3 bomblets</b> when it hits.', apply: (p) => { p.mods.mslCluster = 3; } },
+      { id: 'autoloader', name: 'Autoloader', icon: 'recharge', max: 1, mastery: true, desc: 'Every zombie your missiles kill <b>loads a missile</b> back into the pods.', apply: (p) => { p.mods.autoloader = true; } },
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------

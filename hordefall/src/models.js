@@ -178,7 +178,141 @@ function buildHeadgear(head, look) {
   }
 }
 
+// Rivet: a prototype exosuit bolted together from scrap. Riveted gunmetal plates, a bucket helmet
+// with a glowing eye slit, a furnace-bright reactor in the chest, missile pods on both shoulders,
+// an exhaust pack on the back and a spinning triple-barrel cannon on each forearm.
+// Each arm aims on its own (rotation order YXZ: pitch forward, then swing round).
+function buildSuit(look) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const RB = (r) => new RoundedBoxGeometry(1, 1, 1, 2, r);
+  // fairly rough and only half metallic: there is no environment map to reflect, so shinier
+  // plates would read almost black from the top-down camera
+  const plate = std(look.jacket, { roughness: 0.48, metalness: 0.35 });
+  const plate2 = std(look.pants, { roughness: 0.55, metalness: 0.35 });
+  const frame = std(0x2c2f33, { roughness: 0.5, metalness: 0.45 });
+  const brass = std(look.accent, { roughness: 0.4, metalness: 0.5 });
+  const rust = std(0x6e4a30, { roughness: 0.85, metalness: 0.2 });
+  const hose = std(0x1a1b1d, { roughness: 0.85 });
+  const coreCol = new THREE.Color(look.glow);
+  const coreMat = new THREE.MeshBasicMaterial({ color: coreCol.clone().multiplyScalar(3) });
+  const podMat = new THREE.MeshBasicMaterial({ color: coreCol.clone().multiplyScalar(1.5) });
+  const eye = new THREE.MeshBasicMaterial({ color: coreCol.clone().multiplyScalar(4) });
+  const hole = new THREE.MeshBasicMaterial({ color: 0x060606 });
+  const glowPart = (parent, geo, m, ...a) => { const o = part(parent, geo, m, ...a); o.castShadow = false; return o; };
+  const rivet = (parent, x, y, z) => part(parent, GEO.sphLo, brass, x, y, z, 0.04, 0.04, 0.04);
+
+  // legs: plated thighs, knee guards, armoured shins and heavy boots
+  const hips = new THREE.Group(); hips.position.y = 0.95; body.add(hips);
+  part(hips, GEO.box, frame, 0, 0.02, 0, 0.52, 0.16, 0.3);
+  const legL = new THREE.Group(); legL.position.set(-0.16, 0, 0); hips.add(legL);
+  const legR = new THREE.Group(); legR.position.set(0.16, 0, 0); hips.add(legR);
+  for (const leg of [legL, legR]) {
+    part(leg, RB(0.06), plate, 0, -0.24, 0, 0.25, 0.4, 0.27);
+    part(leg, GEO.sph, frame, 0, -0.47, 0, 0.17, 0.17, 0.17);
+    part(leg, GEO.box, plate2, 0, -0.46, 0.12, 0.2, 0.15, 0.06);
+    part(leg, RB(0.06), plate, 0, -0.68, 0.01, 0.24, 0.36, 0.26);
+    part(leg, GEO.box, frame, 0, -0.885, 0.05, 0.28, 0.15, 0.4);
+    part(leg, GEO.box, plate2, 0, -0.83, 0.21, 0.26, 0.07, 0.09);
+    for (const x of [-0.08, 0.08]) { rivet(leg, x, -0.13, 0.14); rivet(leg, x, -0.62, 0.14); }
+  }
+
+  // torso: a barrel chest of bolted plates, a segmented belly, big shoulder guards
+  const torso = new THREE.Group(); torso.position.y = 0.95; body.add(torso);
+  part(torso, RB(0.12), plate, 0, 0.37, 0, 0.72, 0.52, 0.44);
+  part(torso, RB(0.06), plate2, 0, 0.09, 0, 0.52, 0.2, 0.34);
+  part(torso, GEO.box, frame, 0, -0.01, 0, 0.48, 0.06, 0.32);
+  part(torso, GEO.box, rust, -0.21, 0.5, 0.215, 0.14, 0.1, 0.02, 0, 0, 0.12);
+  part(torso, GEO.box, frame, 0, 0.63, 0.0, 0.5, 0.05, 0.36);
+  for (const x of [-0.3, -0.18, 0.18, 0.3]) { rivet(torso, x, 0.58, 0.225); rivet(torso, x, 0.17, 0.225); }
+  // the reactor: a glowing core in a bolted brass ring
+  part(torso, GEO.cyl, frame, 0, 0.38, 0.215, 0.24, 0.05, 0.24, Math.PI / 2);
+  part(torso, GEO.torus, brass, 0, 0.38, 0.245, 0.2, 0.2, 0.2);
+  glowPart(torso, GEO.sph, coreMat, 0, 0.38, 0.235, 0.13, 0.13, 0.07);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; rivet(torso, Math.cos(a) * 0.155, 0.38 + Math.sin(a) * 0.155, 0.255); }
+  // shoulder guards, and a missile pod on each: six launch tubes, lit while loaded
+  const podL = new THREE.Object3D(), podR = new THREE.Object3D();
+  for (const [sx, pod] of [[-1, podL], [1, podR]]) {
+    part(torso, RB(0.08), plate2, sx * 0.44, 0.6, 0, 0.32, 0.2, 0.38);
+    rivet(torso, sx * 0.44, 0.71, 0.15); rivet(torso, sx * 0.44, 0.71, -0.15);
+    part(torso, GEO.box, frame, sx * 0.44, 0.77, -0.04, 0.24, 0.14, 0.3);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+      glowPart(torso, GEO.cyl, podMat, sx * 0.44 + (c - 0.5) * 0.1, 0.845, -0.04 + (r - 1) * 0.085, 0.055, 0.01, 0.055);
+    }
+    pod.position.set(sx * 0.44, 0.9, -0.04); torso.add(pod);
+  }
+  // back: the power pack, two exhaust stacks and the hoses that feed the arms
+  part(torso, GEO.box, frame, 0, 0.37, -0.29, 0.5, 0.46, 0.18);
+  for (const sx of [-1, 1]) {
+    part(torso, GEO.cyl, plate2, sx * 0.13, 0.64, -0.34, 0.1, 0.36, 0.1);
+    part(torso, GEO.cyl, hole, sx * 0.13, 0.825, -0.34, 0.075, 0.02, 0.075);
+    part(torso, GEO.cyl, hose, sx * 0.31, 0.48, -0.16, 0.055, 0.34, 0.055, 0.6, 0, sx * 0.7);
+  }
+  glowPart(torso, GEO.box, podMat, 0, 0.3, -0.385, 0.3, 0.035, 0.01);
+  glowPart(torso, GEO.box, podMat, 0, 0.22, -0.385, 0.3, 0.035, 0.01);
+
+  // head: a riveted bucket helmet with a lid, an eye slit and a breathing slot
+  const head = new THREE.Group(); head.position.set(0, 0.66, 0.02); torso.add(head);
+  part(head, GEO.cyl, frame, 0, 0.02, 0, 0.27, 0.08, 0.27);
+  part(head, GEO.cyl, plate, 0, 0.2, 0, 0.37, 0.34, 0.35);
+  part(head, GEO.cyl, plate2, 0, 0.385, 0, 0.33, 0.04, 0.31);
+  part(head, GEO.box, frame, 0, 0.25, 0.168, 0.26, 0.07, 0.02);
+  glowPart(head, GEO.box, eye, 0, 0.25, 0.178, 0.21, 0.032, 0.01);
+  part(head, GEO.box, hole, 0, 0.13, 0.176, 0.035, 0.12, 0.01);
+  for (let i = 0; i < 3; i++) part(head, GEO.box, hole, 0, 0.09 + i * 0.03, 0.172, 0.12, 0.012, 0.01);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; rivet(head, Math.sin(a) * 0.182, 0.34, Math.cos(a) * 0.172); rivet(head, Math.sin(a) * 0.182, 0.06, Math.cos(a) * 0.172); }
+  part(head, GEO.box, rust, 0.11, 0.3, 0.13, 0.07, 0.07, 0.02, 0, 0.6, 0);
+
+  // arms: shoulder ball, upper arm, elbow, and a forearm cannon with a spinning triple barrel
+  const mkArm = (sx) => {
+    const arm = new THREE.Group(); arm.position.set(sx * 0.47, 0.5, 0.02); arm.rotation.order = 'YXZ'; torso.add(arm);
+    part(arm, GEO.sph, frame, 0, 0, 0, 0.21, 0.21, 0.21);
+    part(arm, RB(0.06), plate, 0, -0.17, 0, 0.19, 0.3, 0.19);
+    part(arm, GEO.sph, frame, 0, -0.34, 0, 0.15, 0.15, 0.15);
+    part(arm, RB(0.06), plate2, 0, -0.52, 0, 0.23, 0.32, 0.25);
+    part(arm, GEO.box, brass, 0, -0.52, 0.127, 0.15, 0.24, 0.02);
+    rivet(arm, 0.08, -0.42, 0.13); rivet(arm, -0.08, -0.42, 0.13); rivet(arm, 0.08, -0.62, 0.13); rivet(arm, -0.08, -0.62, 0.13);
+    part(arm, GEO.cyl, frame, 0, -0.7, 0, 0.2, 0.06, 0.2);
+    const barrels = new THREE.Group(); barrels.position.set(0, -0.72, 0); arm.add(barrels);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      part(barrels, GEO.cyl, frame, Math.cos(a) * 0.055, -0.17, Math.sin(a) * 0.055, 0.05, 0.34, 0.05);
+    }
+    part(barrels, GEO.cyl, plate2, 0, -0.27, 0, 0.18, 0.04, 0.18);
+    part(barrels, GEO.cyl, hole, 0, -0.343, 0, 0.06, 0.012, 0.06);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, -1.08, 0); arm.add(muzzle);
+    return { arm, barrels, muzzle };
+  };
+  const L = mkArm(-1), R = mkArm(1);
+  L.arm.rotation.set(-1.05, 0, 0); R.arm.rotation.set(-1.05, 0, 0);
+
+  // Shoulder Mount (a tree card): a small gun on top of the power pack, hidden until taken
+  const shoulder = new THREE.Group(); shoulder.position.set(0, 0.68, -0.3); torso.add(shoulder);
+  part(shoulder, GEO.cyl, frame, 0, 0, 0, 0.16, 0.08, 0.16);
+  part(shoulder, GEO.box, plate2, 0, 0.09, 0.03, 0.16, 0.12, 0.22);
+  part(shoulder, GEO.cyl, frame, 0, 0.1, 0.26, 0.045, 0.34, 0.045, Math.PI / 2);
+  const muzzleS = new THREE.Object3D(); muzzleS.position.set(0, 0.1, 0.45); shoulder.add(muzzleS);
+  shoulder.visible = false;
+
+  // the flashlight sits on the helmet, under the eye slit
+  part(head, GEO.cyl, frame, 0.12, 0.18, 0.17, 0.05, 0.06, 0.05, Math.PI / 2);
+  glowPart(head, GEO.cyl, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.8).multiplyScalar(6) }), 0.12, 0.18, 0.2, 0.04, 0.01, 0.04, Math.PI / 2);
+  const lightPt = new THREE.Object3D(); lightPt.position.set(0.12, 0.18, 0.24); head.add(lightPt);
+
+  root.scale.setScalar(1.06);
+  const mats = [];
+  root.traverse((o) => {
+    if (o.isMesh && o.material.isMeshStandardMaterial) { o.material = o.material.clone(); mats.push(o.material); }
+  });
+  return {
+    root, body, hips, legL, legR, torso, head, armL: L.arm, armR: R.arm, gun: null, muzzle: R.muzzle, lightPt, mats,
+    suit: true, armZ: 0.02, muzzleL: L.muzzle, muzzleR: R.muzzle, muzzleS, barrelsL: L.barrels, barrelsR: R.barrels,
+    shoulder, podL, podR, coreMat, coreCol, podMat,
+  };
+}
+
 export function buildHero(look) {
+  if (look.suit) return buildSuit(look);
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   const skin = std(look.skin), jacket = std(look.jacket), pants = std(look.pants), accent = std(look.accent), boots = std(0x17130f);

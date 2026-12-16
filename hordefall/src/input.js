@@ -1,7 +1,7 @@
 // Movement input: a floating virtual joystick (touch / mouse drag anywhere) plus WASD / arrows.
 import { G } from './state.js';
 
-export function createInput({ onAbility, onPause }) {
+export function createInput({ onAbility, onAbilityUp, onPause }) {
   const joy = document.getElementById('joy');
   const knob = joy.querySelector('.joy-knob');
   const R = 54, DEAD = 0.1;
@@ -46,8 +46,12 @@ export function createInput({ onAbility, onPause }) {
     else if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') { if (!e.repeat) onAbility(); e.preventDefault(); }
     else if (e.code === 'Escape' || e.code === 'KeyP') onPause();
   });
-  window.addEventListener('keyup', (e) => { if (MAP[e.code]) keys.delete(MAP[e.code]); });
-  window.addEventListener('blur', () => { keys.clear(); });
+  // the ability key works like the button: held abilities fire until it comes back up
+  window.addEventListener('keyup', (e) => {
+    if (MAP[e.code]) keys.delete(MAP[e.code]);
+    else if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyQ') onAbilityUp();
+  });
+  window.addEventListener('blur', () => { keys.clear(); onAbilityUp(); });
 
   I.reset = () => { pid = null; jx = jy = 0; keys.clear(); joy.classList.add('hidden'); I.x = I.z = 0; };
   I.update = (dt) => {

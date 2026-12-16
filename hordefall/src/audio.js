@@ -11,6 +11,7 @@ const GAP = {
   laser: 0.3, flak: 0.08, evolve: 1, plasma: 0.04, vortex: 0.8, implode: 0.25,
   mortar: 0.15, knife: 0.06, disc: 0.1, ping: 0.05, frost: 0.08, freeze: 0.08, thump: 0.12, ball: 0.3, harpoon: 0.1,
   glob: 0.1, buzz: 0.5, swish: 0.07, leech: 0.4, soul: 0.15, bounty: 0.5,
+  autocannon: 0.05, missile: 0.06, mslHit: 0.07, reload: 0.5,
 };
 // A Phrygian-flavoured set for the score: dark and a little wrong.
 const SCALE = [440, 466.16, 523.25, 587.33, 659.25, 698.46, 783.99];
@@ -579,6 +580,38 @@ export function createAudio() {
       nz(t, 0.6, { type: 'bandpass', f: 600, f2: 1900, q: 0.8, vol: 0.4, a: 0.05, dest: d });
       osc(t, 0.4, { type: 'sawtooth', f: 150, f2: 520, vol: 0.06, lp: 1500, dest: d });
       return 0.6;
+    },
+    // Rivet: a heavy, punchy cannon round
+    autocannon(t, d) {
+      const r = rnd(0.9, 1.1), gi = gritOf(d, 0.85);
+      nz(t, 0.07, { type: 'bandpass', f: 1500 * r, f2: 480, q: 0.9, vol: 0.42, dest: gi });
+      osc(t, 0.1, { type: 'triangle', f: 118 * r, f2: 38, vol: 0.6, dest: gi });
+      nz(t, 0.03, { type: 'highpass', f: 4200, vol: 0.14, dest: d });
+      nz(t + 0.015, 0.22, { type: 'lowpass', f: 700, f2: 180, vol: 0.1, a: 0.01, dest: sfxVerb });
+      return 0.26;
+    },
+    // a micro-missile leaving its tube: a short rising hiss
+    missile(t, d) {
+      const r = rnd(0.85, 1.15);
+      nz(t, 0.3, { type: 'bandpass', f: 900 * r, f2: 2600 * r, q: 1.1, vol: 0.24, a: 0.015, dest: d });
+      osc(t, 0.2, { type: 'sawtooth', f: 260 * r, f2: 820 * r, vol: 0.03, lp: 2200, dest: d });
+      nz(t, 0.035, { type: 'highpass', f: 3800, vol: 0.1, dest: d });
+      return 0.34;
+    },
+    // ...and landing: a tight pop with a low thump
+    mslHit(t, d) {
+      const gi = gritOf(d, 0.75);
+      nz(t, 0.26, { type: 'lowpass', f: 2400, f2: 160, q: 0.5, vol: 0.5, dest: gi });
+      osc(t, 0.2, { type: 'sine', f: rnd(125, 150), f2: 45, vol: 0.5, dest: gi });
+      nz(t, 0.4, { type: 'lowpass', f: 900, f2: 140, vol: 0.12, a: 0.01, dest: sfxVerb });
+      return 0.42;
+    },
+    // the pods run dry: two heavy clacks and a reload whirr
+    reload(t, d) {
+      nz(t, 0.05, { type: 'bandpass', f: 1400, q: 4, vol: 0.42, dest: d });
+      nz(t + 0.09, 0.06, { type: 'bandpass', f: 900, q: 4, vol: 0.46, dest: d });
+      osc(t + 0.12, 0.55, { type: 'sawtooth', f: 90, f2: 240, vol: 0.05, lp: 900, dest: d });
+      return 0.7;
     },
     heal(t, d) {
       [523.25, 659.25, 783.99].forEach((f, i) => osc(t + i * 0.06, 0.32, { type: 'sine', f, vol: 0.1, dest: d, send: sfxVerb }));

@@ -62,7 +62,16 @@ export function createUI(h) {
   click('bMenu', () => h.toMenu());
   click('bReroll', () => h.reroll());
   $('bPause').addEventListener('pointerdown', (e) => { e.stopPropagation(); h.pause(); });
-  $('bAbility').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); h.ability(); });
+  // the ability button reports both edges: held abilities (Rivet's missiles) fire until it comes up.
+  // The pointer is captured so sliding a thumb off the button still lets go of it.
+  const abBtn = $('bAbility');
+  abBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); e.preventDefault();
+    try { abBtn.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
+    h.ability();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) abBtn.addEventListener(ev, (e) => { e.stopPropagation(); h.abilityUp(); });
+  abBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation(); if (G.audio) G.audio.play('click');
     const id = b.dataset.close; hide(id);
@@ -121,7 +130,7 @@ export function createUI(h) {
   const C = {}; // cached text values
   const set = (id, v) => { if (C[id] !== v) { C[id] = v; $(id).textContent = v; } };
   const xpEl = $('hXp'), bossFill = $('bossFill'), abEl = $('bAbility'), abCd = $('abCd'), comboEl = $('combo');
-  let lastXp = -1, lastBank = -1, lastBoss = -1, lastCd = '', lastP = -1, abState = '', comboShown = false, lastCombo = -1, lastGears = -1;
+  let lastXp = -1, lastBank = -1, lastBoss = -1, lastCd = '', lastP = -1, abState = '', comboShown = false, lastCombo = -1, lastGears = -1, abHeld = false;
   let hintT = 0;
 
   // ------------------------------------------------- shop / deck filters ----
@@ -308,11 +317,13 @@ export function createUI(h) {
       $('bAbility').querySelector('.ab-icon').innerHTML = icon(def.ability.icon);
       const gm = G.run ? G.run.gearMul || 1 : 1;
       $('hGearMul').textContent = `×${gm}`; $('hGearMul').classList.toggle('hidden', gm <= 1);
-      set('abName', def.ability.name.toUpperCase());
+      set('abName', (def.ability.hud || def.ability.name).toUpperCase());
       hide('bossBar'); UI.updateSlots(); UI.clearBanners();
+      $('hint').innerHTML = def.ability.hold ? 'Drag to move &middot; your cannons fire on their own &middot; <b>hold</b> the missile button' : 'Drag anywhere to move &middot; your gun fires automatically';
       $('hint').classList.remove('gone'); hintT = 0;
       for (const k in C) delete C[k];
       lastXp = lastBoss = lastP = lastGears = lastBank = -1; lastCd = ''; abState = ''; comboShown = false; lastCombo = -1;
+      abHeld = false; abEl.classList.remove('held');
       comboEl.classList.remove('show');
     },
 
@@ -358,6 +369,20 @@ export function createUI(h) {
         set('bossName', b.tag ? `${b.d.name}  ·  ${b.tag}` : b.d.name);
       } else if (lastBoss >= 0) { hide('bossBar'); lastBoss = -1; }
       // ability
+      if (p.def.ability.hold) {
+        // missile pods: the dark sweep is the part of the magazine that is spent, the number is
+        // what is left; empty pods lock (dimmed) until they have reloaded
+        const max = p.ammoMax(), n = Math.floor(p.ammo);
+        const state = p.podLock ? 'cooling' : 'ready';
+        if (state !== abState) { abState = state; abEl.classList.toggle('ready', state === 'ready'); abEl.classList.toggle('cooling', state === 'cooling'); }
+        const held = p.holdAb && !p.podLock;
+        if (held !== abHeld) { abHeld = held; abEl.classList.toggle('held', held); }
+        const pct = Math.round(Math.max(0, 1 - p.ammo / max) * 100);
+        if (pct !== lastP) { lastP = pct; abCd.style.setProperty('--p', pct + '%'); }
+        const txt = n < max ? String(n) : '';
+        if (txt !== lastCd) { lastCd = txt; abCd.textContent = txt; }
+        set('abName', p.podLock ? 'RELOADING' : (p.def.ability.hud || p.def.ability.name).toUpperCase());
+      } else {
       const max = p.mods.charges;
       let state;
       if (p.charges > 0) state = 'ready'; else state = 'cooling';
@@ -369,6 +394,7 @@ export function createUI(h) {
         if (txt !== lastCd) { lastCd = txt; abCd.textContent = txt; }
       } else if (lastCd !== '' || lastP !== 0) { lastCd = ''; lastP = 0; abCd.textContent = ''; abCd.style.setProperty('--p', '0%'); }
       set('abName', (p.def.ability.name.toUpperCase()) + (max > 1 ? `  ${p.charges}/${max}` : ''));
+      }
       // combo
       if (run.combo >= 8 && run.comboT > 0) {
         if (!comboShown) { comboShown = true; comboEl.classList.add('show'); }
@@ -377,7 +403,8 @@ export function createUI(h) {
       // hint
       if (hintT >= 0) {
         hintT += dt;
-        if ((G.input && G.input.moved > 1.2) || hintT > 9) { $('hint').classList.add('gone'); hintT = -1; }
+        const done = p.def.ability.hold ? p.mslN > 0 || hintT > 14 : (G.input && G.input.moved > 1.2) || hintT > 9;
+        if (done) { $('hint').classList.add('gone'); hintT = -1; }
       }
     },
 

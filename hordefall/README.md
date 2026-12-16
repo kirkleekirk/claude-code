@@ -17,7 +17,8 @@ cards and a bigger deck.
     **1.4× experience**, so you level up faster. Each map keeps its own records.
 - **Move:** drag anywhere on the screen (floating joystick), or WASD / arrow keys.
 - **Shoot:** automatic. Your survivor's primary weapon fires at the nearest zombie in range.
-- **Ability:** the big button bottom-right (Space / E on a keyboard).
+- **Ability:** the big button bottom-right (Space / E on a keyboard). Rivet's is **held**: his
+  missile pods fire for as long as the button (or key) is down.
 - **Level up:** kill zombies and grab the green experience gems. Level-ups are banked during a
   wave (the **+** next to your level) and cashed in after it, in the **prepare phase**. Every
   level is one set of 3 cards of a single kind:
@@ -66,10 +67,10 @@ are spent on the main menu:
   cooldowns. Card nodes upgrade a signature card to a Mk II version or unlock new cards for
   the level-up pool, ending in a mastery card. Each node needs the one above it.
   A full tree costs 10,790 gears.
-- **Shop (Black Market):** 100 special cards in six categories (weapons, attack, defense,
+- **Shop (Black Market):** 102 special cards in six categories (weapons, attack, defense,
   ability, utility, survivor), each rare, epic or legendary and levelled up to 3. The shop
   stocks **9 at a time, 3 of them 35% off**; new stock arrives after every run, and one restock
-  between runs is free (then 75 gears, 150, ...). The catalog tab lists all 100. Cards you own
+  between runs is free (then 75 gears, 150, ...). The catalog tab lists all 102. Cards you own
   level up any time from the deck screen.
   - **12 shop-only weapons** that ride in their own gold slot and evolve like the others:
     Mortar Team, Sentry Drop, Throwing Knives, Ricochet Disc, Cryo Cannon, Thumper, Ball
@@ -77,7 +78,7 @@ are spent on the main menu:
   - **10 starting kits** (START): begin every run already holding a weapon.
   - Hit, kill, hurt, ability and wave effects: poison, freezing, burning, chain lightning,
     overkill, culling, bounties, shields, dodges, extra crates, rerolls and more.
-  - 12 survivor cards (two per survivor), only dealt to that survivor.
+  - 14 survivor cards (two per survivor), only dealt to that survivor.
 - **Deck:** choose which special cards you bring into a run. Each card costs deck points
   (rare 1, epic 2, legendary 3); the deck starts at 5 points and expands to 20. Deck cards are
   dealt in Black Market sets and supply crates. Save up to **3 loadouts** and switch between
@@ -92,6 +93,15 @@ are spent on the main menu:
 | Reaper (Marksman) | Rail Rifle (piercing beam) | Airstrike |
 | Pyro (Firestarter) | Flamethrower | Napalm Ring |
 | Nova (Rogue Physicist) | Plasma Caster (slow, piercing orbs) | Singularity (a black hole that drags the horde in, then implodes) |
+| Rivet (Scrap-Built Exosuit) | Twin Autocannons (one per arm, each on its own zombie; they spin up as they fire) | Micro Missiles (**hold**: homing missiles stream from the shoulder pods until you let go or they run dry) |
+
+**Rivet** unlocks for 2,800 gears. He is slow and heavily armoured. His two arm cannons pick
+different zombies, so he fights two directions at once, and the barrels spin from 60% to 130%
+fire rate while they keep shooting. His missile pods hold 20 missiles (bigger with Extended Pods
+and Spare Battery) and fire 9 a second while the button is held. Let go and they reload after
+half a second; a full reload takes his 9-second cooldown. Empty them and they lock until full.
+Every magazine's worth of missiles counts as one ability use for cards like Adrenal Surge, Combat
+Stim or Echo (Echo fires a free half-magazine). Kill Switch and Pain Engine load missiles.
 
 | Weapon | Evolves with | Into |
 | --- | --- | --- |
