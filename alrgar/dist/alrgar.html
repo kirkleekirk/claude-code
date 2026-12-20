@@ -4423,12 +4423,12 @@ function updateMotel(dt) {
     R.fogMat.opacity = 0.62 + 0.3 * SH.steam;
     for (const s of R.steam) { const k = (t * 0.12 + s.ph) % 1; s.mesh.visible = SH.steam > 0.03; s.mat.opacity = SH.steam * 0.5 * Math.sin(k * Math.PI); s.mesh.position.y = 1.2 + k * 1.2; s.mesh.rotation.z = s.ph + t * 0.05; s.mesh.scale.setScalar(0.8 + k * 1.0); }
     // the sound of it, through the wall
-    if (AUDIO.ctx && AUDIO.ctx.state === 'running') {
-      if (!M.showerNode) { const ctx = AUDIO.ctx, src = ctx.createBufferSource(), f2 = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = tsNoise(ctx, 3.0); src.loop = true; f2.type = 'bandpass'; f2.frequency.value = 3400; f2.Q.value = 0.5; g.gain.value = 0; src.connect(f2); f2.connect(g); g.connect(ctx.destination); src.start(); M.showerNode = g; }
+    if (AUDIO.ctx && AUDIO.ctx.state === 'running' && !M.audioFail) try {
+      if (!M.showerNode) { const ctx = AUDIO.ctx, src = tsNoise(ctx, 3.0), f2 = ctx.createBiquadFilter(), g = ctx.createGain(); src.loop = true; f2.type = 'bandpass'; f2.frequency.value = 3400; f2.Q.value = 0.5; g.gain.value = 0; src.connect(f2); f2.connect(g); g.connect(ctx.destination); src.start(); M.showerNode = g; }
       const sp = R.F.P(1.8, 1.5, -6.0), d = cam.distanceTo(sp), inRoom = M.in9, wall = inRoom ? 1 : 0.35; M.showerNode.gain.setTargetAtTime(SH.on * 0.09 * clamp(1 - d / 16, 0, 1) * wall, AUDIO.ctx.currentTime, 0.2);
       if (!M.buzz && AUDIO.ctx) { const ctx = AUDIO.ctx, o = ctx.createOscillator(), f3 = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 118; f3.type = 'bandpass'; f3.frequency.value = 460; f3.Q.value = 5; g.gain.value = 0; o.connect(f3); f3.connect(g); g.connect(ctx.destination); o.start(); M.buzz = g; }
       const ss = M.F.P(3.5, 6.0, -6.4), ds = cam.distanceTo(ss); M.buzz.gain.setTargetAtTime(sOn * (vAny > 0.5 ? 1 : 0.4) * 0.03 * clamp(1 - ds / 24, 0, 1) * (STATE.indoor ? 0.25 : 1), AUDIO.ctx.currentTime, 0.1);
-    }
+    } catch (e) { M.audioFail = true; console.warn('motel audio off', e.message); }
     const fy = M.y0 + M.FL; M.in9 = cam.y > fy - 0.1 && cam.y < fy + 3.6 && inObb(M.inside9, cam.x, cam.z);
   }
   { const o = M.officeO || (M.officeO = obbOf(M.F, M.office.lx0, M.office.lx1, M.inside.zB, M.inside.zL0));
