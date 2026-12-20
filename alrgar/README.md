@@ -31,6 +31,7 @@ This is **Beta, Phase A: the world look.** The explorable slice includes:
 - The Lantern Hours Diner
 - Highway 9
 - The Widow's Span bridge, its storm checkpoint and the Old Ferry Dock
+- The Driftwood Motor Lodge on Highway 9 south, with Lorraine's office, the "VAC NCY" sign and a walk-in Room 9
 
 Missions, the player character and driving come next.
 

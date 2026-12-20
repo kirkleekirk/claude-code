@@ -183,6 +183,7 @@ function updateMotel(dt) {
   if (MM) { MM.carpet.emissiveIntensity = op ? 0.3 : 0.015; MM.wall.emissiveIntensity = op ? 0.24 : 0.015; MM.pane.emissiveIntensity = op ? 0.2 : 0.01; MM.ceil.emissiveIntensity = op ? 0.3 : 0.02; MM.tile.emissiveIntensity = 0; }
   if (M.glassMat) M.glassMat.emissiveIntensity = op && !STATE.indoor ? 0.3 * night : 0;
   if (M.lobbyLights) for (const a of M.lobbyLights) a.level = op;
+  if (M.lobbyTubeMat) M.lobbyTubeMat.emissiveIntensity = op ? 1.5 : 0;
   if (M.tvMat) M.tvMat.emissiveIntensity = op ? 0.9 + 0.9 * Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 7.1)) + (Math.sin(t * 19) > 0.8 ? 0.5 : 0) : 0;
   if (M.tvAnchor) M.tvAnchor.level = op ? 0.7 + 0.3 * Math.sin(t * 5.3) : 0;
   if (M.door) { const d = cam.distanceTo(M.doorPos), want = M.open && d < 2.6 ? 1.4 : 0;

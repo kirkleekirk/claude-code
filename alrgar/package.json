@@ -1,8 +1,8 @@
 {
   "name": "alrgar",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "ALRGAR, a 1996 Oregon-coast horror game built as one self-contained Three.js HTML file. Beta, Phase A (world look), checkpoint 4.",
+  "description": "ALRGAR, a 1996 Oregon-coast horror game built as one self-contained Three.js HTML file. Beta, Phase A (world look), checkpoint 5.",
   "scripts": {
     "build": "sh build.sh",
     "audit": "python test/audit.py",

@@ -317,7 +317,8 @@ function buildBridge() {
   for (const px of [x0 + 6, x1 - 4]) { const y = yAt(px); B.concreteV.add(boxGeo(4.4, y + 16, 14, 2), px, (y - 16) / 2 - 0.55, zAt(px), 0, conc); for (const sd of [-1, 1]) B.concreteV.add(boxGeo(10, y + 15, 0.8, 2), px + (px < 400 ? -3 : 3), (y - 15) / 2 - 0.6, zAt(px) + sd * 7.4, 0, conc); }
   // name plates over the portals facing each approach
   for (const [si, face] of [[0, -1], [2, 1]]) { const [sa, sb] = spans[si], dx = (sb - sa) / 10, px = face < 0 ? sa + dx : sb - dx, y = yAt(px) - 0.15 + Ht - 1.1;
-    const PF = new Frame(px + face * 0.17, y, zAt(px), face < 0 ? -Math.PI / 2 : Math.PI / 2); PF.sign(0, 0, 0, 6.4, 1.1, signUV("WIDOW'S SPAN", 'serif', 6.4 / 1.1, '#2e3e36', '#e8e2cc', 'HOLLOW SOUND  ·  1931')); }
+    const PF = new Frame(px + face * 0.17, y, zAt(px), face < 0 ? -Math.PI / 2 : Math.PI / 2); PF.sign(0, 0, 0, 7.6, 1.5, signUV("WIDOW'S SPAN", 'serif', 7.6 / 1.5, '#1c2a24', '#f4eed4', 'HOLLOW SOUND  ·  1931'));
+    PF.box('metal', 0, 0.86, 0.12, 7.9, 0.08, 0.1, C(0x2a2e2c), 1); for (const lx of [-2.6, 2.6]) { PF.box('metal', lx, 0.84, 0.28, 0.06, 0.06, 0.3, C(0x2a2e2c), 1); PF.box('bulb', lx, 0.76, 0.44, 0.22, 0.1, 0.22, C(0xffffff), 1); } }
   occRect((x0 + x1) / 2, zc, len + 10, 16, 0, 1);
 }
 // ---------------------------------------------------------------- the storm checkpoint on the mainland end
@@ -378,10 +379,17 @@ function buildFerryDock() {
   for (const sd of [-1, 1]) segBox('paintedMetal', new THREE.Vector3(ax, ay + 0.5, zc + sd * 4.6), new THREE.Vector3(ex, ey + 0.5, zc + sd * 4.6), 0.3, 1.0, C(0x3e4844));
   RAMPS.push({ x0: ax - 5, x1: ex, z0: zc - 4.4, z1: zc + 4.4, f: (x) => (x < ax ? ay + 0.05 : lerp(ay, ey, (x - ax) / (ex - ax)) + 0.05) });
   for (const sd of [-1, 1]) COLLIDERS.push({ x0: ax, x1: ex, z0: zc + sd * 4.6 - 0.15, z1: zc + sd * 4.6 + 0.15 }); COLLIDERS.push({ x0: ex - 0.3, x1: ex + 0.3, z0: zc - 4.6, z1: zc + 4.6 });
-  // the lifting gantry over the outer end: two lattice towers, counterweights, cables
-  for (const sd of [-1, 1]) { const tx = ex + 0.5, tz = zc + sd * 5.6; for (const ox of [-0.7, 0.7]) B.paintedMetal.add(boxGeo(0.35, 13, 0.35), tx + ox, ey + 3.5, tz, 0, C(0x5a6660));
-    for (let hh = 0; hh < 4; hh++) segBox('paintedMetal', new THREE.Vector3(tx - 0.7, ey - 1 + hh * 2.6, tz), new THREE.Vector3(tx + 0.7, ey + 1.6 + hh * 2.6, tz), 0.12, 0.12, C(0x5a6660));
-    B.paintedMetal.add(boxGeo(1.3, 2.0, 1.0), tx, ey + 6.5, tz + sd * 0.9, 0, C(0x3a3e3c)); addWire(new THREE.Vector3(tx, ey + 9.7, tz), new THREE.Vector3(ex - 0.3, ey + 0.8, zc + sd * 4.4), 0.05, 0.025); }
+  // the lifting gantry over the outer end: two four-legged lattice towers braced on every face, rusting, with counterweights, cables and a caged work lamp
+  for (const sd of [-1, 1]) { const tx = ex + 0.5, tz = zc + sd * 5.6, rust = (k) => C(0x5a6660).lerp(C(0x7a4a34), (r() * 0.5 + (k % 2) * 0.12));
+    for (const ox of [-0.7, 0.7]) for (const oz of [-0.55, 0.55]) B.paintedMetal.add(boxGeo(0.3, 13, 0.3), tx + ox, ey + 3.5, tz + oz, 0, rust(Math.abs(ox) > 0 ? 1 : 0));
+    for (let hh = 0; hh < 5; hh++) { const y0 = ey - 1 + hh * 2.6, y1 = y0 + 2.6, flip = (hh + (sd > 0 ? 1 : 0)) % 2 ? 1 : -1;
+      for (const oz of [-0.55, 0.55]) { segBox('paintedMetal', new THREE.Vector3(tx - 0.7 * flip, y0, tz + oz), new THREE.Vector3(tx + 0.7 * flip, y1, tz + oz), 0.1, 0.1, rust(hh)); segBox('paintedMetal', new THREE.Vector3(tx + 0.7 * flip, y0, tz + oz), new THREE.Vector3(tx - 0.7 * flip, y1, tz + oz), 0.08, 0.08, rust(hh + 1)); }
+      for (const ox of [-0.7, 0.7]) segBox('paintedMetal', new THREE.Vector3(tx + ox, y0, tz - 0.55 * flip), new THREE.Vector3(tx + ox, y1, tz + 0.55 * flip), 0.1, 0.1, rust(hh + 2));
+      B.paintedMetal.add(boxGeo(1.5, 0.1, 1.2), tx, y1, tz, 0, rust(hh)); }
+    B.paintedMetal.add(boxGeo(1.3, 2.0, 1.0), tx, ey + 6.5, tz + sd * 0.9, 0, C(0x3a3e3c)); addWire(new THREE.Vector3(tx, ey + 9.7, tz), new THREE.Vector3(ex - 0.3, ey + 0.8, zc + sd * 4.4), 0.05, 0.025);
+    B.metal.add(boxGeo(0.08, 0.08, 0.5), tx, ey + 10.3, tz + sd * 0.8, 0, C(0x2a2e2c)); B.bulb.add(boxGeo(0.16, 0.2, 0.16), tx, ey + 10.1, tz + sd * 1.05, 0, C(0xffffff)); B.metal.add(boxGeo(0.28, 0.06, 0.28), tx, ey + 10.3, tz + sd * 1.05, 0, C(0x2a2e2c));
+    addAnchor({ pos: new THREE.Vector3(tx, ey + 9.8, tz + sd * 1.3), dir: new THREE.Vector3(-0.3, -1, 0).normalize(), color: new THREE.Color(1.0, 0.78, 0.5), power: 110, angle: 1.0, penumbra: 0.8, distance: 22, glow: 0.05, kind: 'sodium', group: 'street', flicker: 0.15 });
+    for (let k = 0; k < 5; k++) B.dark.add(boxGeo(0.05, 1.2 + r() * 2.4, 0.01), tx + (r() - 0.5) * 1.3, ey + 1.8 + r() * 6, tz - 0.58 * (k % 2 ? 1 : -1), 0, C(0x3a2218)); }                         // rust streaks
   segBox('paintedMetal', new THREE.Vector3(ex + 0.5, ey + 10, zc - 5.8), new THREE.Vector3(ex + 0.5, ey + 10, zc + 5.8), 0.6, 0.8, C(0x5a6660));
   // rotting timber wing walls flaring out to the slip mouth, and the dolphins
   for (const sd of [-1, 1]) { for (let t = 0; t <= 30; t += 1.3) { if (r() < 0.12) continue; const x = ex + 1 + t, z = zc + sd * (6.2 + t * 0.22); pilings(B, x, z, ey + 1.5 + (r() - 0.5) * 0.6 - (r() < 0.2 ? 1.2 : 0), 0.2); }
@@ -389,7 +397,8 @@ function buildFerryDock() {
     for (let k = 0; k < 7; k++) { const a = k / 6 * 6.28, rad = k ? 0.55 : 0, x = ex + 36 + Math.cos(a) * rad, z = zc + sd * 14.5 + Math.sin(a) * rad; pilings(B, x, z, ey + (k ? 1.6 : 2.4), 0.22); } }
   // the ticket shed above the beach, its sad schedule, and the plaque for the Constance
   const shx = sx - 4.5, shz = zc - 10, sy = terrainHeight(shx, shz), F = new Frame(shx, sy + 0.35, shz, -Math.PI / 2);
-  F.box('wood', 0, -0.12, -1.5, 4.2, 0.2, 3.6, C(0x6a5a48), 1); for (const [px, pz] of [[-1.9, 0.1], [1.9, 0.1], [-1.9, -3.1], [1.9, -3.1]]) F.box('wood', px, -0.6, pz, 0.18, 1.2, 0.18, C(0x4a3e32), 1);
+  F.box('wood', 0, -0.12, -1.5, 4.2, 0.2, 3.6, C(0x6a5a48), 1); for (const [px, pz] of [[-1.9, 0.1], [1.9, 0.1], [-1.9, -3.1], [1.9, -3.1], [0, 0.1], [0, -3.1]]) { const w = F.P(px, 0, pz), gy = terrainHeight(w.x, w.z), h = Math.max(0.9, sy + 0.35 - 0.22 - gy + 0.4);
+    F.box('wood', px, -0.22 - h / 2 + 0.0, pz, 0.2, h, 0.2, C(0x4a3e32), 1); F.box('concreteV', px, -0.22 - h + 0.42, pz, 0.46, 0.24, 0.46, C(0x7a766e), 1); }
   F.box('siding', 0, 1.4, -1.5, 3.6, 2.8, 3.0, C(0x6a8a8a), 2.4); F.box('roof', 0, 2.98, -1.5, 4.3, 0.12, 3.7, C(0x3a3c3e), 3, 0, 0.12);
   F.win(-0.7, 1.6, 0.012, 1.2, 0.9, 1.5, 5, 0); frameWin(F, -0.7, 1.6, 0.0, 1.2, 0.9, C(0xd8d4c8)); F.box('dark', 1.0, 1.05, 0.03, 0.8, 2.0, 0.05, C(0x2a3a3a), 1);
   F.sign(0, 2.58, 0.05, 3.2, 0.36, signUV('HOLLOW SOUND FERRY', 'block', 8.6, '#e8e2cc', '#2e3e36'));

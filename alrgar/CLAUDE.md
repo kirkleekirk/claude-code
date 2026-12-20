@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Everything else (textures, geometry, sound) is generated procedurally in code.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** A ("World Look"), the explorable beta map slice. There is no player character, driving or missions yet. You explore with a free camera that can walk or fly.
+- **Phase:** A ("World Look"), the explorable beta map slice. There is no player character, driving or missions yet. You explore with a free camera that can walk or fly. Checkpoints 1 to 5 are built.
 
 ## Working with Shneegle (important)
 
@@ -64,6 +64,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 - `houseStilts` 22: houses on slopes with daylight basements; accepted.
 - `carFloat` 1: a parked car near (93, 69); old and minor.
 - `roadTerrain` 4: tiny road and terrain intersections.
+- `site` is a new count (checkpoint 5) and must stay 0: nothing but the motel's own parts may stand on an oriented building site (`SITES`).
+- The Highway 9 south house seed (`placeHousesAlong(R('hwyS') … seed: 94`) was changed from 91 when the motel claimed land, because the displaced houses re-rolled the placements down the road and added stilt houses. If you move the motel again, re-check `houseStilts` and try other seeds.
 
 ## Architecture
 
@@ -85,6 +87,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, the Ashgrove mill and burner, chain-link fences |
 | `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, scarecrows, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
 | `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
+| `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), Lorraine's office (walk-in, real glass, hinged door and bell), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
+| `05k_world_motel_rooms.js` | Room 9 (walk-in, corkboard, salt lines, fogged mirror, the shower that runs by itself, the dying porch bulb), `updateMotel()` (sign stutter, office hours and door, shower, buzz, `STATE.indoor`) |
 | `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
 | `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
 | `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, birds, `updateLife()` |
@@ -143,8 +147,10 @@ These are learned the hard way. Follow them.
 
 ### Text atlases
 
+- The motel has its **own** sheet (`MOTEL.sc`, 2048×1280, packed by `mcell(w, h, draw)`; `MOTEL.uv.*` are the cells) so the town atlases keep their room. `mq` / `mqr` put cells on quads (`mqr` lies flat). It warns `motel sheet full` in the console if it overflows.
+- Neon cells are now **27 of 32** (the motel uses 8); only 5 are left. Sign cells are 102 of 128.
 - `signUV(text, style, aspect, bg, fg, sub)` draws into the SIGNA atlas: 128 cells, about 102 used.
-- `neonUV(text, color, font, aspect, core)` draws into the NEONA atlas: 32 cells, 19 used.
+- `neonUV(text, color, font, aspect, core)` draws into the NEONA atlas: 32 cells, 27 used (the motel took 8).
 - Both are cached by their arguments.
 - **An overflowing atlas silently draws nothing.** Check `ALRGAR.info()` (`signCells`, `neonCells`) and grow the atlas if needed.
 
@@ -162,7 +168,8 @@ These are learned the hard way. Follow them.
 
 ### Colliders
 
-- `COLLIDERS` are axis-aligned boxes.
+- `COLLIDERS` are axis-aligned boxes, **or oriented boxes** `{cx, cz, hx, hz, ry}` whose AABB is also stored as `x0..z1`. The motel follows the road about 15° off the grid, so it uses `colO(F, lx0, lx1, lz0, lz1, on)` and `platO(F, …, y)` (both build the oriented box in a Frame's local space). `inObb(o, x, z, r)` is the point test, `groundHeight` and `collide()` understand them.
+- `SITES` lists oriented building sites; the audit and `polesAlong` keep trees, poles and houses off them.
 - An optional `on: () => bool` switches one on and off. Examples: the diner door when the diner is closed, and the customers' cars outside opening hours.
 - Set `onRoad: true` on a collider that sits on a road on purpose, such as the checkpoint cruiser, so the audit skips it.
 
@@ -236,7 +243,8 @@ These are learned the hard way. Follow them.
 | 1 | Render pipeline and Main Street (`docs/checkpoints/checkpoint-1`) | Approved |
 | 2 | Island layout. His feedback is in `docs/feedback/`: trees overlapping houses, houses on roads, "bland", "square and straight" | Fixed in checkpoint 3 |
 | 3 | The town alive, its history, a full audit (`docs/checkpoints/checkpoint-3`) | Approved: "The main town looks perfect" |
-| 4 | The north end (`docs/checkpoints/checkpoint-4`), contents below | **Built, waiting for Shneegle's verdict** |
+| 4 | The north end (`docs/checkpoints/checkpoint-4`), contents below | Built; verdict not recorded here |
+| 5 | The Driftwood Motor Lodge and the polish items (`docs/checkpoints/checkpoint-5`), contents below | **Built, waiting for Shneegle's verdict** |
 
 Checkpoint 4 contains:
 
@@ -254,30 +262,34 @@ Checkpoint 4 contains:
 - **Old Ferry Dock** (≈225, −534): transfer apron with gantry, rotting wing walls and dolphins, a ticket shed (HOLLOW SOUND FERRY · NO SAILINGS OCT 1 – APR 30), a plaque for the Constance (Oct 31 1959 · 31 souls), and a muddy path from the highway down the bluff and under the first span.
 - **Map edges:** fallen firs and barricades close the mainland road and the far south end of Highway 9.
 
+Checkpoint 5 contains:
+
+- **Driftwood Motor Lodge** on the west side of Highway 9 south (local frame `MOTEL.F`, origin on the highway centreline at about (−14, 357), +z faces the road, +x points north):
+  - A 12-room L: eight rooms in the long wing (doors and interior-mapped windows on the lot side, walkway roof on log posts, bug lights, stalls), four in the short wing. Wet asphalt lot with two driveways, gravel behind, mercury lamps on wooden poles, cars nose-in.
+  - **Lorraine's office:** stone chimney, porte-cochère with fluorescent tubes and three glowing machines (ice, Cascade Cola, Sasquatch Jerky), a walk-in lobby behind real glass with a swinging door and bell (open 7:00 to 23:00), a counter with a bulletproof partition, key rack, a TV with the fishing show. Lorraine sits behind the glass; a logger smokes by his truck in the evening.
+  - **The pole sign:** aqua neon "Driftwood" script and a VACANCY sign stuck on **"VAC NCY"** (the second A is dead, the others stutter, "NO" is dark). Nine tubes are driven by `updateMotel`, with a buzz you can hear.
+  - **Room 9** (Gus's room, door ajar, walkable): the bed and nightstand (lamp, clock radio, cassette "DON'T PLAY AFTER DARK", the torn page "If I'm gone, check the cabin. Salt the door, kid."), a TV on static, the table with his notebook, thermos, salt can and shells, the **corkboard** (1885, 1922, 1959 clippings, a sketch of Mount Kettle, a circled 37, red string), salt lines at the door and the window sill (broken at the window), the key tag "LOOP RD / SPUR 4", and a bathroom whose **mirror says LEAVE** and whose **shower runs by itself at 19:05 to 19:36 and 3:00 to 3:15** (steam, water, hiss; `MOTEL.shower.force` overrides it). The porch bulb over its door is the one that dies. Clue positions are in `MOTEL.clues`.
+  - **Gus's truck** (1978, faded green) behind the motel under a blue tarp, four tally scratches in the tailgate.
+- **Polish:** the ferry gantry is now two four-legged lattice towers with bracing, rust and caged work lamps; the ticket shed's posts reach the slope on footings; the bridge name plates are larger, higher contrast and lit.
+
 Not built yet:
 
-- Driftwood Motor Lodge, Loop Road woods and Gus's cabin spur, the Mount Kettle glow.
+- Loop Road woods and Gus's cabin spur, the Mount Kettle glow.
 - Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Loaded CC0 textures. The cloud workspace couldn't reach those hosts, so every texture is procedural.
 - Real audio files.
 
 ## Next steps (each one is a checkpoint)
 
-1. **Get Shneegle's verdict on checkpoint 4** and fix what he flags. These polish items are already known:
-   - The ferry dock gantry is plain. Add lattice bracing, rust and a lamp.
-   - The ferry ticket shed sits on a steep slope with short posts.
-   - The bridge name plates are hard to read at a distance.
+1. **Get Shneegle's verdict on checkpoint 5** (and 4) and fix what he flags. Known leftovers:
    - The aerial view shows a very uniform mainland forest.
-2. **Driftwood Motor Lodge.** See the beta slice item 5 and mission P3 "Room Nine" in `docs/MASTER_PROMPT.md`.
-   - A 12-room L-shaped motel at the south end of town on Highway 9 south.
-   - The vacancy sign is stuck flickering "VAC NCY".
-   - Lorraine sits behind bulletproof glass in the office, with a fishing show on the TV.
-   - Room 9 is fully dressed.
-   - Gus's truck is parked behind the motel.
-3. **Loop Road and Hollow Pine Woods.** 1 km of forest road and a 300 m logging spur up to Gus Fairweather's cabin. The current `gus` road is about 150 m; extend it.
-4. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
-5. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
-6. **Worth doing early now that the project runs locally:** load the verified CC0 Poly Haven materials and HDRIs listed under "Asset sources" in `docs/MASTER_PROMPT.md` (asphalt, gravel, plank siding, bark, rusty metal, the overcast HDRI). Keep procedural fallbacks, so a failed download never shows a pink or black surface.
+   - People are mannequins; Lorraine and the logger are too.
+   - The motel's stone chimney reads as stacked blocks; the pickup model's bed is short, so the tarp is subtle.
+   - Room 9's lamp and the office tubes still bloom a little; tune against the references.
+2. **Loop Road and Hollow Pine Woods.** 1 km of forest road and a 300 m logging spur up to Gus Fairweather's cabin. The current `gus` road is about 150 m; extend it.
+3. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
+5. **Worth doing early now that the project runs locally:** load the verified CC0 Poly Haven materials and HDRIs listed under "Asset sources" in `docs/MASTER_PROMPT.md` (asphalt, gravel, plank siding, bark, rusty metal, the overcast HDRI). Keep procedural fallbacks, so a failed download never shows a pink or black surface.
 
 ## Known issues
 
