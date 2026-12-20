@@ -1,0 +1,222 @@
+
+// =====================================================================================
+// PLAYER / CAMERA — walk and fly camera, desktop and touch input, reference shots
+// =====================================================================================
+const CAM = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), mode: 'walk', eye: 1.68, run: false, keys: {}, stick: { x: 0, y: 0 }, upDown: 0, bob: 0, locked: false };
+const flashlight = new THREE.SpotLight(0xfff1dc, 0, 45, 0.42, 0.55, 2); flashlight.castShadow = false;
+camera.add(flashlight); flashlight.position.set(0.25, -0.25, 0); camera.add(flashlight.target); flashlight.target.position.set(0.1, -0.35, -5);
+let flashOn = false;
+function setFlash(on) { flashOn = on; flashlight.intensity = on ? 260 : 0; const t = document.getElementById('flashTog'); if (t) t.checked = on; }
+
+const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
+function collide(p, r = 0.35) {
+  for (const c of COLLIDERS) {
+    if (c.on && !c.on()) continue;
+    if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
+      if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
+        const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
+        let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+        const ox = c.hx + r - Math.abs(lx), oz = c.hz + r - Math.abs(lz);
+        if (ox <= 0 || oz <= 0) continue;
+        if (ox < oz) lx = (lx < 0 ? -1 : 1) * (c.hx + r); else lz = (lz < 0 ? -1 : 1) * (c.hz + r);
+        p.x = c.cx + lx * cs + lz * sn; p.z = c.cz - lx * sn + lz * cs; continue;
+      }
+      const dx0 = p.x - (c.x0 - r), dx1 = (c.x1 + r) - p.x, dz0 = p.z - (c.z0 - r), dz1 = (c.z1 + r) - p.z, m = Math.min(dx0, dx1, dz0, dz1);
+      if (m === dx0) p.x = c.x0 - r; else if (m === dx1) p.x = c.x1 + r; else if (m === dz0) p.z = c.z0 - r; else p.z = c.z1 + r;
+    }
+  }
+}
+function updateCamera(dt) {
+  const k = CAM.keys;
+  let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y;
+  let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x;
+  const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
+  const run = CAM.run || k.ShiftLeft || k.ShiftRight;
+  const fly = CAM.mode === 'fly';
+  const speed = fly ? (run ? 45 : 10) : (run ? 5.4 : 1.75);
+  _fwd.set(-Math.sin(CAM.yaw), 0, -Math.cos(CAM.yaw)); _right.set(-_fwd.z, 0, _fwd.x);
+  _mv.set(0, 0, 0).addScaledVector(_fwd, f).addScaledVector(_right, s);
+  if (fly) { _mv.y += Math.sin(CAM.pitch) * f; _mv.y += ((k.Space ? 1 : 0) - (k.KeyC ? 1 : 0) + CAM.upDown); }
+  CAM.vel.lerp(_mv.multiplyScalar(speed), 1 - Math.exp(-dt * (fly ? 4 : 10)));
+  const p = camera.position;
+  p.addScaledVector(CAM.vel, dt);
+  if (!fly) {
+    collide(p);
+    const moving = Math.hypot(CAM.vel.x, CAM.vel.z);
+    CAM.bob += dt * moving * (run ? 2.2 : 3.2);
+    const gy = groundHeight(p.x, p.z, p.y - CAM.eye) + CAM.eye + Math.sin(CAM.bob * 2) * 0.025 * Math.min(1, moving);
+    p.y = lerp(p.y, gy, 1 - Math.exp(-dt * 14));
+  } else { p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.4); }
+  camera.rotation.set(CAM.pitch, CAM.yaw, 0, 'YXZ');
+  camera.updateMatrixWorld();
+}
+function lookAtYP(from, to) { const d = new THREE.Vector3().subVectors(to, from); return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) }; }
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// motel-local camera helper: (lx, lz) are metres in the Driftwood frame, h = eye height above ground (or absolute y when abs)
+function mshot(lx, lz, h, ax, az, ah, abs) { const F = MOTEL.F, p = F.P(lx, 0, lz), q = F.P(ax, 0, az); p.y = abs ? h : groundHeight(p.x, p.z) + h; q.y = abs ? ah : groundHeight(q.x, q.z) + ah; return { pos: p, at: q }; }
+const SHOTS = [
+  { id: 'main-dusk', name: 'Main Street, dusk rain', ref: 'street', pos: V3(-1.4, 1.7, 172), at: V3(-0.2, 2.4, 40), hour: 17.55, rain: 0.55, fog: 0.15, mode: 'walk' },
+  { id: 'main-night', name: 'Main Street, night', pos: V3(2.4, 1.65, 52), at: V3(-1.5, 2.6, -40), hour: 22.4, rain: 0.4, fog: 0.1, mode: 'walk' },
+  { id: 'main-day', name: 'Main Street, overcast noon', pos: V3(-2.2, 1.7, 128), at: V3(1.0, 3.0, 20), hour: 12.4, rain: 0.06, fog: 0.05, mode: 'walk' },
+  { id: 'main-3am', name: '3 AM, the dead hour', pos: V3(0.8, 1.7, -40), at: V3(0.4, 2.0, 60), hour: 3.05, rain: 0.15, fog: 0.55, mode: 'walk' },
+  { id: 'deacon', name: 'The Deacon', pos: V3(1.2, 1.05, 87.5), at: V3(4.6, 0.8, 95.5), hour: 21.6, rain: 0.6, fog: 0.1, mode: 'fly' },
+  { id: 'aerial', name: 'Aerial, the town slice', pos: V3(205, 165, 290), at: V3(-30, 0, -50), hour: 15.2, rain: 0.0, fog: 0.0, fogScale: 0.22, mode: 'fly' },
+  { id: 'aerial-north', name: 'Aerial, from the north road', pos: V3(-60, 150, -430), at: V3(30, 0, 40), hour: 16.4, rain: 0.0, fog: 0.0, fogScale: 0.22, mode: 'fly' },
+  { id: 'aerial-night', name: 'Aerial, night', pos: V3(-150, 110, 250), at: V3(20, 0, -30), hour: 21.4, rain: 0.15, fog: 0.05, fogScale: 0.6, mode: 'fly' },
+  { id: 'hemlock-dusk', name: 'Hemlock Street, dusk', pos: V3(-86.8, 1.65, 38), at: V3(-87.5, 2.2, -30), ground: true, hour: 18.35, rain: 0.15, fog: 0.08, mode: 'walk' },
+  { id: 'sandpiper-day', name: 'Sandpiper Lane, afternoon', pos: V3(143.5, 1.65, -80), at: V3(118, 2.0, -30), ground: true, hour: 15.6, rain: 0.05, fog: 0.05, mode: 'walk' },
+  { id: 'harbor-dusk', name: 'The marina at dusk', fn: () => ({ pos: V3(MARINA.x0 - 37, 0, MARINA.z + 0.6).setY(groundHeight(MARINA.x0 - 37, MARINA.z + 0.6) + 1.65), at: V3(MARINA.x0 + 26, -3.2, MARINA.z - 14) }), ground: false, hour: 18.1, rain: 0.1, fog: 0.12, mode: 'walk' },
+  { id: 'cannery-night', name: 'Ashgrove Cannery, night fog', fn: () => ({ pos: V3(CANNERY.pos.x - 47, 0, CANNERY.pos.z + 9).setY(groundHeight(CANNERY.pos.x - 47, CANNERY.pos.z + 9) + 1.7), at: V3(CANNERY.pos.x - 23, 6.5, CANNERY.pos.z - 1) }), ground: false, hour: 22.8, rain: 0.2, fog: 0.22, mode: 'walk' },
+  { id: 'olsens-night', name: "Olsen's, the last light on the north road", pos: V3(-1.8, 1.65, -219), at: V3(22, 3.4, -249), ground: true, hour: 23.2, rain: 0.35, fog: 0.22, mode: 'walk' },
+  { id: 'school-day', name: 'Water Street by the school', pos: V3(78.6, 1.65, -8), at: V3(104, 3.0, 50), ground: true, hour: 11.2, rain: 0.0, fog: 0.04, mode: 'walk' },
+  { id: 'main-thursday', name: 'Main Street, a Thursday in October', pos: V3(-7.6, 1.85, 64), at: V3(-3.0, 2.6, -40), hour: 12.6, rain: 0.0, fog: 0.02, mode: 'walk' },
+  { id: 'marker', name: 'The historical marker', pos: V3(6.65, 1.75, -211.8), at: V3(10.6, 1.6, -214), hour: 15.4, rain: 0.0, fog: 0.03, mode: 'walk' },
+  { id: 'bandstand-night', name: 'The bandstand, festival lights', pos: V3(5.5, 1.85, -133), at: V3(19, 2.2, -151), hour: 21.0, rain: 0.0, fog: 0.08, mode: 'walk' },
+  { id: 'mill-dusk', name: 'The old Ashgrove mill', pos: V3(168.5, 1.7, -296), at: V3(186, 9, -362), ground: true, hour: 17.7, rain: 0.1, fog: 0.15, mode: 'walk' },
+  { id: 'ins-3am', name: '3 A.M. on Cedar Street', fn: () => { const h = HOUSES.find((q) => q.insomniac); const f = V3(Math.sin(h.ang), 0, Math.cos(h.ang)); const p = V3(h.x, 0, h.z).addScaledVector(f, 24); p.y = groundHeight(p.x, p.z) + 1.7; return { pos: p, at: V3(h.x, h.floorY + 2.2, h.z) }; }, hour: 3.0, rain: 0.05, fog: 0.15, mode: 'walk' },
+  { id: 'cemetery-fog', name: 'Pioneer Cemetery', fn: () => ({ pos: CEMETERY.inside.clone().add(V3(0, 1.65, 0)), at: CEMETERY.crypt.clone().add(V3(0, 1.6, 0)) }), ground: false, hour: 17.95, rain: 0.0, fog: 0.3, mode: 'walk' },
+  { id: 'motel-dusk', name: 'Driftwood Motor Lodge, dusk from the road', fn: () => mshot(-34, 1.5, 1.65, -6, -28, 3.0), hour: 17.9, rain: 0.3, fog: 0.15, mode: 'walk' },
+  { id: 'motel-sign', name: 'The vacancy sign', fn: () => mshot(24, 1.6, 1.65, 3.5, -6.4, 6.4), hour: 20.4, rain: 0.35, fog: 0.15, mode: 'walk' },
+  { id: 'motel-lot-night', name: 'Driftwood lot, night', fn: () => mshot(-38, -10, 1.6, -12, -28, 1.7), hour: 21.8, rain: 0.35, fog: 0.2, mode: 'walk' },
+  { id: 'motel-office', name: 'Lorraine\'s office', fn: () => mshot(-19, -13, 1.6, -19, -30, 1.7), hour: 20.6, rain: 0.3, fog: 0.15, mode: 'walk' },
+  { id: 'motel-office-in', name: 'Inside the office', fn: () => mshot(-19.2, -28.2, 1.55, -19.2, -33.5, 1.3), hour: 20.6, rain: 0.3, fog: 0.1, mode: 'walk' },
+  { id: 'motel-wing', name: 'The rooms, 1 to 8', fn: () => mshot(8, -14, 1.6, -4, -27, 1.8), hour: 21.4, rain: 0.35, fog: 0.15, mode: 'walk' },
+  { id: 'room9-door', name: 'Room 9, the door ajar', fn: () => mshot(17.6, -25.3, 1.6, 20.2, -25.7, 1.2), hour: 19.3, rain: 0.35, fog: 0.15, mode: 'walk' },
+  { id: 'room9-in', name: 'Room 9, from the door', fn: () => mshot(20.9, -25.7, 1.55, 24.6, -27.4, 1.0), hour: 19.3, rain: 0.3, fog: 0.1, mode: 'walk' },
+  { id: 'room9-bed', name: 'Room 9, the bed and the corkboard', fn: () => mshot(21.3, -28.2, 1.5, 24.9, -27.6, 1.3), hour: 23.0, rain: 0.3, fog: 0.1, mode: 'walk' },
+  { id: 'room9-bath', name: 'Room 9, the bathroom mirror', fn: () => mshot(24.4, -26.6, 1.55, 26.5, -26.65, 1.5), hour: 3.1, rain: 0.3, fog: 0.1, mode: 'walk' },
+  { id: 'gus-truck', name: 'Out back: Gus\'s truck', fn: () => mshot(-13, -48, 1.6, -4, -42.8, 1.2), hour: 18.4, rain: 0.25, fog: 0.15, mode: 'walk' },
+  { id: 'gus-truck-day', name: 'Gus\'s truck, close', fn: () => mshot(-9.5, -47.5, 1.3, -4, -42.8, 0.9), hour: 14.2, rain: 0.1, fog: 0.05, mode: 'walk' },
+  { id: 'motel-aerial', name: 'Aerial, the motel', fn: () => mshot(24, 20, 64, -6, -28, 0, true), hour: 15.6, rain: 0.0, fog: 0.0, fogScale: 0.22, mode: 'fly' },
+  { id: 'diner-night', name: 'Lantern Hours, after closing', fn: () => { const p = V3(-6.6, 0, -307.2); p.y = groundHeight(p.x, p.z) + 1.5; return { pos: p, at: V3(-26, DINER.floorY + 2.9, -319.5) }; }, hour: 21.2, rain: 0.3, fog: 0.2, mode: 'walk' },
+  { id: 'diner-dusk', name: 'Lantern Hours, the neon coming on', fn: () => { const p = V3(-4.2, 0, -331.5); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(-26, DINER.floorY + 2.6, -316.5) }; }, hour: 18.35, rain: 0.15, fog: 0.12, mode: 'walk' },
+  { id: 'diner-inside', name: 'Booth six', fn: () => ({ pos: DINER.F.P(-9.7, 1.55, -3.9), at: DINER.F.P(1.6, 0.95, -1.4) }), hour: 17.6, rain: 0.4, fog: 0.1, mode: 'walk' },
+  { id: 'diner-day', name: 'Lantern Hours, noon', fn: () => { const p = V3(2.6, 0, -302); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(-26, DINER.floorY + 3.2, -322.5) }; }, hour: 12.6, rain: 0.0, fog: 0.05, mode: 'walk' },
+  { id: 'hwy9-day', name: 'Highway 9, the coast road', fn: () => { const R = ROADS.find((r) => r.spec.id === 'hwyN'), a = R.S[131], b = R.S[172]; return { pos: V3(a.x - a.tz * 1.7, a.y + 1.45, a.z + a.tx * 1.7), at: V3(b.x - b.tz * 0.6, b.y + 2.6, b.z + b.tx * 0.6) }; }, hour: 16.65, rain: 0.25, fog: 0.12, mode: 'walk' },
+  { id: 'welcome-dusk', name: 'Welcome to Alrgar', fn: () => { const R = ROADS.find((r) => r.spec.id === 'hwyN'), a = R.S[R.S.length - 4], b = R.S[R.S.length - 18]; return { pos: V3(a.x - a.tz * -1.75, a.y + 1.35, a.z + a.tx * -1.75), at: V3(b.x - b.tz * -7.5, b.y + 1.6, b.z + b.tx * -7.5) }; }, hour: 17.25, rain: 0.3, fog: 0.12, mode: 'walk' },
+  { id: 'bridge-dusk', name: "The Widow's Span at dusk", fn: () => { const p = V3(BRIDGE.a.x - 26, 0, BRIDGE.zc + 1.75); p.y = groundHeight(p.x, p.z) + 1.55; return { pos: p, at: V3(BRIDGE.a.x + 70, BRIDGE.a.y + 5.0, BRIDGE.zc + 0.6) }; }, hour: 18.05, rain: 0.2, fog: 0.14, mode: 'walk' },
+  { id: 'checkpoint-night', name: 'The checkpoint, bridge closed', fn: () => { const p = V3(BRIDGE.b.x + 1.5, 0, BRIDGE.zc + 2.2); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(CHECK.pos.x + 8, CHECK.pos.y + 1.0, CHECK.pos.z - 0.5) }; }, hour: 21.8, rain: 0.45, fog: 0.16, mode: 'walk' },
+  { id: 'checkpoint-dusk', name: 'Deputy Haskett\'s checkpoint', fn: () => { const p = V3(CHECK.pos.x + 24, 0, CHECK.pos.z - 2.6); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(CHECK.pos.x - 6, CHECK.pos.y + 1.4, CHECK.pos.z + 0.6) }; }, hour: 16.7, rain: 0.25, fog: 0.1, mode: 'walk' },
+  { id: 'ferry-dock', name: 'The Old Ferry Dock', fn: () => { const p = V3(FERRY.pos.x - 2.5, 0, -512); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(FERRY.pos.x + 16, FERRY.pos.y + 2.0, FERRY.pos.z - 6) }; }, hour: 16.9, rain: 0.1, fog: 0.38, mode: 'walk' },
+  { id: 'span-below', name: 'Under the Widow\'s Span', fn: () => { const p = V3(FERRY.pos.x + 9, 0, FERRY.pos.z + 1); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(BRIDGE.a.x + 120, BRIDGE.a.y + 4, BRIDGE.zc) }; }, hour: 15.9, rain: 0.05, fog: 0.22, mode: 'walk' },
+  { id: 'aerial-span', name: "Aerial, the Widow's Span", pos: V3(140, 125, -395), at: V3(345, 0, -515), hour: 15.4, rain: 0.0, fog: 0.0, fogScale: 0.3, mode: 'fly' },
+];
+let currentShot = null;
+function applyShot(id) {
+  const s = SHOTS.find((x) => x.id === id) || SHOTS[0]; currentShot = s.id;
+  let pos = s.pos, at = s.at; if (s.fn) { const o = s.fn(); pos = o.pos; at = o.at; }
+  pos = pos.clone(); if (s.ground) { const g = groundHeight(pos.x, pos.z); pos.y += g; at = at.clone(); at.y += s.fn ? 0 : g; }
+  camera.position.copy(pos); const yp = lookAtYP(pos, at); CAM.yaw = yp.yaw; CAM.pitch = yp.pitch;
+  CAM.mode = s.mode; CAM.vel.set(0, 0, 0);
+  STATE.hour = s.hour; STATE.rain = s.rain; STATE.fogExtra = s.fog; STATE.fogScale = s.fogScale ?? 1; STATE.wet = s.rain > 0.03 ? clamp(0.55 + s.rain * 0.6, 0, 1) : 0.55;
+  camera.rotation.set(CAM.pitch, CAM.yaw, 0, 'YXZ'); camera.updateMatrixWorld();
+  LIGHTS.timer = 0; FOREST.last.set(1e9, 0, 0);
+  syncUI(); showToast(s.name);
+}
+
+// ---------- input ----------
+const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
+addEventListener('keydown', (e) => {
+  if (isTyping()) return;
+  CAM.keys[e.code] = true;
+  if (e.code === 'Tab') { e.preventDefault(); togglePanel(); }
+  if (e.code === 'KeyV') { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); showToast(CAM.mode === 'walk' ? 'Walk' : 'Fly'); }
+  if (e.code === 'KeyF') setFlash(!flashOn);
+  if (e.code === 'KeyP') document.body.classList.toggle('photo');
+  if (e.code === 'KeyR') { STATE.rain = STATE.rain < 0.05 ? 0.35 : STATE.rain < 0.5 ? 0.7 : STATE.rain < 0.85 ? 1.0 : 0; syncUI(); showToast(`Rain ${Math.round(STATE.rain * 100)}%`); }
+  if (e.code === 'BracketRight') { STATE.hour = (STATE.hour + 1) % 24; syncUI(); }
+  if (e.code === 'BracketLeft') { STATE.hour = (STATE.hour + 23) % 24; syncUI(); }
+  if (/^Digit[1-9]$/.test(e.code)) { const i = +e.code.slice(5) - 1; if (SHOTS[i]) applyShot(SHOTS[i].id); }
+});
+addEventListener('keyup', (e) => { CAM.keys[e.code] = false; });
+canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked) canvasEl.requestPointerLock?.(); });
+document.addEventListener('pointerlockchange', () => { CAM.locked = document.pointerLockElement === canvasEl; });
+addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.yaw -= e.movementX * 0.0022; CAM.pitch = clamp(CAM.pitch - e.movementY * 0.0022, -1.45, 1.45); });
+// touch: left thumb stick, right thumb look
+(function touchControls() {
+  const tz = document.getElementById('touch'); if (IS_TOUCH) tz.classList.add('on'); else tz.querySelectorAll('.tbtn').forEach((b) => b.classList.add('hidden'));
+  const stick = document.getElementById('stick'), knob = stick.firstElementChild;
+  let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
+  const sz = document.getElementById('stickZone'), lz = document.getElementById('lookZone');
+  sz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.style.display = 'block'; e.preventDefault(); }, { passive: false });
+  lz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; e.preventDefault(); }, { passive: false });
+  addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === sid) { let dx = t.clientX - sx, dy = t.clientY - sy; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l; } CAM.stick.x = dx / m; CAM.stick.y = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+      if (t.identifier === lid) { CAM.yaw -= (t.clientX - lx) * 0.0055; CAM.pitch = clamp(CAM.pitch - (t.clientY - ly) * 0.0045, -1.4, 1.4); lx = t.clientX; ly = t.clientY; }
+    }
+  }, { passive: false });
+  const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; CAM.stick.x = CAM.stick.y = 0; stick.style.display = 'none'; knob.style.transform = ''; } if (t.identifier === lid) lid = null; } };
+  addEventListener('touchend', end); addEventListener('touchcancel', end);
+  const hold = (id, v) => { const b = document.getElementById(id); b.addEventListener('touchstart', (e) => { CAM.upDown = v; e.preventDefault(); e.stopPropagation(); }, { passive: false }); b.addEventListener('touchend', () => { CAM.upDown = 0; }); };
+  hold('tUp', 1); hold('tDown', -1);
+  document.getElementById('tRun').addEventListener('touchstart', (e) => { CAM.run = !CAM.run; e.currentTarget.style.borderColor = CAM.run ? '#d9b36a' : ''; e.preventDefault(); }, { passive: false });
+})();
+
+// =====================================================================================
+// UI — panel, HUD, zone names, toasts
+// =====================================================================================
+const $ = (id) => document.getElementById(id);
+function togglePanel(force) { const p = $('panel'); const open = force ?? !p.classList.contains('open'); p.classList.toggle('open', open); if (open && document.pointerLockElement) document.exitPointerLock(); }
+let toastTimer = 0;
+function showToast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
+function fmtHour(h) { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); const ap = hh < 12 ? 'AM' : 'PM'; const h12 = hh % 12 === 0 ? 12 : hh % 12; return `${h12}:${String(mm).padStart(2, '0')} ${ap}`; }
+function saveSettings() { try { localStorage.setItem('alrgar.settings', JSON.stringify(SETTINGS)); } catch (e) {} }
+function syncUI() {
+  $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour);
+  $('rainSlider').value = STATE.rain; $('rainVal').textContent = Math.round(STATE.rain * 100) + '%';
+  $('fogSlider').value = STATE.fogExtra; $('fogVal').textContent = Math.round(STATE.fogExtra * 100) + '%';
+  $('clockRun').checked = STATE.clockRun; $('modeBtn').textContent = 'Mode: ' + (CAM.mode === 'walk' ? 'Walk' : 'Fly');
+  document.querySelectorAll('#shotList button').forEach((b) => b.classList.toggle('on', b.dataset.id === currentShot));
+}
+function initUI() {
+  $('verLabel').textContent = BUILD;
+  const sl = $('shotList'); SHOTS.forEach((s, i) => { const b = document.createElement('button'); b.className = 'sbtn'; b.dataset.id = s.id; b.textContent = `${i + 1}. ${s.name}`; b.onclick = () => { applyShot(s.id); if (IS_TOUCH) togglePanel(false); }; sl.appendChild(b); });
+  $('timeSlider').oninput = (e) => { STATE.hour = +e.target.value; syncUI(); };
+  $('rainSlider').oninput = (e) => { STATE.rain = +e.target.value; if (STATE.rain > 0.03) STATE.wet = Math.max(STATE.wet, 0.55 + STATE.rain * 0.6); syncUI(); };
+  $('fogSlider').oninput = (e) => { STATE.fogExtra = +e.target.value; syncUI(); };
+  $('clockRun').onchange = (e) => { STATE.clockRun = e.target.checked; };
+  $('modeBtn').onclick = () => { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); };
+  $('photoBtn').onclick = () => { document.body.classList.add('photo'); togglePanel(false); showToast('Press P or tap twice to show the interface'); };
+  canvasEl.addEventListener('dblclick', () => document.body.classList.remove('photo'));
+  $('flashTog').onchange = (e) => setFlash(e.target.checked);
+  const ps = $('presetSel'); for (const [k, v] of Object.entries(PRESETS)) { const o = document.createElement('option'); o.value = k; o.textContent = 'Graphics: ' + v.label; ps.appendChild(o); } ps.value = SETTINGS.preset;
+  ps.onchange = () => { SETTINGS.preset = ps.value; saveSettings(); location.reload(); };
+  const tog = (id, key, fn) => { const el = $(id); el.checked = SETTINGS[key]; el.onchange = () => { SETTINGS[key] = el.checked; saveSettings(); fn?.(); }; };
+  tog('optRefl', 'refl', () => initReflections());
+  tog('optAO', 'ao', () => buildComposer());
+  tog('optVol', 'vol', () => { fogLightPass.enabled = SETTINGS.vol; });
+  tog('optBloom', 'bloom', () => { bloomPass.enabled = SETTINGS.bloom; });
+  tog('optGrain', 'grain');
+  tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
+  $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
+  $('hint').textContent = IS_TOUCH ? 'Left thumb moves · right thumb looks · menu for shots and time' : 'Click to look · WASD move · Shift run · V fly · Tab menu · 1-7 shots';
+  setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
+  syncUI();
+}
+// zone names, Rockstar style
+const ZONES = [
+  { name: 'Main Street', sub: 'Alrgar, Oregon', test: (p) => Math.abs(p.x) < 40 && p.z > -215 && p.z < 215 },
+  { name: 'Highway 9', sub: 'Hollow Sound', test: (p) => Math.abs(p.x) < 40 && (p.z < -215 || p.z > 215) },
+  { name: 'Hollow Pine Woods', sub: 'Alrgar Island', test: (p) => p.x < -60 },
+  { name: 'Hollow Sound', sub: 'Alrgar Island', test: (p) => p.x > 200 },
+  { name: 'Alrgar', sub: 'Hollow Sound, Oregon', test: () => true },
+];
+let zoneNow = null, zoneTimer = 0;
+function updateZone(dt) {
+  if (CAM.mode === 'fly' && camera.position.y > 40) return;
+  const z = zoneFromRoads(camera.position);
+  if (z && (!zoneNow || z.name !== zoneNow.name)) { zoneNow = z; $('zone1').textContent = z.name; $('zone2').textContent = z.sub; $('zone').classList.add('show'); zoneTimer = 4.5; }
+  if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
+}
+const DAYS = ['Saturday, October 12, 1996', 'Sunday, October 13, 1996'];
+let fpsAcc = 0, fpsN = 0, fpsT = 0;
+function updateHUD(dt) {
+  $('clock').textContent = `${DAYS[0]}  ·  ${fmtHour(STATE.hour)}`;
+  if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
+  fpsAcc += dt; fpsN++; fpsT += dt;
+  if (SETTINGS.showFps && fpsT > 0.5) { const i = renderer.info; $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${i.render.calls} calls · ${(i.render.triangles / 1000).toFixed(0)}k tris`; fpsAcc = 0; fpsN = 0; fpsT = 0; }
+  updateZone(dt);
+}
+// film grain overlay for the loading screen
+(function grainOverlay() { const c = $('grainOverlay'), g = c.getContext('2d'), img = g.createImageData(256, 256); for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); })();

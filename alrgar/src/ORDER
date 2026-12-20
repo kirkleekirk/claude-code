@@ -1,0 +1,27 @@
+# build order: these files are concatenated, in this order, into dist/alrgar.html
+00_head.html
+01_config.js
+02_textures.js
+03_render.js
+04_world_terrain.js
+05_world_town.js
+05b_world_street.js
+05c_world_houses.js
+05d_world_greenery.js
+05e_world_harbor.js
+05f_world_landmarks.js
+05g_world_history.js
+05h_world_october.js
+05i_world_north.js
+05j_world_motel.js
+05k_world_motel_rooms.js
+06_world_nature.js
+07_weather_time.js
+07b_life.js
+07c_people.js
+07d_mystery.js
+08_camera_ui.js
+09_audio.js
+09b_audit.js
+10_main.js
+99_tail.html

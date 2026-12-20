@@ -1,0 +1,286 @@
+# ALRGAR — project notes for Claude Code
+
+Read this first. It replaces the long chat this project was built in.
+
+## What this is
+
+ALRGAR is a third-person open-world horror survival game, pitched as "what if Rockstar made a horror game" (Red Dead's Undead Nightmare, Manhunt, Supernatural, Gravity Falls). It's set in **October 1996** in Alrgar, Oregon: a fishing and logging town on an island in Hollow Sound. The island's only link to the mainland is a long steel bridge, the Widow's Span.
+
+- **Creator:** Shneegle, an independent game developer.
+- **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Everything else (textures, geometry, sound) is generated procedurally in code.
+- **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
+- **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
+- **Phase:** A ("World Look"), the explorable beta map slice. There is no player character, driving or missions yet. You explore with a free camera that can walk or fly.
+
+## Working with Shneegle (important)
+
+- **Work in checkpoints.** Build one piece at a time. After each piece, render screenshots with `test/shoot.py`, show them, and **wait for Shneegle's verdict** before starting the next piece. Don't race ahead.
+- **Aim for extreme realism.** His words: "This has to look INSANE", "Make it perfect". Compare frames against `docs/reference/`.
+- **Place everything correctly.** Nothing may overlap (no trees in houses, no houses or trees on roads), float, z-fight or clip. Run the audit (`test/audit.py`) after every world change and keep it at the baseline below.
+- **Make the town feel alive and old.** It needs activity by day and by night, layers of history and a sense of mystery, so it never feels like it just spawned in.
+- **Use only free assets.** When you need audio or voice files from him, ask with a short, simple list; he only has free tools.
+- **Keep the setting in October 1996.**
+- **Write for a phone.** He often reads on his phone, so keep messages short and screenshots clear.
+
+## Build, play, test
+
+```sh
+sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenates the files in src/ORDER)
+```
+
+- Never edit `dist/alrgar.html` by hand; edit `src/` and rebuild. Add new source files to `src/ORDER`.
+- **Play:** open `dist/alrgar.html` in Chrome or Edge. It needs internet for three.js and the fonts.
+- **URL params:** `?preset=low|medium|high|ultra`. Touch devices default to low. `?test=1` stops the main loop and exposes `window.ALRGAR` for the test scripts. `&refl=0` turns off planar reflections.
+- **Controls:**
+
+  | Input | Action |
+  | --- | --- |
+  | Click | Capture the mouse |
+  | WASD and mouse | Move and look |
+  | V | Switch between walk and fly |
+  | F | Flashlight |
+  | R | Cycle the rain |
+  | `[` and `]` | Hour back and forward |
+  | Tab | Panel (shots, time, weather) |
+  | P | Photo mode (hides the UI) |
+
+**Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
+
+- `npm install` is optional. It serves three.js and the fonts from `node_modules`, so tests run offline.
+- Rendering defaults to software WebGL (SwiftShader). Set `ALRGAR_GPU=1` to render on your GPU instead, which is much faster. `ALRGAR_CHROME=/path/to/chrome` picks the browser.
+
+| Script | What it does |
+| --- | --- |
+| `test/shoot.py shot1,shot2 [w h] [preset]` | Renders named camera shots to `shots/<id>.png`. Shots are defined in `SHOTS` in `src/08_camera_ui.js`. |
+| `test/audit.py` | Placement audit (`runAudit` in `src/09b_audit.js`). |
+| `test/survey.py name hour rain fog step side [preset] [start] [count] [roadIds]` | Eye-level contact sheets along every road, or only the comma-separated `roadIds`, written to `survey/`. |
+| `test/north.py name hour rain fog [preset]` | Close-up contact sheets of the north end (diner, highway, bridge, checkpoint, ferry dock). |
+| `test/topdown.py`, `test/north_top.py CX CZ halfHeight W H out [hour]` | Maps from straight above. |
+| `test/probe.py "expr" ...` | Evaluates JavaScript **inside the module scope** through `ALRGAR.ev`. This is the fastest way to inspect positions and counts, for example `python test/probe.py "DINER.phone" "runAudit().counts"`. |
+| `test/where.py`, `test/audiotest.py`, `test/ab.py` | Landmark positions, the audio smoke test, and A/B renders with query flags. |
+
+**Audit baseline** (keep it here or better): every count is 0 except these three:
+
+- `houseStilts` 22: houses on slopes with daylight basements; accepted.
+- `carFloat` 1: a parked car near (93, 69); old and minor.
+- `roadTerrain` 4: tiny road and terrain intersections.
+
+## Architecture
+
+All the files in `src/` are concatenated into one `<script type="module">` (see `src/ORDER`). They share one module scope, so everything is a global inside that module.
+
+| File | Responsibility |
+| --- | --- |
+| `00_head.html` | Header comment and changelog, CSS, loading screen, import map, the module start |
+| `01_config.js` | Graphics `PRESETS` (light pool sizes, rain counts and so on), settings, math helpers (`clamp`, `lerp`, `smooth`, `mulberry32`, `fbm`) |
+| `02_textures.js` | Procedural canvas textures (`TEX.*`, noise sets `NZ.*`) and `toTex` |
+| `03_render.js` | Renderer, AgX tone map, height fog (`FOGU`), sky shader (`SKYU`, includes fog), `wetMat()` wet-surface material (puddles, ripples, planar reflection), light anchor pool (`LIGHTS`), `FogLightPass` volumetric glow, bloom and grade |
+| `04_world_terrain.js` | `ROAD_SPECS` (all roads as spline control points), road sampling, `syncJunctions`, terrain (`baseHeight`, `terrainHeight`, `groundHeight`, `shoreX`, `mainlandX`), graded lots (`addFlat`), occupancy grid `OCC`, `COLLIDERS`, `PLATFORMS`, `RAMPS`, `Bucket` (merged static geometry) |
+| `05_world_town.js` | `Frame` builder, shop buildings (`SHOPS`), sign and neon atlases (`signUV`, `neonUV`), window glass with interior mapping (`TOWN.glass`, `GLASSU`) |
+| `05b_world_street.js` | Main Street furniture, parked cars (`placeCar`, `PARKED`, `CARS.b`), wires, `finishTown()` (builds every bucket) |
+| `05c_world_houses.js` | Neighbourhood houses (`planHouse`, `buildHouse`, `HOUSES`), fences, mailboxes, power poles (`polesAlong`), street signs |
+| `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
+| `05e_world_harbor.js` | Cannery, marina, Pioneer Cemetery, boats |
+| `05f_world_landmarks.js` | Olsen's gas station, school and ball field, water tower |
+| `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, the Ashgrove mill and burner, chain-link fences |
+| `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, scarecrows, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
+| `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
+| `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
+| `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
+| `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, birds, `updateLife()` |
+| `07c_people.js` | Townsfolk (instanced animated mannequins), still people through `st()`, the Watcher, perched crows |
+| `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
+| `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
+| `09_audio.js` | Procedural WebAudio ambience (rain, roof, wind, sea; muffled indoors through `STATE.indoor`) |
+| `09b_audit.js` | `runAudit()` and `surveyViews()` |
+| `10_main.js` | Boot order, `step()` and `renderFrame()`, `TEST_API` (`window.ALRGAR` when `?test=1`) |
+| `99_tail.html` | Closes the module and the HTML |
+
+**Boot order** (`10_main.js`):
+
+1. Materials, then `occInit`, then roads.
+2. `buildWater`, `buildRoadNetwork`, `buildTown`, `occMarkColliders`.
+3. `buildCannery`, `buildMarina`, `buildCemetery`, `buildLandmarks`, `buildHistory`, `buildNorth`.
+4. `buildNeighbourhoods`, `buildTerrain`, `buildGreenery`, `buildOctober`.
+5. `finishTown`, `finishNorth`, `finishGhosts`, `finishOctober`.
+6. `buildForest`, `buildLife`, `buildTownsfolk`, `buildMystery`.
+
+Anything that claims land must run **before** `buildNeighbourhoods`, which fills free land with houses.
+
+## Conventions and gotchas
+
+These are learned the hard way. Follow them.
+
+### Coordinates
+
+- Units are metres, y is up, **north is −z**.
+- Main Street runs along x = 0, from z = +200 (the south end) to z = −200 (the north end).
+- Highway 9 north (`hwyN`) starts at the north end of Main Street (0, −200). It passes the diner at (−26, −322), Loop Road's junction at (16, −437) and Front Street's junction at (140, −500), and reaches the bridge at (206, −503).
+- The Widow's Span runs along z = −503 from x = 206 to x = 545. The mainland road `hwyMain` continues from (545, −503) to (740, −486); a slide closes it near the far end.
+- Hollow Sound lies east of `shoreX(z)`. The mainland shore is `mainlandX(z)`, about 531 at the bridge.
+
+### `Frame(x, y, z, ry)` (local building space)
+
+- Local +z faces out (toward the street).
+- Local +x is (cos ry, 0, −sin ry) in world space.
+- Methods:
+  - `F.box(bucket, x, y, z, sx, sy, sz, color, tile, ry, rx, rz)`
+  - `F.add(bucket, geo, x, y, z, color, ry, rx, rz)`
+  - `F.win(...)` for interior-mapped glass
+  - `F.sign(x, y, z, w, h, uv)`
+  - `F.neon(x, y, z, w, h, uv, intensity, onHours, colorHex, flicker, light)`
+  - `F.P(x, y, z)` returns a world point; `F.D(x, y, z)` returns a world direction.
+
+### Yaw conventions
+
+- NPCs and cars face (sin yaw, cos yaw).
+- The camera faces (−sin yaw, −cos yaw).
+
+### Static geometry
+
+- It goes into merged `Bucket`s per material (`TOWN.b.siding`, `.brick`, `.metal`, `.signs`, …, and `CARS.b.*`).
+- `finishTown()` builds the buckets **once**. Anything created after that must be its own mesh.
+
+### Text atlases
+
+- `signUV(text, style, aspect, bg, fg, sub)` draws into the SIGNA atlas: 128 cells, about 102 used.
+- `neonUV(text, color, font, aspect, core)` draws into the NEONA atlas: 32 cells, 19 used.
+- Both are cached by their arguments.
+- **An overflowing atlas silently draws nothing.** Check `ALRGAR.info()` (`signCells`, `neonCells`) and grow the atlas if needed.
+
+### Occupancy grid `OCC`
+
+- 2 m cells covering x −1000..800 and z −1000..1000.
+- Values: 0 free, 1 road, 2 building or tree, 3 water, 4 driveway or path.
+- Every placer must test it (`occGet`, `occDiskFree`, `occRectMax`) **using the real footprint** and then mark it (`occRect`, `occDisk`).
+
+### Ground height
+
+- `terrainHeight(x, z)` is the analytic ground. It already includes roads, ditches and graded lots.
+- `groundHeight(x, z, foot)` adds `PLATFORMS` (flat decks and floors) and `RAMPS` (bridge deck, ferry apron).
+- **Pass the walker's foot height as `foot`** so a deck overhead isn't treated as ground. The walker does this; the default `Infinity` means "on top".
+
+### Colliders
+
+- `COLLIDERS` are axis-aligned boxes.
+- An optional `on: () => bool` switches one on and off. Examples: the diner door when the diner is closed, and the customers' cars outside opening hours.
+- Set `onRoad: true` on a collider that sits on a road on purpose, such as the checkpoint cruiser, so the audit skips it.
+
+### Lights
+
+- There are about 500 anchors in `LIGHTS.anchors`, but only a tiny pool of real lights. On High that pool is 4 point lights and 8 spots, given to the nearest anchors.
+- Pool lights cast **no shadows**, so light goes through walls:
+  - Light interiors with **downward spots**.
+  - Keep point lights away from facades; chrome eaves pick up specular blobs.
+  - Fake bounce light with emissive materials. The diner's ceiling and wall plaster do this.
+- An anchor's `glow` feeds the volumetric fog pass. Keep it small (0.02 to 0.2) or the fog blooms into blobs.
+- Light groups:
+
+  | Group | When it's on |
+  | --- | --- |
+  | `street` | Night |
+  | `shop` | Shop hours |
+  | `neon` | The neon's `onHours` |
+  | `always` | Always |
+  | `porch` | The anchor's `onRange` |
+  | `gas` | The gas station's hours |
+  | `diner` | Open 6:00 to 22:00, otherwise dim |
+  | `blink` | Set every frame by code (checkpoint lamps, light bar) |
+
+### Bloom
+
+- Emissive intensity above about 2.5 blooms. Porch bulbs were the first glare culprit; they were fixed with bloom threshold and factor changes.
+
+### Windows
+
+- `TOWN.glass` fakes rooms behind the glass with interior mapping. It's cheap, and windows are lit per group, with bedtime dimming and TV flicker.
+- The diner is the exception: real transparent glass with a real interior you can walk into.
+
+### Reflections
+
+- The planar reflection plane `U.reflY` follows the ground under the camera (set in `step()`).
+- Materials with `reflect: true` reflect only within ±0.4 m of that plane.
+
+### Sky
+
+- The sky shader integrates the height fog. Don't remove this: it fixed dark "stalactite" gaps between fogged fir crowns at night.
+
+### People
+
+- `st(pos, yaw, hours, mode, extra)` places a still person. Modes are `idle`, `sit` (with `seatH`), `smoke`, `fish` and `flash`.
+- Walkers follow paths; the Watcher moves between spots.
+- All people are simple instanced mannequins (the town's current style).
+
+### Traffic
+
+- Two closed circuits:
+  - Highway 9 loop: Main Street → `hwyN` → Loop Road → `hwyS` → Main Street.
+  - Front Street loop: Front → Harbor → `hwyS` → Main Street → `hwyN` → Front.
+- Side streets end in animated U-turns.
+- Cars only appear or disappear more than 90 m from the camera.
+- Traffic car 0 is the sheriff's cruiser.
+
+### Determinism
+
+- Placement uses seeded `mulberry32`. Never use `Math.random()` for placement.
+
+### Performance budget (High)
+
+- Under 2 million triangles and under 300 draw calls.
+- Build and test with the low preset too: phones get it automatically.
+
+## Status
+
+| Checkpoint | Contents | Status |
+| --- | --- | --- |
+| 1 | Render pipeline and Main Street (`docs/checkpoints/checkpoint-1`) | Approved |
+| 2 | Island layout. His feedback is in `docs/feedback/`: trees overlapping houses, houses on roads, "bland", "square and straight" | Fixed in checkpoint 3 |
+| 3 | The town alive, its history, a full audit (`docs/checkpoints/checkpoint-3`) | Approved: "The main town looks perfect" |
+| 4 | The north end (`docs/checkpoints/checkpoint-4`), contents below | **Built, waiting for Shneegle's verdict** |
+
+Checkpoint 4 contains:
+
+- **Lantern Hours Diner** (−26, −322):
+  - Pink neon script sign whose "H" flickers, a teal false front with painted letters for daytime, wet gravel lot with neon reflections, mercury-vapour lot lamps, roadside pole sign.
+  - Walk-in interior: checkerboard floor, counter and 9 stools, 6 booths (booth six holds Gus's untouched pancakes and his notebook), jukebox, menus, pie case, a clock stopped at 3:12.
+  - A real door that swings open with a bell while the diner is open (6:00 to 22:00).
+  - June's flat upstairs with an outside stair; the payphone at the lot's far corner (−8.2, −303.4), which also rings at night.
+  - The regulars (June, two loggers, the old couple, the man in the Clearwater sweater) and their cars, present only in opening hours.
+- **Highway 9:** bare maples leaning in to arch over the road, mossy W-beam guardrails, delineators, signs (SPEED LIMIT 35, DEER CROSSING, WIDOW'S SPAN, BRIDGE CLOSED), and the lit wooden sign WELCOME TO ALRGAR · EST. 1889 · LUCKY EVER SINCE.
+- **The Widow's Span (1931):**
+  - Three Pratt through-truss spans with piers, abutments, sodium lamps on the verticals, a crowned deck you can walk on, and name plates.
+  - You can walk underneath it; that's what `groundHeight`'s foot parameter is for.
+- **Storm checkpoint** on the mainland end: sawhorses with blinking amber lamps, flares, the cruiser with an alternating light bar, ROAD CLOSED and BRIDGE CLOSED signs, and Deputy Eli Haskett in a yellow slicker holding a flashlight.
+- **Old Ferry Dock** (≈225, −534): transfer apron with gantry, rotting wing walls and dolphins, a ticket shed (HOLLOW SOUND FERRY · NO SAILINGS OCT 1 – APR 30), a plaque for the Constance (Oct 31 1959 · 31 souls), and a muddy path from the highway down the bluff and under the first span.
+- **Map edges:** fallen firs and barricades close the mainland road and the far south end of Highway 9.
+
+Not built yet:
+
+- Driftwood Motor Lodge, Loop Road woods and Gus's cabin spur, the Mount Kettle glow.
+- Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- Loaded CC0 textures. The cloud workspace couldn't reach those hosts, so every texture is procedural.
+- Real audio files.
+
+## Next steps (each one is a checkpoint)
+
+1. **Get Shneegle's verdict on checkpoint 4** and fix what he flags. These polish items are already known:
+   - The ferry dock gantry is plain. Add lattice bracing, rust and a lamp.
+   - The ferry ticket shed sits on a steep slope with short posts.
+   - The bridge name plates are hard to read at a distance.
+   - The aerial view shows a very uniform mainland forest.
+2. **Driftwood Motor Lodge.** See the beta slice item 5 and mission P3 "Room Nine" in `docs/MASTER_PROMPT.md`.
+   - A 12-room L-shaped motel at the south end of town on Highway 9 south.
+   - The vacancy sign is stuck flickering "VAC NCY".
+   - Lorraine sits behind bulletproof glass in the office, with a fishing show on the TV.
+   - Room 9 is fully dressed.
+   - Gus's truck is parked behind the motel.
+3. **Loop Road and Hollow Pine Woods.** 1 km of forest road and a 300 m logging spur up to Gus Fairweather's cabin. The current `gus` road is about 150 m; extend it.
+4. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
+5. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
+6. **Worth doing early now that the project runs locally:** load the verified CC0 Poly Haven materials and HDRIs listed under "Asset sources" in `docs/MASTER_PROMPT.md` (asphalt, gravel, plank siding, bark, rusty metal, the overcast HDRI). Keep procedural fallbacks, so a failed download never shows a pink or black surface.
+
+## Known issues
+
+- `test/north.py`'s `G()` helper calls `groundHeight` without a foot height, so survey cameras placed under the bridge pop up onto the deck. This only affects the test.
+- People are mannequins, and parked cars read as boxy at night.
+- `SHOTS` ids must be unique; `applyShot` takes the first match.
