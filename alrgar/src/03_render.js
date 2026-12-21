@@ -84,6 +84,13 @@ THREE.ShaderChunk.fog_fragment = `
   gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif`;
 
+// Light falloff. A lamp or a neon tube is an extended source, so its light must not shoot to infinity right beside it the way a mathematical point does
+// (that burned the bed lamp, the pink walls beside neon and the bulb discs). 1/(d^2 + r^2) is plain inverse-square beyond a few metres and caps the near field.
+const LIGHT_CORE_R2 = 1.1;
+{ const from = 'float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );';
+  if (THREE.ShaderChunk.lights_pars_begin.includes(from)) THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(from, `float distanceFalloff = 1.0 / ( pow( lightDistance, decayExponent ) + ${LIGHT_CORE_R2.toFixed(2)} );`);
+  else console.warn('light falloff patch skipped: three.js changed its light chunk'); }
+
 // ---------- wet surface material ----------
 const RIPPLE_GLSL = `
   vec2 hash22( vec2 p ) { p = vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ); return fract( sin( p ) * 43758.5453 ); }
@@ -298,6 +305,7 @@ function updateEnvironment(force) {
 const sun = new THREE.DirectionalLight(0xe8edf0, 1.6);
 sun.position.set(-60, 120, 80); sun.target.position.set(0, 0, 0);
 scene.add(sun); scene.add(sun.target);
+const hemi = new THREE.HemisphereLight(0x6f8794, 0x20262a, 0.3); scene.add(hemi);   // skylight and moon bounce for the shade side of everything (colour and level set by the time of day)
 function configureShadows() {
   const s = P().shadow; sun.castShadow = s > 0;
   if (s > 0) { sun.shadow.mapSize.set(s, s); sun.shadow.camera.left = -90; sun.shadow.camera.right = 90; sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90; sun.shadow.camera.near = 1; sun.shadow.camera.far = 420; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 4; sun.shadow.intensity = 0.55;
@@ -333,20 +341,22 @@ function anchorLevel(a) { // 0..1 on/off level including flicker
 const _cf = new THREE.Vector3();
 function assignPool(pool, anchors) {
   const cp = camera.position; camera.getWorldDirection(_cf);
-  const scored = anchors.filter((a) => a.level > 0.01).map((a) => { const dx = a.pos.x - cp.x, dy = a.pos.y - cp.y, dz = a.pos.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); const front = (dx * _cf.x + dy * _cf.y + dz * _cf.z) / (d + 1e-3); return { a, s: d * (front < -0.2 ? 1.8 : 1.0) }; }).sort((x, y) => x.s - y.s).slice(0, pool.length).map((x) => x.a);
+  const held = new Set(); for (const l of pool) if (l.userData.a && !l.userData.out) held.add(l.userData.a);
+  const scored = anchors.filter((a) => a.level > 0.01).map((a) => { const dx = a.pos.x - cp.x, dy = a.pos.y - cp.y, dz = a.pos.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); const front = (dx * _cf.x + dy * _cf.y + dz * _cf.z) / (d + 1e-3); return { a, s: d * (front < -0.2 ? 1.8 : 1.0) * (held.has(a) ? 0.7 : 1.0) }; }).sort((x, y) => x.s - y.s).slice(0, pool.length).map((x) => x.a);
   const want = new Set(scored);
-  const free = [];
-  for (const l of pool) { if (l.userData.a && want.has(l.userData.a)) want.delete(l.userData.a); else free.push(l); }
-  for (const a of want) { const l = free.pop(); if (!l) break; l.userData.a = a; l.userData.f = 0; }
-  for (const l of free) l.userData.a = null;
+  for (const l of pool) { const u = l.userData; if (!u.a) continue; if (want.has(u.a)) { u.out = false; want.delete(u.a); } else u.out = true; }   // a light that is no longer wanted dims out instead of snapping off
+  for (const a of want) { const l = pool.find((x) => !x.userData.a); if (!l) break; l.userData.a = a; l.userData.f = 0; l.userData.out = false; }
 }
 function updateLightPool(dt) {
   LIGHTS.timer -= dt;
-  if (LIGHTS.timer <= 0) { LIGHTS.timer = 0.25; assignPool(LIGHTS.spots, LIGHTS.anchors.filter((a) => a.dir)); assignPool(LIGHTS.points, LIGHTS.anchors.filter((a) => !a.dir)); }
+  if (LIGHTS.timer <= 0) { LIGHTS.timer = 0.2; assignPool(LIGHTS.spots, LIGHTS.anchors.filter((a) => a.dir)); assignPool(LIGHTS.points, LIGHTS.anchors.filter((a) => !a.dir)); }
   for (const l of [...LIGHTS.spots, ...LIGHTS.points]) {
-    const a = l.userData.a; if (!a) { l.intensity = 0; l.visible = false; continue; }
-    l.visible = true; l.userData.f = Math.min(1, l.userData.f + dt * 2.5);
-    l.color.copy(a.color); l.intensity = a.power * anchorLevel(a) * l.userData.f; l.distance = a.distance; l.position.copy(a.pos);
+    const u = l.userData, a = u.a; l.visible = true;   // never hidden: a changing light count would recompile every lit material
+    if (!a) { l.intensity = 0; continue; }
+    u.f = u.out ? Math.max(0, u.f - dt * 2.0) : Math.min(1, u.f + dt * 2.0);
+    if (u.out && u.f <= 0) { u.a = null; u.out = false; l.intensity = 0; continue; }
+    const e = u.f * u.f * (3 - 2 * u.f);
+    l.color.copy(a.color); l.intensity = a.power * anchorLevel(a) * e; l.distance = a.distance; l.position.copy(a.pos);
     if (l.isSpotLight) { l.angle = a.angle; l.penumbra = a.penumbra; l.target.position.copy(a.pos).add(a.dir); l.target.updateMatrixWorld(); }
   }
 }
@@ -375,8 +385,8 @@ class FogLightPass extends Pass {
           if ( i >= uCount ) break;
           vec3 L = uLP[ i ] - uCamPos;
           float tL = dot( L, rd );
-          float d = sqrt( max( dot( L, L ) - tL * tL, 0.3 ) );
-          float scat = ( atan( ( T - tL ) / d ) - atan( - tL / d ) ) / d * exp( - uExt * ( d + max( tL, 0.0 ) * 0.35 ) ) * ( 0.3 + 0.7 * smoothstep( 1.5, 9.0, length( L ) ) );
+          float d = sqrt( max( dot( L, L ) - tL * tL, 0.0 ) + 1.6 );   // soft core: no flat disc around a bulb
+          float scat = ( atan( ( T - tL ) / d ) - atan( - tL / d ) ) / d * exp( - uExt * ( d + max( tL, 0.0 ) * 0.35 ) ) * ( 0.2 + 0.8 * smoothstep( 2.0, 12.0, length( L ) ) );
           float cone = 1.0;
           if ( uLD[ i ].w > - 1.5 ) {
             cone = 0.0;
@@ -390,7 +400,8 @@ class FogLightPass extends Pass {
           float phase = 0.5 + 1.0 * pow( max( dot( rd, normalize( L ) ), 0.0 ), 5.0 );
           acc += uLC[ i ] * scat * cone * phase;
         }
-        gl_FragColor = vec4( base.rgb + acc * uStrength, base.a );
+        acc *= uStrength; acc /= 1.0 + acc * 0.6;   // soft shoulder so a close lamp can never paint a white blob
+        gl_FragColor = vec4( base.rgb + acc, base.a );
       }` });
     this.fsQuad = new FullScreenQuad(this.material);
   }
@@ -401,18 +412,23 @@ class FogLightPass extends Pass {
   }
   dispose() { this.material.dispose(); this.fsQuad.dispose(); }
 }
-function updateFogLights(pass) {
-  const cp = camera.position, N = Math.min(8, P().volLights);
-  const list = LIGHTS.anchors.filter((a) => a.level > 0.01 && a.glow > 0).map((a) => ({ a, d: a.pos.distanceToSquared(cp) })).sort((x, y) => x.d - y.d).slice(0, N);
-  const dens = VOL.density;
-  list.forEach(({ a }, i) => {
-    pass.u.uLP.value[i].copy(a.pos);
-    const k = a.glow * anchorLevel(a) * dens;
+const FOGL = { slots: [] };
+function updateFogLights(pass, dt = 0.016) {   // the nearest glowing lamps; each one fades in and out instead of popping when the set changes
+  const cp = camera.position, N = Math.min(8, P().volLights), CAP = Math.min(8, N + 2), dens = VOL.density;
+  const held = new Set(); for (const s of FOGL.slots) if (s.on) held.add(s.a);
+  const want = new Set(LIGHTS.anchors.filter((a) => a.level > 0.01 && a.glow > 0).map((a) => ({ a, d: a.pos.distanceToSquared(cp) * (held.has(a) ? 0.55 : 1) })).sort((x, y) => x.d - y.d).slice(0, N).map((x) => x.a));
+  for (const s of FOGL.slots) { s.on = want.has(s.a); if (s.on) want.delete(s.a); }
+  for (const a of want) { if (FOGL.slots.length >= CAP) break; FOGL.slots.push({ a, w: dt > 0.2 ? 1 : 0, on: true }); }
+  for (const s of FOGL.slots) s.w = clamp(s.w + (s.on ? 1 : -1) * dt * 2.4, 0, 1);
+  FOGL.slots = FOGL.slots.filter((s) => s.on || s.w > 0);
+  FOGL.slots.forEach(({ a, w }, i) => {
+    pass.u.uLP.value[i].copy(a.gpos || a.pos);
+    const k = a.glow * anchorLevel(a) * dens * (w * w * (3 - 2 * w));
     pass.u.uLC.value[i].set(a.color.r * k, a.color.g * k, a.color.b * k);
     if (a.dir) pass.u.uLD.value[i].set(a.dir.x, a.dir.y, a.dir.z, Math.cos(Math.min(a.angle * 1.15, 1.5)));
     else pass.u.uLD.value[i].set(0, -1, 0, -2);
   });
-  pass.u.uCount.value = list.length;
+  pass.u.uCount.value = FOGL.slots.length;
 }
 const VOL = { density: 1 };
 
@@ -469,6 +485,12 @@ function buildComposer() {
     composer.addPass(aoPass);
   }
   bloomPass = new UnrealBloomPass(new THREE.Vector2(w * P().bloomRes, h * P().bloomRes), 0.55, 0.62, 0.92); bloomPass.enabled = SETTINGS.bloom; composer.addPass(bloomPass);
+  bloomPass.materialHighPassFilter.fragmentShader = `
+    uniform sampler2D tDiffuse; uniform vec3 defaultColor; uniform float defaultOpacity; uniform float luminosityThreshold; uniform float smoothWidth; varying vec2 vUv;
+    void main() { vec4 texel = texture2D( tDiffuse, vUv ); float v = luminance( texel.xyz );
+      float k = max( v - luminosityThreshold, 0.0 ) / max( v, 1e-4 );   // soft knee: only what is above the threshold glows, so a bright wall no longer turns into a blob
+      gl_FragColor = vec4( texel.rgb * k, 1.0 ); }`;
+  bloomPass.materialHighPassFilter.needsUpdate = true;
   { const f = bloomPass.compositeMaterial.uniforms.bloomFactors.value; const want = [1.0, 0.55, 0.26, 0.1, 0.04]; for (let i = 0; i < f.length; i++) f[i] = want[i] ?? 0; }
   outputPass = new OutputPass(); composer.addPass(outputPass);
   aaPass = P().aa === 'smaa' ? new SMAAPass() : new FXAAPass(); composer.addPass(aaPass);

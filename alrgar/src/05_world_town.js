@@ -185,7 +185,8 @@ class Frame {
     mesh.applyMatrix4(this.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); mesh.renderOrder = 5; scene.add(mesh);
     let anchor = null;
     if (light > 0) anchor = addAnchor({ pos: this.P(x, y, z + 0.6), color: new THREE.Color(color), power: light, distance: 14, glow: light * 0.004, kind: 'neon', group: 'neon', flicker });
-    NEONS.push({ mesh, mat, anchor, on: onHours, flicker, phase: Math.random() * 10 });
+    if (anchor) anchor.gpos = this.P(x, y, z + 0.1);   // the glow halo sits on the tube, the pool light stands a little in front of it
+    NEONS.push({ mesh, mat, anchor, on: onHours, flicker, phase: Math.random() * 10, onSm: 0 });
     return mesh;
   }
 }

@@ -49,7 +49,7 @@ function step(dt) {
   updateForest(false);
   updateRain(dt);
   updateSunShadow();
-  if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass);
+  if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt);
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
   updateAudio(dt);
