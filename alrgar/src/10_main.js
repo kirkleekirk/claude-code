@@ -13,7 +13,7 @@ async function boot() {
   try {
     setLoad(0.03, 'Setting the type'); await loadFonts(); await nextFrame();
     setLoad(0.1, 'Mixing the paint'); initNoise(); U.noise.value = TEX.noise; FOGU.uFogNoise.value = TEX.noise; await nextFrame();
-    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); buildTextures(); await nextFrame();
+    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); await loadFolk(); buildTextures(); await nextFrame();
     setLoad(0.26, 'Pouring the roads'); buildMaterials(); occInit(); buildRoadIndex(); occMarkRoads(); await nextFrame();
     setLoad(0.32, 'Shaping the land'); buildWater(); buildRoadNetwork(); await nextFrame();
     setLoad(0.42, 'Raising Main Street'); buildTown(); occMarkColliders(); await nextFrame();

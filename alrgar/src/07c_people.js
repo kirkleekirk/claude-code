@@ -42,7 +42,7 @@ function pathAt(P, s, out) { s = clamp(s, 0, P.len); let lo = 0, hi = P.length -
 function person(o) {
   const r = Math.random, p = Object.assign({ pos: new THREE.Vector3(), yaw: 0, phase: r() * 6.28, s: 0, dir: 1, speed: 1.25 + r() * 0.35, scale: 0.95 + r() * 0.12, hours: [7, 19], mode: 'walk',
     top: pick(PAL.top), pants: pick(PAL.pants), skin: pick(PAL.skin), hair: pick(PAL.hair), hat: r() < 0.45 ? pick(PAL.hat) : null, wait: 0, look: 0, active: false }, o);
-  if (p.path) { pathLen(p.path); p.s = r() * p.path.len; } if (p.still && p.pos.y === 0) p.pos.y = groundHeight(p.pos.x, p.pos.z); PEOPLE.list.push(p); return p;
+  p.own = { top: 'top' in o, pants: 'pants' in o, hat: 'hat' in o }; if (p.path) { pathLen(p.path); p.s = r() * p.path.len; } if (p.still && p.pos.y === 0) p.pos.y = groundHeight(p.pos.x, p.pos.z); PEOPLE.list.push(p); return p;
 }
 function buildCast() {
   const r = mulberry32(4242);
@@ -63,13 +63,13 @@ function buildCast() {
   st(new THREE.Vector3(23.2, 0, -241.5), 0.4, [6, 23], 'idle', { top: 0x8a6a40, hat: 0x8a2a22 });
   st(new THREE.Vector3(CANNERY.pos.x - 24.5, CANNERY.pos.y + 0.18, CANNERY.pos.z + 8), -Math.PI / 2, [16, 23.5], 'smoke', { top: 0x3a5a5a, hat: 0x1a1a1a });
   if (DINER.F) { const D = DINER, fy = D.floorY, b2 = D.seats.booths[1], b4 = D.seats.booths[3];
-    st(D.F.P(-3.2, 0, -9.3), Math.PI / 2, [6, 22], 'idle', { top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.96 });                       // June, behind the counter
+    st(D.F.P(-3.2, 0, -9.3), Math.PI / 2, [6, 22], 'idle', { kind: 'june', stance: 3, top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.98 });                       // June, behind the counter
     if (MOTEL.pos.lorraine) { const M = MOTEL;                                                                                          // Lorraine, behind the glass, with the fishing show on
-      st(M.pos.lorraine, M.ry - Math.PI / 2, [7, 23], 'sit', { seatH: 0.5, top: 0x8a3a5a, pants: 0x2a2a3a, hair: 0xc8c0b0, hat: null, scale: 0.94 });
-      st(M.F.P(-9.6, 0.0, -24.8), M.ry + Math.PI * 0.8, [18.2, 23.4], 'smoke', { top: 0x4a5a3a, pants: 0x2a2a2a, hat: 0x2f4a36 }); }          // a logger by his truck, smoking in the rain
-    st(b2.a, Math.PI, [6.5, 21.5], 'sit', { seatH: 0.52, top: 0x8a2a22, hat: 0x2f4a36 }); st(b2.b, 0, [6.5, 21.5], 'sit', { seatH: 0.52, top: 0x3a5a3a, hat: 0x6a5a3a }); // two loggers
-    st(b4.a, Math.PI, [7, 19.5], 'sit', { seatH: 0.52, top: 0x5a5a70, hair: 0xb0a890, hat: null }); st(b4.b, 0, [7, 19.5], 'sit', { seatH: 0.52, top: 0x8a6a6a, hair: 0xc8c0b0, hat: null }); // the old couple who never speak
-    st(D.seats.counter[4], -Math.PI / 2, [11, 21], 'sit', { seatH: 0.8, top: 0x8ab8d8, pants: 0xd8d4c8, hat: null }); }                     // the man in the Clearwater sweater, with his celery
+      st(M.pos.lorraine, M.ry - Math.PI / 2, [7, 23], 'sit', { kind: 'granny', seatH: 0.5, top: 0x6a3a4c, pants: 0x2a2a3a, hair: 0xc8c0b0, hat: null, scale: 1 });
+      st(M.F.P(-9.6, 0.0, -24.8), M.ry + Math.PI * 0.8, [18.2, 23.4], 'smoke', { kind: 'logger', hatKind: 'cap', top: 0x4a5a3a, pants: 0x2a2a2a, hat: 0x2f4a36 }); }          // a logger by his truck, smoking in the rain
+    st(b2.a, Math.PI, [6.5, 21.5], 'sit', { kind: 'logger', hatKind: 'cap', desk: 0.77, seatH: 0.52, top: 0x7a2620, hat: 0x2f4a36 }); st(b2.b, 0, [6.5, 21.5], 'sit', { kind: 'elder', desk: 0.77, seatH: 0.52, top: 0x3a4a3a, hat: 0x5e4a30, hatKind: 'beanie' }); // two loggers
+    st(b4.a, Math.PI, [7, 19.5], 'sit', { kind: 'oldman', desk: 0.77, seatH: 0.52, top: 0x5a5a62, hair: 0xb0a890, hat: null }); st(b4.b, 0, [7, 19.5], 'sit', { kind: 'granny', desk: 0.77, seatH: 0.52, top: 0x7a5a5a, hair: 0xc8c0b0, hat: null }); // the old couple who never speak
+    st(D.seats.counter[4], -Math.PI / 2, [11, 21], 'sit', { kind: 'clear', desk: 1.08, seatH: 0.8, top: 0x8ea8b8, pants: 0xd8d4c8, hat: null }); }                     // the man in the Clearwater sweater, with his celery
   if (CHECK.eli.lengthSq() > 0) { const e = st(CHECK.eli.clone(), CHECK.eliYaw, [0, 24], 'flash', { top: 0xd8b020, pants: 0x2a2a2a, hat: 0xd8b020 }); const f = new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw));
     addAnchor({ pos: e.pos.clone().add(new THREE.Vector3(0, 1.25, 0)).addScaledVector(f, 0.55), dir: f.clone().setY(-0.45).normalize(), color: new THREE.Color(1, 0.95, 0.85), power: 55, angle: 0.3, penumbra: 0.6, distance: 24, glow: 0.08, kind: 'flashlight', group: 'street' }); }
   // porch sitters at dusk
@@ -151,7 +151,7 @@ function drawDog(d, t) {
 }
 function updatePeople(dt) {
   if (!PEOPLE.meshes.hips) return;
-  const t = U.time.value, h = STATE.hour, cam = camera.position; pcReset();
+  const t = U.time.value, h = STATE.hour, cam = camera.position; pcReset(); if (FOLK.on) folkBegin();
   for (const p of PEOPLE.list) {
     let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse);
     if (p.mode === 'watch') on = on && updateWatcher(p, dt);
@@ -164,10 +164,10 @@ function updatePeople(dt) {
         if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
       const yaw = pathAt(p.path, p.s, p.pos); p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
       p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201 ? 0 : 0.05);
-      if (p.moving) p.phase += dt * p.speed * (p.jog ? 3.6 : 4.4);
+      if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
-    if (p.pos.distanceToSquared(cam) > 260 * 260) continue;
-    drawPerson(p, t);
+    const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260) continue;
+    if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
   for (const d of PEOPLE.dogs) { const o = d.owner; if (!o.active) continue; o.dogRef = d;
     const back = new THREE.Vector3(-Math.sin(o.yaw) * 1.6 + Math.cos(o.yaw) * 0.7, 0, -Math.cos(o.yaw) * 1.6 - Math.sin(o.yaw) * 0.7).add(o.pos);
@@ -175,6 +175,7 @@ function updatePeople(dt) {
     if (d.moving) { d.pos.addScaledVector(dv.normalize(), Math.min(dist, (o.speed + dist * 1.5) * dt)); d.yaw = lerpAngle(d.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 6)); d.phase += dt * 11; }
     d.pos.y = groundHeight(d.pos.x, d.pos.z); if (d.pos.distanceToSquared(cam) < 260 * 260) drawDog(d, t); }
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  if (FOLK.on) folkEnd();
   PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
   updatePerched(dt);
 }
@@ -193,4 +194,4 @@ function updatePerched(dt) {
     for (const i of g.birds) { const b = PEOPLE.perched[i]; if (vis) M.compose(b.p, _Q.setFromAxisAngle(UP, b.yaw + Math.sin(U.time.value * 0.7 + i) * 0.25), ONE); else M.copy(_Z); m.setMatrixAt(i, M); } }
   m.instanceMatrix.needsUpdate = true;
 }
-function buildTownsfolk() { buildPeopleMeshes(); buildCast(); sheriffize(); buildPerched(); }
+function buildTownsfolk() { buildPeopleMeshes(); buildCast(); buildFolk(); if (FOLK.on) PEOPLE.list.forEach(castFolk); sheriffize(); buildPerched(); }

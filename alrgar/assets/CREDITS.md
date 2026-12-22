@@ -37,3 +37,13 @@ The cloud workspace cannot reach polyhaven.com or ambientcg.com, so the same CC0
 | `mav/` | `com.mavrodiev.asset-library` 1.4.0 |
 | `kac/` | the package that carries `skill/assets/polyhaven` (only `concrete_floor_01` is used) |
 | `wtrees/` | `webgpu-trees` 0.5.4 (only its photo-scanned twigs and leaves, never the generated ones) |
+
+## People (`assets/people/`)
+
+Built by `tools/make_people.py` from the **MakeHuman** data set: the base body, its body and face shapes, skins, eyes, eyebrows, clothes, shoes and hair. All of it is **CC0 1.0**.
+
+- Base mesh, shapes, skins and the "MakeHuman system assets": the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier and contributors), makehumancommunity.org
+- Community pieces used: double-breasted suits and bob haircuts by Margaret Toigo; long hair by culturalibre; hair bun by RehmanPolanski
+- Taken from the npm package `ara3d-data` 1.4.0, which repackages the same CC0 files
+
+`bodies.bin` holds 16 dressed townspeople at three levels of detail; `atlas.webp` is their shared texture. Flannel, wool, rubber, hems and stubble were painted by the script. Walk and jog cycles are hand-written joint curves.
