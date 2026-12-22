@@ -26,16 +26,7 @@ function routeAt(rt, s, out) { // position and direction at distance s
   out.x = lerp(a.x, b.x, t); out.y = lerp(a.y, b.y, t); out.z = lerp(a.z, b.z, t);
   const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; out.dx = (b.x - a.x) / l; out.dz = (b.z - a.z) / l; out.dy = (b.y - a.y) / l; return out;
 }
-function carMesh(type, paint) {
-  const { out } = carGeos(type), keys = ['paint', 'chrome', 'glass', 'dark', 'tail', 'head'];
-  const cols = { paint: C(paint), chrome: C(0xd8dde0), glass: _white, dark: C(0x161616), tail: _white, head: _white };
-  const parts = keys.map((k) => { const list = out[k].map((g) => { const n = g.index ? g.toNonIndexed() : g.clone(); for (const a of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(a)) n.deleteAttribute(a); if (!n.attributes.uv) n.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2)); return setColor(n, cols[k]); }); return BGU.mergeGeometries(list, false); });
-  const geo = BGU.mergeGeometries(parts, true);
-  const m = new THREE.Mesh(geo, [CARMATS.paint, CARMATS.chrome, CARMATS.glass, CARMATS.dark, CARMATS.tailOn, CARMATS.headOn]);
-  m.castShadow = true; m.receiveShadow = true; m.visible = false; scene.add(m); return m;
-}
 function buildTraffic() {
-  ensureCarMats();
   const R = TRAFFIC.routes;
   R.push(routeFrom([['main', false], ['hwyN', false, { to: [16, -437] }], ['loop', true], ['hwyS', true, { from: [-4, 300] }]], 13, 'Highway 9', true));
   R.push(routeFrom([['front', false], ['harbor', true], ['hwyS', true, { from: [2, 258] }], ['main', false], ['hwyN', false, { to: [140, -500] }]], 11, 'Front Street', true));
@@ -44,7 +35,7 @@ function buildTraffic() {
   R.push(routeFrom([['main', false], ['hwyN', false, { to: [16, -437] }], ['loop', true], ['hwyS', true, { from: [-4, 300] }]], 14, 'Loop Road', true));
   R.push(routeFrom([['cedar', false]], 9, 'Cedar Street'));
   const types = ['sedan', 'sedan', 'truck', 'sedan', 'truck', 'sedan', 'sedan', 'truck', 'sedan', 'sedan', 'sedan', 'truck'];
-  types.forEach((t, i) => TRAFFIC.pool.push(carMesh(t, CAR_PAINTS[(i * 5 + 2) % CAR_PAINTS.length])));
+  types.forEach((t, i) => TRAFFIC.pool.push(carMover(t, i === 0 ? 0xd8d8d2 : CAR_PAINTS[(i * 5 + 2) % CAR_PAINTS.length], i)));
   const r = mulberry32(777);
   TRAFFIC.pool.forEach((mesh, i) => {
     const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 420, angle: 0.5, penumbra: 0.75, distance: 40, glow: 0.12, kind: 'head', group: 'car' });
@@ -58,7 +49,6 @@ function updateTraffic(dt) {
   if (!TRAFFIC.cars.length) return;
   const k = LOOK, lightsOn = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
   const h = STATE.hour, want = Math.round(isOnHours(h, [7, 19]) ? 12 : isOnHours(h, [19, 23.5]) ? 7 : isOnHours(h, [5, 7]) ? 5 : 3);
-  CARMATS.headOn.emissiveIntensity = lightsOn ? 4 : 0; CARMATS.tailOn.emissiveIntensity = lightsOn ? 3.5 : 0.0;
   const cam = camera.position;
   TRAFFIC.cars.forEach((c, i) => {
     const rt = TRAFFIC.routes[c.rt];
@@ -90,6 +80,9 @@ function updateTraffic(dt) {
     const y = (Math.abs(x) < 8 && z > -205 && z < 205) ? 0.03 : groundHeight(x, z) + 0.02;
     c.mesh.visible = true; c.mesh.position.set(x, y, z);
     _te.set(c.turnT > 0 ? 0 : -Math.atan(p.dy * c.dir), Math.atan2(dx, dz), 0, 'YXZ'); c.mesh.quaternion.setFromEuler(_te);
+    { const rec = c.mesh.userData.car, yaw = Math.atan2(dx, dz); let dy = yaw - (c.yawP ?? yaw); if (dy > Math.PI) dy -= 6.2832; if (dy < -Math.PI) dy += 6.2832; c.yawP = yaw; const vv = c.turnT > 0 ? 3 : c.v, acc = (c.v - (c.vP ?? c.v)) / Math.max(dt, 1e-3); c.vP = c.v;
+      rec.spin = (rec.spin + vv * dt / CARK[rec.kind].wr) % 6.2832; rec.steer = lerp(rec.steer, clamp(dy / Math.max(dt, 1e-3) * 2.9 / Math.max(vv, 2), -0.55, 0.55), Math.min(1, dt * 5));
+      c.brake = lerp(c.brake || 0, acc < -0.5 || c.turnT > 0 ? 1 : 0, Math.min(1, dt * 6)); rec.lamp[0] = lightsOn ? 4 : 0; rec.lamp[1] = (lightsOn ? 1.1 : 0) + c.brake * 2.4; rec.lamp[2] = c.turnT > 0 && U.time.value % 0.8 < 0.4 ? 2.6 : 0; }
     c.head.pos.set(x + dx * 2.7, y + 0.72, z + dz * 2.7); c.head.dir.set(dx, -0.12, dz).normalize();
     { const tx = cam.x - x, tz = cam.z - z, tl = Math.hypot(tx, tz) + 1e-3, face = smooth(0.55, 0.97, (tx * dx + tz * dz) / tl) * smooth(60, 14, tl); c.head.level = lightsOn ? 1 - 0.78 * face : 0; }   // dipped beams: an oncoming car dazzles, it does not flood the road white
     c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;

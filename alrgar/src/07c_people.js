@@ -95,7 +95,6 @@ function sheriffize() {
   const bar = new THREE.Group(); const mk = (col, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.0, roughness: 0.3 })); m.position.set(x, 1.5, -0.28); bar.add(m); return m; };
   { const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 })); base.position.set(0, 1.44, -0.28); bar.add(base); }
   c.barR = mk(0xff2010, -0.28); c.barB = mk(0x1040ff, 0.28); c.mesh.add(bar);
-  c.mesh.material = c.mesh.material.slice(); c.mesh.material[0] = new THREE.MeshPhysicalMaterial({ color: 0xe8e8e4, roughness: 0.38, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 });
   c.red = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1, 0.08, 0.05), power: 60, distance: 22, glow: 0.4, kind: 'siren', group: 'car' });
   c.blue = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(0.1, 0.25, 1), power: 70, distance: 22, glow: 0.4, kind: 'siren', group: 'car' });
 }
@@ -175,7 +174,7 @@ function updatePeople(dt) {
     if (d.moving) { d.pos.addScaledVector(dv.normalize(), Math.min(dist, (o.speed + dist * 1.5) * dt)); d.yaw = lerpAngle(d.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 6)); d.phase += dt * 11; }
     d.pos.y = groundHeight(d.pos.x, d.pos.z); if (d.pos.distanceToSquared(cam) < 260 * 260) drawDog(d, t); }
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  if (FOLK.on) folkEnd();
+  if (FOLK.on) { drawDrivers(t); folkEnd(); }
   PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
   updatePerched(dt);
 }

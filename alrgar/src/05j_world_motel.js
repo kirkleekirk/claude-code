@@ -419,27 +419,29 @@ function buildMotelBack(F, y0) {
   { const t = cylGeo(0.3, 0.3, 1.2, 12, 1); F.add('paintedMetal', t, 18.5, 0.7, zb - 1.0, C(0xd8d8d0)); F.box('metal', 18.5, 0.7, zb - 1.0, 0.9, 1.4, 0.9, C(0x4a4a48), 1, 0, 0, 0); colO(F, 18.0, 19.0, zb - 1.5, zb - 0.5); }
   // Gus's 1978 pickup: faded green, nose to the south, tailgate toward the corner where somebody walking round the building would find it
   const tl = F.P(-4.0, 0, zb - 7.2), yaw = F.ry - Math.PI / 2 + 0.06, ty = y0 + 0.07;
-  placeCar('truck', tl.x, tl.z, yaw, 0x5b6a4a, { y: ty });
+  placeCar('truck', tl.x, tl.z, yaw, 0x4c5a40, { y: ty, kind: 'pickup', plain: true, age: 0.9 });
   const mtx = new THREE.Matrix4().compose(new THREE.Vector3(tl.x, ty, tl.z), new THREE.Quaternion().setFromAxisAngle(UP, yaw), ONE);
-  M.truck = { x: tl.x, z: tl.z, yaw, y: ty, m: mtx, tail: new THREE.Vector3(0, 0.85, -2.7).applyMatrix4(mtx) };
+  M.truck = { x: tl.x, z: tl.z, yaw, y: ty, m: mtx, tail: new THREE.Vector3(0, 0.9, -2.62).applyMatrix4(mtx) };
   // four scratches in the tailgate: a tally, bare metal showing through the paint
-  for (let k = 0; k < 4; k++) { const sx = -0.36 + k * 0.24, rot = (k - 1.5) * 0.045; B.metal.addMatrix(boxGeo(0.022, 0.44, 0.012), mtx.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(sx, 0.86, -2.67), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rot)), ONE)), C(0xcdc7ba));
-    B.dark.addMatrix(boxGeo(0.05, 0.5, 0.008), mtx.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(sx, 0.86, -2.665), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rot)), ONE)), C(0x3a2a1c)); }
-  // the tarp: thrown over the bed (the cab stays bare), sagging over whatever is under it, tucked down the sides, the tailgate left showing
-  { const nz = 44, nx = 22, pos = [], idx = [], z0 = -0.42, z1 = -2.46, hw = 0.93;
-    const top = (z) => 1.27 + 0.3 * Math.exp(-Math.pow((z + 1.1) / 0.5, 2)) + 0.2 * Math.exp(-Math.pow((z + 1.9) / 0.32, 2)) + 0.04 * Math.sin(z * 9.0);
-    for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const z = lerp(z0, z1, i / nz), u = (j / nx) * 2 - 1, ax = Math.abs(u) * hw, sg = Math.sign(u);
-      const lump = 1 - 0.5 * smooth(0.0, 1.0, Math.abs(u)), side = smooth(0.78, 1.0, Math.abs(u));       // the sides fall away over the rail
-      let y = top(z) * (1 - 0) + (fbm(z * 3.1 + 4, u * 2.2, 2, 9) - 0.5) * 0.05 - side * (0.3 + 0.1 * Math.sin(z * 5.3 + (u > 0 ? 1 : 0)));
-      const flare = side * 0.12 * (0.5 + 0.5 * Math.sin(z * 4.1)); const edge = smooth(0.85, 1.0, i / nz); y -= edge * 0.05 * lump;
-      pos.push(sg * (ax + flare), Math.max(y, 0.62), z); }
-    for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const a = i * (nx + 1) + j, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  for (let k = 0; k < 4; k++) { const sx = -0.3 + k * 0.17 + [0, 0.02, -0.015, 0.01][k], rot = [0.07, -0.03, 0.1, 0.02][k], len = [0.3, 0.33, 0.27, 0.31][k], at = (z, w, h, m, c) => m.addMatrix(boxGeo(w, h, 0.004), mtx.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(sx, 0.9, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rot)), ONE)), c);
+    at(-2.6015, 0.022, len + 0.03, B.dark, C(0x3a2416)); at(-2.6035, 0.009, len, B.metal, C(0xb8b2a6)); }
+  // the tarp: thrown over the bed (the cab stays bare), sagging between whatever is under it, pulled over the rails and tied down; the tailgate is left showing
+  { const nz = 60, nx = 40, pos = [], idx = [], z0 = -0.40, z1 = -2.5, hw = 0.925, rail = 1.115, load = [[-0.75, -0.3, 0.3, 0.26, 0.34], [-1.25, 0.25, 0.42, 0.34, 0.38], [-1.85, -0.2, 0.46, 0.42, 0.24], [-2.2, 0.45, 0.24, 0.24, 0.2]];
+    const hump = (x, z) => { let h = 0; for (const [cz, cx, wx, wz, hh] of load) h = Math.max(h, hh * Math.pow(Math.max(0, 1 - Math.pow(Math.abs((x - cx) / (wx * 1.7)), 2.4) - Math.pow(Math.abs((z - cz) / (wz * 1.7)), 2.4)), 0.55)); return h; };
+    const soft = (x, z) => { let s = 0; for (const [dx, dz] of [[0, 0], [0.09, 0], [-0.09, 0], [0, 0.09], [0, -0.09]]) s += hump(x + dx, z + dz); return s / 5; };                     // cloth bridges the gaps
+    for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const z = lerp(z0, z1, i / nz), u = (j / nx) * 2 - 1, au = Math.abs(u), sg = Math.sign(u), over = Math.max(0, au - 0.8) / 0.2;               // the last fifth hangs over the rail
+      const x = sg * Math.min(au / 0.8, 1) * (hw + 0.012) + sg * (over > 0 ? 0.045 + 0.03 * Math.sin(z * 7.1 + sg) * over : 0), inn = Math.min(au / 0.8, 1), taut = 1 - Math.pow(inn, 5);
+      const y = rail + 0.012 + (soft(x, z) - 0.05 * Math.sin(Math.min(1, inn) * Math.PI)) * taut + (fbm(z * 4.3 + 4, x * 4.1, 3, 9) - 0.5) * 0.035 * taut + 0.012 * Math.sin((z * 1.4 + x * 2.6) * 6) * taut - over * (0.24 + 0.05 * Math.sin(z * 5.3 + sg));
+      pos.push(x, y, z); }
+    for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const a = i * (nx + 1) + j, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    { const n = g.attributes.normal; let up = 0; for (let i = 0; i < n.count; i++) up += n.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); } }
     const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * 0.8, pos[i + 2] * 0.8); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    M.tarpMat = wetMat({ color: 0x4f7488, tex: { normalMap: TEX.siding.normalMap }, normalScale: 0.5, roughness: 0.42, wetDark: 0.9, wetRough: 0.3, wetScale: 0.5, side: THREE.DoubleSide, envI: 1.1 });
+    M.tarpMat = new THREE.MeshStandardMaterial({ color: 0x1f3d50, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8 });
     const m = new THREE.Mesh(g, M.tarpMat); m.applyMatrix4(mtx); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-    // a pair of ratchet straps over it, cinched down
-    for (const zz of [-0.95, -1.75]) { const strap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.012, 0.05), new THREE.MeshStandardMaterial({ color: 0xc8a020, roughness: 0.8 })); strap.position.set(0, top(zz) + 0.022, zz); strap.scale.set(0.9, 1, 1); const gr = new THREE.Group(); gr.add(strap); gr.applyMatrix4(mtx); scene.add(gr); }
+    // rope over it, from cleat to cleat
+    { const rg = []; for (const [za, zb] of [[-0.7, -1.15], [-1.15, -0.7], [-1.6, -2.1], [-2.1, -1.6]]) { const pts = []; for (let k = 0; k <= 16; k++) { const u = k / 16 * 2 - 1, x = u * (hw + 0.05), z = lerp(za, zb, k / 16), inn = Math.min(1, Math.abs(x) / hw), taut = 1 - Math.pow(inn, 5); pts.push(new THREE.Vector3(x, rail + 0.012 + soft(x, z) * taut - (Math.abs(u) === 1 ? 0.3 : 0), z)); } rg.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.007, 5)); }
+      const rm = new THREE.Mesh(BGU.mergeGeometries(rg, false), new THREE.MeshStandardMaterial({ color: 0x8a7a58, roughness: 0.95 })); rm.applyMatrix4(mtx); rm.castShadow = true; scene.add(rm); }
   }
   M.lorraineCar = null;
 }

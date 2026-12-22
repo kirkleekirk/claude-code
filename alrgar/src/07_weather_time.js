@@ -102,7 +102,6 @@ function applyTimeAndWeather(dt) {
   if (TOWN.fluorMat) TOWN.fluorMat.emissiveIntensity = lampsOn * 7;
   if (TOWN.bulbMat) { TOWN.bulbMat.emissiveIntensity = lampsOn * 2.6; TOWN.bulbEveMat.emissiveIntensity = lampsOn * 2.6 * (isOnHours(h, [17, 23.6]) ? 1 : 0); }
   if (TOWN.emissiveEveMat) TOWN.emissiveEveMat.emissiveIntensity = lampsOn * 9 * (isOnHours(h, [17, 23.6]) ? 1 : 0);
-  if (CARMATS.tail) CARMATS.tail.emissiveIntensity = 0.0;
   // rain and wetness
   U.rain.value = rain;
   const wetTarget = rain > 0.03 ? clamp(0.55 + rain * 0.6, 0, 1) : Math.max(0.0, STATE.wet - dt * 0.002);

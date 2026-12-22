@@ -5,7 +5,7 @@
 // bridge itself, the storm checkpoint on the mainland side, and the Old Ferry Dock reached by a
 // muddy path under the first span
 // =====================================================================================
-const DINER = { F: null, pos: new THREE.Vector3(), phone: new THREE.Vector3(), lightMat: null, tubeMat: null, lotMat: null, glassMat: null, seats: {}, carB: null, carMeshes: [], cars: true, door: null, doorAng: 0, doorPos: new THREE.Vector3(), open: true, floorY: 0, inside: null, buzz: null, bell: 0 };
+const DINER = { F: null, pos: new THREE.Vector3(), phone: new THREE.Vector3(), lightMat: null, tubeMat: null, lotMat: null, glassMat: null, seats: {}, cars: true, door: null, doorAng: 0, doorPos: new THREE.Vector3(), open: true, floorY: 0, inside: null, buzz: null, bell: 0 };
 const BRIDGE = { lamps: [], a: new THREE.Vector3(), b: new THREE.Vector3(), yAt: null, zc: 0 };
 const CHECK = { pos: new THREE.Vector3(), eli: new THREE.Vector3(), eliYaw: 0, amber: [], red: null, blue: null, redA: null, blueA: null };
 const FERRY = { pos: new THREE.Vector3() };
@@ -213,11 +213,10 @@ function buildDiner() {
     SF.box('paintedMetal', 0, 4.85, 0, 3.7, 0.85, 0.3, cream, 1);
     const suv = signUV('DINER · PIE · COFFEE', 'block', 4.4, '#e9e4d4', '#182426', 'OPEN 6 AM – 10 PM'); for (const S of [SF, SB]) S.sign(0, 4.85, 0.16, 3.5, 0.72, suv); }
   // the regulars' trucks nose-in to the building while it's open; June's car round the back, always
-  DINER.carB = { paint: new Bucket('dinerCarPaint'), chrome: new Bucket('dinerCarChrome'), glass: new Bucket('dinerCarGlass'), dark: new Bucket('dinerCarDark'), tail: new Bucket('dinerCarTail'), head: new Bucket('dinerCarHead') };
-  { const keep = CARS.b; CARS.b = DINER.carB; const nc = COLLIDERS.length;
-    [[-9.2, 0x6a2a22, 'truck'], [-6.4, 0x3a4a3a, 'truck'], [-0.4, 0x8a8470, 'sedan'], [2.3, 0x4a3a2a, 'sedan']].forEach(([lx, col, type]) => { const p = F.P(lx, 0, 5.4); placeCar(type, p.x, p.z, -Math.PI / 2 + (r() - 0.5) * 0.08, col, { slope: true }); });
-    CARS.b = keep; for (let i = nc; i < COLLIDERS.length; i++) COLLIDERS[i].on = () => DINER.cars; }
-  { const p = F.P(9.5, 0, -15.6); placeCar('sedan', p.x, p.z, Math.PI, 0x2a3a5a, { slope: true }); }
+  { const nc = COLLIDERS.length, on = () => DINER.cars;
+    [[-9.2, 0x6a2a22, 'truck', 'pickup'], [-6.4, 0x3a4a3a, 'truck', 'pickup'], [-0.4, 0x8a8470, 'sedan', 'square'], [2.3, 0x4a3a2a, 'sedan', 'round']].forEach(([lx, col, type, kind]) => { const p = F.P(lx, 0, 5.4); placeCar(type, p.x, p.z, -Math.PI / 2 + (r() - 0.5) * 0.08, col, { slope: true, kind, on }); });
+    for (let i = nc; i < COLLIDERS.length; i++) COLLIDERS[i].on = on; }
+  { const p = F.P(9.5, 0, -15.6); placeCar('sedan', p.x, p.z, Math.PI, 0x2a3a5a, { slope: true, kind: 'hatch' }); }
   for (const [x, z] of [[-46.5, -298.5], [-46.5, -345.5]]) YARD_TREES.push({ x, z, s: 1.05, kind: 0 });
   occRect(-24.5, cz, 41, 48, 0, 2);
   MYST.booth.copy(DINER.phone);
@@ -344,12 +343,12 @@ function buildCheckpoint() {
     const g = new THREE.CylinderGeometry(0.025, 0.025, 0.24, 6); g.rotateZ(Math.PI / 2); g.rotateY(r() * 3); g.translate(x, y + 0.03, z); fg.push(g);
     if (k % 2 === 0) addAnchor({ pos: new THREE.Vector3(x, y + 0.3, z), color: new THREE.Color(1.0, 0.16, 0.05), power: 7, distance: 9, glow: 0.07, kind: 'flare', group: 'always', flicker: 0.55 }); }
   { const m = new THREE.Mesh(BGU.mergeGeometries(fg, false), new THREE.MeshStandardMaterial({ color: 0x400808, emissive: 0xff3010, emissiveIntensity: 6 })); scene.add(m); }
-  const cp = new THREE.Vector3(q.x + q.tx * 7.5 + q.tz * 1.9, 0, q.z + q.tz * 7.5 - q.tx * 1.9), cry = ang + Math.PI + 0.55; placeCar('sedan', cp.x, cp.z, cry, 0xe8e8e4, { slope: true }); COLLIDERS[COLLIDERS.length - 1].onRoad = true; // parked across the lane on purpose
+  const cp = new THREE.Vector3(q.x + q.tx * 7.5 + q.tz * 1.9, 0, q.z + q.tz * 7.5 - q.tx * 1.9), cry = ang + Math.PI + 0.55; placeCar('sedan', cp.x, cp.z, cry, 0xd8d8d2, { slope: true, kind: 'cruiser' }); COLLIDERS[COLLIDERS.length - 1].onRoad = true; // parked across the lane on purpose
   { const y = groundHeight(cp.x, cp.z), F = new Frame(cp.x, y, cp.z, cry); F.box('metal', 0, 1.42, -0.2, 1.35, 0.06, 0.24, C(0x2a2a2a), 1);
     CHECK.red = blinkMesh(new THREE.BoxGeometry(0.5, 0.12, 0.22), 0xff2010, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(-0.32, 1.52, -0.2))); CHECK.blue = blinkMesh(new THREE.BoxGeometry(0.5, 0.12, 0.22), 0x1040ff, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0.32, 1.52, -0.2)));
     CHECK.redA = addAnchor({ pos: F.P(-0.35, 1.8, -0.2), color: new THREE.Color(1, 0.08, 0.05), power: 24, distance: 18, glow: 0.09, kind: 'siren', group: 'blink' });
     CHECK.blueA = addAnchor({ pos: F.P(0.35, 1.8, -0.2), color: new THREE.Color(0.1, 0.25, 1), power: 26, distance: 18, glow: 0.09, kind: 'siren', group: 'blink' });
-    for (const sd of [-1, 1]) { const SF = new Frame(cp.x, y, cp.z, cry + sd * Math.PI / 2); SF.sign(0, 0.78, 0.97, 1.0, 0.24, signUV('SHERIFF', 'block', 4.2, '#e8e8e4', '#1f3a2a')); } }
+ }
   CHECK.pos.set(q.x, q.y, q.z);
   CHECK.eli.set(q.x - q.tx * 3.2 - q.tz * 1.6, 0, q.z - q.tz * 3.2 + q.tx * 1.6); CHECK.eli.y = groundHeight(CHECK.eli.x, CHECK.eli.z); CHECK.eliYaw = Math.atan2(-q.tx, -q.tz) + 0.25;
   edgeBlock(M, M.S.length - 7, 1);
@@ -426,7 +425,6 @@ function buildNorth() {
 function finishNorth() {
   if (DINER.tubeMat) { DINER.tubeMat.map = SIGNA.tex; DINER.tubeMat.needsUpdate = true; }
   if (DINER.welcomeMat) { DINER.welcomeMat.map = SIGNA.tex; DINER.welcomeMat.emissiveMap = SIGNA.tex; DINER.welcomeMat.needsUpdate = true; }
-  if (DINER.carB) for (const k of ['paint', 'chrome', 'glass', 'dark', 'tail', 'head']) { const m = DINER.carB[k].build(CARMATS[k], { shadow: k !== 'glass' }); if (m) DINER.carMeshes.push(m); }
 }
 // ---------------------------------------------------------------- per frame: the door, the lights, the checkpoint, rain indoors
 function doorBell(vol, pos = DINER.doorPos) { const ctx = AUDIO.ctx; if (!ctx || ctx.state !== 'running') return; const out = tsOut(vol, tsPan(pos)), t0 = ctx.currentTime;
@@ -442,7 +440,6 @@ function updateNorth(dt) {
   if (DINER.mercMat) DINER.mercMat.emissiveIntensity = (LOOK.lamps ?? 0) * 9;
   if (DINER.phoneMat) DINER.phoneMat.emissiveIntensity = (LOOK.lamps ?? 0) * 2.2;
   if (DINER.welcomeMat) DINER.welcomeMat.emissiveIntensity = (LOOK.lamps ?? 0) * 0.32;
-  for (const m of DINER.carMeshes) m.visible = DINER.cars;
   if (DINER.door) { const d = cam.distanceTo(DINER.doorPos), want = DINER.open && d < 2.7 ? -1.35 : 0;
     if (want < 0 && DINER.doorAng > -0.05 && DINER.bell <= 0) { doorBell(0.5); DINER.bell = 1.5; } DINER.bell -= dt;
     DINER.doorAng = lerp(DINER.doorAng, want, 1 - Math.exp(-dt * (want < 0 ? 5 : 2.5))); DINER.door.rotation.y = DINER.F.ry + DINER.doorAng; }

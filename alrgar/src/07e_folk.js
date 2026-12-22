@@ -114,7 +114,7 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
     return;
   }
   if (mode === 'sit') {
-    const sh = p.seatH ?? 0.45, low = sh < 0.2, desk = p.desk; hy = sh + 0.085 * u; hz = J[2]; const lean = desk ? 0.16 : 0.04 + 0.05 * Math.sin(t * 0.13 + k * 6);
+    const sh = p.seatH ?? 0.45, low = sh < 0.2, desk = p.desk; hy = sh + 0.085 * u; hz = J[2]; const lean = p.drive ? -0.2 : desk ? 0.16 : 0.04 + 0.05 * Math.sin(t * 0.13 + k * 6);
     fRot(0, desk ? 0.02 : -0.14, 0, 0); fRot(1, 0.1, 0, 0); fRot(2, 0.08 + lean + breathe, Math.sin(t * 0.17 + k * 4) * 0.05, 0); fRot(3, 0.05, 0, 0); fRot(4, (desk ? 0.1 : -0.06) + 0.1 * Math.sin(t * 0.23 + k * 9), look * 0.7 + Math.sin(t * 0.31 + k * 7) * 0.45, 0.04 * Math.sin(t * 0.2));
     for (const s of [1, -1]) { legs(s, -1.5, 1.4, 0, 0, 0); arms(s, 0, 0, 0, 0); } fSolve(J, 0, hy, hz); const knee = K.thigh, rail = sh > 0.65 ? sh - 0.52 : 0;
     for (const s of [1, -1]) { if (low) foot(s, 0.13 * u, hz + K.leg * 0.93, 0, 0.2); else foot(s, (0.1 + 0.05 * k) * u, hz + knee * 0.96 + (s * (k - 0.5) > 0 ? 0.1 : -0.02) - (rail ? 0.12 : 0), rail);

@@ -20,7 +20,7 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); finishTown(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildMystery(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildMystery(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -52,6 +52,7 @@ function step(dt) {
   if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt);
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
+  updateFleet();
   updateAudio(dt);
 }
 function renderFrame(dt) {

@@ -270,114 +270,6 @@ function buildProps() {
 }
 
 // ---------- cars ----------
-const CAR_PAINTS = [0x6a3a28, 0x3c4a5a, 0xb8ae96, 0x4a5a3a, 0x7a2222, 0x5a5048, 0x9aa2a6, 0x2a3346, 0x8a7a4a];
-function carGeos(type) {
-  // A lofted body (rings along the car's length, so the hood, doors and deck are one smooth skin), a greenhouse of glass with painted pillars, wheels in real arches.
-  // Car space: +z is the nose, x across, y up, the wheels' bottoms at y = 0.
-  const truck = type === 'truck', deac = type === 'deacon';
-  const L = truck ? 5.3 : deac ? 5.45 : rr(4.9, 5.5), W = deac ? 2.0 : truck ? 1.95 : 1.9, hwB = W / 2 - 0.02;
-  const out = { paint: [], chrome: [], glass: [], dark: [], tail: [], head: [] };
-  const wr = 0.36, wcy = 0.36, ra = 0.43, uF = truck ? 1.1 : 1.05, uR = L - (truck ? 1.05 : 1.2);
-  const belt = truck ? 1.06 : deac ? 0.95 : 0.98, roofH = truck ? 1.78 : deac ? 1.38 : 1.42, sgn = (v) => (v < 0 ? -1 : 1);
-  const pw = (arr, u) => { if (u <= arr[0][0]) return arr[0][1]; for (let i = 1; i < arr.length; i++) if (u <= arr[i][0]) { const t = (u - arr[i - 1][0]) / (arr[i][0] - arr[i - 1][0]); return arr[i - 1][1] + (arr[i][1] - arr[i - 1][1]) * t; } return arr[arr.length - 1][1]; };
-  const loft = (slices, N, groupOf, caps) => {
-    const P = []; slices.forEach((sl) => sl.ring.forEach(([x, y]) => P.push([x, y, sl.z])));
-    const cen = slices.map((sl) => { let x = 0, y = 0; for (const q of sl.ring) { x += q[0]; y += q[1]; } return [x / N, y / N, sl.z]; }), tris = [];
-    const push = (a, b, c, g, ref) => { const A = P[a], B = P[b], C3 = P[c], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C3[0] - A[0], vy = C3[1] - A[1], vz = C3[2] - A[2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, gx = (A[0] + B[0] + C3[0]) / 3 - ref[0], gy = (A[1] + B[1] + C3[1]) / 3 - ref[1], gz = (A[2] + B[2] + C3[2]) / 3 - ref[2];
-      tris.push(nx * gx + ny * gy + nz * gz < 0 ? [a, c, b, g] : [a, b, c, g]); };
-    for (let i = 0; i < slices.length - 1; i++) for (let j = 0; j < N; j++) { const g = groupOf(i, j); if (!g) continue; const j2 = (j + 1) % N, a = i * N + j, b = i * N + j2, c = (i + 1) * N + j2, d = (i + 1) * N + j; push(a, b, c, g, cen[i]); push(a, c, d, g, cen[i]); }
-    const nrm0 = P.length;
-    for (const [i, g] of caps || []) { const base = P.length; for (let j = 0; j < N; j++) P.push(P[i * N + j]); P.push(cen[i]); for (let j = 0; j < N; j++) push(base + j, base + (j + 1) % N, base + N, g, cen[i === 0 ? 1 : i - 1]); }
-    const nrm = P.map(() => [0, 0, 0]);
-    for (const [a, b, c] of tris) { const A = P[a], B = P[b], C3 = P[c], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C3[0] - A[0], vy = C3[1] - A[1], vz = C3[2] - A[2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const k of [a, b, c]) { nrm[k][0] += nx; nrm[k][1] += ny; nrm[k][2] += nz; } }
-    for (const n of nrm) { const l = Math.hypot(n[0], n[1], n[2]) || 1; n[0] /= l; n[1] /= l; n[2] /= l; }
-    void nrm0; const bufs = {};
-    for (const [a, b, c, g] of tris) { const o = bufs[g] || (bufs[g] = { p: [], n: [] }); for (const k of [a, b, c]) { o.p.push(P[k][0], P[k][1], P[k][2]); o.n.push(nrm[k][0], nrm[k][1], nrm[k][2]); } }
-    for (const g of Object.keys(bufs)) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(bufs[g].p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(bufs[g].n, 3)); out[g].push(geo); }
-  };
-  const bx = (list, w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); list.push(g); };
-  // ---- the lower body: nose, hood, doors, deck, tail
-  const topP = truck ? [[0, 0.9], [0.12, 0.97], [0.45, 1.01], [1.7, 1.05], [3.0, 1.06], [3.09, 0.86], [L, 0.86]]
-    : [[0, 0.8], [0.12, 0.87], [0.4, 0.92], [1.3, belt - 0.03], [1.7, belt - 0.02], [L - 1.0, belt - 0.02], [L - 0.5, belt - 0.03], [L - 0.14, belt - 0.08], [L, 0.84]];
-  const hwP = [[0, truck ? 0.8 : 0.74], [0.12, 0.86], [0.5, hwB * 0.97], [1.4, hwB], [L - 1.0, hwB], [L - 0.3, hwB * 0.95], [L, truck ? 0.88 : 0.8]], botP = [[0, 0.43], [0.35, 0.3], [L - 0.35, 0.3], [L, 0.43]];
-  const archY = (u) => { let y = pw(botP, u); for (const w of [uF, uR]) { const du = Math.abs(u - w); if (du < ra) y = Math.max(y, wcy + Math.sqrt(ra * ra - du * du)); } return y; };
-  const us = [0, 0.05]; for (let u = 0.16; u < L - 0.16;) { us.push(u); u += (Math.abs(u - uF) < ra + 0.12 || Math.abs(u - uR) < ra + 0.12) ? 0.1 : 0.3; } us.push(L - 0.05, L); if (truck) us.splice(us.findIndex((u) => u > 3.0), 0, 3.0, 3.09);
-  us.sort((a, b) => a - b);
-  const NB = 14, pB = 0.5, vOf = (j) => { const a = j / NB * Math.PI * 2, sn = Math.sin(a); return (sgn(sn) * Math.pow(Math.abs(sn), pB) + 1) / 2; };
-  const ringB = (u) => { const yb = archY(u), yt = pw(topP, u), hw = pw(hwP, u), hwt = hw * (truck ? 0.95 : 0.9); return Array.from({ length: NB }, (_, j) => { const a = j / NB * Math.PI * 2, c = Math.cos(a), v = vOf(j); return [sgn(c) * Math.pow(Math.abs(c), pB) * (hw + (hwt - hw) * v), yb + (yt - yb) * v]; }); };
-  loft(us.map((u) => ({ z: L / 2 - u, ring: ringB(u) })), NB, (i, j) => ((vOf(j) + vOf((j + 1) % NB)) / 2 < 0.13 ? 'dark' : 'paint'), [[0, 'paint'], [us.length - 1, 'paint']]);
-  // ---- the greenhouse
-  const uA0 = truck ? 1.78 : deac ? 1.85 : 1.62, uA1 = truck ? 2.36 : deac ? 2.7 : 2.42, uC0 = truck ? 2.92 : L - (deac ? 1.75 : 1.55), uC1 = truck ? 3.04 : L - (deac ? 1.05 : 0.95), uB = truck ? -1 : (uA1 + uC0) / 2 + 0.05;
-  const gu = []; const seg = (a, b, n) => { for (let k = 0; k < n; k++) gu.push(a + (b - a) * k / n); };
-  seg(uA0, uA1, 4); if (uB > 0) { seg(uA1, uB - 0.06, Math.max(1, Math.round((uB - 0.06 - uA1) / 0.5))); gu.push(uB - 0.06, uB + 0.06); seg(uB + 0.06, uC0, Math.max(1, Math.round((uC0 - uB - 0.06) / 0.5))); } else seg(uA1, uC0, 2); seg(uC0, uC1, 3); gu.push(uC1);
-  const yrOf = (u) => u <= uA1 ? belt + (roofH - belt) * (u - uA0) / (uA1 - uA0) : u <= uC0 ? roofH : roofH - (roofH - belt - 0.04) * (u - uC0) / (uC1 - uC0), K = 3, T = 4, NG = 2 * K + T + 1;
-  const ringG = (u) => { const yt = yrOf(u), yb = pw(topP, u) - 0.15, hwb = pw(hwP, u) * (truck ? 0.9 : 0.9), hwt = hwb * (truck ? 0.82 : 0.72), pts = [];
-    for (let k = 0; k <= K; k++) { const t = k / K; pts.push([-(hwb + (hwt - hwb) * t), yb + (Math.max(yt, yb + 0.02) - yb) * t]); }
-    for (let m = 1; m < T; m++) pts.push([-hwt + 2 * hwt * m / T, Math.max(yt, yb + 0.02)]);
-    for (let k = K; k >= 0; k--) { const t = k / K; pts.push([hwb + (hwt - hwb) * t, yb + (Math.max(yt, yb + 0.02) - yb) * t]); } return pts; };
-  loft(gu.map((u) => ({ z: L / 2 - u, ring: ringG(u) })), NG, (i, j) => {
-    if (j === NG - 1) return null; const uc = (gu[i] + gu[i + 1]) / 2, side = j < K || j >= K + T, row = j < K ? j : 2 * K + T - 1 - j;
-    if (side) { if (uc > uC0 + 0.03) return 'paint'; if (uB > 0 && Math.abs(uc - uB) < 0.07) return 'paint'; if (row >= K - 1) return 'paint'; return 'glass'; }
-    const ti = j - K; if (uc >= uA1 && uc <= uC0) return 'paint'; return (ti === 0 || ti === T - 1) ? 'paint' : 'glass'; });
-  // ---- wheels: a tyre, a wheel cover and a centre cap, in the arches
-  for (const u of [uF, uR]) for (const sg of [-1, 1]) {
-    const x = sg * (hwB - 0.2), z = L / 2 - u, t = new THREE.CylinderGeometry(wr, wr, 0.22, 16); t.rotateZ(Math.PI / 2); t.translate(x, wcy, z); out.dark.push(t);
-    const h = new THREE.CylinderGeometry(wr * 0.68, wr * 0.68, 0.02, 12); h.rotateZ(Math.PI / 2); h.translate(x + sg * 0.115, wcy, z); out.chrome.push(h);
-    const c = new THREE.CylinderGeometry(0.075, 0.075, 0.035, 8); c.rotateZ(Math.PI / 2); c.translate(x + sg * 0.125, wcy, z); out.dark.push(c);
-  }
-  // ---- doors, handles, mirrors, trim
-  const sideX = (u, y) => { const yb = archY(u), yt = pw(topP, u), v = clamp((y - yb) / (yt - yb), 0.02, 0.98), tt = 2 * v - 1, sn = sgn(tt) * Math.pow(Math.abs(tt), 1 / pB), c = Math.sqrt(Math.max(0, 1 - sn * sn)), hw = pw(hwP, u); return Math.pow(c, pB) * (hw + (hw * (truck ? 0.95 : 0.9) - hw) * v); };
-  const seams = truck ? [uA0 + 0.02, uC0 + 0.12] : [uA0, uB, uC1 + 0.06];
-  for (const u of seams) for (const sg of [-1, 1]) bx(out.dark, 0.012, 0.6, 0.014, sg * (sideX(u, 0.64) + 0.004), 0.66, L / 2 - u);
-  for (const u of truck ? [uA0 + 0.55] : [uA0 + 0.82, uB + 0.8]) for (const sg of [-1, 1]) bx(out.chrome, 0.025, 0.03, 0.14, sg * (sideX(u, belt - 0.12) + 0.012), belt - 0.12, L / 2 - u);
-  for (const sg of [-1, 1]) { bx(out.paint, 0.07, 0.1, 0.17, sg * (hwB * 0.9 + 0.12), belt + 0.04, L / 2 - uA0 - 0.12); bx(out.dark, 0.012, 0.035, uR - uF - 1.0, sg * (sideX(uF + 0.8, 0.6) + 0.004), 0.6, L / 2 - (uF + uR) / 2); }
-  // ---- nose and tail: bumpers, grille, lamps, plates
-  const bw = (truck ? 2 * 0.9 : 2 * 0.83);
-  for (const sz of [-1, 1]) { bx(out.chrome, bw, 0.14, 0.14, 0, 0.47, sz * (L / 2 + 0.01)); bx(out.chrome, 0.3, 0.14, 0.012, 0, 0.7, sz * (L / 2 + 0.035)); if (sz < 0) bx(out.chrome, 0.3, 0.14, 0.012, 0, truck ? 0.62 : 0.74, -L / 2 - 0.02); }
-  bx(out.dark, 0.74, 0.2, 0.03, 0, 0.62, L / 2 + 0.012); for (let k = 0; k < 3; k++) bx(out.chrome, 0.76, 0.012, 0.04, 0, 0.56 + k * 0.06, L / 2 + 0.02);
-  if (deac) for (const sg of [-1, 1]) for (const k of [0.41, 0.66]) { const h = new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14); h.rotateX(Math.PI / 2); h.translate(sg * k, 0.7, L / 2 + 0.02); out.head.push(h); }
-  else for (const sg of [-1, 1]) bx(out.head, 0.3, 0.13, 0.05, sg * 0.5, 0.71, L / 2 + 0.02);
-  for (const sg of [-1, 1]) bx(out.tail, 0.42, 0.12, 0.04, sg * (truck ? 0.6 : 0.52), truck ? 0.96 : 0.78, -L / 2 - 0.02);
-  // ---- the pickup's bed: walls, a tailgate and a liner (the body's top is the bed floor)
-  if (truck) { const bl = L - 3.2, bz = -L / 2 + bl / 2 + 0.01;
-    for (const sg of [-1, 1]) bx(out.paint, 0.07, 0.46, bl, sg * 0.87, 0.97, bz); bx(out.paint, 2 * 0.9, 0.44, 0.05, 0, 1.0, -L / 2 + 0.03); bx(out.dark, 1.64, 0.03, bl - 0.02, 0, 0.865, bz); bx(out.chrome, 0.3, 0.04, 0.02, 0, 1.18, -L / 2 - 0.005); }
-  return { out, L, W };
-}
-const CARS = { b: null };
-function initCarBuckets() { CARS.b = { paint: new Bucket('carPaint'), chrome: new Bucket('carChrome'), glass: new Bucket('carGlass'), dark: new Bucket('carDark'), tail: new Bucket('carTail'), head: new Bucket('carHead') }; }
-function placeCar(type, x, z, ry, paintHex, opts = {}) {
-  const { out } = carGeos(type);
-  let y = opts.y ?? 0.02, q = new THREE.Quaternion().setFromAxisAngle(UP, ry);
-  if (opts.slope) { // sit the wheels on the ground and tilt with it
-    const fx = Math.sin(ry), fz = Math.cos(ry), lx = Math.cos(ry), lz = -Math.sin(ry), g = (a, b) => groundHeight(x + fx * a + lx * b, z + fz * a + lz * b);
-    const hf = g(1.45, 0), hb = g(-1.45, 0), hp = g(0, 0.75), hn = g(0, -0.75);
-    y = (hf + hb + hp + hn) / 4 + 0.02; opts.sa = (hf - hb) / 2.9; opts.sb = (hp - hn) / 1.5; q.setFromEuler(new THREE.Euler(-Math.atan2(hf - hb, 2.9), ry, Math.atan2(hp - hn, 1.5), 'YXZ'));
-  }
-  PARKED.push({ x, z, ry, type, y, sa: opts.sa || 0, sb: opts.sb || 0 });
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, ONE);
-  const pc = C(paintHex);
-  for (const g of out.paint) CARS.b.paint.addMatrix(g, m, pc);
-  for (const g of out.chrome) CARS.b.chrome.addMatrix(g, m, C(0xd8dde0));
-  for (const g of out.glass) CARS.b.glass.addMatrix(g, m, C(0xffffff));
-  for (const g of out.dark) CARS.b.dark.addMatrix(g, m, C(0x161616));
-  for (const g of out.tail) CARS.b.tail.addMatrix(g, m, C(0xffffff));
-  for (const g of out.head) CARS.b.head.addMatrix(g, m, C(0xffffff));
-  const hw = 1.1, hl = 2.8; COLLIDERS.push({ x0: x - (Math.abs(Math.sin(ry)) > 0.5 ? hl : hw), x1: x + (Math.abs(Math.sin(ry)) > 0.5 ? hl : hw), z0: z - (Math.abs(Math.sin(ry)) > 0.5 ? hw : hl), z1: z + (Math.abs(Math.sin(ry)) > 0.5 ? hw : hl) });
-}
-const CARMATS = {};
-function ensureCarMats() {
-  if (CARMATS.paint) return;
-  CARMATS.paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.1 });
-  CARMATS.chrome = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 1.0 });
-  CARMATS.glass = new THREE.MeshStandardMaterial({ color: 0x0c1012, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.3 });
-  CARMATS.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-  CARMATS.tail = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: 0xff1a10, emissiveIntensity: 0.0, roughness: 0.3 });
-  CARMATS.head = new THREE.MeshStandardMaterial({ color: 0x8a8a80, emissive: 0xfff0d0, emissiveIntensity: 0.0, roughness: 0.1 });
-  CARMATS.tailOn = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: 0xff1a10, emissiveIntensity: 0.0, roughness: 0.3 });
-  CARMATS.headOn = new THREE.MeshStandardMaterial({ color: 0x8a8a80, emissive: 0xfff0d0, emissiveIntensity: 0.0, roughness: 0.1 });
-}
 function buildCars() { // parked cars on Main Street (driveway cars are added by the neighbourhood pass)
   const r = mulberry32(4711);
   for (const [z0, z1] of BLOCKS) {
@@ -393,8 +285,6 @@ function finishTown() {
   const B = TOWN.b;
   SIGNA.tex = toTex(SIGNA.c, { srgb: true, repeat: false }); NEONA.tex = toTex(NEONA.c, { srgb: true, repeat: false });
   for (const m of NEON_MATS) m.uniforms.map.value = NEONA.tex;
-  ensureCarMats();
-  for (const k of ['paint', 'chrome', 'glass', 'dark', 'tail', 'head']) CARS.b[k].build(CARMATS[k], { shadow: k !== 'glass' });
   const emissiveMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true });
   TOWN.emissiveMat = emissiveMat;
   const bulbMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbMat = bulbMat;
@@ -410,7 +300,7 @@ function finishTown() {
   buildWireMesh();
 }
 function buildTown() {
-  initTown(); initAtlases(); initCarBuckets();
+  initTown(); initAtlases();
   layoutSide(MAIN_EAST, 'E'); layoutSide(MAIN_WEST, 'W');
   buildMainStreet(); buildPolesAndWires(); buildProps(); buildCars();
   buildBillboard('E', 118, 'ashgrove');

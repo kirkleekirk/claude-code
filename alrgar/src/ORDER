@@ -9,6 +9,7 @@
 04_world_terrain.js
 05_world_town.js
 05b_world_street.js
+05l_cars.js
 05c_world_houses.js
 05d_world_greenery.js
 05e_world_harbor.js
