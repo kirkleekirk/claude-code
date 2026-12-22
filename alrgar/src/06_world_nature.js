@@ -29,39 +29,50 @@ function firCrownR(y) { const t = clamp((y - 3.2) / 30.5, 0, 1); return 0.2 + 4.
 function makeFirHi() {
   const r = mulberry32(31337);
   const pos = [], nor = [], uv = [], colA = [], idx = [];
-  const pushCard = (base, dir, side, len, wid) => {
-    const b = pos.length / 3; const tip = base.clone().addScaledVector(dir, len);
-    const pts = [base.clone().addScaledVector(side, -wid * 0.3), base.clone().addScaledVector(side, wid * 0.3), tip.clone().addScaledVector(side, wid * 0.5), tip.clone().addScaledVector(side, -wid * 0.5)];
-    pts[2].y -= len * 0.12; pts[3].y -= len * 0.12;
-    const uvs = [[0, 0.12], [0, 0.88], [1, 1], [1, 0]];
-    for (let i = 0; i < 4; i++) {
-      const p = pts[i]; pos.push(p.x, p.y, p.z);
-      const n = new THREE.Vector3(p.x, (p.y - 17) * 0.22 + 1.6, p.z).normalize(); nor.push(n.x, n.y, n.z); uv.push(uvs[i][0], uvs[i][1]);
-      const d = Math.hypot(p.x, p.z) / (firCrownR(p.y) + 0.01); const ao = lerp(0.38, 1.0, clamp(d, 0, 1)) * lerp(0.7, 1.06, clamp((p.y - 4) / 29, 0, 1));
+  // one bough: a gently arched, drooping card of needled frond (3 rows of vertices so it bends)
+  const pushCard = (base, dir, side, len, wid, tint) => {
+    const b = pos.length / 3, mid = base.clone().addScaledVector(dir, len * 0.5), tip = base.clone().addScaledVector(dir, len);
+    mid.y += len * 0.035; tip.y -= len * 0.17;
+    const rows = [[base, 0.3, 0.0, 0.12, 0.88], [mid, 0.46, 0.5, 0.02, 0.98], [tip, 0.5, 1.0, 0.0, 1.0]];
+    for (const [c0, hw, u, v0, v1] of rows) for (const [sg, vv] of [[-1, v0], [1, v1]]) {
+      const p = c0.clone().addScaledVector(side, sg * wid * hw); pos.push(p.x, p.y, p.z); uv.push(u, vv);
+      const n = new THREE.Vector3(p.x, (p.y - 17) * 0.22 + 1.6, p.z).normalize(); nor.push(n.x, n.y, n.z);
+      const d = Math.hypot(p.x, p.z) / (firCrownR(p.y) + 0.01); const ao = lerp(0.55, 1.0, clamp(d, 0, 1)) * lerp(0.72, 1.08, clamp((p.y - 4) / 29, 0, 1)) * tint;
       colA.push(ao, ao, ao);
     }
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    idx.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 5, b + 2, b + 5, b + 4);
   };
   let ang = r() * 6.28;
-  for (let y = 3.4; y < 33.4; y += 0.68) {
-    const R = firCrownR(y), n = y > 29 ? 4 : y > 24 ? 6 : 8;
+  for (let y = 3.2; y < 33.6; y += 0.7) {
+    const R = firCrownR(y), n = y > 29 ? 3 : y > 24 ? 5 : 7, low = y < 8.5;
     for (let k = 0; k < n; k++) {
       ang += 2.39996 + (r() - 0.5) * 0.5;
-      const droop = -0.28 - r() * 0.22 + (y > 27 ? 0.45 : 0);
+      if (low && r() < 0.55 * (1 - (y - 3.2) / 5.3)) continue;            // the lowest boughs have died back: bare trunk with a few survivors
+      const droop = -0.26 - r() * 0.24 + (y > 27 ? 0.45 : 0);
       const dir = new THREE.Vector3(Math.cos(ang), droop, Math.sin(ang)).normalize();
       const base = new THREE.Vector3(Math.cos(ang) * 0.14, y + (r() - 0.5) * 0.35, Math.sin(ang) * 0.14);
-      const len = R * (0.8 + r() * 0.35), wid = clamp(len * 0.78, 0.7, 2.9);
+      const len = R * (0.78 + r() * 0.4) * (low ? 0.85 : 1), wid = clamp(len * 0.72, 0.7, 2.8), tint = 0.86 + r() * 0.28;
       const side0 = new THREE.Vector3().crossVectors(dir, UP).normalize();
-      for (const roll of [0.6, -0.6]) { const side = side0.clone().applyAxisAngle(dir, roll + (r() - 0.5) * 0.35); pushCard(base, dir, side, len, wid); }
+      for (const roll of [0.55, -0.55]) { const side = side0.clone().applyAxisAngle(dir, roll + (r() - 0.5) * 0.4); pushCard(base, dir, side, len, wid, tint); }
     }
   }
   const cards = new THREE.BufferGeometry();
   cards.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cards.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); cards.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cards.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3)); cards.setIndex(idx);
-  const trunk = setColor(cylGeo(0.1, 0.62, 34, 9, 1.5), new THREE.Color(1, 1, 1)); trunk.translate(0, 17, 0);
-  const core = new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => { const y = 3.6 + i * 2.5; return new THREE.Vector2(Math.max(0.05, firCrownR(y) * (0.72 + 0.08 * Math.sin(i * 2.1))), y); }), 11);
-  const cp = core.attributes.position; for (let i = 0; i < cp.count; i++) { const k = 0.85 + r() * 0.3; cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); }
-  core.computeVertexNormals(); setColor(core, new THREE.Color(0.62, 0.62, 0.62));
-  return BGU.mergeGeometries([trunk.toNonIndexed(), core.toNonIndexed(), cards.toNonIndexed()], true);
+  // trunk with a root flare, plus the dead twig-stubs of boughs that gave up in the shade
+  const parts = [];
+  const trunk = setColor(cylGeo(0.1, 0.6, 34, 10, 1.5), new THREE.Color(1, 1, 1)); trunk.translate(0, 17, 0); parts.push(trunk.toNonIndexed());
+  const flare = setColor(cylGeo(0.6, 0.98, 0.9, 10, 1.5), new THREE.Color(0.9, 0.9, 0.9)); flare.translate(0, 0.35, 0); parts.push(flare.toNonIndexed());
+  for (let i = 0; i < 10; i++) {
+    const a = r() * 6.28, y = 1.6 + r() * 6.4, l = 0.45 + r() * 0.85, d = new THREE.Vector3(Math.cos(a), -0.12 - r() * 0.35, Math.sin(a)).normalize();
+    const st = setColor(cylGeo(0.012, 0.04, l, 4, 0.4), new THREE.Color(0.55, 0.5, 0.45));
+    st.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(d.x * (0.5 + l / 2), y + d.y * l / 2, d.z * (0.5 + l / 2)), new THREE.Quaternion().setFromUnitVectors(UP, d), new THREE.Vector3(1, 1, 1))); parts.push(st.toNonIndexed());
+  }
+  const bark = BGU.mergeGeometries(parts, false);
+  // a small dark inner mass so you never see straight through the crown
+  const core = new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => { const y = 4.2 + i * 2.4; return new THREE.Vector2(Math.max(0.05, firCrownR(y) * (0.2 + 0.04 * Math.sin(i * 2.1))), y); }), 9);
+  const cp = core.attributes.position; for (let i = 0; i < cp.count; i++) { const k = 0.8 + r() * 0.4; cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); }
+  core.computeVertexNormals(); setColor(core, new THREE.Color(0.5, 0.5, 0.5));
+  return BGU.mergeGeometries([bark, core.toNonIndexed(), cards.toNonIndexed()], true);
 }
 function makeFirMid() {
   const r = mulberry32(77), geos = [];
@@ -150,7 +161,7 @@ function alphaMipFix(mat, maxMip = 4.0) {
     #endif`)
     .replace('#include <alphatest_fragment>', `
     #ifdef USE_MAP
-      diffuseColor.a *= 1.0 + min( mipL, ${maxMip.toFixed(1)} ) * 0.22;
+      diffuseColor.a *= 1.0 + min( mipL, ${maxMip.toFixed(1)} ) * 0.12;
     #endif
     #include <alphatest_fragment>`); };
   mat.customProgramCacheKey = () => 'amf' + maxMip;
@@ -185,7 +196,7 @@ function scatterForest() {
 const FOREST_EXCLUDE = [];
 function buildForest() {
   scatterForest();
-  const needleMat = windify(alphaMipFix(new THREE.MeshStandardMaterial({ map: TEX.needles, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9, color: 0xa9b898, envMapIntensity: 0.7 })), 1);
+  const needleMat = windify(alphaMipFix(new THREE.MeshStandardMaterial({ map: TEX.needles, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95, color: 0xc2d0ae, envMapIntensity: 0.22 })), 1);
   const barkMat = windify(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 }), 0.4);
   const coreMat = windify(new THREE.MeshStandardMaterial({ color: 0x33452d, vertexColors: true, roughness: 1, envMapIntensity: 0.6 }), 1);
   FOREST.hi = new THREE.InstancedMesh(makeFirHi(), [barkMat, coreMat, needleMat], P().nearTrees);

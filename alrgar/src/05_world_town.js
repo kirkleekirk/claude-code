@@ -46,15 +46,16 @@ function glassMat() {
         float vi = vWinInfo.w;
         if ( t == tm.z ) {
           vec2 buv = vec2( ( hp.x - r0.x ) / ( r1.x - r0.x ), ( hp.y - r0.y ) / ( r1.y - r0.y ) );
-          float cc = mod( vi, 4.0 ), rr = floor( vi / 4.0 );
-          rc = textureLod( uInterior, vec2( ( cc + buv.x ) / 4.0, ( ( 3.0 - rr ) + buv.y ) / 4.0 ), ilod ).rgb;
+          float cc = mod( vi, 8.0 ), rr = floor( vi / 8.0 );
+          rc = textureLod( uInterior, vec2( ( cc + buv.x ) / 8.0, ( ( 3.0 - rr ) + buv.y ) / 4.0 ), ilod ).rgb;
         } else if ( t == tm.y ) {
           if ( d.y < 0.0 ) { float chk = mod( floor( hp.x * 1.6 ) + floor( hp.z * 1.6 ), 2.0 ); rc = mix( vec3( 0.07, 0.055, 0.04 ), vec3( 0.13, 0.11, 0.085 ), chk * 0.6 ); }
           else { rc = vec3( 0.28, 0.26, 0.23 ); vec2 cq = vec2( ( hp.x - r0.x ) / ( r1.x - r0.x ) - 0.5, hp.z / D - 0.45 ); rc += vec3( 1.7, 1.35, 0.9 ) * smoothstep( 0.17, 0.0, length( cq * vec2( 1.0, 2.0 ) ) ) * step( 0.5, gL ); }
         } else { float st = step( 0.5, fract( hp.z * 1.7 ) ) * 0.35 + 0.65; float sh2 = 0.55 + 0.45 * fract( sin( floor( hp.z * 1.7 ) * 91.7 ) * 4375.5 );
                  rc = vec3( 0.075, 0.065, 0.055 ) * st * mix( 1.0, sh2 * 1.6, step( 0.25, hp.y / ( r1.y - r0.y ) ) * step( hp.y / ( r1.y - r0.y ), 0.8 ) ) * ( 0.6 + 0.4 * hp.z / D ); }
         float lit = gL;
-        vec3 lampTint = ( vi == 6.0 || vi == 7.0 || vi == 14.0 ) ? vec3( 0.85, 0.95, 1.05 ) : vec3( 1.12, 0.86, 0.58 );
+        bool coolRoom = vi == 6.0 || vi == 7.0 || vi == 14.0 || vi == 17.0 || vi == 18.0 || vi == 22.0 || vi == 24.0 || vi == 30.0 || vi == 31.0;
+        vec3 lampTint = coolRoom ? vec3( 0.85, 0.95, 1.05 ) : vec3( 1.12, 0.86, 0.58 );
         if ( tv > 0.5 && lit > 0.1 ) { lampTint = vec3( 0.5, 0.72, 1.3 ); lit *= 0.35 + 0.65 * fract( sin( floor( uTime * 6.0 + wh * 40.0 ) * 12.7 ) * 4375.5 ); }
         float roomV = smoothstep( 1.25, 0.15, length( vec2( ( hp.x - r0.x ) / ( r1.x - r0.x ) - 0.5, ( hp.y - r0.y ) / ( r1.y - r0.y ) - 0.62 ) * vec2( 1.4, 1.0 ) ) );
         vec3 interior = rc * mix( 1.0, 0.45, clamp( hp.z / D, 0.0, 1.0 ) ) * ( uDayAmb + lit * uIntBright * lampTint * ( 0.35 + 0.65 * roomV ) );
@@ -156,7 +157,7 @@ ${THREE.ShaderChunk.fog_vertex}
     fragmentShader: `uniform sampler2D map; uniform float uI; uniform float uOn; varying vec2 vUv; 
 ${THREE.ShaderChunk.fog_pars_fragment}
 
-      void main() { vec3 c = texture2D( map, vUv ).rgb; c = c * c * uI * uOn; float f = 0.0;
+      void main() { vec3 c = texture2D( map, vUv ).rgb; c = c * c * uI * uOn; float mx = max( c.r, max( c.g, c.b ) ); if ( mx > 1.4 ) c *= ( 1.4 + ( mx - 1.4 ) / ( 1.0 + ( mx - 1.4 ) * 0.55 ) ) / mx; float f = 0.0;
       #ifdef USE_FOG
         f = alrgarFog( vFogWorldPos );
       #endif
@@ -184,7 +185,7 @@ class Frame {
     const mat = neonMat(intensity), mesh = new THREE.Mesh(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), mat);
     mesh.applyMatrix4(this.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); mesh.renderOrder = 5; scene.add(mesh);
     let anchor = null;
-    if (light > 0) anchor = addAnchor({ pos: this.P(x, y, z + 0.6), color: new THREE.Color(color), power: light, distance: 14, glow: light * 0.004, kind: 'neon', group: 'neon', flicker });
+    if (light > 0) anchor = addAnchor({ pos: this.P(x, y, z + 0.6), color: new THREE.Color(color).lerp(new THREE.Color(1, 0.92, 0.88), 0.22), power: light * 0.7, distance: 13, glow: light * 0.0035, kind: 'neon', group: 'neon', flicker });
     if (anchor) anchor.gpos = this.P(x, y, z + 0.1);   // the glow halo sits on the tube, the pool light stands a little in front of it
     NEONS.push({ mesh, mat, anchor, on: onHours, flicker, phase: Math.random() * 10, onSm: 0 });
     return mesh;

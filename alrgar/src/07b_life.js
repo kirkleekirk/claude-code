@@ -47,7 +47,7 @@ function buildTraffic() {
   types.forEach((t, i) => TRAFFIC.pool.push(carMesh(t, CAR_PAINTS[(i * 5 + 2) % CAR_PAINTS.length])));
   const r = mulberry32(777);
   TRAFFIC.pool.forEach((mesh, i) => {
-    const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 520, angle: 0.52, penumbra: 0.55, distance: 48, glow: 0.55, kind: 'head', group: 'car' });
+    const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 480, angle: 0.5, penumbra: 0.6, distance: 44, glow: 0.3, kind: 'head', group: 'car' });
     const tail = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1.0, 0.08, 0.04), power: 6, distance: 7, glow: 0.12, kind: 'tail', group: 'car' });
     const rt = (i % R.length);
     TRAFFIC.cars.push({ mesh, head, tail, rt, dir: r() < 0.5 ? 1 : -1, s: r() * R[rt].len, v: R[rt].speed, vmax: R[rt].speed * (0.85 + r() * 0.3), wait: 0, p: {} });
@@ -58,7 +58,7 @@ function updateTraffic(dt) {
   if (!TRAFFIC.cars.length) return;
   const k = LOOK, lightsOn = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
   const h = STATE.hour, want = Math.round(isOnHours(h, [7, 19]) ? 12 : isOnHours(h, [19, 23.5]) ? 7 : isOnHours(h, [5, 7]) ? 5 : 3);
-  CARMATS.headOn.emissiveIntensity = lightsOn ? 6 : 0; CARMATS.tailOn.emissiveIntensity = lightsOn ? 3.5 : 0.0;
+  CARMATS.headOn.emissiveIntensity = lightsOn ? 4 : 0; CARMATS.tailOn.emissiveIntensity = lightsOn ? 3.5 : 0.0;
   const cam = camera.position;
   TRAFFIC.cars.forEach((c, i) => {
     const rt = TRAFFIC.routes[c.rt];

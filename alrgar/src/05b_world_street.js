@@ -11,13 +11,13 @@ const MAIN_EAST = [ // [-200 .. 200] north to south; gaps written as numbers (me
   { sign: 'ALRGAR PUBLIC LIBRARY', sub: 'EST. 1911', w: 18, stories: 2, style: 'brick', brick: 'red', trim: 'cream', roof: 'flat', v: 11, uv: 11, signStyle: 'serif', signBg: '#cfc6b0', signFg: '#2a2620' },
   3,
   { hours: 'late', sign: 'VIDEO VILLAGE', w: 11, paint: 'blue', trim: 'white', v: 6, signStyle: 'block', signBg: '#1b2333', signFg: '#f2d14a', neon: [{ text: 'VIDEO', color: '#ff2f9a', font: 'block', x: -2.4, y: 1.9, w: 1.7, h: 0.55, i: 7, light: 26 }, { text: 'OPEN', color: '#ff3a2a', font: 'block', x: 2.6, y: 1.5, w: 0.9, h: 0.36, i: 6, flicker: 0.4, on: [9, 25] }] },
-  { sign: 'BARBER', w: 7, paint: 'white', trim: 'red', v: 3, signStyle: 'painted', signBg: '#f0ece2', signFg: '#8a2a2a' },
-  { sign: 'HOLLOW SOUND HERALD', w: 12, stories: 2, paint: 'grey', trim: 'white', v: 3, signStyle: 'serif', signBg: '#1f1f1f', signFg: '#e8e0c8', signPos: 'upper' },
+  { sign: 'BARBER', w: 7, paint: 'white', trim: 'red', v: 22, signStyle: 'painted', signBg: '#f0ece2', signFg: '#8a2a2a' },
+  { sign: 'HOLLOW SOUND HERALD', w: 12, stories: 2, paint: 'grey', trim: 'white', v: 26, signStyle: 'serif', signBg: '#1f1f1f', signFg: '#e8e0c8', signPos: 'upper' },
   9,
   { hours: 'eve', sign: "ROOK'S HARDWARE & AMMUNITION", w: 16, stories: 2, paint: 'oxblood', trim: 'cream', v: 1, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#5a1e18', signPos: 'upper', awning: 'green', goose: true },
   { sign: 'PAWN & LOAN', w: 8, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'block', signBg: '#2a2a2a', signFg: '#f0c040', neon: [{ text: 'PAWN', color: '#30d0ff', font: 'block', x: 1.6, y: 1.7, w: 1.2, h: 0.42, i: 6, light: 14, on: [9, 21] }] },
   3,
-  { sign: 'HOLLOW SOUND SAVINGS & LOAN', w: 14, stories: 2, style: 'brick', brick: 'buff', trim: 'white', roof: 'flat', v: 3, signStyle: 'serif', signBg: '#1d2a22', signFg: '#d9b86a' },
+  { sign: 'HOLLOW SOUND SAVINGS & LOAN', w: 14, stories: 2, style: 'brick', brick: 'buff', trim: 'white', roof: 'flat', v: 21, signStyle: 'serif', signBg: '#1d2a22', signFg: '#d9b86a' },
   { hours: 'eve', sign: 'COFFEE & DONUTS', w: 10, paint: 'sage', trim: 'white', v: 15, awning: 'red', signStyle: 'script', signBg: '#efe6d2', signFg: '#7a2a22' },
   9,
   { hours: 'late', sign: 'THE GUTTED SALMON', w: 12, stories: 2, paint: 'brown', trim: 'cream', v: 2, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', goose: true, neon: [{ text: 'BEER', color: '#ff4060', font: 'block', x: -3.2, y: 1.8, w: 1.1, h: 0.42, i: 7, light: 16 }, { text: 'Ridgeback', color: '#ff3a3a', font: 'script', x: 3.0, y: 2.0, w: 1.5, h: 0.5, i: 7, flicker: 0.25 }] },
@@ -25,44 +25,44 @@ const MAIN_EAST = [ // [-200 .. 200] north to south; gaps written as numbers (me
   { hours: 'always', sign: 'COIN LAUNDRY', w: 10, paint: 'teal', trim: 'white', v: 7, signStyle: 'block', signBg: '#e8e4da', signFg: '#2a5a60', neon: [{ text: 'OPEN 24 HRS', color: '#40a0ff', font: 'block', x: 0, y: 2.55, w: 2.2, h: 0.36, i: 6, on: [0, 24], light: 10 }] },
   { sign: 'ASHGROVE TIMBER CO.', sub: 'SINCE 1889', w: 14, stories: 2, paint: 'green', trim: 'cream', v: 3, signStyle: 'serif', signBg: '#e8dfc8', signFg: '#2a3a2a', signPos: 'upper' },
   6,
-  { hours: 'eve', sign: 'ALRGAR PHARMACY', w: 12, paint: 'white', trim: 'green', v: 7, signStyle: 'block', signBg: '#2a5a3a', signFg: '#f0ece0', neon: [{ text: 'Rx', color: '#40ff90', font: 'serif', x: 3.4, y: 1.9, w: 0.7, h: 0.5, i: 6, light: 10 }] },
+  { hours: 'eve', sign: 'ALRGAR PHARMACY', w: 12, paint: 'white', trim: 'green', v: 30, signStyle: 'block', signBg: '#2a5a3a', signFg: '#f0ece0', neon: [{ text: 'Rx', color: '#40ff90', font: 'serif', x: 3.4, y: 1.9, w: 0.7, h: 0.5, i: 6, light: 10 }] },
   { sign: 'BAIT & TACKLE', w: 9, paint: 'slate', trim: 'white', v: 13, signStyle: 'painted', signBg: '#d8cfb6', signFg: '#2a3a4a', porch: true },
   3,
   { sign: 'THRIFT & ANTIQUES', w: 12, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'painted', signBg: '#3a2a20', signFg: '#e8d8b0', porch: true },
   14,
-  { sign: 'HOLLOW SOUND REALTY', w: 10, paint: 'cream', trim: 'green', v: 3, signStyle: 'serif', signBg: '#2a3a2a', signFg: '#e8dcc0', awning: 'green' },
-  { hours: 'late', sign: 'HOLLOW SLICE PIZZA', w: 10, paint: 'red', trim: 'cream', v: 15, signStyle: 'block', signBg: '#e8e0cc', signFg: '#8a1e18', neon: [{ text: 'Pizza', color: '#ff4a2a', font: 'script', x: 0, y: 2.0, w: 1.9, h: 0.65, i: 7, light: 22 }] },
-  { hours: 'eve', sign: 'COASTLINE BUS DEPOT', w: 12, paint: 'grey', trim: 'blue', v: 3, signStyle: 'block', signBg: '#1a3a6a', signFg: '#f0f0f0' },
+  { sign: 'HOLLOW SOUND REALTY', w: 10, paint: 'cream', trim: 'green', v: 25, signStyle: 'serif', signBg: '#2a3a2a', signFg: '#e8dcc0', awning: 'green' },
+  { hours: 'late', sign: 'HOLLOW SLICE PIZZA', w: 10, paint: 'red', trim: 'cream', v: 16, signStyle: 'block', signBg: '#e8e0cc', signFg: '#8a1e18', neon: [{ text: 'Pizza', color: '#ff4a2a', font: 'script', x: 0, y: 2.0, w: 1.9, h: 0.65, i: 7, light: 22 }] },
+  { hours: 'eve', sign: 'COASTLINE BUS DEPOT', w: 12, paint: 'grey', trim: 'blue', v: 20, signStyle: 'block', signBg: '#1a3a6a', signFg: '#f0f0f0' },
 ];
 const MAIN_WEST = [
-  { hours: 'day', sign: 'UNITED STATES POST OFFICE', sub: 'ALRGAR, OREGON 97489', w: 14, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 3, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#1e2430' },
-  { sign: 'HOLLOW AUTO PARTS', w: 14, paint: 'slate', trim: 'white', v: 1, signStyle: 'block', signBg: '#8a1e18', signFg: '#f0f0f0' },
+  { hours: 'day', sign: 'UNITED STATES POST OFFICE', sub: 'ALRGAR, OREGON 97489', w: 14, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 19, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#1e2430' },
+  { sign: 'HOLLOW AUTO PARTS', w: 14, paint: 'slate', trim: 'white', v: 28, signStyle: 'block', signBg: '#8a1e18', signFg: '#f0f0f0' },
   3,
   { hours: 'none', sign: 'ALRGAR GRANGE No. 214', w: 20, stories: 2, paint: 'white', trim: 'green', v: 4, uv: 4, signStyle: 'painted', signBg: '#2f3b2c', signFg: '#e9dfc6', signPos: 'upper', parapet: 3.0 },
   4,
   'church',
   10,
-  { sign: 'DR. M. FENWICK  OPTOMETRIST', w: 8, paint: 'sage', trim: 'white', v: 3, signStyle: 'serif', signBg: '#e8e2d4', signFg: '#2a3a3a' },
-  { sign: 'CASCADE INSURANCE', w: 10, paint: 'cream', trim: 'blue', v: 3, signStyle: 'serif', signBg: '#1e2a40', signFg: '#e0d8c0' },
+  { sign: 'DR. M. FENWICK  OPTOMETRIST', w: 8, paint: 'sage', trim: 'white', v: 24, signStyle: 'serif', signBg: '#e8e2d4', signFg: '#2a3a3a' },
+  { sign: 'CASCADE INSURANCE', w: 10, paint: 'cream', trim: 'blue', v: 25, signStyle: 'serif', signBg: '#1e2a40', signFg: '#e0d8c0' },
   6,
-  { sign: 'SPORTING GOODS & GUNS', w: 14, stories: 2, paint: 'brown', trim: 'cream', v: 1, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#3a2418', porch: true, goose: true },
+  { sign: 'SPORTING GOODS & GUNS', w: 14, stories: 2, paint: 'brown', trim: 'cream', v: 27, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#3a2418', porch: true, goose: true },
   { sign: 'FAIR & SQUARE  5¢ - 10¢', w: 16, stories: 2, paint: 'red', trim: 'cream', v: 0, signStyle: 'block', signBg: '#a8201a', signFg: '#f4e8c8', signPos: 'upper', awning: 'red' },
   3,
-  { sign: 'FABRIC & CRAFTS', w: 10, paint: 'sage', trim: 'white', v: 0, signStyle: 'script', signBg: '#f0e8d8', signFg: '#5a3a5a' },
-  { sign: 'MOSTLY MUTUAL INSURANCE', w: 9, paint: 'white', trim: 'red', v: 3, signStyle: 'block', signBg: '#b01e1e', signFg: '#ffffff' },
+  { sign: 'FABRIC & CRAFTS', w: 10, paint: 'sage', trim: 'white', v: 29, signStyle: 'script', signBg: '#f0e8d8', signFg: '#5a3a5a' },
+  { sign: 'MOSTLY MUTUAL INSURANCE', w: 9, paint: 'white', trim: 'red', v: 25, signStyle: 'block', signBg: '#b01e1e', signFg: '#ffffff' },
   8,
   { sign: 'LOYAL ORDER OF MOOSE  No. 1189', w: 16, stories: 2, paint: 'grey', trim: 'white', v: 4, signStyle: 'serif', signBg: '#2a2a3a', signFg: '#d8c890', signPos: 'upper' },
-  { sign: 'HAIR AFFAIR', w: 8, paint: 'teal', trim: 'white', v: 7, signStyle: 'script', signBg: '#f0e8f0', signFg: '#8a2a6a', neon: [{ text: 'OPEN', color: '#ff3a2a', font: 'block', x: 1.8, y: 1.6, w: 0.9, h: 0.36, i: 6, on: [9, 18] }] },
+  { sign: 'HAIR AFFAIR', w: 8, paint: 'teal', trim: 'white', v: 31, signStyle: 'script', signBg: '#f0e8f0', signFg: '#8a2a6a', neon: [{ text: 'OPEN', color: '#ff3a2a', font: 'block', x: 1.8, y: 1.6, w: 0.9, h: 0.36, i: 6, on: [9, 18] }] },
   { sign: 'WESTERN WEAR & BOOTS', w: 12, paint: 'brown', trim: 'cream', v: 0, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#5a2a18', porch: true },
   'billboard',
   8,
   { sign: 'ASHGROVE CANNERY OUTLET', w: 16, paint: 'slate', trim: 'white', v: 0, signStyle: 'block', signBg: '#203040', signFg: '#e8e0c8' },
-  { sign: 'TV & RADIO REPAIR', w: 10, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'block', signBg: '#1a1a1a', signFg: '#f0c040', neon: [{ text: 'TV', color: '#30e0ff', font: 'block', x: 2.2, y: 1.8, w: 0.8, h: 0.5, i: 6, flicker: 0.6, on: [9, 21] }] },
+  { sign: 'TV & RADIO REPAIR', w: 10, paint: 'mustard', trim: 'brown', v: 17, signStyle: 'block', signBg: '#1a1a1a', signFg: '#f0c040', neon: [{ text: 'TV', color: '#30e0ff', font: 'block', x: 2.2, y: 1.8, w: 0.8, h: 0.5, i: 6, flicker: 0.6, on: [9, 21] }] },
   3,
-  { sign: 'FLOWERS', w: 9, paint: 'white', trim: 'green', v: 15, signStyle: 'script', signBg: '#e8f0e0', signFg: '#3a6a3a', awning: 'green' },
-  { hours: 'none', sign: 'TAXIDERMY', sub: 'BIG GAME  BIRDS  FISH', w: 10, paint: 'brown', trim: 'cream', v: 13, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', porch: true },
+  { sign: 'FLOWERS', w: 9, paint: 'white', trim: 'green', v: 23, signStyle: 'script', signBg: '#e8f0e0', signFg: '#3a6a3a', awning: 'green' },
+  { hours: 'none', sign: 'TAXIDERMY', sub: 'BIG GAME  BIRDS  FISH', w: 10, paint: 'brown', trim: 'cream', v: 27, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', porch: true },
   12,
-  { hours: 'always', sign: 'ALRGAR VOLUNTEER FIRE DEPT.', sub: 'STATION 1', w: 18, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 3, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#6a1a1a', h1: 5.0 },
+  { hours: 'always', sign: 'ALRGAR VOLUNTEER FIRE DEPT.', sub: 'STATION 1', w: 18, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 18, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#6a1a1a', h1: 5.0 },
 ];
 const BLOCKS = [[-200, -145], [-135, -75], [-65, -5], [5, 65], [75, 135], [145, 200]];
 
@@ -249,7 +249,10 @@ function buildProps() {
   const hydrant = (x, z) => { B.paintedMetal.add(cylGeo(0.13, 0.15, 0.62, 10), x, 0.46, z, 0, C(0xb8a028)); B.paintedMetal.add(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), x, 0.77, z, 0, C(0xb8a028)); B.paintedMetal.add(cylGeo(0.05, 0.05, 0.4, 6), x, 0.6, z, 0, C(0xb8a028), 0, Math.PI / 2); };
   const newsbox = (x, z, colr, ry) => { B.paintedMetal.add(boxGeo(0.5, 1.0, 0.45), x, 0.65, z, ry, C(colr)); B.metal.add(boxGeo(0.36, 0.3, 0.02), x + Math.cos(ry) * 0.0, 0.95, z, ry, C(0x223038)); };
   const can = (x, z) => { B.paintedMetal.add(cylGeo(0.28, 0.25, 0.95, 12), x, 0.63, z, 0, C(0x2f3d33)); };
-  const bench = (x, z, ry) => { B.wood.add(boxGeo(1.8, 0.06, 0.45), x, 0.6, z, ry, C(0x6a5040)); B.wood.add(boxGeo(1.8, 0.4, 0.05), x - Math.sin(ry) * 0.22, 0.85, z - Math.cos(ry) * 0.22, ry, C(0x6a5040)); B.metal.add(boxGeo(1.6, 0.55, 0.4), x, 0.42, z, ry, C(0x1a1a1a), 0, 0, 1, 1, 0.1); };
+  const bench = (x, z, ry) => { const wc = C(0x6a5040), co = Math.cos(ry), si = Math.sin(ry), y0 = 0.15, at = (lx, lz) => [x + lx * co + lz * si, z - lx * si + lz * co];   // slatted seat and back on two cast-iron ends (local +z faces the sitter's front)
+    for (let k = 0; k < 4; k++) { const [px, pz] = at(0, -0.15 + k * 0.1); B.wood.add(boxGeo(1.8, 0.035, 0.085), px, y0 + 0.45, pz, ry, wc); }
+    for (let k = 0; k < 3; k++) { const [px, pz] = at(0, -0.24); B.wood.add(boxGeo(1.8, 0.1, 0.035), px, y0 + 0.62 + k * 0.14, pz, ry, wc); }
+    for (const sx of [-0.78, 0.78]) { const [ax, az] = at(sx, 0); B.metal.add(boxGeo(0.05, 0.46, 0.46), ax, y0 + 0.23, az, ry, C(0x1c1e1e)); const [bx2, bz2] = at(sx, -0.24); B.metal.add(boxGeo(0.05, 0.5, 0.05), bx2, y0 + 0.66, bz2, ry, C(0x1c1e1e)); const [cx2, cz2] = at(sx, 0.02); B.metal.add(boxGeo(0.05, 0.04, 0.5), cx2, y0 + 0.68, cz2, ry, C(0x1c1e1e)); } };
   const mailbox = (x, z) => { B.paintedMetal.add(boxGeo(0.5, 0.75, 0.45), x, 0.75, z, 0, C(0x1f3a6a)); B.paintedMetal.add(cylGeo(0.25, 0.25, 0.45, 12, 1, false), x, 1.12, z, 0, C(0x1f3a6a), Math.PI / 2, 0, Math.PI / 2); };
   for (const [z0, z1] of BLOCKS) {
     hydrant(6.55, z0 + 6); hydrant(-6.55, z1 - 7);
@@ -269,42 +272,77 @@ function buildProps() {
 // ---------- cars ----------
 const CAR_PAINTS = [0x6a3a28, 0x3c4a5a, 0xb8ae96, 0x4a5a3a, 0x7a2222, 0x5a5048, 0x9aa2a6, 0x2a3346, 0x8a7a4a];
 function carGeos(type) {
-  const L = type === 'truck' ? 5.2 : type === 'deacon' ? 5.45 : rr(4.9, 5.5), W = type === 'deacon' ? 2.0 : 1.9;
+  // A lofted body (rings along the car's length, so the hood, doors and deck are one smooth skin), a greenhouse of glass with painted pillars, wheels in real arches.
+  // Car space: +z is the nose, x across, y up, the wheels' bottoms at y = 0.
+  const truck = type === 'truck', deac = type === 'deacon';
+  const L = truck ? 5.3 : deac ? 5.45 : rr(4.9, 5.5), W = deac ? 2.0 : truck ? 1.95 : 1.9, hwB = W / 2 - 0.02;
   const out = { paint: [], chrome: [], glass: [], dark: [], tail: [], head: [] };
-  const bottom = 0.3, wr = 0.37, wf = 1.08, wb = L - 1.28;
-  const s = new THREE.Shape();
-  if (type === 'truck') {
-    s.moveTo(0.05, bottom); s.lineTo(wf - 0.48, bottom); s.absarc(wf, 0.36, 0.46, Math.PI, 0, true); s.lineTo(wb - 0.46, bottom); s.absarc(wb, 0.36, 0.46, Math.PI, 0, true);
-    s.lineTo(L - 0.03, bottom); s.lineTo(L, 0.5); s.lineTo(L, 1.12); s.lineTo(3.0, 1.12); s.lineTo(3.0, 1.12); s.lineTo(1.75, 1.1); s.lineTo(0.15, 1.02); s.lineTo(0.0, 0.85); s.lineTo(0.0, 0.5); s.lineTo(0.05, bottom);
-  } else {
-    const deck = type === 'deacon' ? 0.92 : 0.96;
-    s.moveTo(0.06, bottom); s.lineTo(wf - 0.44, bottom); s.absarc(wf, 0.34, 0.42, Math.PI, 0, true); s.lineTo(wb - 0.42, bottom); s.absarc(wb, 0.34, 0.42, Math.PI, 0, true);
-    s.lineTo(L - 0.04, bottom); s.lineTo(L, 0.48); s.lineTo(L, 0.86); s.lineTo(L - 0.08, deck); s.lineTo(L - 1.2, deck + 0.02); s.lineTo(1.85, deck + 0.02); s.lineTo(0.2, deck - 0.04); s.lineTo(0.02, 0.82); s.lineTo(0.0, 0.5); s.lineTo(0.06, bottom);
+  const wr = 0.36, wcy = 0.36, ra = 0.43, uF = truck ? 1.1 : 1.05, uR = L - (truck ? 1.05 : 1.2);
+  const belt = truck ? 1.06 : deac ? 0.95 : 0.98, roofH = truck ? 1.78 : deac ? 1.38 : 1.42, sgn = (v) => (v < 0 ? -1 : 1);
+  const pw = (arr, u) => { if (u <= arr[0][0]) return arr[0][1]; for (let i = 1; i < arr.length; i++) if (u <= arr[i][0]) { const t = (u - arr[i - 1][0]) / (arr[i][0] - arr[i - 1][0]); return arr[i - 1][1] + (arr[i][1] - arr[i - 1][1]) * t; } return arr[arr.length - 1][1]; };
+  const loft = (slices, N, groupOf, caps) => {
+    const P = []; slices.forEach((sl) => sl.ring.forEach(([x, y]) => P.push([x, y, sl.z])));
+    const cen = slices.map((sl) => { let x = 0, y = 0; for (const q of sl.ring) { x += q[0]; y += q[1]; } return [x / N, y / N, sl.z]; }), tris = [];
+    const push = (a, b, c, g, ref) => { const A = P[a], B = P[b], C3 = P[c], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C3[0] - A[0], vy = C3[1] - A[1], vz = C3[2] - A[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, gx = (A[0] + B[0] + C3[0]) / 3 - ref[0], gy = (A[1] + B[1] + C3[1]) / 3 - ref[1], gz = (A[2] + B[2] + C3[2]) / 3 - ref[2];
+      tris.push(nx * gx + ny * gy + nz * gz < 0 ? [a, c, b, g] : [a, b, c, g]); };
+    for (let i = 0; i < slices.length - 1; i++) for (let j = 0; j < N; j++) { const g = groupOf(i, j); if (!g) continue; const j2 = (j + 1) % N, a = i * N + j, b = i * N + j2, c = (i + 1) * N + j2, d = (i + 1) * N + j; push(a, b, c, g, cen[i]); push(a, c, d, g, cen[i]); }
+    const nrm0 = P.length;
+    for (const [i, g] of caps || []) { const base = P.length; for (let j = 0; j < N; j++) P.push(P[i * N + j]); P.push(cen[i]); for (let j = 0; j < N; j++) push(base + j, base + (j + 1) % N, base + N, g, cen[i === 0 ? 1 : i - 1]); }
+    const nrm = P.map(() => [0, 0, 0]);
+    for (const [a, b, c] of tris) { const A = P[a], B = P[b], C3 = P[c], ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C3[0] - A[0], vy = C3[1] - A[1], vz = C3[2] - A[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (const k of [a, b, c]) { nrm[k][0] += nx; nrm[k][1] += ny; nrm[k][2] += nz; } }
+    for (const n of nrm) { const l = Math.hypot(n[0], n[1], n[2]) || 1; n[0] /= l; n[1] /= l; n[2] /= l; }
+    void nrm0; const bufs = {};
+    for (const [a, b, c, g] of tris) { const o = bufs[g] || (bufs[g] = { p: [], n: [] }); for (const k of [a, b, c]) { o.p.push(P[k][0], P[k][1], P[k][2]); o.n.push(nrm[k][0], nrm[k][1], nrm[k][2]); } }
+    for (const g of Object.keys(bufs)) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(bufs[g].p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(bufs[g].n, 3)); out[g].push(geo); }
+  };
+  const bx = (list, w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); list.push(g); };
+  // ---- the lower body: nose, hood, doors, deck, tail
+  const topP = truck ? [[0, 0.9], [0.12, 0.97], [0.45, 1.01], [1.7, 1.05], [3.0, 1.06], [3.09, 0.86], [L, 0.86]]
+    : [[0, 0.8], [0.12, 0.87], [0.4, 0.92], [1.3, belt - 0.03], [1.7, belt - 0.02], [L - 1.0, belt - 0.02], [L - 0.5, belt - 0.03], [L - 0.14, belt - 0.08], [L, 0.84]];
+  const hwP = [[0, truck ? 0.8 : 0.74], [0.12, 0.86], [0.5, hwB * 0.97], [1.4, hwB], [L - 1.0, hwB], [L - 0.3, hwB * 0.95], [L, truck ? 0.88 : 0.8]], botP = [[0, 0.43], [0.35, 0.3], [L - 0.35, 0.3], [L, 0.43]];
+  const archY = (u) => { let y = pw(botP, u); for (const w of [uF, uR]) { const du = Math.abs(u - w); if (du < ra) y = Math.max(y, wcy + Math.sqrt(ra * ra - du * du)); } return y; };
+  const us = [0, 0.05]; for (let u = 0.16; u < L - 0.16;) { us.push(u); u += (Math.abs(u - uF) < ra + 0.12 || Math.abs(u - uR) < ra + 0.12) ? 0.1 : 0.3; } us.push(L - 0.05, L); if (truck) us.splice(us.findIndex((u) => u > 3.0), 0, 3.0, 3.09);
+  us.sort((a, b) => a - b);
+  const NB = 14, pB = 0.5, vOf = (j) => { const a = j / NB * Math.PI * 2, sn = Math.sin(a); return (sgn(sn) * Math.pow(Math.abs(sn), pB) + 1) / 2; };
+  const ringB = (u) => { const yb = archY(u), yt = pw(topP, u), hw = pw(hwP, u), hwt = hw * (truck ? 0.95 : 0.9); return Array.from({ length: NB }, (_, j) => { const a = j / NB * Math.PI * 2, c = Math.cos(a), v = vOf(j); return [sgn(c) * Math.pow(Math.abs(c), pB) * (hw + (hwt - hw) * v), yb + (yt - yb) * v]; }); };
+  loft(us.map((u) => ({ z: L / 2 - u, ring: ringB(u) })), NB, (i, j) => ((vOf(j) + vOf((j + 1) % NB)) / 2 < 0.13 ? 'dark' : 'paint'), [[0, 'paint'], [us.length - 1, 'paint']]);
+  // ---- the greenhouse
+  const uA0 = truck ? 1.78 : deac ? 1.85 : 1.62, uA1 = truck ? 2.36 : deac ? 2.7 : 2.42, uC0 = truck ? 2.92 : L - (deac ? 1.75 : 1.55), uC1 = truck ? 3.04 : L - (deac ? 1.05 : 0.95), uB = truck ? -1 : (uA1 + uC0) / 2 + 0.05;
+  const gu = []; const seg = (a, b, n) => { for (let k = 0; k < n; k++) gu.push(a + (b - a) * k / n); };
+  seg(uA0, uA1, 4); if (uB > 0) { seg(uA1, uB - 0.06, Math.max(1, Math.round((uB - 0.06 - uA1) / 0.5))); gu.push(uB - 0.06, uB + 0.06); seg(uB + 0.06, uC0, Math.max(1, Math.round((uC0 - uB - 0.06) / 0.5))); } else seg(uA1, uC0, 2); seg(uC0, uC1, 3); gu.push(uC1);
+  const yrOf = (u) => u <= uA1 ? belt + (roofH - belt) * (u - uA0) / (uA1 - uA0) : u <= uC0 ? roofH : roofH - (roofH - belt - 0.04) * (u - uC0) / (uC1 - uC0), K = 3, T = 4, NG = 2 * K + T + 1;
+  const ringG = (u) => { const yt = yrOf(u), yb = pw(topP, u) - 0.15, hwb = pw(hwP, u) * (truck ? 0.9 : 0.9), hwt = hwb * (truck ? 0.82 : 0.72), pts = [];
+    for (let k = 0; k <= K; k++) { const t = k / K; pts.push([-(hwb + (hwt - hwb) * t), yb + (Math.max(yt, yb + 0.02) - yb) * t]); }
+    for (let m = 1; m < T; m++) pts.push([-hwt + 2 * hwt * m / T, Math.max(yt, yb + 0.02)]);
+    for (let k = K; k >= 0; k--) { const t = k / K; pts.push([hwb + (hwt - hwb) * t, yb + (Math.max(yt, yb + 0.02) - yb) * t]); } return pts; };
+  loft(gu.map((u) => ({ z: L / 2 - u, ring: ringG(u) })), NG, (i, j) => {
+    if (j === NG - 1) return null; const uc = (gu[i] + gu[i + 1]) / 2, side = j < K || j >= K + T, row = j < K ? j : 2 * K + T - 1 - j;
+    if (side) { if (uc > uC0 + 0.03) return 'paint'; if (uB > 0 && Math.abs(uc - uB) < 0.07) return 'paint'; if (row >= K - 1) return 'paint'; return 'glass'; }
+    const ti = j - K; if (uc >= uA1 && uc <= uC0) return 'paint'; return (ti === 0 || ti === T - 1) ? 'paint' : 'glass'; });
+  // ---- wheels: a tyre, a wheel cover and a centre cap, in the arches
+  for (const u of [uF, uR]) for (const sg of [-1, 1]) {
+    const x = sg * (hwB - 0.2), z = L / 2 - u, t = new THREE.CylinderGeometry(wr, wr, 0.22, 16); t.rotateZ(Math.PI / 2); t.translate(x, wcy, z); out.dark.push(t);
+    const h = new THREE.CylinderGeometry(wr * 0.68, wr * 0.68, 0.02, 12); h.rotateZ(Math.PI / 2); h.translate(x + sg * 0.115, wcy, z); out.chrome.push(h);
+    const c = new THREE.CylinderGeometry(0.075, 0.075, 0.035, 8); c.rotateZ(Math.PI / 2); c.translate(x + sg * 0.125, wcy, z); out.dark.push(c);
   }
-  const body = new THREE.ExtrudeGeometry(s, { depth: W, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 8 });
-  body.translate(-L / 2, 0, -W / 2); body.rotateY(Math.PI / 2); out.paint.push(body);
-  // greenhouse
-  const g = new THREE.Shape();
-  if (type === 'truck') { g.moveTo(1.8, 1.1); g.lineTo(2.2, 1.7); g.lineTo(2.95, 1.72); g.lineTo(3.0, 1.12); g.lineTo(1.8, 1.1); }
-  else { const deck = type === 'deacon' ? 0.92 : 0.96, rf = type === 'deacon' ? 1.36 : 1.4; g.moveTo(1.95, deck); g.lineTo(2.62, rf); g.lineTo(3.62, rf + 0.01); g.lineTo(4.25, deck + 0.02); g.lineTo(1.95, deck); }
-  const cab = new THREE.ExtrudeGeometry(g, { depth: W * 0.84, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 1 });
-  cab.translate(-L / 2, 0, -W * 0.42); cab.rotateY(Math.PI / 2); out.glass.push(cab);
-  const rf = type === 'truck' ? 1.72 : type === 'deacon' ? 1.36 : 1.4, r0 = type === 'truck' ? 2.25 : 2.66, r1 = type === 'truck' ? 2.95 : 3.6;
-  const roof = boxGeo(W * 0.84 + 0.06, 0.05, r1 - r0 + 0.1); roof.translate(0, rf + 0.03, L / 2 - (r0 + r1) / 2); out.paint.push(roof);
-  // pillars (C-pillar on sedans)
-  { const bp = body.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), z = bp.getZ(i); let k = 1 - smooth(0.55, 1.0, y) * 0.06; const end = smooth(L / 2 - 0.45, L / 2 + 0.05, Math.abs(z)); k *= 1 - end * 0.07; bp.setX(i, bp.getX(i) * k); } body.computeVertexNormals(); }
-  { const cp = cab.attributes.position; for (let i = 0; i < cp.count; i++) { const y = cp.getY(i); cp.setX(i, cp.getX(i) * (1 - smooth(0.95, 1.75, y) * 0.1)); } cab.computeVertexNormals(); }
-  for (const sg of [-1, 1]) { const b = boxGeo(0.02, 0.035, L * 0.86); b.translate(sg * (W / 2 + 0.035), 0.84, 0); out.chrome.push(b); }
-  // wheels
-  for (const zz of [L / 2 - wf, L / 2 - wb]) for (const sg of [-1, 1]) {
-    const t = new THREE.CylinderGeometry(wr, wr, 0.24, 16); t.rotateZ(Math.PI / 2); t.translate(sg * (W / 2 - 0.12), 0.37, zz); out.dark.push(t);
-    const h = new THREE.CylinderGeometry(wr * 0.55, wr * 0.55, 0.02, 14); h.rotateZ(Math.PI / 2); h.translate(sg * (W / 2 + 0.005), 0.37, zz); out.chrome.push(h);
-  }
-  // bumpers, grille, lights
-  for (const sz of [-1, 1]) { const b = boxGeo(W + 0.08, 0.16, 0.14); b.translate(0, 0.48, sz * (L / 2 + 0.03)); out.chrome.push(b); }
-  const gr = boxGeo(W * 0.78, 0.24, 0.04); gr.translate(0, 0.7, L / 2 + 0.01); out.dark.push(gr);
-  for (const sg of [-1, 1]) for (const k of (type === 'deacon' ? [0.3, 0.55] : [0.4])) { const h = new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12); h.rotateX(Math.PI / 2); h.translate(sg * W * k, 0.72, L / 2 + 0.03); out.head.push(h); }
-  for (const sg of [-1, 1]) { const t = boxGeo(0.42, 0.13, 0.04); t.translate(sg * (W / 2 - 0.3), 0.76, -L / 2 - 0.02); out.tail.push(t); }
+  // ---- doors, handles, mirrors, trim
+  const sideX = (u, y) => { const yb = archY(u), yt = pw(topP, u), v = clamp((y - yb) / (yt - yb), 0.02, 0.98), tt = 2 * v - 1, sn = sgn(tt) * Math.pow(Math.abs(tt), 1 / pB), c = Math.sqrt(Math.max(0, 1 - sn * sn)), hw = pw(hwP, u); return Math.pow(c, pB) * (hw + (hw * (truck ? 0.95 : 0.9) - hw) * v); };
+  const seams = truck ? [uA0 + 0.02, uC0 + 0.12] : [uA0, uB, uC1 + 0.06];
+  for (const u of seams) for (const sg of [-1, 1]) bx(out.dark, 0.012, 0.6, 0.014, sg * (sideX(u, 0.64) + 0.004), 0.66, L / 2 - u);
+  for (const u of truck ? [uA0 + 0.55] : [uA0 + 0.82, uB + 0.8]) for (const sg of [-1, 1]) bx(out.chrome, 0.025, 0.03, 0.14, sg * (sideX(u, belt - 0.12) + 0.012), belt - 0.12, L / 2 - u);
+  for (const sg of [-1, 1]) { bx(out.paint, 0.07, 0.1, 0.17, sg * (hwB * 0.9 + 0.12), belt + 0.04, L / 2 - uA0 - 0.12); bx(out.dark, 0.012, 0.035, uR - uF - 1.0, sg * (sideX(uF + 0.8, 0.6) + 0.004), 0.6, L / 2 - (uF + uR) / 2); }
+  // ---- nose and tail: bumpers, grille, lamps, plates
+  const bw = (truck ? 2 * 0.9 : 2 * 0.83);
+  for (const sz of [-1, 1]) { bx(out.chrome, bw, 0.14, 0.14, 0, 0.47, sz * (L / 2 + 0.01)); bx(out.chrome, 0.3, 0.14, 0.012, 0, 0.7, sz * (L / 2 + 0.035)); if (sz < 0) bx(out.chrome, 0.3, 0.14, 0.012, 0, truck ? 0.62 : 0.74, -L / 2 - 0.02); }
+  bx(out.dark, 0.74, 0.2, 0.03, 0, 0.62, L / 2 + 0.012); for (let k = 0; k < 3; k++) bx(out.chrome, 0.76, 0.012, 0.04, 0, 0.56 + k * 0.06, L / 2 + 0.02);
+  if (deac) for (const sg of [-1, 1]) for (const k of [0.41, 0.66]) { const h = new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14); h.rotateX(Math.PI / 2); h.translate(sg * k, 0.7, L / 2 + 0.02); out.head.push(h); }
+  else for (const sg of [-1, 1]) bx(out.head, 0.3, 0.13, 0.05, sg * 0.5, 0.71, L / 2 + 0.02);
+  for (const sg of [-1, 1]) bx(out.tail, 0.42, 0.12, 0.04, sg * (truck ? 0.6 : 0.52), truck ? 0.96 : 0.78, -L / 2 - 0.02);
+  // ---- the pickup's bed: walls, a tailgate and a liner (the body's top is the bed floor)
+  if (truck) { const bl = L - 3.2, bz = -L / 2 + bl / 2 + 0.01;
+    for (const sg of [-1, 1]) bx(out.paint, 0.07, 0.46, bl, sg * 0.87, 0.97, bz); bx(out.paint, 2 * 0.9, 0.44, 0.05, 0, 1.0, -L / 2 + 0.03); bx(out.dark, 1.64, 0.03, bl - 0.02, 0, 0.865, bz); bx(out.chrome, 0.3, 0.04, 0.02, 0, 1.18, -L / 2 - 0.005); }
   return { out, L, W };
 }
 const CARS = { b: null };
@@ -366,6 +404,7 @@ function finishTown() {
   const signMat = wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 });
   const map = { siding: MATS.siding, brick: MATS.brick, trim: MATS.trim, wood: MATS.wood, roof: MATS.roof, metal: MATS.metal, paintedMetal: MATS.paintedMetal, dark: MATS.dark, awning: MATS.awning, concreteV: MATS.concreteV, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
     ground: wetMat({ tex: TEX.ground, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
+  B.wood.boost(1.5);
   for (const k of Object.keys(map)) B[k].build(map[k], { shadow: !['signs', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve'].includes(k) });
   TOWN.glass.build(glassMat());
   buildWireMesh();

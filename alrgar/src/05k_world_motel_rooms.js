@@ -15,20 +15,30 @@ function r9Textures() {
     return toTex(c, { srgb: true, repeat: false }); };
   R.saltDoor = new THREE.MeshStandardMaterial({ map: salt(false), transparent: true, alphaTest: 0.35, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   R.saltWin = R.saltDoor.clone(); R.saltWin.map = salt(true);
-  // the mirror: fog, and a word wiped through it by a finger
-  { const c = mkCanvas(256), g = c.getContext('2d'); g.fillStyle = 'rgba(196,208,208,0.66)'; g.fillRect(0, 0, 256, 256); const r = mulberry32(9);
-    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${0.02 + r() * 0.05})`; g.fillRect(r() * 256, r() * 256, 2 + r() * 8, 1 + r() * 3); }
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.96)'; g.strokeStyle = 'rgba(0,0,0,0.96)'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 12;
-    const L = [[[28, 78], [28, 150], [58, 152]], [[80, 80], [80, 150], [110, 150], [80, 116], [104, 116], [80, 82], [108, 82]], [[124, 150], [142, 80], [160, 150]], [[172, 80], [190, 150], [208, 80]], [[222, 80], [222, 150], [250, 150], [222, 116], [246, 116], [222, 82], [250, 82]]];
+  // the mirror: fog, and a word wiped through it by a finger. Each letter is drawn stroke by stroke (no retraced paths, so an E stays an E)
+  { const c = mkCanvas(256), g = c.getContext('2d'); g.fillStyle = 'rgba(168,184,186,0.62)'; g.fillRect(0, 0, 256, 256); const r = mulberry32(9);
+    for (let i = 0; i < 360; i++) { g.fillStyle = `rgba(255,255,255,${0.015 + r() * 0.04})`; g.fillRect(r() * 256, r() * 256, 2 + r() * 8, 1 + r() * 3); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(255,255,255,${0.04 + r() * 0.06})`; g.fillRect(r() * 256, r() * 90, 1.5, 10 + r() * 30); }   // beads of condensation near the top
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.96)'; g.strokeStyle = 'rgba(0,0,0,0.96)'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 11;
+    const E = (x) => [[[x, 80], [x, 150]], [[x, 80], [x + 27, 80]], [[x, 115], [x + 23, 115]], [[x, 150], [x + 27, 150]]];
+    const S = [[[[28, 80], [28, 150]], [[28, 150], [56, 150]]], E(78), [[[122, 150], [140, 80]], [[140, 80], [158, 150]], [[129, 125], [151, 125]]], [[[170, 80], [189, 150]], [[189, 150], [208, 80]]], E(220)];
     // a shaky finger: each stroke wobbles a little
-    for (const s of L) { g.beginPath(); s.forEach(([x, y], i) => { x = x * 0.96 + 4 + (r() - 0.5) * 3; y = y + (r() - 0.5) * 4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
-    g.lineWidth = 3; for (const x of [34, 86, 142, 190, 236]) { g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x, 152); g.lineTo(x + (r() - 0.5) * 4, 152 + 22 + r() * 60); g.stroke(); }
+    for (const L of S) for (const s of L) { g.beginPath(); s.forEach(([x, y], i) => { x = x * 0.96 + 4 + (r() - 0.5) * 2.6; y = y + (r() - 0.5) * 3.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+    g.lineWidth = 3; for (const x of [34, 84, 140, 190, 228]) { g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x, 152); g.lineTo(x + (r() - 0.5) * 4, 152 + 22 + r() * 60); g.stroke(); }
     R.fogTex = toTex(c, { srgb: true, repeat: false }); }
   { const c = mkCanvas(64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); R.puff = toTex(c, { srgb: true, repeat: false }); }
   { const c = mkCanvas(32, 128), g = c.getContext('2d'), r = mulberry32(3); g.clearRect(0, 0, 32, 128); for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(210,235,245,${0.25 + r() * 0.6})`; g.fillRect(r() * 32, r() * 128, 0.8 + r() * 1.2, 5 + r() * 14); }
     R.rainTex = toTex(c, { srgb: true, repeat: true }); R.rainTex.wrapS = R.rainTex.wrapT = THREE.RepeatWrapping; R.rainTex.repeat.set(2, 1.5); }
   { const c = mkCanvas(64, 48), g = c.getContext('2d'), im = g.createImageData(64, 48), r = mulberry32(7); for (let i = 0; i < im.data.length; i += 4) { const v = 60 + r() * 150; im.data[i] = v * 0.95; im.data[i + 1] = v; im.data[i + 2] = v * 1.05; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
     R.snowTex = toTex(c, { srgb: true, repeat: true }); R.snowTex.wrapS = R.snowTex.wrapT = THREE.RepeatWrapping; R.snowTex.minFilter = THREE.NearestFilter; R.snowTex.magFilter = THREE.NearestFilter; }
+}
+
+// a pillow: a rounded, slightly pinched cushion (a superellipsoid, flattened) — not a disc
+function pillowGeo(w, h, d) {
+  const g = new THREE.SphereGeometry(1, 20, 12), p = g.attributes.position, sg = (v) => (v < 0 ? -1 : 1);
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); x = sg(x) * Math.pow(Math.abs(x), 0.62); z = sg(z) * Math.pow(Math.abs(z), 0.62); y = sg(y) * Math.pow(Math.abs(y), 0.9);
+    const edge = Math.max(Math.abs(x), Math.abs(z)); y *= 1 - 0.18 * edge * edge; p.setXYZ(i, x * w / 2, y * h / 2, z * d / 2); }
+  g.computeVertexNormals(); return g;
 }
 
 function buildRoom9(F, y0) {
@@ -54,17 +64,17 @@ function buildRoom9(F, y0) {
   // ---------- surfaces: carpet, paper, ceiling, bathroom tile (own materials, so Room 9 keeps its own light)
   const own = {}; for (const k of ['carpet', 'tile', 'wall', 'pane', 'ceil']) own[k] = M.mat[k].clone(); R.mats = own; own.wall.emissiveIntensity = 0.2; own.carpet.emissiveIntensity = 0.26; own.pane.emissiveIntensity = 0.2; own.ceil.emissiveIntensity = 0.3; own.tile.emissiveIntensity = 0.3; R.fab = new THREE.MeshStandardMaterial({ color: 0x8a6a30, roughness: 0.95, emissive: 0x5a3c14, emissiveIntensity: 0.2, side: THREE.DoubleSide });
   const IZ1 = -D + 0.2, PZ = -4.8;
-  motelFloor(RF, -hw, hw, PZ, -0.2, 0.012, own.carpet, 1.2); motelFloor(RF, -hw, hw, IZ1, PZ, 0.012, own.tile, 0.6);
+  motelFloor(RF, -hw, hw, PZ, -0.2, 0.012, own.carpet, 1.2); motelFloor(RF, -hw, hw, IZ1, PZ, 0.012, own.tile, 1.2);
   { const g = tiledQuad(2 * hw, IZ1 === 0 ? 1 : -0.2 - IZ1, 1.2, 1.2); g.rotateX(Math.PI / 2); dinerMesh(g, own.ceil, RF, 0, CH, (IZ1 - 0.2) / 2, 0, false); }
   const wp = (w, h, x, y, z, ry, mat = own.wall) => dinerMesh(tiledQuad(w, h, 1.6, 1.6), mat, RF, x, y, z, ry, false);
-  wp(2 * hw, CH, 0, CH / 2, IZ1, 0); wp(2 * hw, CH, 0, CH / 2, -0.205, Math.PI);          // back wall, the front wall's inside
+  wp(2 * hw, CH, 0, CH / 2, IZ1 + 0.005, 0); wp(2 * hw, CH, 0, CH / 2, -0.205, Math.PI);          // back wall, the front wall's inside
   wp(-0.2 - IZ1 + 0.0, CH, -hw + 0.01, CH / 2, (IZ1 - 0.2) / 2, Math.PI / 2); wp(-0.2 - IZ1, CH, hw - 0.01, CH / 2, (IZ1 - 0.2) / 2, -Math.PI / 2);
   { const g = new THREE.PlaneGeometry(0.01, 0.01); void g; }
   // the partition: a doorway to the bathroom, a bare opening
   { const px = (a, b) => { RF.box('siding', (a + b) / 2, CH / 2, PZ, b - a, CH, 0.1, bodyC, 2.4); wp(b - a, CH, (a + b) / 2, CH / 2, PZ + 0.051, 0); wp(b - a, CH, (a + b) / 2, CH / 2, PZ - 0.051, Math.PI); };
     px(-hw, -0.2); px(0.7, hw); RF.box('siding', 0.25, (2.05 + CH) / 2, PZ, 0.9, CH - 2.05, 0.1, bodyC, 2.4); wp(0.9, CH - 2.05, 0.25, (2.05 + CH) / 2, PZ + 0.051, 0); wp(0.9, CH - 2.05, 0.25, (2.05 + CH) / 2, PZ - 0.051, Math.PI); }
   // wainscot panelling in the bedroom (the dark strip along the walls), skirting
-  for (const [x, z, w, ry] of [[0, IZ1 + 0.02, 2 * hw, 0], [-hw + 0.03, -2.5, 4.3, Math.PI / 2], [hw - 0.03, -2.5, 4.3, -Math.PI / 2]]) wp(w, 0.95, x, 0.5, z, ry, own.pane);
+  for (const [x, z, w, ry] of [[(-hw - 0.2) / 2, PZ + 0.058, hw - 0.2, 0], [(0.7 + hw) / 2, PZ + 0.058, hw - 0.7, 0], [-hw + 0.03, -2.5, 4.3, Math.PI / 2], [hw - 0.03, -2.5, 4.3, -Math.PI / 2]]) wp(w, 0.95, x, 0.5, z, ry, own.pane);   // panelling on the bedroom side only (the bathroom is tiled)
   R.skirt = RF.box('dark', 0, 0.05, -2.5, 4.28, 0.1, 4.6, C(0x2a1e14), 1);
   // colliders and a floor
   colO(RF, -hw, -1.53, -0.2, 0); colO(RF, -1.53, -0.03, -0.2, 0); colO(RF, -0.03, 0.6, -0.2, 0); colO(RF, 1.7, hw, -0.2, 0); colO(RF, -hw, hw, -D, IZ1 - 0.0);
@@ -88,8 +98,7 @@ function buildRoom9(F, y0) {
   { const bx = 1.15, bz = -3.35; RF.box('wood', bx, 0.2, bz, 2.0, 0.3, 1.5, C(0x4a3424), 1); RF.box('paintedMetal', bx, 0.43, bz, 1.96, 0.16, 1.46, C(0x2d5a58), 1);
     mqr(RF, bx - 0.05, 0.512, bz, 1.86, 1.4, M.uv.bedspread, -Math.PI / 2, 0, 'bSign');
     RF.box('wood', hw - 0.05, 0.7, bz, 0.07, 1.1, 1.6, C(0x3a2a1c), 1);
-    for (const dz of [-0.36, 0.36]) RF.add('trim', (() => { const g = new THREE.SphereGeometry(0.22, 10, 6); g.scale(1.1, 0.4, 1.4); return g; })(), 1.94, 0.58, bz + dz, C(0xe6e0cc));
-    RF.add('awning', (() => { const g = new THREE.SphereGeometry(0.4, 10, 6); g.scale(1.0, 0.16, 0.8); return g; })(), 0.55, 0.52, bz + 0.2, C(0x24494a));
+    for (const dz of [-0.36, 0.36]) RF.add('trim', pillowGeo(0.46, 0.16, 0.62), 1.82, 0.605, bz + dz, C(0xe2dcc8), 0.0 + (dz < 0 ? 0.05 : -0.04));
     colO(RF, 0.15, hw, bz - 0.78, bz + 0.78); }
   // the nightstand with the lamp, the clock radio, the cassette player, and the torn page
   { const nx = 1.93, nz = -4.45; RF.box('wood', nx, 0.3, nz, 0.4, 0.6, 0.42, C(0x4a3424), 1); RF.box('dark', nx - 0.201, 0.43, nz, 0.01, 0.12, 0.3, C(0x1a120a), 1); colO(RF, nx - 0.21, hw, nz - 0.22, nz + 0.22);
@@ -127,23 +136,32 @@ function buildRoom9(F, y0) {
   // ---------- the bathroom: tile, a vanity light that stays on, a mirror that keeps fogging
   { const BZ = IZ1;
     RF.box('metal', -0.0, 0.07, BZ + 0.2, 4.2, 0.14, 0.04, C(0xd8d6cc), 1);
-    for (const [a, b] of [[-hw, -0.2], [0.7, hw]]) { const w = b - a; dinerMesh(tiledQuad(w, 1.4, 1.2, 1.2), own.tile, RF, (a + b) / 2, 0.7, PZ - 0.052, Math.PI, false); }
-    dinerMesh(tiledQuad(2 * hw, 1.4, 1.2, 1.2), own.tile, RF, 0, 0.7, BZ + 0.002, 0, false); dinerMesh(tiledQuad(IZ1 - PZ, 1.4, 1.2, 1.2), own.tile, RF, -hw + 0.015, 0.7, (IZ1 + PZ) / 2, Math.PI / 2, false);
+    for (const [a, b] of [[-hw, -0.2], [0.7, hw]]) { const w = b - a; dinerMesh(tiledQuad(w, 1.4, 1.2, 1.2), own.tile, RF, (a + b) / 2, 0.7, PZ - 0.058, Math.PI, false); }
+    dinerMesh(tiledQuad(2 * hw, 1.4, 1.2, 1.2), own.tile, RF, 0, 0.7, BZ + 0.009, 0, false); dinerMesh(tiledQuad(IZ1 - PZ, 1.4, 1.2, 1.2), own.tile, RF, -hw + 0.015, 0.7, (IZ1 + PZ) / 2, Math.PI / 2, false);
     dinerMesh(tiledQuad(PZ - IZ1, 1.4, 1.2, 1.2), own.tile, RF, hw - 0.015, 0.7, (IZ1 + PZ) / 2, -Math.PI / 2, false);
     // toilet
     RF.add('trim', cylGeo(0.2, 0.17, 0.4, 14), -1.25, 0.2, BZ + 0.55, C(0xe8e6dc)); RF.box('trim', -1.25, 0.5, BZ + 0.22, 0.38, 0.4, 0.17, C(0xe8e6dc), 1); RF.box('trim', -1.25, 0.43, BZ + 0.5, 0.34, 0.03, 0.4, C(0xd8d4c8), 1); colO(RF, -1.5, -1.0, BZ, BZ + 0.8);
     // sink and mirror
     RF.box('trim', 0.2, 0.84, BZ + 0.22, 0.6, 0.1, 0.42, C(0xe8e6dc), 1); RF.add('trim', cylGeo(0.06, 0.12, 0.7, 10), 0.2, 0.42, BZ + 0.25, C(0xdad6cc)); RF.box('metal', 0.2, 0.93, BZ + 0.08, 0.04, 0.09, 0.05, C(0xb8b8b0), 1); colO(RF, -0.12, 0.52, BZ, BZ + 0.5);
-    R.mirrorMat = new THREE.MeshStandardMaterial({ color: 0x8a9a9c, roughness: 0.12, metalness: 0.2, emissive: 0x28383a, emissiveIntensity: 0.12 });
-    dinerMesh(new THREE.PlaneGeometry(0.8, 1.0), R.mirrorMat, RF, 0.2, 1.62, BZ + 0.012, 0, false); RF.box('metal', 0.2, 1.62, BZ + 0.004, 0.86, 1.06, 0.005, C(0xc8c8c0), 1);
+    R.mirrorMat = new THREE.MeshStandardMaterial({ color: 0x4a5658, roughness: 0.42, metalness: 0.0, emissive: 0x161e20, emissiveIntensity: 0.12, envMapIntensity: 0.25 });
+    dinerMesh(new THREE.PlaneGeometry(0.8, 1.0), R.mirrorMat, RF, 0.2, 1.62, BZ + 0.0215, 0, false); RF.box('metal', 0.2, 1.62, BZ + 0.0165, 0.86, 1.06, 0.011, C(0xc8c8c0), 1);
     R.fogMat = new THREE.MeshBasicMaterial({ map: R.fogTex, transparent: true, depthWrite: false, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    dinerMesh(new THREE.PlaneGeometry(0.8, 0.8), R.fogMat, RF, 0.2, 1.54, BZ + 0.018, 0, false).renderOrder = 4;
+    dinerMesh(new THREE.PlaneGeometry(0.8, 0.8), R.fogMat, RF, 0.2, 1.54, BZ + 0.0235, 0, false).renderOrder = 4;
     R.vanityMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xfff0d0, emissiveIntensity: 1.3 }); dinerMesh(boxGeo(0.72, 0.07, 0.1), R.vanityMat, RF, 0.2, 2.22, BZ + 0.08, 0, false); RF.box('metal', 0.2, 2.27, BZ + 0.06, 0.76, 0.03, 0.14, C(0x9a9a92), 1);
     R.bathA = addAnchor({ pos: RF.P(0.2, 2.3, BZ + 1.0), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.9, 0.72), power: 14, angle: 1.4, penumbra: 0.9, distance: 6, glow: 0.0, kind: 'fluor', group: 'blink' });
     // the tub, rod, curtain, head
-    RF.box('trim', 1.44, 0.28, BZ + 0.36, 1.4, 0.56, 0.72, C(0xe4e2d8), 1); RF.box('dark', 1.44, 0.57, BZ + 0.36, 1.2, 0.02, 0.56, C(0x7a7a70), 1); colO(RF, 0.74, hw, BZ, BZ + 0.74);
+    { const tc = C(0xe4e2d8), ti = C(0xd6d6cc), tx = 1.44, tz = BZ + 0.36;   // the tub: a rim, four walls and a sloping floor (the inside is a little greyer, with a drain)
+      RF.box('trim', tx, 0.07, tz, 1.4, 0.14, 0.72, tc, 1); RF.box('trim', tx, 0.3, BZ + 0.693, 1.4, 0.52, 0.054, tc, 1); RF.box('trim', tx, 0.3, BZ + 0.027, 1.4, 0.52, 0.054, tc, 1);
+      RF.box('trim', 0.727, 0.3, tz, 0.054, 0.52, 0.72, tc, 1); RF.box('trim', 2.153, 0.3, tz, 0.054, 0.52, 0.72, tc, 1); RF.box('trim', tx, 0.575, BZ + 0.693, 1.4, 0.03, 0.074, tc, 1); RF.box('trim', tx, 0.575, BZ + 0.027, 1.4, 0.03, 0.074, tc, 1);
+      RF.box('trim', 0.727, 0.575, tz, 0.074, 0.03, 0.72, tc, 1); RF.box('trim', 2.153, 0.575, tz, 0.074, 0.03, 0.72, tc, 1);
+      RF.box('trim', tx, 0.158, tz, 1.29, 0.016, 0.61, ti, 1); RF.add('metal', cylGeo(0.035, 0.035, 0.006, 10), tx - 0.4, 0.168, tz, C(0x9a9a92)); RF.box('trim', tx - 0.62, 0.13, tz, 0.02, 0.05, 0.52, ti, 1);
+      RF.add('metal', cylGeo(0.022, 0.022, 0.07, 8), 1.82, 0.7, BZ + 0.05, C(0xb0b0a8)); RF.box('metal', 1.82, 0.78, BZ + 0.05, 0.1, 0.03, 0.02, C(0xb0b0a8), 1); }
+    colO(RF, 0.74, hw, BZ, BZ + 0.74);
     RF.box('metal', 1.44, 1.95, BZ + 0.76, 1.42, 0.02, 0.02, C(0xb0b0a8), 1);
-    R.curtain = (() => { const w = 1.0, g = new THREE.PlaneGeometry(w, 1.5, 12, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / w) * Math.PI * 2 * 5) * 0.04); const mt = new THREE.MeshStandardMaterial({ color: 0x9ab8c0, roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.8, emissive: 0x2a4048, emissiveIntensity: 0.3 }); return dinerMesh(g, mt, RF, 1.5, 1.2, BZ + 0.78, 0, false); })();
+    R.curtain = (() => { const w = 1.34, hh = 1.48, g = new THREE.PlaneGeometry(w, hh, 60, 2), p = g.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w, ph = u * Math.PI * 2 * 6, y = p.getY(i) / hh + 0.5, k = 0.8 + 0.2 * y; p.setZ(i, Math.sin(ph) * 0.045 * (0.35 + 0.65 * y)); const sh = 0.8 + 0.2 * Math.cos(ph); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh * (0.9 + 0.1 * k); }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+      const mt = new THREE.MeshStandardMaterial({ color: 0xb4cfd2, vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.86, emissive: 0x2a4a50, emissiveIntensity: 0.22 }); return dinerMesh(g, mt, RF, 1.44, 1.22, BZ + 0.78, 0, false); })();
     RF.add('metal', cylGeo(0.02, 0.02, 0.2, 6), 1.82, 1.95, BZ + 0.08, C(0xb0b0a8), 0, Math.PI / 2 * 0.0, 0); RF.add('metal', cylGeo(0.05, 0.05, 0.02, 10), 1.82, 1.9, BZ + 0.2, C(0xc0c0b8));
     R.waterMat = new THREE.MeshBasicMaterial({ map: R.rainTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, color: 0x8ab8c8 });
     R.water = dinerMesh(cylGeo(0.05, 0.24, 1.35, 12, 1, true), R.waterMat, RF, 1.82, 1.2, BZ + 0.26, 0, false); R.water.visible = false;

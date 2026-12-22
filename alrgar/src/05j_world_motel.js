@@ -79,13 +79,18 @@ function motelCork(g, w, h) { // Gus's corkboard: three clippings, a sketch of M
   g.fillStyle = '#9a7448'; g.fillRect(0, 0, w, h); const r = mulberry32(37);
   for (let i = 0; i < 1400; i++) { g.fillStyle = r() < 0.5 ? 'rgba(60,36,16,0.35)' : 'rgba(210,170,110,0.28)'; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
   g.strokeStyle = '#3a2814'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+  // a clipping: the headline's lines share one size, fitted to the paper so nothing runs past its edge
   const clip = (x, y, cw, ch, rot, head, sub, lines) => { g.save(); g.translate(x + cw / 2, y + ch / 2); g.rotate(rot); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-cw / 2 + 4, -ch / 2 + 5, cw, ch); g.fillStyle = '#e2d8b8'; g.fillRect(-cw / 2, -ch / 2, cw, ch);
-    g.fillStyle = '#1a1612'; g.textAlign = 'center'; g.font = `400 ${ch * 0.17}px ${FONT_SERIF}`; g.fillText(head[0], 0, -ch / 2 + ch * 0.2); if (head[1]) g.fillText(head[1], 0, -ch / 2 + ch * 0.38);
-    g.font = `400 ${ch * 0.075}px ${FONT_SERIF}`; g.fillStyle = '#4a4034'; g.fillText(sub, 0, -ch / 2 + ch * (head[1] ? 0.5 : 0.34)); g.fillStyle = 'rgba(40,34,28,0.55)'; for (let i = 0; i < lines; i++) g.fillRect(-cw / 2 + 8, -ch / 2 + ch * (head[1] ? 0.58 : 0.42) + i * ch * 0.075, cw - 16 - (i % 3) * 16, 3);
-    g.fillStyle = '#c0242a'; g.beginPath(); g.arc(0, -ch / 2 + 6, 5, 0, 7); g.fill(); g.restore(); };
-  clip(34, 40, 150, 120, -0.05, ['SETTLERS LOST', 'IN STORM'], 'ALRGAR SENTINEL · Nov. 3, 1885', 6);
-  clip(w - 190, 30, 160, 126, 0.04, ['FOUR FISHERMEN', 'VANISH OFF HESPER POINT'], 'HOLLOW SOUND HERALD · 1922', 6);
-  clip(46, h - 168, 160, 128, 0.03, ['ASHGROVE GIRL, 9,', 'LOST FROM WIDOW\'S SPAN'], 'ALRGAR HERALD · Nov. 1, 1959', 6);
+    g.fillStyle = 'rgba(120,96,56,0.10)'; g.fillRect(-cw / 2, -ch / 2, cw, 5); g.fillRect(-cw / 2, ch / 2 - 5, cw, 5);
+    const avail = cw - 20, fitPx = (t, maxPx, minPx) => { let s = maxPx; for (; s > minPx; s -= 0.5) { g.font = `400 ${s}px ${FONT_SERIF}`; if (g.measureText(t).width <= avail) break; } return s; };
+    let hs = ch * 0.15; for (const t of head) hs = Math.min(hs, fitPx(t, hs, 7)); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#1a1612'; g.font = `400 ${hs}px ${FONT_SERIF}`;
+    let yy = -ch / 2 + 17; for (const t of head) { yy += hs * 0.95; g.fillText(t, 0, yy); yy += hs * 0.14; }
+    const ss = fitPx(sub, ch * 0.07, 5.5); g.font = `400 ${ss}px ${FONT_SERIF}`; g.fillStyle = '#4a4034'; yy += ss * 1.25; g.fillText(sub, 0, yy);
+    g.fillStyle = 'rgba(40,34,28,0.55)'; yy += ch * 0.055; for (let i = 0; i < lines && yy + i * ch * 0.07 < ch / 2 - 7; i++) g.fillRect(-cw / 2 + 10, yy + i * ch * 0.07, avail - (i % 3) * 16, 3);
+    g.fillStyle = '#c0242a'; g.beginPath(); g.arc(0, -ch / 2 + 7, 4.5, 0, 7); g.fill(); g.restore(); };
+  clip(34, 34, 164, 128, -0.05, ['SETTLERS LOST', 'IN STORM'], 'ALRGAR SENTINEL · Nov. 3, 1885', 7);
+  clip(w - 206, 28, 170, 132, 0.04, ['FOUR FISHERMEN', 'VANISH OFF', 'HESPER POINT'], 'HOLLOW SOUND HERALD · 1922', 6);
+  clip(40, h - 172, 172, 134, 0.03, ['ASHGROVE GIRL, 9,', 'LOST FROM', 'WIDOW\'S SPAN'], 'ALRGAR HERALD · Nov. 1, 1959', 6);
   g.save(); g.translate(w * 0.5, h * 0.52); g.fillStyle = '#d8d0b8'; g.fillRect(-82, -66, 164, 132); g.strokeStyle = '#2a2a2a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-70, 48); g.lineTo(-34, -6); g.lineTo(-16, -30); g.lineTo(-8, -34); g.lineTo(10, -34); g.lineTo(18, -30); g.lineTo(36, -6); g.lineTo(70, 48); g.stroke();
   g.beginPath(); g.ellipse(1, -34, 10, 3, 0, 0, 7); g.stroke(); g.strokeStyle = '#b02020'; g.lineWidth = 3; g.beginPath(); g.moveTo(-6, -50); g.lineTo(-2, -40); g.moveTo(4, -52); g.lineTo(2, -41); g.stroke();
   g.fillStyle = '#1c2a4a'; g.font = `400 18px ${FONT_SCRIPT}`; g.textAlign = 'center'; g.fillText('KETTLE', 0, 62); g.restore();
@@ -102,7 +107,14 @@ function buildMotelExtraSheet() { // the bigger painted things, in the same shee
     g.fillStyle = '#1c2a4a'; g.font = `400 14px ${FONT_SCRIPT}`; g.textAlign = 'left'; ['If I\'m gone,', 'check the cabin.', 'Salt the door,', 'kid.', '', '        — G.'].forEach((t, i) => g.fillText(t, 22, 36 + i * 14)); g.fillStyle = '#ece6d2'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(i * 15, 0); g.lineTo(i * 15 + 7, 5 + (i % 3) * 2); g.lineTo(i * 15 + 14, 0); g.fill(); } weatherCell(g, w, h, 0.25, 33); });
   U.tag = mcell(96, 48, (g, w, h) => { g.fillStyle = '#e4d6a8'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a1c10'; g.font = `400 15px ${FONT_BLOCK}`; g.textAlign = 'center'; g.fillText('LOOP RD', w / 2, 20); g.fillText('SPUR 4', w / 2, 38); g.fillStyle = '#8a7a5a'; g.beginPath(); g.arc(10, h / 2, 4, 0, 7); g.fill(); weatherCell(g, w, h, 0.3, 35); });
   U.cass = mcell(128, 80, (g, w, h) => { g.fillStyle = '#d8d0b8'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a2a2a'; g.fillRect(8, 8, w - 16, 14); g.fillStyle = '#a82a22'; g.font = `400 13px ${FONT_BLOCK}`; g.textAlign = 'center'; g.fillText('DON\'T PLAY', w / 2, 42); g.fillText('AFTER DARK', w / 2, 58); g.fillStyle = '#1c1c1c'; g.fillRect(w * 0.25, 62, w * 0.5, 12); g.fillStyle = '#e8e0c8'; for (const x of [w * 0.34, w * 0.66]) { g.beginPath(); g.arc(x, 68, 4, 0, 7); g.fill(); } weatherCell(g, w, h, 0.2, 37); });
-  U.bedspread = mcell(128, 128, (g, w, h) => { g.fillStyle = '#2d5a58'; g.fillRect(0, 0, w, h); const r = mulberry32(96); for (let k = 0; k < 20; k++) { const x = r() * w, y = r() * h; g.fillStyle = ['#c8742a', '#d8b068', '#7a3a2a', '#1d3a3a'][k % 4]; g.beginPath(); for (let a = 0; a < 6; a++) g.ellipse(x + Math.cos(a) * 8, y + Math.sin(a) * 8, 7, 4, a, 0, 7); g.fill(); } g.fillStyle = 'rgba(0,0,0,0.15)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); });
+  U.bedspread = mcell(256, 192, (g, w, h) => { g.fillStyle = '#2a5654'; g.fillRect(0, 0, w, h); const s = 32, r = mulberry32(96);   // a tufted motel spread: a tone-on-tone diamond lattice, one rust flower in every other diamond
+    g.fillStyle = 'rgba(0,0,0,0.10)'; for (let y = 0; y < h; y += 2) g.fillRect(0, y, w, 1);
+    g.strokeStyle = '#3b706b'; g.lineWidth = 2.4; for (let k = -h; k < w + h; k += s) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h, h); g.stroke(); g.beginPath(); g.moveTo(k, h); g.lineTo(k + h, 0); g.stroke(); }
+    for (let a = 0; a * s / 2 <= w; a++) for (let b = 0; b * s / 2 <= h; b++) { if ((a + b) % 2 === 0) continue; const x = a * s / 2, y = b * s / 2; if ((a + (b >> 1)) % 2) continue;
+      g.fillStyle = '#9a5230'; for (let q = 0; q < 5; q++) { const an = q * 1.2566 + 0.3; g.beginPath(); g.ellipse(x + Math.cos(an) * 4.2, y + Math.sin(an) * 4.2, 3.2, 2.2, an, 0, 7); g.fill(); } g.fillStyle = '#d4bb82'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,0.20)'; for (let k = 0; k < 4; k++) { g.save(); g.translate(w * 0.62, h * 0.42); g.rotate(k * 0.7); g.fillRect(-1, 8, 2, 38 + r() * 20); g.restore(); }
+    const gr = g.createRadialGradient(w * 0.62, h * 0.42, 6, w * 0.62, h * 0.42, 62); gr.addColorStop(0, 'rgba(0,0,0,0.30)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);   // where somebody sat
+    g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3); });
 }
 // a quad (facing the frame's +z) into the motel's sign bucket, or the tube-glass bucket
 function mq(F, x, y, z, w, h, uv, ry = 0, bucket = 'bSign') {
@@ -233,9 +245,13 @@ function finishMotel() {
 function motelTextures() {
   const mk = (size, fn) => { const c = mkCanvas(size), g = c.getContext('2d'); fn(g, size); const t = toTex(c, { srgb: true, repeat: true }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const M = MOTEL; if (M.carpetTex) return;
-  M.carpetTex = mk(128, (g, S) => { g.fillStyle = '#4a3c30'; g.fillRect(0, 0, S, S); const r = mulberry32(5); for (let i = 0; i < 1100; i++) { g.fillStyle = ['#5a4636', '#3a2c20', '#6a4a30', '#2c3c38'][i % 4]; g.fillRect(r() * S, r() * S, 2, 2); }
-    g.strokeStyle = 'rgba(130,100,60,0.4)'; g.lineWidth = 2; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(i * 32 + 16, j * 32); g.lineTo(i * 32 + 32, j * 32 + 16); g.lineTo(i * 32 + 16, j * 32 + 32); g.lineTo(i * 32, j * 32 + 16); g.closePath(); g.stroke(); } });
-  M.tileTex = mk(128, (g, S) => { g.fillStyle = '#dcdad0'; g.fillRect(0, 0, S, S); g.strokeStyle = '#9a988c'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, S); g.moveTo(0, i * 32); g.lineTo(S, i * 32); g.stroke(); } g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.35; g.drawImage(NZ.fine, 0, 0, S, S); });
+  M.carpetTex = mk(128, (g, S) => { g.fillStyle = '#6c5a46'; g.fillRect(0, 0, S, S); const r = mulberry32(5); for (let i = 0; i < 1100; i++) { g.fillStyle = ['#7c6852', '#574636', '#8a6a48', '#4a5a50'][i % 4]; g.fillRect(r() * S, r() * S, 2, 2); }
+    g.strokeStyle = 'rgba(160,126,80,0.42)'; g.lineWidth = 2; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(i * 32 + 16, j * 32); g.lineTo(i * 32 + 32, j * 32 + 16); g.lineTo(i * 32 + 16, j * 32 + 32); g.lineTo(i * 32, j * 32 + 16); g.closePath(); g.stroke(); } });
+  M.tileTex = mk(256, (g, S) => { const N = 12, t = S / N, r = mulberry32(61);   // 4-inch glazed tile in a pale sage, every tile a hair different, a little soap scum down the grout
+    g.fillStyle = '#b9bcae'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const v = 0.93 + r() * 0.1, x = i * t, y = j * t; g.fillStyle = `rgb(${176 * v | 0},${203 * v | 0},${191 * v | 0})`; g.fillRect(x + 1, y + 1, t - 2, t - 2);
+      g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(x + 1, y + 1, t - 2, 1.3); g.fillRect(x + 1, y + 1, 1.3, t - 2); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x + 1, y + t - 2.3, t - 2, 1.3); g.fillRect(x + t - 2.3, y + 1, 1.3, t - 2); }
+    for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(86,82,56,${0.02 + r() * 0.045})`; g.fillRect(r() * S, 0, 1 + r() * 2, S * (0.25 + r() * 0.75)); } });
   M.paperTex = mk(128, (g, S) => { g.fillStyle = '#cfc4a0'; g.fillRect(0, 0, S, S); g.fillStyle = 'rgba(128,104,60,0.22)'; for (let x = 0; x < S; x += 32) g.fillRect(x, 0, 14, S); g.fillStyle = 'rgba(150,120,70,0.28)'; for (let y = 8; y < S; y += 32) for (let x = 8; x < S; x += 32) { g.beginPath(); g.arc(x + 7, y, 3, 0, 7); g.fill(); } g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.14; g.drawImage(NZ.mid, 0, 0, S, S); });
   M.paneTex = mk(128, (g, S) => { g.fillStyle = '#5a4430'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(20,10,4,0.55)'; g.lineWidth = 2; for (let x = 0; x < S; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); } g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.5; g.drawImage(NZ.mid, 0, 0, S, S); });
   const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.9, envMapIntensity: 0.5 }, o));

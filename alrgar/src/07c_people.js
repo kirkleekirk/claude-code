@@ -73,7 +73,12 @@ function buildCast() {
   if (CHECK.eli.lengthSq() > 0) { const e = st(CHECK.eli.clone(), CHECK.eliYaw, [0, 24], 'flash', { top: 0xd8b020, pants: 0x2a2a2a, hat: 0xd8b020 }); const f = new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw));
     addAnchor({ pos: e.pos.clone().add(new THREE.Vector3(0, 1.25, 0)).addScaledVector(f, 0.55), dir: f.clone().setY(-0.45).normalize(), color: new THREE.Color(1, 0.95, 0.85), power: 55, angle: 0.3, penumbra: 0.6, distance: 24, glow: 0.08, kind: 'flashlight', group: 'street' }); }
   // porch sitters at dusk
-  let ps = 0; for (const h of HOUSES) { if (ps >= 7 || h.abandoned || h.porch === 'stoop' || r() > 0.08) continue; const F = new Frame(h.x, h.floorY, h.z, h.ang); st(F.P(h.doorX + 0.5, -0.04, 2.2), h.ang, ps % 2 ? [16, 21.5] : [7, 9.5], 'sit', { seatH: 0.0 }); ps++; }
+  let ps = 0; const chairs = [];
+  for (const h of HOUSES) { if (ps >= 7 || h.abandoned || h.porch === 'stoop' || r() > 0.08) continue; const F = new Frame(h.x, h.floorY, h.z, h.ang); st(F.P(h.doorX + 0.5, -0.04, 2.2), h.ang, ps % 2 ? [16, 21.5] : [7, 9.5], 'sit', { seatH: 0.44 });
+    // the porch chair under them: a seat, a back, four legs and two arms (a plain kitchen chair carried out)
+    const bx = (w, hh, d, x, y, z) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(x, y, z); g.applyMatrix4(F.m); chairs.push(g.toNonIndexed()); }, cx = h.doorX + 0.5, cz = 2.2 - 0.02;
+    bx(0.5, 0.05, 0.48, cx, -0.04 + 0.42, cz); bx(0.5, 0.52, 0.04, cx, -0.04 + 0.7, cz - 0.24); for (const sx of [-0.22, 0.22]) { for (const sz of [-0.21, 0.21]) bx(0.04, 0.4, 0.04, cx + sx, -0.04 + 0.2, cz + sz); bx(0.04, 0.04, 0.44, cx + sx * 1.15, -0.04 + 0.62, cz); } ps++; }
+  if (chairs.length) { const m = new THREE.Mesh(BGU.mergeGeometries(chairs.map((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); return g; }), false), new THREE.MeshStandardMaterial({ color: 0x6a5240, roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
   const spots = [];
@@ -87,7 +92,8 @@ function buildCast() {
 // ---------- the sheriff's cruiser rides with the traffic ----------
 function sheriffize() {
   const c = TRAFFIC.cars[0]; if (!c) return; c.sheriff = true; c.vmax *= 0.8;
-  const bar = new THREE.Group(); const mk = (col, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.22), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.0, roughness: 0.3 })); m.position.set(x, 1.52, -0.2); bar.add(m); return m; };
+  const bar = new THREE.Group(); const mk = (col, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.22), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.0, roughness: 0.3 })); m.position.set(x, 1.5, -0.28); bar.add(m); return m; };
+  { const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.24), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 })); base.position.set(0, 1.44, -0.28); bar.add(base); }
   c.barR = mk(0xff2010, -0.28); c.barB = mk(0x1040ff, 0.28); c.mesh.add(bar);
   c.mesh.material = c.mesh.material.slice(); c.mesh.material[0] = new THREE.MeshPhysicalMaterial({ color: 0xe8e8e4, roughness: 0.38, metalness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05 });
   c.red = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1, 0.08, 0.05), power: 60, distance: 22, glow: 0.4, kind: 'siren', group: 'car' });
@@ -120,7 +126,7 @@ function drawPerson(p, t) {
   const headYaw = p.mode === 'watch' ? 0 : Math.sin(t * 0.37 + p.phase) * (walking ? 0.15 : 0.6) + p.look;
   const head = rel(base, 0, hipY + 0.7, lean * 0.4, 0, headYaw); put('head', head, p.skin); put('hat', rel(head, 0, 0.015, 0, -0.1), p.hat ?? p.hair);
   for (const s of [-1, 1]) {
-    const legA = sit ? -1.45 : sw * s, knee = sit ? 1.45 : walking ? Math.max(0, Math.sin(ph * 1 + (s > 0 ? 0 : Math.PI) + 0.9)) * (jog ? 1.2 : 0.65) : 0.02;
+    const flat = sit && (p.seatH ?? 0.45) < 0.2, legA = sit ? 1.45 : sw * s, knee = sit ? (flat ? 0.12 : 1.45) : walking ? Math.max(0, Math.sin(ph * 1 + (s > 0 ? 0 : Math.PI) + 0.9)) * (jog ? 1.2 : 0.65) : 0.02;
     const thigh = rel(base, s * 0.09, hipY - 0.04, 0, -legA); put('thigh', thigh, p.pants);
     const shin = rel(thigh, 0, -0.42, 0, knee); put('shin', shin, p.pants); put('foot', rel(shin, 0, -0.42, 0, sit ? -0.2 : -knee * 0.4), 0x1a1612);
     let armA = walking ? -sw * s * 0.85 : 0.06, foreA = walking ? (jog ? -1.3 : -0.25) : -0.12, armZ = s * 0.1;

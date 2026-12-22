@@ -60,10 +60,10 @@ function buildSchool() {
   RF.sign(0, 1.6, 0.11, 3.2, 1.0, signUV('PICTURE DAY OCT 14', 'block', 3.2, '#f0ece0', '#1a1c1c', 'GO LOGGERS  ·  BE HOME BY DARK'));
   // ball field: home plate in the south-east corner of the block, the field opening to the north-west
   addFlat(110, 102, 52, 52, 10); const hx = 130, hz = 122, fy = terrainHeight(hx, hz) + 0.04;
-  const quarter = (rad, yo, col) => { const g = new THREE.CircleGeometry(rad, 28, Math.PI / 2, Math.PI / 2); g.rotateX(-Math.PI / 2); B.ground.add(g, hx, fy + yo, hz, 0, col); };
+  const quarter = (rad, yo, col) => { const g = new THREE.CircleGeometry(rad, 28, Math.PI / 2, Math.PI / 2); g.rotateX(-Math.PI / 2); planeUV(g); B.ground.add(g, hx, fy + yo, hz, 0, col); };
   quarter(41, 0.04, C(0x6a7a48)); quarter(24, 0.07, C(0x8a6a4a));
-  { const g = new THREE.PlaneGeometry(17, 17); g.rotateX(-Math.PI / 2); B.ground.add(g, hx - 8.5, fy + 0.09, hz - 8.5, 0, C(0x6a7a48)); }
-  { const g = new THREE.CircleGeometry(2.6, 16); g.rotateX(-Math.PI / 2); B.ground.add(g, hx, fy + 0.1, hz, 0, C(0x8a6a4a)); B.ground.add(g, hx - 9, fy + 0.1, hz - 9, 0, C(0x8a6a4a)); }
+  { const g = new THREE.PlaneGeometry(17, 17); g.rotateX(-Math.PI / 2); planeUV(g); B.ground.add(g, hx - 8.5, fy + 0.09, hz - 8.5, 0, C(0x6a7a48)); }
+  { const g = new THREE.CircleGeometry(2.6, 16); g.rotateX(-Math.PI / 2); planeUV(g, 3); B.ground.add(g, hx, fy + 0.1, hz, 0, C(0x8a6a4a)); B.ground.add(g, hx - 9, fy + 0.1, hz - 9, 0, C(0x8a6a4a)); }
   for (let k = 0; k <= 8; k++) { const a = Math.PI / 4 - 0.9 + k / 8 * 1.8, px = hx + Math.cos(a) * 6, pz = hz + Math.sin(a) * 6; B.metal.add(boxGeo(0.07, 4.2, 0.07), px, fy + 2.1, pz, 0, C(0x8a8a86));
     if (k < 8) { const a2 = a + 1.8 / 8; addChain(new THREE.Vector3(px, fy, pz), new THREE.Vector3(hx + Math.cos(a2) * 6, fy, hz + Math.sin(a2) * 6), 4.0); } }
   const bleach = (bx, bz, ry) => { const BF = new Frame(bx, terrainHeight(bx, bz), bz, ry); for (let k = 0; k < 4; k++) { BF.box('wood', 0, 0.45 + k * 0.42, -k * 0.55, 6.5, 0.08, 0.5, C(0x8a8478), 1); BF.box('metal', 0, 0.22 + k * 0.42, -k * 0.55, 6.6, 0.44 + k * 0.42 * 0 , 0.06, C(0x8a8a86), 1); } };

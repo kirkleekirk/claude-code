@@ -104,7 +104,7 @@ function buildHouse(x, z, ang, r, plan = planHouse(r)) {
   if (porch === 'full' || porch === 'half') {
     const pw = porch === 'full' ? w : Math.max(3.6, w * 0.5), px = porch === 'full' ? 0 : doorX, pd = 2.3;
     F.box('wood', px, -0.12, pd / 2, pw, 0.16, pd, porchC, 1);
-    F.box('wood', px, (-found + 0.3) / 2 - 0.1, pd / 2, pw - 0.1, found - 0.5, pd - 0.1, C(0x6a6052), 1);
+    F.box('concreteV', px, (-found + 0.3) / 2 - 0.1, pd / 2, pw - 0.1, found - 0.5, pd - 0.1, C(0xa9a59b), 2);   // stone-faced porch base, like the house foundation (it used to be a dark wood box that read as a black hole)
     const nposts = Math.max(2, Math.round(pw / 2.6) + 1);
     for (let i = 0; i < nposts; i++) { const xx = px - pw / 2 + 0.15 + (pw - 0.3) * i / (nposts - 1); F.box('trim', xx, 1.25, pd - 0.15, 0.18, 2.5, 0.18, postC, 1); }
     F.box('trim', px, 2.55, pd - 0.15, pw, 0.16, 0.2, postC, 1);

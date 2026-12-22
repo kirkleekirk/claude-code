@@ -104,7 +104,7 @@ function buildMemorialPark() {
   if (!lots.length) return;
   const B = TOWN.b, l = lots[0], sx = Math.sign(l.x), cx = l.x, cz = l.z, ry = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
   const F = new Frame(cx, 0.15, cz, ry);
-  { const g = new THREE.PlaneGeometry(l.w - 1.2, 18); g.rotateX(-Math.PI / 2); B.ground.add(g, cx, 0.17, cz, Math.PI / 2, C(0x5e7a3a)); }
+  { const g = new THREE.PlaneGeometry(l.w - 1.2, 18); g.rotateX(-Math.PI / 2); planeUV(g); B.ground.add(g, cx, 0.17, cz, Math.PI / 2, C(0x5e7a3a)); }
   // granite obelisk on a stepped base
   F.box('concreteV', 0, 0.2, -6, 3.2, 0.4, 3.2, C(0x8e8a84), 2); F.box('concreteV', 0, 0.6, -6, 2.2, 0.4, 2.2, C(0x86827c), 2);
   const ob = cylGeo(0.34, 0.62, 6.4, 4, 1.5); ob.rotateY(Math.PI / 4); F.add('concreteV', ob, 0, 4.0, -6, C(0x9a968e));
@@ -113,7 +113,7 @@ function buildMemorialPark() {
   F.sign(0, 1.75, -6 - 0.58, 0.95, 1.1, signUV('THE CONSTANCE', 'serif', 0.86, '#6a5a3a', '#e0c88a', '31 SOULS · OCT 31 1959'));
   // brick path, benches, flagpole, two lamps
   F.box('concreteV', 0, 0.18, -1.5, 1.6, 0.06, 8.5, C(0x8a5a48), 2);
-  for (const bx of [-3.2, 3.2]) { const BF = (lx, lz) => { F.box('wood', lx, 0.45, lz, 1.7, 0.06, 0.45, C(0x6a4a32), 1); F.box('wood', lx, 0.75, lz - 0.22, 1.7, 0.35, 0.05, C(0x6a4a32), 1); for (const s2 of [-0.75, 0.75]) F.box('metal', lx + s2, 0.24, lz, 0.06, 0.45, 0.45, C(0x1a1c1c), 1); };
+  for (const bx of [-3.2, 3.2]) { const BF = (lx, lz) => { for (let k = 0; k < 4; k++) F.box('wood', lx, 0.45, lz - 0.15 + k * 0.1, 1.7, 0.035, 0.085, C(0x6a4a32), 1); for (let k = 0; k < 3; k++) F.box('wood', lx, 0.62 + k * 0.14, lz - 0.24, 1.7, 0.1, 0.035, C(0x6a4a32), 1); for (const s2 of [-0.75, 0.75]) { F.box('metal', lx + s2, 0.23, lz, 0.05, 0.46, 0.46, C(0x1a1c1c), 1); F.box('metal', lx + s2, 0.66, lz - 0.24, 0.05, 0.5, 0.05, C(0x1a1c1c), 1); F.box('metal', lx + s2, 0.68, lz + 0.02, 0.05, 0.04, 0.5, C(0x1a1c1c), 1); } };
     BF(bx, -3.2); PARK.benches.push(F.P(bx, 0.45, -3.2)); }
   { const fp = F.P(4.6, 0, -8.5); B.metal.add(cylGeo(0.06, 0.09, 10, 8), fp.x, 5.15, fp.z, 0, C(0xd8d8d0)); }
   for (const lx of [-2.2, 2.2]) { const lp = F.P(lx, 0, 0.4); B.metal.add(cylGeo(0.06, 0.09, 3.4, 8), lp.x, 1.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(new THREE.SphereGeometry(0.24, 12, 8), lp.x, 3.7, lp.z, 0, C(0xffe0b0));
@@ -125,7 +125,7 @@ function buildMemorialPark() {
 }
 function buildBandstand(l) {
   const B = TOWN.b, cx = l.x, cz = l.z, R = 3.6, H = 2.7, F = new Frame(cx, 0.15, cz, Math.PI / 2);
-  { const g = new THREE.PlaneGeometry(l.w - 1.2, 18); g.rotateX(-Math.PI / 2); B.ground.add(g, cx, 0.17, cz, Math.PI / 2, C(0x5e7a3a)); }
+  { const g = new THREE.PlaneGeometry(l.w - 1.2, 18); g.rotateX(-Math.PI / 2); planeUV(g); B.ground.add(g, cx, 0.17, cz, Math.PI / 2, C(0x5e7a3a)); }
   const oct = cylGeo(R + 0.3, R + 0.3, 0.8, 8, 2); F.add('concreteV', oct, 0, 0.4, 0, C(0xe8e4da));
   const floor = cylGeo(R + 0.25, R + 0.25, 0.1, 8, 2); F.add('wood', floor, 0, 0.85, 0, C(0x8a7a66));
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8, px = Math.cos(a) * R, pz = Math.sin(a) * R; F.box('trim', px, 0.85 + H / 2, pz, 0.16, H, 0.16, C(0xf0ece4), 1);

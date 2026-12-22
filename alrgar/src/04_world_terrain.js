@@ -36,6 +36,8 @@ function cylGeo(rTop, rBot, h, seg = 8, tile = 1, open = false) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * circ / tile, uv.getY(i) * h / tile);
   return g;
 }
+// flat ground pieces (PlaneGeometry/CircleGeometry, already rotated flat): UVs in world metres so the ground texture is never stretched across the whole patch
+function planeUV(g, tile = 6) { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / tile, p.getZ(i) / tile); return g; }
 function setColor(g, c) {
   const n = g.attributes.position.count, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
@@ -52,12 +54,14 @@ class Bucket {
     _e.set(rx, ry, rz, 'YXZ'); _q.setFromEuler(_e); _m4.compose(_v.set(x, y, z), _q, _s.set(sx, sy, sz)); g.applyMatrix4(_m4);
     this.geos.push(g); return g;
   }
-  addMatrix(geo, matrix, color = null) {
+  addMatrix(geo, matrix, color = null, keepColor = false) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
-    setColor(g, color || _white); g.applyMatrix4(matrix); this.geos.push(g); return g;
+    if (!(keepColor && g.attributes.color)) setColor(g, color || _white);
+    g.applyMatrix4(matrix); this.geos.push(g); return g;
   }
+  boost(k) { for (const g of this.geos) { const c = g.attributes.color; if (!c) continue; for (let i = 0; i < c.array.length; i++) c.array[i] = Math.min(1, c.array[i] * k); } return this; }   // lift vertex colours (the texture is already dark)
   build(material, { shadow = true, receive = true, layer = 0 } = {}) {
     if (!this.geos.length) return null;
     const g = BGU.mergeGeometries(this.geos, false); this.geos = [];
@@ -289,7 +293,7 @@ function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
   return g;
 }
 function buildTerrain() {
-  const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a);
+  const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a), cDry = linCol(0x8e8450);
   const colorFn = (x, h, z, slope, c) => {
     const t = fbm(x * 0.02, z * 0.02, 3, 21);
     c.copy(cMoss).lerp(cDuff, smooth(0.35, 0.7, t));
@@ -298,6 +302,7 @@ function buildTerrain() {
     c.lerp(cVerge, coreMask(x, z) * 0.6);
     c.lerp(cGravel, near * 0.85);
     c.lerp(cRock, smooth(0.22, 0.5, slope));
+    c.multiplyScalar(0.86 + 0.3 * fbm(x * 0.13 + 3, z * 0.13, 2, 25)).lerp(cDry, smooth(0.56, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * 0.4 * (1 - smooth(0.2, 0.45, slope)));   // mid-scale patchiness: lighter dry grass, darker damp hollows
     const s = Math.min(x - shoreX(z), mainlandX(z) - x); c.lerp(cSand, smooth(-4, 1, s)); c.lerp(cWetSand, smooth(6, 13, s)); // whichever shore is nearer: the island's or the mainland's
   };
   const mat = wetMat({ tex: TEX.ground, vcol: true, puddles: 0.1, wetDark: 0.7, wetRough: 0.86, wetReflect: 0.04, normalScale: 0.8, envI: 0.55 });

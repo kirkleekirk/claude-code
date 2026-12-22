@@ -145,12 +145,22 @@ function buildCemetery() {
     const uv = signUV('PIONEER CEMETERY', 'serif', 4.4 / 0.55, '#1a1c1c', '#c8c0b0', 'EST. 1885');
     TOWN.b.signs.addMatrix(quadGeo(4.4, 0.55, 1, uv[0], uv[1], uv[2], uv[3]), sm.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.05)), _white);
     TOWN.b.signs.addMatrix(quadGeo(4.4, 0.55, 1, uv[0], uv[1], uv[2], uv[3]), sm.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.05)), _white); }
-  { const gp = new THREE.PlaneGeometry(W - 1, D - 1, 26, 20); gp.rotateX(-Math.PI / 2); const pp = gp.attributes.position; for (let i = 0; i < pp.count; i++) { const lx = pp.getX(i), lz = pp.getZ(i); pp.setY(i, yAt(lx, lz) + 0.05); } gp.computeVertexNormals(); TOWN.b.ground.addMatrix(gp, F.m, C(0x7a8a56));
-    const pa = new THREE.PlaneGeometry(2.2, D - 2, 1, 16); pa.rotateX(-Math.PI / 2); const p2 = pa.attributes.position; for (let i = 0; i < p2.count; i++) p2.setY(i, yAt(p2.getX(i), p2.getZ(i)) + 0.08); pa.computeVertexNormals(); TOWN.b.ground.addMatrix(pa, F.m, C(0x9a9284)); }
+  { // grass with patches of moss and dry straw (vertex colours), UVs in metres so the ground texture isn't stretched across the whole yard
+    const gp = new THREE.PlaneGeometry(W - 1, D - 1, 26, 20); gp.rotateX(-Math.PI / 2); const pp = gp.attributes.position, uu = gp.attributes.uv, n = pp.count, ca = new Float32Array(n * 3), cc = new THREE.Color(), c2 = new THREE.Color(), c3 = new THREE.Color();
+    for (let i = 0; i < n; i++) { const lx = pp.getX(i), lz = pp.getZ(i); pp.setY(i, yAt(lx, lz) + 0.05); uu.setXY(i, lx / 6, lz / 6);
+      const w = F.P(lx, 0, lz), t = fbm(w.x * 0.06, w.z * 0.06, 3, 31), t2 = fbm(w.x * 0.17 + 9, w.z * 0.17, 2, 32);
+      cc.setHex(0x5c7634).lerp(c2.setHex(0x7e7c48), smooth(0.42, 0.72, t)).lerp(c3.setHex(0x44582c), smooth(0.5, 0.8, t2) * 0.7);
+      ca[i * 3] = cc.r; ca[i * 3 + 1] = cc.g; ca[i * 3 + 2] = cc.b; }
+    gp.setAttribute('color', new THREE.BufferAttribute(ca, 3)); gp.computeVertexNormals(); gp.applyMatrix4(F.m);
+    const lawn = new THREE.Mesh(gp, wetMat({ tex: TEX.ground, vcol: true, puddles: 0.1, wetDark: 0.7, wetRough: 0.86, wetReflect: 0.04, normalScale: 0.8, envI: 0.55, polygonOffset: true })); lawn.receiveShadow = true; lawn.layers.set(LAYER_GROUND); scene.add(lawn); CEMETERY.lawn = lawn;
+    // the gravel path from the gate to the crypt, pale and worn, with a darker wheel-rut edge
+    const pa = new THREE.PlaneGeometry(2.2, D - 2, 1, 16); pa.rotateX(-Math.PI / 2); const p2 = pa.attributes.position, u2 = pa.attributes.uv; for (let i = 0; i < p2.count; i++) { p2.setY(i, yAt(p2.getX(i), p2.getZ(i)) + 0.08); u2.setXY(i, p2.getX(i) / 2.5, p2.getZ(i) / 2.5); } pa.computeVertexNormals(); pa.applyMatrix4(F.m);
+    const path = new THREE.Mesh(pa, wetMat({ tex: TEX.gravel, color: 0xb4ac9e, puddles: 0.6, wetDark: 0.6, wetRough: 0.5, wetReflect: 0.2, normalScale: 1.2, polygonOffset: true })); path.receiveShadow = true; path.layers.set(LAYER_GROUND); scene.add(path); }
   { const lp = F.P(3.4, 0, D / 2 + 1.2), ly = terrainHeight(lp.x, lp.z); B.metal.add(cylGeo(0.07, 0.1, 3.6, 8), lp.x, ly + 1.8, lp.z, 0, C(0x1a1c1c)); B.metal.add(boxGeo(0.42, 0.55, 0.42), lp.x, ly + 3.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(boxGeo(0.3, 0.38, 0.3), lp.x, ly + 3.85, lp.z, 0, C(0xffd8a0));
     addAnchor({ pos: new THREE.Vector3(lp.x, ly + 3.8, lp.z), color: new THREE.Color(1.0, 0.7, 0.4), power: 70, distance: 20, glow: 0.35, kind: 'lantern', group: 'street', flicker: 0.25 }); }
   // headstones in uneven rows, leaning, mossy
   const stoneC = [0x8a8a84, 0x9a968c, 0x6e6e68, 0xb0aca2, 0x5a5e58];
+  const r2 = mulberry32(1896), pick2 = (a) => a[Math.floor(r2() * a.length) % a.length], MOUND = new THREE.SphereGeometry(1, 10, 5), MUM = new THREE.SphereGeometry(0.15, 8, 5);
   for (let row = 0; row < 7; row++) for (let k = 0; k < 13; k++) {
     if (r() < 0.22) continue;
     const lx = -W / 2 + 3 + k * 3.7 + (r() - 0.5) * 1.2, lz = -D / 2 + 3.5 + row * 5 + (r() - 0.5) * 1.0; if (Math.abs(lx) < 2.5 && lz > D / 2 - 6) continue;
@@ -159,6 +169,10 @@ function buildCemetery() {
     else if (t < 0.75) { B.concreteV.add(boxGeo(0.12, 1.2, 0.12, 0.6), p.x, y + 0.5, p.z, rot, col, lean); B.concreteV.add(boxGeo(0.62, 0.12, 0.12, 0.6), p.x, y + 0.75, p.z, rot, col, lean); }
     else if (t < 0.88) { B.concreteV.add(boxGeo(0.5, 0.4, 0.5, 0.6), p.x, y + 0.1, p.z, rot, col); B.concreteV.add(cylGeo(0.05, 0.22, 2.2, 4, 0.6), p.x, y + 1.4, p.z, rot + Math.PI / 4, col); }
     else { B.concreteV.add(boxGeo(0.9, 0.35, 1.9, 0.6), p.x, y + 0.1, p.z, rot, col); }
+    if (t < 0.75) { // a low mound of turned earth in front of the stone, and now and then a pot of October mums
+      const q = F.P(lx, 0, lz + 1.1), qy = yAt(lx, lz + 1.1), m2 = r2(); B.ground.add(MOUND, q.x, qy + 0.01, q.z, rot, C(m2 < 0.4 ? 0x4a4234 : m2 < 0.75 ? 0x5a4e3c : 0x3a3a2c), 0, 0, 0.34 + r2() * 0.1, 0.07 + r2() * 0.05, 0.85 + r2() * 0.25);
+      if (r2() < 0.3) { const fy = qy + 0.1; B.concreteV.add(cylGeo(0.1, 0.07, 0.15, 8, 0.3), q.x, fy, q.z, 0, C(0x8a5a3a)); B.paintedMetal.add(MUM, q.x, fy + 0.15, q.z, 0, C(pick2([0xc87420, 0xd0a830, 0x8a2a30, 0xb8b0a0])), 0, 0, 1, 0.65, 1); }
+    }
   }
   // the Ashgrove family crypt at the back
   { const MF = new Frame(F.P(0, 0, -D / 2 + 5).x, yAt(0, -D / 2 + 5) - 0.2, F.P(0, 0, -D / 2 + 5).z, ang + Math.PI);
