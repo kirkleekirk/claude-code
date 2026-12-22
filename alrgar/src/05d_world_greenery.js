@@ -101,7 +101,8 @@ function updateDecid(force) {
   const far = (t, dx, dz) => { DECID.look.array[ni] = (t.lx || t.lz ? (-dz * t.lx + dx * t.lz >= 0 ? 1 : -1) : t.f) * (1 + t.v); DECID.imp.instanceMatrix.array.set(t.m, ni++ * 16); };   // the lean of a roadside maple shows on the side it really has from here
   for (const t of DECID.list) { const dx = t.x - c.x, dz = t.z - c.z, d2 = dx * dx + dz * dz; if (d2 < far2) near.push([d2, t, dx, dz]); else if (d2 < 1.96e6) far(t, dx, dz); }
   near.sort((a, b) => a[0] - b[0]);
-  for (const [, t, dx, dz] of near) { const H = DECID.hi[t.v]; if (nh[t.v] < H.instanceMatrix.count) H.instanceMatrix.array.set(t.m, nh[t.v]++ * 16); else far(t, dx, dz); }
+  const hiL = []; for (const q of near) { const t = q[1], H = DECID.hi[t.v]; if (nh[t.v] < H.instanceMatrix.count) { H.instanceMatrix.array.set(t.m, nh[t.v]++ * 16); hiL.push(q); } else far(t, q[2], q[3]); }
+  DECID.far = ni; for (const [, t, dx, dz] of hiL) far(t, dx, dz); DECID.all = ni; ni = DECID.far;   // the near ones too, for the mirror pass only
   DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
 }
 function makeShrubGeo(seed = 99, n = 9) { // a dome of leafy sprigs: an upright heart, the outer ones leaning out to the ground
@@ -125,16 +126,12 @@ function makeShrubTex() {
     const k = 0.6 + r() * 0.6; g.fillStyle = `rgb(${28 * k | 0},${52 * k | 0},${30 * k | 0})`; g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, w, w * 0.42, 0, 0, 7); g.fill(); g.restore(); }
   const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
-function makeRockGeo(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+function makeRockGeo(seed, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = vnoise(v.x * 1.7 + seed, v.y * 1.7 + seed * 2, seed) * 0.5 + vnoise(v.x * 4 + seed, v.z * 4, seed + 5) * 0.18; v.multiplyScalar(0.72 + n); v.y *= 0.62; p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); const col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) { const up = g.attributes.normal.getY(i), m = smooth(0.35, 0.85, up); col[i * 3] = lerp(0.62, 0.42, m); col[i * 3 + 1] = lerp(0.6, 0.52, m); col[i * 3 + 2] = lerp(0.56, 0.36, m); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
-}
-function instanced(geo, mat, list, mk, { shadow = false } = {}) {
-  const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); const m = new THREE.Matrix4();
-  list.forEach((it, i) => { mk(it, m); im.setMatrixAt(i, m); }); im.count = list.length; im.castShadow = shadow; im.receiveShadow = true; scene.add(im); return im;
 }
 function buildGreenery() {
   // deciduous trees: yard trees plus alders along the water and road edges
@@ -144,8 +141,8 @@ function buildGreenery() {
   buildDecid();
   // shrubs: evergreen salal and laurel mostly, a burning bush gone red here and there, one left to go brown
   const shrubMat = windify(foliageMat({ map: underTex(), vcol: true, fold: 2, sheen: 0.7, rough: 0.5, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.3), tints = [0xb8c4a8, 0x9cae90, 0xcfd0a8, 0xe0683c, 0xb89468], sg = [makeShrubGeo(99, 9), makeShrubGeo(41, 12)];
-  sg.forEach((g, gi) => { const L = SHRUBS.filter((_, i) => i % 2 === gi), im = instanced(g, shrubMat, L, (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) - 0.05, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.x * 3.1 % 6.28), new THREE.Vector3(t.s, t.s * (0.85 + 0.3 * Math.abs(Math.sin(t.z * 5.1))), t.s)));
-    L.forEach((t, i) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); im.setColorAt(i, new THREE.Color(tints[h > 0.93 ? 3 : h > 0.86 ? 4 : Math.floor(h * 3.4)])); }); if (im.instanceColor) im.instanceColor.needsUpdate = true; });
+  sg.forEach((g, gi) => instanced(g, shrubMat, SHRUBS.filter((_, i) => i % 2 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) - 0.05, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.x * 3.1 % 6.28), new THREE.Vector3(t.s, t.s * (0.85 + 0.3 * Math.abs(Math.sin(t.z * 5.1))), t.s)),
+    { tint: (t) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); return new THREE.Color(tints[h > 0.93 ? 3 : h > 0.86 ? 4 : Math.floor(h * 3.4)]); }, far: 420, shadow: true }));
   // shoreline rocks: boulders at the bluff toe, riprap at the cannery point and the breakwater
   const rocks = [];
   for (let z = -900; z < 700; z += 2.4) {
@@ -155,8 +152,8 @@ function buildGreenery() {
   }
   for (let t = 0; t < 1; t += 0.012) { const z = lerp(150, 190, t), x = lerp(shoreX(150) + 4, 250, t) + Math.sin(t * 9) * 2; for (let k = 0; k < 3; k++) rocks.push({ x: x + (r() - 0.5) * 5, z: z + (r() - 0.5) * 4, s: 0.9 + r() * 1.2, rot: r() * 6 }); }
   const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xb0aea8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.3, wetScale: 1.0, normalScale: 1.6 });
-  const rockGeos = [makeRockGeo(1.3), makeRockGeo(4.7), makeRockGeo(9.1)];
-  rockGeos.forEach((g, gi) => instanced(g, rockMat, rocks.filter((_, i) => i % 3 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) - t.s * 0.25, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s * 1.3, t.s, t.s)), { shadow: true }));
+  const rockGeos = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, P().tex < 1024 ? 2 : 4)), rockLow = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, 1));
+  rockGeos.forEach((g, gi) => instanced(g, rockMat, rocks.filter((_, i) => i % 3 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) - t.s * 0.25, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s * 1.3, t.s, t.s)), { shadow: true, far: 700, lod: rockLow[gi], lodAt: 45, chunk: 14000 }));
   // driftwood on the beaches
   const logs = []; const rl = mulberry32(8642);
   for (let z = -600; z < 500; z += 5) { if (rl() < 0.55) continue; const s = 1 + rl() * 9, x = shoreX(z) + s; if (z > -70 && z < 30) continue; logs.push({ x, z, len: 3 + rl() * 9, r: 0.15 + rl() * 0.35, rot: rl() * 6.28, tilt: (rl() - 0.5) * 0.2 }); }

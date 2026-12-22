@@ -39,12 +39,12 @@ function neonWords(F, words, cx, y, z, h, color, core, intensity, onHours, color
 }
 function paintScriptUV(text, aspect, fg, edge) { // the letters a sign painter would have laid down under the tubes: same layout as neonUV, clear background
   const key = ['paintScript', text, aspect, fg, edge].join('|'); if (SIGNA.cache.has(key)) return SIGNA.cache.get(key);
-  const { x0, y0, uv } = atlasCell(SIGNA); const g = SIGNA.g, cw = SIGNA.cw, ch = SIGNA.ch;
+  const { x0, y0, cw, ch, uv } = signCell(aspect), g = SIGNA.g;
   g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); g.clearRect(0, 0, cw, ch);
   const sx = (cw / ch) / aspect; g.translate(cw / 2, ch / 2); g.scale(sx, 1);
   const size = fitFont(g, text, FONT_SCRIPT, '400', (cw * 0.84) / sx, ch * 0.62, 0);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = Math.max(2.5, size * 0.07) * 1.15; g.strokeText(text, 0, 4); g.fillStyle = fg; g.fillText(text, 0, 4);
-  g.restore(); g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.28; g.drawImage(NZ.mid, x0, y0, 512, 512); g.restore();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = Math.max(2.5, size * 0.07) * 1.15; g.strokeText(text, 0, ch / 32); g.fillStyle = fg; g.fillText(text, 0, ch / 32);
+  g.restore(); g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.28; g.drawImage(NZ.mid, x0, y0, 1024, 512); g.restore();
   SIGNA.cache.set(key, uv); return uv;
 }
 function tubeSign(F, x, y, z, w, h, text, aspect) { const uv = paintScriptUV(text, aspect, '#f2e8d2', '#b8406c'); const m = new THREE.Mesh(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), DINER.tubeMat); m.applyMatrix4(F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); m.receiveShadow = true; scene.add(m); }
@@ -60,7 +60,7 @@ function gravelApron(cx, cz, w, d, rad, mat, yOff = 0.05) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 4, pos[i + 2] / 4); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m); return m;
+  addStatic(g, mat);
 }
 
 // ---------------------------------------------------------------- the Lantern Hours Diner
@@ -184,7 +184,7 @@ function buildDiner() {
   // the door: a real leaf on a hinge; it swings in when you walk up while the diner is open, and the little bell rings
   { const db = new Bucket('dinerDoor'); db.add(boxGeo(0.06, 2.18, 0.05), -0.97, 1.09, 0, 0, chrome); db.add(boxGeo(0.06, 2.18, 0.05), -0.03, 1.09, 0, 0, chrome); db.add(boxGeo(1.0, 0.07, 0.05), -0.5, 2.15, 0, 0, chrome);
     db.add(boxGeo(1.0, 0.9, 0.04), -0.5, 0.47, 0, 0, C(0xb8bcc0)); db.add(boxGeo(0.7, 0.05, 0.05), -0.5, 1.05, 0.06, 0, chrome); db.add(boxGeo(0.7, 0.05, 0.05), -0.5, 1.05, -0.06, 0, chrome);
-    const mesh = db.build(MATS.metal); scene.remove(mesh); const pv = new THREE.Group(); pv.position.copy(F.P(-3.56, 0.02, -0.1)); pv.rotation.y = F.ry; pv.add(mesh);
+    const mesh = db.build(MATS.metal, { loose: true }), pv = new THREE.Group(); pv.position.copy(F.P(-3.56, 0.02, -0.1)); pv.rotation.y = F.ry; pv.add(mesh);
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.15), DINER.glassMat); gl.position.set(-0.5, 1.5, 0); gl.renderOrder = 3; pv.add(gl); scene.add(pv);
     DINER.door = pv; DINER.doorPos.copy(F.P(-4.05, 1.0, 0)); colL(F, -4.6, -3.5, -0.2, 0.0, () => !DINER.open); }
   // walls you can't walk through (the doorway is the gap between the two front pieces)
@@ -278,7 +278,7 @@ function buildBridge() {
   const green = C(0x4f665c), rust = C(0x5e5444), conc = C(0x9a968e), rr = mulberry32(1931), col = () => (rr() < 0.1 ? rust : rr() < 0.3 ? C(0x56685c) : green);
   // deck, road with its double yellow, curbs and sidewalks, railings
   const DS = []; for (let x = x0; x <= x1 + 0.01; x += 2) DS.push({ x, z: zAt(x), y: yAt(x), s: x - x0, tx: 1, tz: 0 });
-  const road = new THREE.Mesh(ribbonGeo(DS, 3.7, 0.03), MATS.roadHwy); road.receiveShadow = true; road.layers.set(LAYER_GROUND); scene.add(road);
+  addStatic(ribbonGeo(DS, 3.7, 0.03), MATS.roadHwy);
   for (let x = x0; x < x1 - 0.01; x += 10) { const xb = Math.min(x1, x + 10), a = new THREE.Vector3(x, yAt(x) - 0.37, zAt(x)), b = new THREE.Vector3(xb, yAt(xb) - 0.37, zAt(xb));
     segBox('concreteV', a, b, 12.2, 0.7, conc); for (const sd of [-1, 1]) segBox('concreteV', a.clone().add(new THREE.Vector3(0, 0.48, sd * 4.45)), b.clone().add(new THREE.Vector3(0, 0.48, sd * 4.45)), 1.5, 0.22, C(0xa9a59b)); }
   RAMPS.push({ x0, x1, z0: zc - 5.3, z1: zc + 5.3, f: (x, z) => yAt(x) + 0.02 + (Math.abs(z - zc) > 3.7 ? 0.2 : 0) });
@@ -414,7 +414,7 @@ function buildFerryDock() {
   const P = []; for (let i = 0; i < pts.length - 1; i++) { const n = Math.max(2, Math.ceil(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) / 1.5)); for (let k = 0; k < n; k++) { const t = k / n; P.push({ x: lerp(pts[i][0], pts[i + 1][0], t) + Math.sin((i * 7 + k) * 0.9) * 0.25, z: lerp(pts[i][1], pts[i + 1][1], t) }); } }
   P.push({ x: pts[pts.length - 1][0], z: pts[pts.length - 1][1] });
   let s = 0; P.forEach((p, i) => { if (i) s += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); p.s = s; p.y = terrainHeight(p.x, p.z) + 0.04; const b = P[Math.min(P.length - 1, i + 1)], a = P[Math.max(0, i - 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; });
-  const mud = new THREE.Mesh(ribbonGeo(P, 0.85, 0.05, 2), wetMat({ tex: TEX.ground, color: 0x3e3226, puddles: 1.0, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.18, polygonOffset: true })); mud.receiveShadow = true; mud.layers.set(LAYER_GROUND); scene.add(mud);
+  addStatic(ribbonGeo(P, 0.85, 0.05, 2), wetMat({ tex: TEX.ground, color: 0x3e3226, puddles: 1.0, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.18, polygonOffset: true }));
   P.forEach((p, i) => occDisk(p.x, p.z, i < 8 ? 2.4 : 1.6, 4));
   occRect(sx + 6, zc, 46, 34, 0, 3); FERRY.pos.set(ax, ay, zc);
 }

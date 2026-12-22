@@ -16,9 +16,9 @@ RectAreaLightUniformsLib.init();
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x9aa3a2, 0.0005);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 16000);
-camera.layers.enable(1); camera.layers.enable(2);
+camera.layers.enable(1); camera.layers.enable(2); camera.layers.enable(3);
 scene.add(camera);
-const LAYER_RAIN = 1, LAYER_GROUND = 2;
+const LAYER_RAIN = 1, LAYER_GROUND = 2, LAYER_FINE = 3;   // not in the mirror of the wet road: rain, the ground itself, small things
 
 // ---------- global shared uniforms ----------
 const U = {
@@ -208,14 +208,14 @@ function wetMat(o = {}) {
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' : ''}`;
+  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' : ''}${o.mixed ? 'm' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY });
     sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
     if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWP; ${splat ? 'attribute vec4 aMix; varying vec4 vMix;' : ''}
+        varying vec3 vWP; ${splat ? 'attribute vec4 aMix; varying vec4 vMix;' : ''}${o.mixed ? 'attribute vec4 aPbr; varying vec4 vPbr;' : ''}
         ${mark ? 'attribute vec2 roadUV; varying vec2 vRoadUV;' : ''}
         ${refl ? 'uniform mat4 uReflMat; varying vec4 vReflC;' : ''}`)
       .replace('#include <fog_vertex>', `#include <fog_vertex>
@@ -223,22 +223,23 @@ function wetMat(o = {}) {
         #ifdef USE_INSTANCING
           wpx = instanceMatrix * wpx;
         #endif
-        wpx = modelMatrix * wpx; vWP = wpx.xyz; ${splat ? 'vMix = aMix;' : ''}
+        wpx = modelMatrix * wpx; vWP = wpx.xyz; ${splat ? 'vMix = aMix;' : ''}${o.mixed ? 'vPbr = aPbr;' : ''}
         ${mark ? 'vRoadUV = roadUV;' : ''}
         ${refl ? 'vReflC = uReflMat * vec4( vWP, 1.0 );' : ''}`);
     if (pkN) sh.fragmentShader = sh.fragmentShader
       .replace('#include <map_fragment>', splat ? SPLAT_GLSL : `vec3 pkS = texture2D( normalMap, vNormalMapUv ).xyz;   // normal x, normal y, roughness
         #include <map_fragment>`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor *= pkS.z;' + (wear ? ' roughnessFactor *= 1.0 - 0.35 * tarMask;' : ''))
-      .replace('#include <normal_fragment_maps>', `{ vec2 pn = pkS.xy * 2.0 - 1.0; vec3 mapN = vec3( pn * normalScale, sqrt( max( 0.05, 1.0 - dot( pn, pn ) ) ) ); ${wear ? 'mapN.xy *= 1.0 - 0.75 * tarMask;' : ''} normal = normalize( tbn * mapN ); }
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        ' + (o.mixed ? 'roughnessFactor = vPbr.x * mix( 1.0, pkS.z, step( 0.01, vPbr.z ) );' : 'roughnessFactor *= pkS.z;') + (wear ? ' roughnessFactor *= 1.0 - 0.35 * tarMask;' : ''))
+      .replace('#include <normal_fragment_maps>', `{ vec2 pn = pkS.xy * 2.0 - 1.0; vec3 mapN = vec3( pn * ${o.mixed ? 'vPbr.z' : 'normalScale'}, sqrt( max( 0.05, 1.0 - dot( pn, pn ) ) ) ); ${wear ? 'mapN.xy *= 1.0 - 0.75 * tarMask;' : ''} normal = normalize( tbn * mapN ); }
         #include <wet_normals>`);
     else sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#include <wet_normals>');
-    if (paint) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, clamp( ( diffuseColor.a - 0.25 ) / 0.75, 0.0, 1.0 ) ); diffuseColor.a = 1.0;   // the house colour is on the paint; bare boards stay grey cedar
+    if (o.mixed) sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n        metalnessFactor = vPbr.y;').replace('#include <roughnessmap_fragment>', pkN ? '#include <roughnessmap_fragment>' : '#include <roughnessmap_fragment>\n        roughnessFactor = vPbr.x;');
+    if (paint) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix( mix( vColor.rgb, vec3( 0.5 ), 0.55 ), vColor.rgb, clamp( ( diffuseColor.a - 0.12 ) / 0.6, 0.0, 1.0 ) ); diffuseColor.a = 1.0;   // the house colour is on the paint; where it has gone, dull grey cedar shows
         #include <color_fragment_wet>`);
     else sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n#include <color_fragment_wet>');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWP;
+        varying vec3 vWP; ${o.mixed ? 'varying vec4 vPbr;' : ''}
         ${wear ? 'uniform sampler2D uWear; float tarMask = 0.0;' : ''}
         ${splat ? 'varying vec4 vMix; uniform sampler2D tDuff, tDuffN, tGrav, tGravN, tSand, tSandN, tRock, tRockN;' : ''}
         uniform float uTime; uniform float uWet; uniform float uRain; uniform float uPudTh; uniform float uWetDark;
@@ -246,13 +247,13 @@ function wetMat(o = {}) {
         ${mark ? 'varying vec2 vRoadUV;' : ''}
         ${refl ? 'uniform sampler2D uReflTex; uniform float uReflOn; uniform float uReflY; varying vec4 vReflC;' : ''}
         ${pud > 0 ? RIPPLE_GLSL : ''}`)
-      .replace('#include <color_fragment_wet>', `float wetF = uWet * uWetP.z;
+      .replace('#include <color_fragment_wet>', `float wetF = uWet * ${o.mixed ? 'vPbr.w' : 'uWetP.z'};
         float paintMask = 0.0;
         float macro = texture2D( uNoise, vWP.xz * 0.0125 ).r;
         diffuseColor.rgb *= 0.84 + 0.32 * macro;
         #ifdef WALL_GRIME
         {
-          float vert = 1.0 - abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );
+          float vert = 1.0 - abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ).y ); ${o.mixed ? 'vert *= step( 0.01, vPbr.z );' : ''}
           float gn = texture2D( uNoise, vec2( vWP.x + vWP.z, vWP.y * 3.0 ) * 0.37 ).b;
           diffuseColor.rgb *= mix( 1.0, mix( 0.55, 0.85, gn ), vert * ( 1.0 - smoothstep( 0.1, 1.1 + gn * 0.6, vWP.y ) ) );
           diffuseColor.rgb *= mix( 1.0, 0.86 + 0.14 * gn, vert * smoothstep( 2.5, 9.0, vWP.y ) * 0.6 );
@@ -427,7 +428,7 @@ class FogLightPass extends Pass {
       uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform vec4 uLD[8]; uniform int uCount; uniform float uStrength; uniform float uExt;
       varying vec2 vUv;
       void main() {
-        vec4 base = texture2D( tDiffuse, vUv );
+        vec4 base = texture2D( tDiffuse, vUv ); if ( any( isnan( base ) ) || any( isinf( base ) ) ) base = vec4( 0.0, 0.0, 0.0, 1.0 );   // one broken pixel would be smeared into a black box by the bloom
         float depth = texture2D( tDepth, vUv ).x;
         vec4 vp = uProjInv * vec4( vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0 ); vp /= vp.w;
         vec3 wp = ( uCamWorld * vec4( vp.xyz, 1.0 ) ).xyz;
@@ -553,7 +554,7 @@ const GradeShader = {
       c = pow( c, 1.0 / uGamma );
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       c = mix( vec3( l ), c, uSat );
-      c = ( c - 0.5 ) * uContrast + 0.5;
+      { vec3 k = clamp( c, 0.0, 1.0 ), lo = 0.44 * pow( k / 0.44, vec3( uContrast ) ), hi = 1.0 - 0.56 * pow( ( 1.0 - k ) / 0.56, vec3( uContrast ) ); c = mix( lo, hi, step( 0.44, k ) ); }   // an S-curve: shadows get deeper without ever clipping to black
       c *= mix( uShadowTint, uHighTint, smoothstep( 0.05, 0.75, l ) );
       float v = length( dc * vec2( uAspect, 1.0 ) );
       c *= 1.0 - uVignette * smoothstep( 0.35, 1.05, v );
@@ -662,7 +663,7 @@ function renderReflection() {
   R.clip.multiplyScalar(2.0 / R.clip.dot(R.q));
   pm[2] = R.clip.x; pm[6] = R.clip.y; pm[10] = R.clip.z + 1.0 - 0.003; pm[14] = R.clip.w;
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  const prevOn = U.reflOn.value; U.reflOn.value = 0;
-  renderer.setRenderTarget(R.rt); renderer.clear(); renderer.render(scene, cam);
-  renderer.setRenderTarget(null); U.reflOn.value = prevOn;
+  const prevOn = U.reflOn.value, sm = renderer.shadowMap, due = sm.needsUpdate; U.reflOn.value = 0; sm.needsUpdate = false;   // the shadow map is drawn with the main picture, which sees every layer
+  mirrorTrees(true); renderer.setRenderTarget(R.rt); renderer.clear(); renderer.render(scene, cam);
+  mirrorTrees(false); renderer.setRenderTarget(null); U.reflOn.value = prevOn; sm.needsUpdate = due;
 }

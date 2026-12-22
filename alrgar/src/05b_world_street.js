@@ -3,66 +3,66 @@
 // WORLD — Main Street layout, street furniture, poles and wires, lamps, cars, billboards
 // =====================================================================================
 const MAIN_EAST = [ // [-200 .. 200] north to south; gaps written as numbers (metres of open lot/alley)
-  { sign: 'HOLLOW SOUND MERCANTILE', w: 14, stories: 2, paint: 'cream', trim: 'brown', v: 0, awning: 'green', signStyle: 'painted', signBg: '#2f3b2c', goose: true },
-  { hours: 'always', sign: 'KHLW 88.1  THE HOLLOW', w: 10, paint: 'slate', trim: 'white', v: 14, signStyle: 'block', signBg: '#1d2a36', signFg: '#e8e0c8', neon: [{ text: 'ON AIR', color: '#ff3030', font: 'block', x: 2.6, y: 1.9, w: 1.3, h: 0.42, i: 6, on: [0, 24], light: 18 }] },
+  { room: 'mercantile', sign: 'HOLLOW SOUND MERCANTILE', w: 14, stories: 2, paint: 'cream', trim: 'brown', v: 0, awning: 'green', signStyle: 'painted', signBg: '#2f3b2c', goose: true },
+  { room: 'radio', hours: 'always', sign: 'KHLW 88.1  THE HOLLOW', w: 10, paint: 'slate', trim: 'white', v: 14, signStyle: 'block', signBg: '#1d2a36', signFg: '#e8e0c8', neon: [{ text: 'ON AIR', color: '#ff3030', font: 'block', x: 2.6, y: 1.9, w: 1.3, h: 0.42, i: 6, on: [0, 24], light: 18 }] },
   3,
-  { hours: 'always', sign: 'SHERIFF', sub: 'HOLLOW SOUND COUNTY', w: 16, style: 'brick', brick: 'dark', trim: 'white', roof: 'flat', v: 10, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#1e2430', lit: 1 },
+  { room: 'sheriff', hours: 'always', sign: 'SHERIFF', sub: 'HOLLOW SOUND COUNTY', w: 16, style: 'brick', brick: 'dark', trim: 'white', roof: 'flat', v: 10, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#1e2430', lit: 1 },
   12,
-  { sign: 'ALRGAR PUBLIC LIBRARY', sub: 'EST. 1911', w: 18, stories: 2, style: 'brick', brick: 'red', trim: 'cream', roof: 'flat', v: 11, uv: 11, signStyle: 'serif', signBg: '#cfc6b0', signFg: '#2a2620' },
+  { room: 'library', sign: 'ALRGAR PUBLIC LIBRARY', sub: 'EST. 1911', w: 18, stories: 2, style: 'brick', brick: 'red', trim: 'cream', roof: 'flat', v: 11, uv: 11, signStyle: 'serif', signBg: '#cfc6b0', signFg: '#2a2620' },
   3,
-  { hours: 'late', sign: 'VIDEO VILLAGE', w: 11, paint: 'blue', trim: 'white', v: 6, signStyle: 'block', signBg: '#1b2333', signFg: '#f2d14a', neon: [{ text: 'VIDEO', color: '#ff2f9a', font: 'block', x: -2.4, y: 1.9, w: 1.7, h: 0.55, i: 7, light: 26 }, { text: 'OPEN', color: '#ff3a2a', font: 'block', x: 2.6, y: 1.5, w: 0.9, h: 0.36, i: 6, flicker: 0.4, on: [9, 25] }] },
-  { sign: 'BARBER', w: 7, paint: 'white', trim: 'red', v: 22, signStyle: 'painted', signBg: '#f0ece2', signFg: '#8a2a2a' },
-  { sign: 'HOLLOW SOUND HERALD', w: 12, stories: 2, paint: 'grey', trim: 'white', v: 26, signStyle: 'serif', signBg: '#1f1f1f', signFg: '#e8e0c8', signPos: 'upper' },
+  { room: 'video', hours: 'late', sign: 'VIDEO VILLAGE', w: 11, paint: 'blue', trim: 'white', v: 6, signStyle: 'block', signBg: '#1b2333', signFg: '#f2d14a', neon: [{ text: 'VIDEO', color: '#ff2f9a', font: 'block', x: -2.4, y: 1.9, w: 1.7, h: 0.55, i: 7, light: 26 }, { text: 'OPEN', color: '#ff3a2a', font: 'block', x: 2.6, y: 1.5, w: 0.9, h: 0.36, i: 6, flicker: 0.4, on: [9, 25] }] },
+  { room: 'barber', sign: 'BARBER', w: 7, paint: 'white', trim: 'red', v: 22, signStyle: 'painted', signBg: '#f0ece2', signFg: '#8a2a2a' },
+  { room: 'herald', sign: 'HOLLOW SOUND HERALD', w: 12, stories: 2, paint: 'grey', trim: 'white', v: 26, signStyle: 'serif', signBg: '#1f1f1f', signFg: '#e8e0c8', signPos: 'upper' },
   9,
-  { hours: 'eve', sign: "ROOK'S HARDWARE & AMMUNITION", w: 16, stories: 2, paint: 'oxblood', trim: 'cream', v: 1, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#5a1e18', signPos: 'upper', awning: 'green', goose: true },
-  { sign: 'PAWN & LOAN', w: 8, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'block', signBg: '#2a2a2a', signFg: '#f0c040', neon: [{ text: 'PAWN', color: '#30d0ff', font: 'block', x: 1.6, y: 1.7, w: 1.2, h: 0.42, i: 6, light: 14, on: [9, 21] }] },
+  { room: 'hardware', hours: 'eve', sign: "ROOK'S HARDWARE & AMMUNITION", w: 16, stories: 2, paint: 'oxblood', trim: 'cream', v: 1, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#5a1e18', signPos: 'upper', awning: 'green', goose: true },
+  { room: 'pawn', sign: 'PAWN & LOAN', w: 8, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'block', signBg: '#2a2a2a', signFg: '#f0c040', neon: [{ text: 'PAWN', color: '#30d0ff', font: 'block', x: -1.4, y: 2.2, w: 1.2, h: 0.42, i: 6, light: 14, on: [9, 21] }] },
   3,
-  { sign: 'HOLLOW SOUND SAVINGS & LOAN', w: 14, stories: 2, style: 'brick', brick: 'buff', trim: 'white', roof: 'flat', v: 21, signStyle: 'serif', signBg: '#1d2a22', signFg: '#d9b86a' },
-  { hours: 'eve', sign: 'COFFEE & DONUTS', w: 10, paint: 'sage', trim: 'white', v: 15, awning: 'red', signStyle: 'script', signBg: '#efe6d2', signFg: '#7a2a22' },
+  { room: 'bank', sign: 'HOLLOW SOUND SAVINGS & LOAN', w: 14, stories: 2, style: 'brick', brick: 'buff', trim: 'white', roof: 'flat', v: 21, signStyle: 'serif', signBg: '#1d2a22', signFg: '#d9b86a' },
+  { room: 'donuts', hours: 'eve', sign: 'COFFEE & DONUTS', w: 10, paint: 'sage', trim: 'white', v: 15, awning: 'red', signStyle: 'script', signBg: '#efe6d2', signFg: '#7a2a22' },
   9,
-  { hours: 'late', sign: 'THE GUTTED SALMON', w: 12, stories: 2, paint: 'brown', trim: 'cream', v: 2, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', goose: true, neon: [{ text: 'BEER', color: '#ff4060', font: 'block', x: -3.2, y: 1.8, w: 1.1, h: 0.42, i: 7, light: 16 }, { text: 'Ridgeback', color: '#ff3a3a', font: 'script', x: 3.0, y: 2.0, w: 1.5, h: 0.5, i: 7, flicker: 0.25 }] },
-  { hours: 'none', sign: 'RIALTO', w: 18, stories: 2, paint: 'red', trim: 'cream', v: 9, uv: 4, signStyle: 'block', signBg: '#e8e0cc', signFg: '#22201c', sub: 'CLOSED FOR THE SEASON', lit: 0 },
-  { hours: 'always', sign: 'COIN LAUNDRY', w: 10, paint: 'teal', trim: 'white', v: 7, signStyle: 'block', signBg: '#e8e4da', signFg: '#2a5a60', neon: [{ text: 'OPEN 24 HRS', color: '#40a0ff', font: 'block', x: 0, y: 2.55, w: 2.2, h: 0.36, i: 6, on: [0, 24], light: 10 }] },
-  { sign: 'ASHGROVE TIMBER CO.', sub: 'SINCE 1889', w: 14, stories: 2, paint: 'green', trim: 'cream', v: 3, signStyle: 'serif', signBg: '#e8dfc8', signFg: '#2a3a2a', signPos: 'upper' },
+  { room: 'bar', hours: 'late', sign: 'THE GUTTED SALMON', w: 12, stories: 2, paint: 'brown', trim: 'cream', v: 2, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', goose: true, neon: [{ text: 'BEER', color: '#ff4060', font: 'block', x: -3.2, y: 1.8, w: 1.1, h: 0.42, i: 7, light: 16 }, { text: 'Ridgeback', color: '#ff3a3a', font: 'script', x: 3.0, y: 2.0, w: 1.5, h: 0.5, i: 7, flicker: 0.25 }] },
+  { room: 'cinema', hours: 'none', sign: 'RIALTO', w: 18, stories: 2, paint: 'red', trim: 'cream', v: 9, uv: 4, signStyle: 'block', signBg: '#e8e0cc', signFg: '#22201c', sub: 'CLOSED FOR THE SEASON', lit: 0 },
+  { room: 'laundry', hours: 'always', sign: 'COIN LAUNDRY', w: 10, paint: 'teal', trim: 'white', v: 7, signStyle: 'block', signBg: '#e8e4da', signFg: '#2a5a60', neon: [{ text: 'OPEN 24 HRS', color: '#40a0ff', font: 'block', x: -2.6, y: 2.35, w: 2.2, h: 0.36, i: 6, on: [0, 24], light: 10 }] },
+  { room: 'timber', sign: 'ASHGROVE TIMBER CO.', sub: 'SINCE 1889', w: 14, stories: 2, paint: 'green', trim: 'cream', v: 3, signStyle: 'serif', signBg: '#e8dfc8', signFg: '#2a3a2a', signPos: 'upper' },
   6,
-  { hours: 'eve', sign: 'ALRGAR PHARMACY', w: 12, paint: 'white', trim: 'green', v: 30, signStyle: 'block', signBg: '#2a5a3a', signFg: '#f0ece0', neon: [{ text: 'Rx', color: '#40ff90', font: 'serif', x: 3.4, y: 1.9, w: 0.7, h: 0.5, i: 6, light: 10 }] },
-  { sign: 'BAIT & TACKLE', w: 9, paint: 'slate', trim: 'white', v: 13, signStyle: 'painted', signBg: '#d8cfb6', signFg: '#2a3a4a', porch: true },
+  { room: 'pharmacy', hours: 'eve', sign: 'ALRGAR PHARMACY', w: 12, paint: 'white', trim: 'green', v: 30, signStyle: 'block', signBg: '#2a5a3a', signFg: '#f0ece0', neon: [{ text: 'Rx', color: '#40ff90', font: 'serif', x: 3.4, y: 1.9, w: 0.7, h: 0.5, i: 6, light: 10 }] },
+  { room: 'bait', sign: 'BAIT & TACKLE', w: 9, paint: 'slate', trim: 'white', v: 13, signStyle: 'painted', signBg: '#d8cfb6', signFg: '#2a3a4a', porch: true },
   3,
-  { sign: 'THRIFT & ANTIQUES', w: 12, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'painted', signBg: '#3a2a20', signFg: '#e8d8b0', porch: true },
+  { room: 'thrift', sign: 'THRIFT & ANTIQUES', w: 12, paint: 'mustard', trim: 'brown', v: 12, signStyle: 'painted', signBg: '#3a2a20', signFg: '#e8d8b0', porch: true },
   14,
-  { sign: 'HOLLOW SOUND REALTY', w: 10, paint: 'cream', trim: 'green', v: 25, signStyle: 'serif', signBg: '#2a3a2a', signFg: '#e8dcc0', awning: 'green' },
-  { hours: 'late', sign: 'HOLLOW SLICE PIZZA', w: 10, paint: 'red', trim: 'cream', v: 16, signStyle: 'block', signBg: '#e8e0cc', signFg: '#8a1e18', neon: [{ text: 'Pizza', color: '#ff4a2a', font: 'script', x: 0, y: 2.0, w: 1.9, h: 0.65, i: 7, light: 22 }] },
-  { hours: 'eve', sign: 'COASTLINE BUS DEPOT', w: 12, paint: 'grey', trim: 'blue', v: 20, signStyle: 'block', signBg: '#1a3a6a', signFg: '#f0f0f0' },
+  { room: 'realty', sign: 'HOLLOW SOUND REALTY', w: 10, paint: 'cream', trim: 'green', v: 25, signStyle: 'serif', signBg: '#2a3a2a', signFg: '#e8dcc0', awning: 'green' },
+  { room: 'pizza', hours: 'late', sign: 'HOLLOW SLICE PIZZA', w: 10, paint: 'red', trim: 'cream', v: 16, signStyle: 'block', signBg: '#e8e0cc', signFg: '#8a1e18', neon: [{ text: 'Pizza', color: '#ff4a2a', font: 'script', x: 2.7, y: 2.05, w: 1.9, h: 0.65, i: 7, light: 22 }] },
+  { room: 'depot', hours: 'eve', sign: 'COASTLINE BUS DEPOT', w: 12, paint: 'grey', trim: 'blue', v: 20, signStyle: 'block', signBg: '#1a3a6a', signFg: '#f0f0f0' },
 ];
 const MAIN_WEST = [
-  { hours: 'day', sign: 'UNITED STATES POST OFFICE', sub: 'ALRGAR, OREGON 97489', w: 14, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 19, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#1e2430' },
-  { sign: 'HOLLOW AUTO PARTS', w: 14, paint: 'slate', trim: 'white', v: 28, signStyle: 'block', signBg: '#8a1e18', signFg: '#f0f0f0' },
+  { room: 'post', hours: 'day', sign: 'UNITED STATES POST OFFICE', sub: 'ALRGAR, OREGON 97489', w: 14, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 19, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#1e2430' },
+  { room: 'autoparts', sign: 'HOLLOW AUTO PARTS', w: 14, paint: 'slate', trim: 'white', v: 28, signStyle: 'block', signBg: '#8a1e18', signFg: '#f0f0f0' },
   3,
-  { hours: 'none', sign: 'ALRGAR GRANGE No. 214', w: 20, stories: 2, paint: 'white', trim: 'green', v: 4, uv: 4, signStyle: 'painted', signBg: '#2f3b2c', signFg: '#e9dfc6', signPos: 'upper', parapet: 3.0 },
+  { room: 'grange', hours: 'none', sign: 'ALRGAR GRANGE No. 214', w: 20, stories: 2, paint: 'white', trim: 'green', v: 4, uv: 4, signStyle: 'painted', signBg: '#2f3b2c', signFg: '#e9dfc6', signPos: 'upper', parapet: 3.0 },
   4,
   'church',
   10,
-  { sign: 'DR. M. FENWICK  OPTOMETRIST', w: 8, paint: 'sage', trim: 'white', v: 24, signStyle: 'serif', signBg: '#e8e2d4', signFg: '#2a3a3a' },
-  { sign: 'CASCADE INSURANCE', w: 10, paint: 'cream', trim: 'blue', v: 25, signStyle: 'serif', signBg: '#1e2a40', signFg: '#e0d8c0' },
+  { room: 'optician', sign: 'DR. M. FENWICK  OPTOMETRIST', w: 8, paint: 'sage', trim: 'white', v: 24, signStyle: 'serif', signBg: '#e8e2d4', signFg: '#2a3a3a' },
+  { room: 'cascade', sign: 'CASCADE INSURANCE', w: 10, paint: 'cream', trim: 'blue', v: 25, signStyle: 'serif', signBg: '#1e2a40', signFg: '#e0d8c0' },
   6,
-  { sign: 'SPORTING GOODS & GUNS', w: 14, stories: 2, paint: 'brown', trim: 'cream', v: 27, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#3a2418', porch: true, goose: true },
-  { sign: 'FAIR & SQUARE  5¢ - 10¢', w: 16, stories: 2, paint: 'red', trim: 'cream', v: 0, signStyle: 'block', signBg: '#a8201a', signFg: '#f4e8c8', signPos: 'upper', awning: 'red' },
+  { room: 'sporting', sign: 'SPORTING GOODS & GUNS', w: 14, stories: 2, paint: 'brown', trim: 'cream', v: 27, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#3a2418', porch: true, goose: true },
+  { room: 'dime', sign: 'FAIR & SQUARE  5¢ - 10¢', w: 16, stories: 2, paint: 'red', trim: 'cream', v: 0, signStyle: 'block', signBg: '#a8201a', signFg: '#f4e8c8', signPos: 'upper', awning: 'red' },
   3,
-  { sign: 'FABRIC & CRAFTS', w: 10, paint: 'sage', trim: 'white', v: 29, signStyle: 'script', signBg: '#f0e8d8', signFg: '#5a3a5a' },
-  { sign: 'MOSTLY MUTUAL INSURANCE', w: 9, paint: 'white', trim: 'red', v: 25, signStyle: 'block', signBg: '#b01e1e', signFg: '#ffffff' },
+  { room: 'fabric', sign: 'FABRIC & CRAFTS', w: 10, paint: 'sage', trim: 'white', v: 29, signStyle: 'script', signBg: '#f0e8d8', signFg: '#5a3a5a' },
+  { room: 'mutual', sign: 'MOSTLY MUTUAL INSURANCE', w: 9, paint: 'white', trim: 'red', v: 25, signStyle: 'block', signBg: '#b01e1e', signFg: '#ffffff' },
   8,
-  { sign: 'LOYAL ORDER OF MOOSE  No. 1189', w: 16, stories: 2, paint: 'grey', trim: 'white', v: 4, signStyle: 'serif', signBg: '#2a2a3a', signFg: '#d8c890', signPos: 'upper' },
-  { sign: 'HAIR AFFAIR', w: 8, paint: 'teal', trim: 'white', v: 31, signStyle: 'script', signBg: '#f0e8f0', signFg: '#8a2a6a', neon: [{ text: 'OPEN', color: '#ff3a2a', font: 'block', x: 1.8, y: 1.6, w: 0.9, h: 0.36, i: 6, on: [9, 18] }] },
-  { sign: 'WESTERN WEAR & BOOTS', w: 12, paint: 'brown', trim: 'cream', v: 0, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#5a2a18', porch: true },
+  { room: 'moose', sign: 'LOYAL ORDER OF MOOSE  No. 1189', w: 16, stories: 2, paint: 'grey', trim: 'white', v: 4, signStyle: 'serif', signBg: '#2a2a3a', signFg: '#d8c890', signPos: 'upper' },
+  { room: 'salon', sign: 'HAIR AFFAIR', w: 8, paint: 'teal', trim: 'white', v: 31, signStyle: 'script', signBg: '#f0e8f0', signFg: '#8a2a6a', neon: [{ text: 'OPEN', color: '#ff3a2a', font: 'block', x: 1.8, y: 1.6, w: 0.9, h: 0.36, i: 6, on: [9, 18] }] },
+  { room: 'western', sign: 'WESTERN WEAR & BOOTS', w: 12, paint: 'brown', trim: 'cream', v: 0, signStyle: 'painted', signBg: '#e6dcc2', signFg: '#5a2a18', porch: true },
   'billboard',
   8,
-  { sign: 'ASHGROVE CANNERY OUTLET', w: 16, paint: 'slate', trim: 'white', v: 0, signStyle: 'block', signBg: '#203040', signFg: '#e8e0c8' },
-  { sign: 'TV & RADIO REPAIR', w: 10, paint: 'mustard', trim: 'brown', v: 17, signStyle: 'block', signBg: '#1a1a1a', signFg: '#f0c040', neon: [{ text: 'TV', color: '#30e0ff', font: 'block', x: 2.2, y: 1.8, w: 0.8, h: 0.5, i: 6, flicker: 0.6, on: [9, 21] }] },
+  { room: 'outlet', sign: 'ASHGROVE CANNERY OUTLET', w: 16, paint: 'slate', trim: 'white', v: 0, signStyle: 'block', signBg: '#203040', signFg: '#e8e0c8' },
+  { room: 'tvrepair', sign: 'TV & RADIO REPAIR', w: 10, paint: 'mustard', trim: 'brown', v: 17, signStyle: 'block', signBg: '#1a1a1a', signFg: '#f0c040', neon: [{ text: 'TV', color: '#30e0ff', font: 'block', x: 2.2, y: 1.8, w: 0.8, h: 0.5, i: 6, flicker: 0.6, on: [9, 21] }] },
   3,
-  { sign: 'FLOWERS', w: 9, paint: 'white', trim: 'green', v: 23, signStyle: 'script', signBg: '#e8f0e0', signFg: '#3a6a3a', awning: 'green' },
-  { hours: 'none', sign: 'TAXIDERMY', sub: 'BIG GAME  BIRDS  FISH', w: 10, paint: 'brown', trim: 'cream', v: 27, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', porch: true },
+  { room: 'florist', sign: 'FLOWERS', w: 9, paint: 'white', trim: 'green', v: 23, signStyle: 'script', signBg: '#e8f0e0', signFg: '#3a6a3a', awning: 'green' },
+  { room: 'taxidermy', hours: 'none', sign: 'TAXIDERMY', sub: 'BIG GAME  BIRDS  FISH', w: 10, paint: 'brown', trim: 'cream', v: 27, signStyle: 'painted', signBg: '#1c1a17', signFg: '#d8c49a', porch: true },
   12,
-  { hours: 'always', sign: 'ALRGAR VOLUNTEER FIRE DEPT.', sub: 'STATION 1', w: 18, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 18, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#6a1a1a', h1: 5.0 },
+  { room: 'firehouse', hours: 'always', sign: 'ALRGAR VOLUNTEER FIRE DEPT.', sub: 'STATION 1', w: 18, style: 'brick', brick: 'red', trim: 'white', roof: 'flat', v: 18, signStyle: 'serif', signBg: '#d8d0bc', signFg: '#6a1a1a', h1: 5.0 },
 ];
 const BLOCKS = [[-200, -145], [-135, -75], [-65, -5], [5, 65], [75, 135], [145, 200]];
 
@@ -183,8 +183,7 @@ function buildPole(x, z, opts = {}) {
   if (opts.lamp) {
     const dir = opts.lamp; // +1 arm points east, -1 west
     B.metal.add(cylGeo(0.035, 0.035, 2.6, 6), x + dir * 1.25, 8.35, z, 0, C(0x7a7d80), 0, Math.PI / 2 - dir * 0.08);
-    B.metal.add(boxGeo(0.78, 0.2, 0.38), x + dir * 2.7, 8.3, z, 0, C(0x8d9094));
-    B.emissive.add(boxGeo(0.56, 0.05, 0.28), x + dir * 2.72, 8.18, z, 0, C(0xffffff));
+    cobraHead(x + dir * 2.7, 8.26, z, dir, 0);
     addAnchor({ pos: new THREE.Vector3(x + dir * 2.72, 8.1, z), dir: new THREE.Vector3(dir * 0.22, -1, 0).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 520, angle: 1.0, penumbra: 0.55, distance: 42, glow: 0.55, kind: 'sodium', group: 'street' });
   }
   COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
@@ -193,8 +192,7 @@ function buildStreetLampPost(x, z, dir) { // metal cobra-head post (east side)
   const B = TOWN.b;
   B.metal.add(cylGeo(0.09, 0.13, 8.6, 8), x, 4.3, z, 0, C(0x8a8d90));
   B.metal.add(cylGeo(0.04, 0.04, 2.4, 6), x + dir * 1.15, 8.5, z, 0, C(0x8a8d90), 0, Math.PI / 2 - dir * 0.1);
-  B.metal.add(boxGeo(0.78, 0.2, 0.38), x + dir * 2.45, 8.45, z, 0, C(0x8d9094));
-  B.emissive.add(boxGeo(0.56, 0.05, 0.28), x + dir * 2.47, 8.33, z, 0, C(0xffffff));
+  cobraHead(x + dir * 2.45, 8.42, z, dir, 0);
   addAnchor({ pos: new THREE.Vector3(x + dir * 2.47, 8.25, z), dir: new THREE.Vector3(dir * 0.22, -1, 0).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 520, angle: 1.0, penumbra: 0.55, distance: 42, glow: 0.55, kind: 'sodium', group: 'street' });
   COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
 }
@@ -223,11 +221,11 @@ function buildMainStreet() {
   const cuts = [ms.z0 - 4, ...WORLD.crossStreets.flatMap((c) => [c - 5, c + 5]), ms.z1 + 4];
   for (let i = 0; i < cuts.length; i += 2) {
     const g = roadGeo([{ x: 0, z: cuts[i] }, { x: 0, z: cuts[i + 1] }], ms.roadHalf, { y: 0.02 });
-    const m = new THREE.Mesh(g, MATS.roadMain); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m);
+    addStatic(g, MATS.roadMain);
   }
   for (const c of WORLD.crossStreets) {
     const gi = roadGeo([{ x: 0, z: c - 5 }, { x: 0, z: c + 5 }], ms.roadHalf, { y: 0.02 });
-    const mi = new THREE.Mesh(gi, MATS.roadPlain); mi.receiveShadow = true; mi.layers.set(LAYER_GROUND); scene.add(mi);
+    addStatic(gi, MATS.roadPlain);
   }
   // sidewalks per block (both sides) and along cross streets
   const curbC = C(0xffffff);
@@ -240,33 +238,18 @@ function buildMainStreet() {
       const len = Math.hypot(b.x - a.x, b.z - a.z) + 0.06, tx = (b.x - a.x) / len, tz = (b.z - a.z) / len, ry = Math.atan2(tx, tz);
       for (const sd of [-1, 1]) { const ox = -tz * sd * (half + 1.4), oz = tx * sd * (half + 1.4); conc.add(boxGeo(2.8, ms.curb, len, 2), (a.x + b.x) / 2 + ox, ms.curb / 2, (a.z + b.z) / 2 + oz, ry, curbC); } }
   }
-  const m = conc.build(MATS.concrete, { shadow: false }); if (m) m.layers.set(LAYER_GROUND);
+  conc.build(MATS.concrete, { shadow: false, layer: LAYER_GROUND, chunk: 1500, span: 150 });
 }
 
 // ---------- props ----------
 function buildProps() {
   const B = TOWN.b;
-  const hydrant = (x, z) => { B.paintedMetal.add(cylGeo(0.13, 0.15, 0.62, 10), x, 0.46, z, 0, C(0xb8a028)); B.paintedMetal.add(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), x, 0.77, z, 0, C(0xb8a028)); B.paintedMetal.add(cylGeo(0.05, 0.05, 0.4, 6), x, 0.6, z, 0, C(0xb8a028), 0, Math.PI / 2); };
-  const newsbox = (x, z, colr, ry) => { B.paintedMetal.add(boxGeo(0.5, 1.0, 0.45), x, 0.65, z, ry, C(colr)); B.metal.add(boxGeo(0.36, 0.3, 0.02), x + Math.cos(ry) * 0.0, 0.95, z, ry, C(0x223038)); };
-  const can = (x, z) => { B.paintedMetal.add(cylGeo(0.28, 0.25, 0.95, 12), x, 0.63, z, 0, C(0x2f3d33)); };
   const bench = (x, z, ry) => { const wc = C(0x6a5040), co = Math.cos(ry), si = Math.sin(ry), y0 = 0.15, at = (lx, lz) => [x + lx * co + lz * si, z - lx * si + lz * co];   // slatted seat and back on two cast-iron ends (local +z faces the sitter's front)
     for (let k = 0; k < 4; k++) { const [px, pz] = at(0, -0.15 + k * 0.1); B.wood.add(boxGeo(1.8, 0.035, 0.085), px, y0 + 0.45, pz, ry, wc); }
     for (let k = 0; k < 3; k++) { const [px, pz] = at(0, -0.24); B.wood.add(boxGeo(1.8, 0.1, 0.035), px, y0 + 0.62 + k * 0.14, pz, ry, wc); }
     for (const sx of [-0.78, 0.78]) { const [ax, az] = at(sx, 0); B.metal.add(boxGeo(0.05, 0.46, 0.46), ax, y0 + 0.23, az, ry, C(0x1c1e1e)); const [bx2, bz2] = at(sx, -0.24); B.metal.add(boxGeo(0.05, 0.5, 0.05), bx2, y0 + 0.66, bz2, ry, C(0x1c1e1e)); const [cx2, cz2] = at(sx, 0.02); B.metal.add(boxGeo(0.05, 0.04, 0.5), cx2, y0 + 0.68, cz2, ry, C(0x1c1e1e)); } };
-  const mailbox = (x, z) => { B.paintedMetal.add(boxGeo(0.5, 0.75, 0.45), x, 0.75, z, 0, C(0x1f3a6a)); B.paintedMetal.add(cylGeo(0.25, 0.25, 0.45, 12, 1, false), x, 1.12, z, 0, C(0x1f3a6a), Math.PI / 2, 0, Math.PI / 2); };
-  for (const [z0, z1] of BLOCKS) {
-    hydrant(6.55, z0 + 6); hydrant(-6.55, z1 - 7);
-    can(6.6, (z0 + z1) / 2 + 3); can(-6.6, (z0 + z1) / 2 - 9);
-  }
-  newsbox(6.7, -106, 0xb02020, Math.PI / 2); newsbox(6.7, -105.4, 0x2050a0, Math.PI / 2); newsbox(6.7, 22, 0xb0a020, Math.PI / 2);
-  mailbox(-6.8, -186); mailbox(6.8, 38);
   bench(7.9, -90, -Math.PI / 2); bench(-7.9, 105, Math.PI / 2); bench(7.9, 160, -Math.PI / 2);
-  // barber pole
-  B.paintedMetal.add(cylGeo(0.09, 0.09, 1.0, 10), 8.75, 2.6, -97.6, 0, C(0xe8e0e0)); B.metal.add(boxGeo(0.12, 0.12, 0.3), 8.85, 2.6, -97.6, 0, C(0x8a8a8a));
-  // payphone by the library
-  B.metal.add(boxGeo(0.12, 2.0, 0.12), 7.6, 1.15, -118, 0, C(0x8a8e90)); B.paintedMetal.add(boxGeo(0.4, 0.7, 0.3), 7.6, 1.6, -118, 0, C(0x9aa0a4)); B.metal.add(boxGeo(0.5, 0.06, 0.5), 7.6, 2.1, -118, 0, C(0x1a2a6a));
-  // flag poles at post office and sheriff
-  for (const [x, z] of [[-8.4, -193], [8.4, -165]]) { B.metal.add(cylGeo(0.04, 0.06, 9, 8), x, 4.65, z, 0, C(0xd8d8d0)); B.awning.add(boxGeo(0.02, 1.1, 1.8), x, 8.4, z - 0.95, 0, C(0x2a3a6a)); }
+  buildStreetProps();
 }
 
 // ---------- cars ----------
@@ -285,18 +268,18 @@ function finishTown() {
   const B = TOWN.b;
   SIGNA.tex = toTex(SIGNA.c, { srgb: true, repeat: false }); NEONA.tex = toTex(NEONA.c, { srgb: true, repeat: false });
   for (const m of NEON_MATS) m.uniforms.map.value = NEONA.tex;
-  const emissiveMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true });
+  const emissiveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true });
   TOWN.emissiveMat = emissiveMat;
-  const bulbMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbMat = bulbMat;
-  const bulbEveMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbEveMat = bulbEveMat;
-  const fluorMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xd0f0ff, emissiveIntensity: 0, vertexColors: true }); TOWN.fluorMat = fluorMat;
-  const emissiveEveMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true }); TOWN.emissiveEveMat = emissiveEveMat;
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xcfcabd, roughness: 0.25, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbMat = bulbMat;
+  const bulbEveMat = new THREE.MeshStandardMaterial({ color: 0xcfcabd, roughness: 0.25, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbEveMat = bulbEveMat;
+  const fluorMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.35, emissive: 0xd0f0ff, emissiveIntensity: 0, vertexColors: true }); TOWN.fluorMat = fluorMat;
+  const emissiveEveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true }); TOWN.emissiveEveMat = emissiveEveMat;
   const signMat = wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 });
-  const map = { siding: MATS.siding, brick: MATS.brick, trim: MATS.trim, wood: MATS.wood, roof: MATS.roof, metal: MATS.metal, paintedMetal: MATS.paintedMetal, dark: MATS.dark, awning: MATS.awning, concreteV: MATS.concreteV, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
+  const map = { siding: MATS.siding, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
     ground: wetMat({ tex: TEX.ground, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
-  B.wood.boost(1.5);
+  B.wood.boost(1.5); solidBucket(B).build(MATS.solid);
   for (const k of Object.keys(map)) B[k].build(map[k], { shadow: !['signs', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve'].includes(k) });
-  TOWN.glass.build(glassMat());
+  TOWN.glass.build(glassMat()); finishStorefronts();
   buildWireMesh();
 }
 function buildTown() {

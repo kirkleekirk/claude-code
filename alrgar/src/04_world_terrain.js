@@ -62,14 +62,7 @@ class Bucket {
     g.applyMatrix4(matrix); this.geos.push(g); return g;
   }
   boost(k) { for (const g of this.geos) { const c = g.attributes.color; if (!c) continue; for (let i = 0; i < c.array.length; i++) c.array[i] = Math.min(1, c.array[i] * k); } return this; }   // lift vertex colours (the texture is already dark)
-  build(material, { shadow = true, receive = true, layer = 0 } = {}) {
-    if (!this.geos.length) return null;
-    const g = BGU.mergeGeometries(this.geos, false); this.geos = [];
-    g.computeBoundingSphere(); g.computeBoundingBox();
-    const m = new THREE.Mesh(g, material); m.castShadow = shadow; m.receiveShadow = receive; m.name = this.name;
-    if (layer) m.layers.set(layer);
-    scene.add(m); return m;
-  }
+  build(material, opt = {}) { return this.geos.length ? buildBucket(this, material, opt) : null; }   // see 03b_batch.js
 }
 const _white = new THREE.Color(1, 1, 1);
 
@@ -277,7 +270,6 @@ function occMarkRoads() {
   for (let iz = 0; iz < OCC.nz; iz += 1) { const z = OCC.z0 + (iz + 0.5) * OCC.cs, sx = shoreX(z) - 9, mx = mainlandX(z) + 6 + (fbm(z * 0.05, 7.7, 2, 95) - 0.5) * 18; for (let ix = 0; ix < OCC.nx; ix++) { const x = OCC.x0 + (ix + 0.5) * OCC.cs; if (x > sx && x < mx) OCC.a[iz * OCC.nx + ix] = 3; } }
 }
 
-let terrainMesh = null;
 function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
@@ -320,15 +312,15 @@ function buildTerrain() {
   // detailed town grid (3 m), base grid (12.5 m), horizon ring (80 m); each sinks where a finer one exists
   const dS = P().tex >= 1024 ? 1260 : 1260, dSeg = P().tex >= 1024 ? 420 : 280, dcx = -120, dcz = -70;
   const inD = (x, z) => Math.abs(x - dcx) < dS / 2 - 8 && Math.abs(z - dcz) < dS / 2 - 8;
-  const detail = new THREE.Mesh(terrainGrid(dS, dSeg, dcx, dcz, null, colorFn), mat);
-  detail.receiveShadow = true; detail.layers.set(LAYER_GROUND); scene.add(detail); terrainMesh = detail;
+  chunkIndexed(terrainGrid(dS, dSeg, dcx, dcz, null, colorFn), mat, 315, { name: 'terrain' });
   // the mainland landing across the Widow's Span gets its own fine patch
   const mS = 300, mcx = 662, mcz = -500, inM = (x, z) => Math.abs(x - mcx) < mS / 2 - 8 && Math.abs(z - mcz) < mS / 2 - 8;
-  const land = new THREE.Mesh(terrainGrid(mS, P().tex >= 1024 ? 100 : 72, mcx, mcz, null, colorFn), mat); land.receiveShadow = true; land.layers.set(LAYER_GROUND); scene.add(land);
+  chunkIndexed(terrainGrid(mS, P().tex >= 1024 ? 100 : 72, mcx, mcz, null, colorFn), mat, 400, { name: 'terrain' });
   const bS = 3600, bcx = -300, bcz = -120;
   const inB = (x, z) => Math.abs(x - bcx) < bS / 2 - 30 && Math.abs(z - bcz) < bS / 2 - 30;
-  const base = new THREE.Mesh(terrainGrid(bS, 288, bcx, bcz, (x, z) => inD(x, z) || inM(x, z), colorFn), mat); base.receiveShadow = true; base.layers.set(LAYER_GROUND); scene.add(base);
-  const outer = new THREE.Mesh(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat); outer.layers.set(LAYER_GROUND); scene.add(outer);
+  const sunk = (x, z) => inD(x, z) || inM(x, z);
+  chunkIndexed(terrainGrid(bS, 288, bcx, bcz, sunk, colorFn), mat, 900, { name: 'terrain', skip: sunk });
+  chunkIndexed(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat, 4700, { name: 'terrain', skip: inB, receive: false });
   buildKettle();
 }
 // Mount Kettle: dormant volcano in the island's centre, crater lake on top
@@ -426,9 +418,9 @@ function buildRoadNetwork() {
   for (const r of ROADS) {
     const st = r.spec.style, half = r.spec.half;
     const mat = st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
-    const m = new THREE.Mesh(ribbonGeo(r.S, half, st === 'gravel' ? 0.03 : 0.05), mat); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m);
-    if (st !== 'gravel') { const sh = new THREE.Mesh(ribbonGeo(r.S, half + 1.35, 0.02, 2.5, half - 0.25, -0.17), MATS.shoulder); sh.receiveShadow = true; sh.layers.set(LAYER_GROUND); scene.add(sh); }
-    if (r.spec.bulb) { const e = r.S[r.S.length - 1]; for (const [rad, yo, mt] of [[r.spec.bulb, 0.05, mat], [r.spec.bulb + 1.1, 0.02, MATS.shoulder]]) { const g = new THREE.CircleGeometry(rad, 40); g.rotateX(-Math.PI / 2); const ruv = new Float32Array(g.attributes.position.count * 2).fill(0); const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) { uv.setXY(k, (p.getX(k) + e.x) / 4, (p.getZ(k) + e.z) / 4); ruv[k * 2] = 0; ruv[k * 2 + 1] = -50; } g.setAttribute('roadUV', new THREE.BufferAttribute(ruv, 2)); g.translate(e.x, e.y + yo, e.z); const m = new THREE.Mesh(g, mt); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m); } }
+    addStatic(ribbonGeo(r.S, half, st === 'gravel' ? 0.03 : 0.05), mat);
+    if (st !== 'gravel') addStatic(ribbonGeo(r.S, half + 1.35, 0.02, 2.5, half - 0.25, -0.17), MATS.shoulder);
+    if (r.spec.bulb) { const e = r.S[r.S.length - 1]; for (const [rad, yo, mt] of [[r.spec.bulb, 0.05, mat], [r.spec.bulb + 1.1, 0.02, MATS.shoulder]]) { const g = new THREE.CircleGeometry(rad, 40); g.rotateX(-Math.PI / 2); const ruv = new Float32Array(g.attributes.position.count * 2).fill(0); const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) { uv.setXY(k, (p.getX(k) + e.x) / 4, (p.getZ(k) + e.z) / 4); ruv[k * 2] = 0; ruv[k * 2 + 1] = -50; } g.setAttribute('roadUV', new THREE.BufferAttribute(ruv, 2)); g.translate(e.x, e.y + yo, e.z); addStatic(g, mt); } }
   }
 }
 
@@ -454,6 +446,8 @@ function buildMaterials() {
   MATS.metal = wetMat({ vcol: true, roughness: 0.45, metalness: 0.85, wetRough: 0.6, wetScale: 0.6 });
   MATS.paintedMetal = wetMat({ vcol: true, roughness: 0.5, metalness: 0.2, wetRough: 0.6, wetScale: 0.6 });
   MATS.dark = wetMat({ vcol: true, roughness: 0.8, wetScale: 0.5 });
+  // everything that only has a paint colour, in one material: roughness, metalness, grain and how much rain it takes come with the vertices (see SOLID)
+  MATS.solid = wetMat({ grime: true, mixed: true, tex: { normalMap: TEX.wood.normalMap }, vcol: true, wetDark: 0.62, wetRough: 0.6 });
   MATS.awning = wetMat({ vcol: true, roughness: 0.85, wetDark: 0.75, wetRough: 0.55, wetScale: 1.0, tex: { normalMap: TEX.siding.normalMap }, normalScale: 0.15 });
 }
 // Sidewalk slab with curb: x0..x1 (world), z0..z1, top at y

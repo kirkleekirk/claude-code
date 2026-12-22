@@ -1,13 +1,18 @@
 # build order: these files are concatenated, in this order, into dist/alrgar.html
-# @assets = every file in assets/tex, assets/people and assets/snd, packed as base64
+# @assets = every file in assets/tex, assets/rooms, assets/people and assets/snd, packed as base64
 00_head.html
 @assets
 01_config.js
 02_textures.js
 02a_assets.js
 03_render.js
+03b_batch.js
 04_world_terrain.js
+05a_room_table.js
+05a_windows.js
 05_world_town.js
+05m_storefronts.js
+05n_props.js
 05b_world_street.js
 05l_cars.js
 05c_world_houses.js

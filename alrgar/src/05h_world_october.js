@@ -3,22 +3,55 @@
 // WORLD — October 1996: pumpkins and jack-o'-lanterns, corn stalks, hay, scarecrows, fallen
 // leaves, posters on every pole (MISSING: MOLLY ASHGROVE), the festival banner over Main Street
 // =====================================================================================
-const OCT = { pumpkins: [], lanterns: [], leaves: [], posters: [], stalks: [], lanternMat: null };
-function pumpkinGeo() {
-  const g = new THREE.SphereGeometry(0.22, 18, 12), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = Math.atan2(v.z, v.x), k = 1 + 0.07 * Math.cos(a * 8); v.x *= k; v.z *= k; v.y *= 0.78; v.y += 0.17; p.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals(); const stem = cylGeo(0.022, 0.03, 0.09, 6, 1); stem.translate(0, 0.37, 0);
-  setColor(g, C(0xd86a1a)); setColor(stem, C(0x5a4a22));
-  const parts = [g, stem].map((q) => { const n = q.index ? q.toNonIndexed() : q; for (const a of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) n.deleteAttribute(a); return n; });
+const OCT = { pumpkins: [], lanterns: [], bales: [], leaves: [], posters: [], stalks: [], lanternMat: null };
+function pumpkinGeo(far = false) {   // ten fat ribs pinched at the grooves, a sunken crown, a ridged stem bent over; the front rib carries the carved face
+  const lo = far || P().tex < 1024, per = far ? 1 : lo ? 3 : 4, A = 10 * per, N = far ? 5 : lo ? 9 : 14, pos = [], uv = [], col = [], idx = [], skin = C(0xdc7420), deep = C(0x9c420e), pale = C(0xb08a34), c = new THREE.Color();
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= A; i++) {
+    const th = Math.PI * j / N, a = i / A * 6.28319, f = (i % per) / per, rib = far ? 0.75 : Math.sqrt(Math.sin(Math.PI * f)), s = Math.pow(Math.sin(th), 0.9), y = Math.cos(th), n = 0.5 + 0.5 * Math.sin(a * 3 + 1.3) * Math.sin(th * 2.2 + a), rr2 = 0.226 * s * (1 - 0.13 * (1 - rib) * Math.sqrt(s)) * (0.97 + 0.05 * n);
+    pos.push(-Math.cos(a) * rr2, 0.152 + 0.166 * Math.sign(y) * Math.pow(Math.abs(y), 0.85) - (y > 0 ? 0.055 : -0.03) * Math.exp(-(s * s) / 0.17), Math.sin(a) * rr2); uv.push(i / A, 1 - j / N);
+    c.copy(deep).lerp(skin, 0.25 + 0.75 * rib).lerp(pale, y > 0.75 ? (y - 0.75) * 1.4 : 0).multiplyScalar(0.86 + 0.24 * n); col.push(c.r, c.g, c.b);
+    if (j < N && i < A) { const q = j * (A + 1) + i; idx.push(q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2); } }
+  { const o = pos.length / 3, S = far ? 3 : 6, L = far ? 1 : 5; for (let k = 0; k <= L; k++) for (let i = 0; i <= S; i++) { const t = k / L, a = i / S * 6.28319, q = (k === 0 ? 0.05 : 0.026 - 0.004 * t + (k === L ? 0.008 : 0)) * (i % 2 ? 0.78 : 1); pos.push(0.05 * t * t + Math.cos(a) * q, 0.262 + 0.115 * t - 0.03 * t * t + Math.sin(a * 0.5) * 0.004, 0.02 * t * t + Math.sin(a) * q); uv.push(0.75, 0.02); c.set(k === L ? 0xa8946a : 0x6f6a34).multiplyScalar(i % 2 ? 0.7 : 1); col.push(c.r, c.g, c.b); if (k < L && i < S) { const w = o + k * (S + 1) + i; idx.push(w, w + S + 1, w + 1, w + 1, w + S + 1, w + S + 2); } } const e = o + L * (S + 1); for (let i = 1; i < S - 1; i++) idx.push(e, e + i + 1, e + i); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function lanternFaceTex(kind, glow) { // glow: the light that comes out of the cuts; otherwise the cuts themselves, dark holes with a pale rim of flesh
+  const c = mkCanvas(1024, 512), g = c.getContext('2d'); g.fillStyle = glow ? '#000' : '#fff'; g.fillRect(0, 0, 1024, 512); g.save(); g.translate(256, 262); g.scale(2, 2); g.lineJoin = 'round';
+  const cut = (f) => { g.beginPath(); f(); g.closePath(); if (!glow) { g.strokeStyle = '#ffcf80'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#2a1206'; } else { const gr = g.createRadialGradient(0, 14, 4, 0, 14, 60); gr.addColorStop(0, '#ffe9a8'); gr.addColorStop(1, '#ff9a30'); g.fillStyle = gr; } g.fill(); };
+  const poly = (pts) => () => pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))), mir = (pts) => pts.map(([x, y]) => [-x, y]);
+  if (kind === 0) { const e = [[-37, -10], [-13, -14], [-24, -34]]; cut(poly(e)); cut(poly(mir(e))); cut(poly([[-6, 2], [6, 2], [0, -9]])); cut(() => { g.moveTo(-42, 14); for (const [x, y] of [[-28, 20], [-24, 13], [-16, 22], [-4, 23], [0, 15], [6, 23], [18, 21], [24, 12], [29, 19], [42, 14]]) g.lineTo(x, y); for (const [x, y] of [[32, 30], [20, 37], [15, 30], [8, 40], [-10, 40], [-14, 33], [-20, 38], [-33, 30]]) g.lineTo(x, y); }); }
+  else if (kind === 1) { for (const m of [-1, 1]) cut(() => { g.ellipse(m * 22, -20, 10, 13, m * 0.2, 0, 7); }); cut(poly([[-4, 0], [4, 0], [2, -7], [-2, -7]])); cut(() => { g.ellipse(0, 24, 27, 14, 0, 0, 7); }); if (!glow) { g.fillStyle = '#dc7420'; } else g.fillStyle = '#000'; g.fillRect(-13, 9, 9, 10); g.fillRect(6, 28, 9, 11); }
+  else { const e = [[-40, -30], [-12, -14], [-16, -6], [-34, -12]]; cut(poly(e)); cut(poly(mir(e))); cut(() => { g.moveTo(-44, 6); g.quadraticCurveTo(0, 44, 44, 6); g.quadraticCurveTo(0, 26, -44, 6); }); g.fillStyle = glow ? '#000' : '#dc7420'; for (const x of [-22, 0, 22]) { g.beginPath(); g.moveTo(x - 4, 14 + 4 - Math.abs(x) * 0.12); g.lineTo(x + 4, 14 + 4 - Math.abs(x) * 0.12); g.lineTo(x, 27 - Math.abs(x) * 0.2); g.fill(); } }
+  g.restore(); const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+function strawTex() {
+  const c = mkCanvas(256), g = c.getContext('2d'), r = mulberry32(411); g.fillStyle = '#8a6c34'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++) { const x = r() * 256, y = r() * 256, a = (r() - 0.5) * 0.5 + (r() < 0.12 ? 1.2 : 0), l = 14 + r() * 40, k = 0.55 + r() * 0.65; g.strokeStyle = `rgb(${200 * k | 0},${162 * k | 0},${88 * k | 0})`; g.lineWidth = 0.8 + r() * 1.5; for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) { g.beginPath(); g.moveTo(x + ox - Math.cos(a) * l / 2, y + oy - Math.sin(a) * l / 2); g.lineTo(x + ox + Math.cos(a) * l / 2, y + oy + Math.sin(a) * l / 2); g.stroke(); } }
+  return toTex(c, { srgb: true });
+}
+function baleGeo() {   // a square bale, corners knocked soft, squeezed by two runs of twine
+  const g = new THREE.BoxGeometry(1.0, 0.45, 0.5, 12, 4, 4), p = g.attributes.position, u = g.attributes.uv, n = g.attributes.normal, h = (x, y, z) => { const q = Math.sin(x * 37.1 + y * 91.7 + z * 53.3) * 43758.5; return q - Math.floor(q); };
+  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); u.setXY(i, (nx > 0.5 ? z : x) * 2, (ny > 0.5 ? z : y) * 2); const ex = Math.abs(x) / 0.5, ey = Math.abs(y) / 0.225, ez = Math.abs(z) / 0.25, soft = 1 - 0.05 * (Math.pow(ex, 8) * Math.pow(ey, 8) + Math.pow(ey, 8) * Math.pow(ez, 8) + Math.pow(ex, 8) * Math.pow(ez, 8)), tw = 1 - 0.06 * Math.exp(-Math.pow((Math.abs(x) - 0.22) / 0.035, 2)), q = 0.012 * (h(x, y, z) - 0.5); p.setXYZ(i, x * soft + q, y * soft * tw + (y < -0.2 ? 0 : q), z * soft * tw + q); }
+  g.translate(0, 0.225, 0); g.computeVertexNormals(); setColor(g, C(0xffffff)); const parts = [g.toNonIndexed()];
+  for (const x of [-0.22, 0.22]) for (const [y, z, sy, sz] of [[0.449 - 0.012, 0, 0.012, 0.48], [0.225, 0.238, 0.43, 0.012], [0.225, -0.238, 0.43, 0.012]]) { const b = new THREE.BoxGeometry(0.012, sy, sz); b.translate(x, y, z); setColor(b, C(0x6a3a20)); parts.push(b.toNonIndexed()); }
   return BGU.mergeGeometries(parts, false);
 }
-function lanternFaceTex() { // emissive map: the carved face glows, the skin does not
-  const c = mkCanvas(512, 256), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256);
-  g.save(); g.translate(128, 128); g.fillStyle = '#ffd27a';
-  const tri = (x, y, s, flip) => { g.beginPath(); g.moveTo(x - s, y + (flip ? -s : s) * 0.6); g.lineTo(x + s, y + (flip ? -s : s) * 0.6); g.lineTo(x, y - (flip ? -s : s) * 0.8); g.closePath(); g.fill(); };
-  tri(-26, -22, 13, false); tri(26, -22, 13, false); tri(0, 2, 7, false);
-  g.beginPath(); g.moveTo(-40, 22); for (let k = 0; k <= 8; k++) g.lineTo(-40 + k * 10, 22 + (k % 2 ? 10 : 0) + Math.sin(k / 8 * Math.PI) * 14); for (let k = 8; k >= 0; k--) g.lineTo(-40 + k * 10, 34 + Math.sin(k / 8 * Math.PI) * 18); g.closePath(); g.fill();
-  g.restore(); const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+function stalkGeo() {   // a shock of corn: stalks leaning in to the twine and fanning out again
+  const pos = [], uv = [], nor = [], idx = [], K = 7; let n = 0;
+  for (let k = 0; k < K; k++) { const a = k / K * 6.283 + 0.3 * Math.sin(k * 7), c = Math.cos(a), s = Math.sin(a), hw = 0.3; for (let j = 0; j <= 5; j++) { const t = j / 5, y = 2.15 * t * (0.93 + 0.07 * Math.sin(k * 5)), rad = 0.3 - 0.24 * Math.sin(Math.min(1, t / 0.55) * Math.PI / 2) + 0.34 * Math.pow(Math.max(0, t - 0.55) / 0.45, 1.5), w = hw * (t < 0.55 ? 1 - 0.55 * t / 0.55 : 0.45 + 0.75 * (t - 0.55) / 0.45); for (const e of [-1, 1]) { pos.push(c * rad - s * w * e, y, s * rad + c * w * e); nor.push(c * 0.9, 0.35, s * 0.9); uv.push((e + 1) / 2, t); } if (j < 5) idx.push(n, n + 1, n + 3, n, n + 3, n + 2); n += 2; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+function scarecrow(x, z, ry, shirt, arms) {   // work shirt and overalls stuffed with straw, a feed-sack head, a felt hat gone soft in the rain
+  const y = terrainHeight(x, z), F = new Frame(x, y, z, ry), r = mulberry32(Math.round(x * 13 + z * 7)), K = 'awning', S = C(shirt), D = C(0x35445c), H = C(0x2c2620), sack = C(0xa8926a), st = C(0xc8a45c), up = new THREE.Vector3(0, 1, 0);
+  const limb = (a, b, r0, r1, col, bk = K) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), g = new THREE.CylinderGeometry(r1, r0, L, 10, 4, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 + 0.12 * Math.sin(p.getY(i) * 31 + p.getX(i) * 17) * (Math.abs(p.getY(i)) < L * 0.49 ? 1 : 0.3); p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); g.computeVertexNormals(); F.add(bk, g, 0, 0, 0, col); };
+  const tuft = (px, py, pz, dx, dy, dz, n = 9, l = 0.2) => { for (let i = 0; i < n; i++) { const d = new THREE.Vector3(dx + (r() - 0.5) * 1.1, dy + (r() - 0.5) * 0.8, dz + (r() - 0.5) * 1.1).normalize(), L = l * (0.6 + r() * 0.7), g = new THREE.CylinderGeometry(0.002, 0.006, L, 3, 1, true); g.translate(0, L / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d)); F.add('wood', g, px + (r() - 0.5) * 0.08, py, pz + (r() - 0.5) * 0.08, st); } };
+  F.add('wood', cylGeo(0.04, 0.055, 2.05, 8), 0, 1.0, -0.06, C(0x8a7a66)); limb([-0.78, 1.7, -0.05], [0.78, 1.66, -0.05], 0.03, 0.024, C(0x8a7a66), 'wood');
+  { const g = lathe([[0.17, 1.02], [0.2, 1.1], [0.215, 1.3], [0.23, 1.5], [0.21, 1.64], [0.13, 1.74], [0.07, 1.78]], 14); g.scale(1.12, 1, 0.68); F.add(K, g, 0, 0, 0, S); }   // shirt
+  limb([-0.17, 1.66, 0], [-0.66, 1.6, 0.0], 0.1, 0.075, C(arms)); limb([0.17, 1.66, 0], [0.66, 1.56, 0.0], 0.1, 0.075, C(arms)); tuft(-0.68, 1.59, 0, -1, -0.5, 0); tuft(0.68, 1.55, 0, 1, -0.6, 0);
+  { const g = lathe([[0.19, 0.84], [0.205, 0.9], [0.205, 1.12]], 14); g.scale(1.14, 1, 0.74); F.add(K, g, 0, 0, 0, D); F.box(K, 0, 1.28, 0.152, 0.24, 0.34, 0.012, D, 1); for (const s of [-1, 1]) { F.box(K, s * 0.1, 1.56, 0.135, 0.04, 0.26, 0.01, D, 1, 0, -0.24); limb([s * 0.1, 0.92, 0], [s * 0.13, 0.42, 0.02 * s], 0.115, 0.085, D); tuft(s * 0.13, 0.43, 0, 0, -1, 0, 8, 0.16); F.add('metal', cylGeo(0.012, 0.012, 0.01, 8), s * 0.1, 1.43, 0.162, C(0xb09a60), 0, Math.PI / 2); } F.box(K, 0, 1.31, 0.162, 0.13, 0.12, 0.006, D.clone().multiplyScalar(0.8), 1); }   // overalls
+  { const g = new THREE.SphereGeometry(0.155, 16, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), t = clamp(-py / 0.155, 0, 1), k = 1 - 0.38 * t * t; p.setXYZ(i, px * k * (1 + 0.05 * Math.sin(py * 60)), py * 1.12, pz * k * 0.95); } g.computeVertexNormals(); F.add(K, g, 0.012, 1.95, 0.01, sack, 0, 0, 0.07); F.add(K, lathe([[0.075, 1.77], [0.092, 1.785], [0.075, 1.8], [0.11, 1.74]], 12), 0, 0, 0, sack); tuft(0, 1.77, 0.05, 0, 0.1, 1, 10, 0.15); F.add('dark', lathe([[0.072, 1.775], [0.084, 1.785], [0.072, 1.795]], 12), 0, 0, 0, C(0x5a4a30)); }   // head and neck rope
+  for (const s of [-1, 1]) for (const q of [-1, 1]) F.box('dark', 0.014 + s * 0.05, 1.975, 0.153, 0.042, 0.007, 0.006, C(0x14100c), 1, s * 0.3, 0, q * 0.78); for (let i = 0; i < 7; i++) { const u = (i - 3) / 3; F.box('dark', 0.014 + u * 0.062, 1.895 + 0.018 * u * u, 0.142 - 0.02 * u * u, 0.005, 0.026, 0.006, C(0x14100c), 1, u * 0.4, 0, u * 0.3); } F.box('dark', 0.014, 1.895, 0.143, 0.075, 0.005, 0.004, C(0x14100c), 1); F.box('dark', 0.014, 1.935, 0.158, 0.012, 0.03, 0.01, C(0x6a5436), 1, 0, 0, 0.78);
+  { const g = lathe([[0, 2.29], [0.05, 2.292], [0.1, 2.275], [0.122, 2.22], [0.142, 2.08], [0.146, 2.05], [0.2, 2.035], [0.3, 2.02], [0.305, 2.012], [0.2, 2.02], [0.146, 2.034]], 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), q = Math.hypot(px, pz), a = Math.atan2(pz, px), w = smooth(0.16, 0.3, q); p.setY(i, p.getY(i) + w * (0.035 * Math.sin(a * 2 + 0.8) - 0.05 * Math.max(0, Math.sin(a - 0.3)) - 0.012) - (q < 0.06 ? 0.045 : 0)); } g.computeVertexNormals(); F.add('dark', g, 0.012, 0.0, 0, H, 0, 0.05, 0.08); F.add('dark', lathe([[0.143, 2.055], [0.147, 2.06], [0.143, 2.095]], 16), 0.012, 0, 0, C(0x5a1e18), 0, 0.05, 0.08); tuft(-0.1, 2.02, -0.08, -1, -0.8, -0.4, 6, 0.13); tuft(0.13, 2.02, -0.06, 1, -0.8, -0.4, 6, 0.13); }
+  COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
 }
 function stalkTex() {
   const c = mkCanvas(128, 512), g = c.getContext('2d'), r = mulberry32(77); g.clearRect(0, 0, 128, 512);
@@ -68,19 +101,15 @@ function buildOctober() {
   for (const h of HOUSES) {
     if (h.abandoned || r() > 0.55) continue;
     const F = new Frame(h.x, h.floorY, h.z, h.ang), porch = h.porch !== 'stoop', pz = porch ? 2.0 : 0.95, n = 1 + Math.floor(r() * 3);
-    for (let k = 0; k < n; k++) { const lx = h.doorX + (k % 2 ? 1 : -1) * (0.95 + Math.floor(k / 2) * 0.5), p = F.P(lx, porch ? -0.04 : -0.02, pz - (k > 1 ? 0.45 : 0)); const lan = r() < 0.55; pumpkinAt(p, lan, 1, h.ang + (r() - 0.5) * 0.6); if (lan && k < 2) lanternLight(p); }
+    for (let k = 0; k < n; k++) { const lx = h.doorX + (k % 2 ? 1 : -1) * (porch ? 0.95 + Math.floor(k / 2) * 0.5 : 0.62), p = F.P(lx, porch ? -0.04 : -0.02, pz - (k > 1 ? 0.45 : 0)); const lan = r() < 0.55; pumpkinAt(p, lan, 1, h.ang + (r() - 0.5) * 0.6); if (lan && k < 2) lanternLight(p); }
     if (porch && r() < 0.4) { const pw = h.w, cx = h.porch === 'full' ? 0 : h.doorX, hw = h.porch === 'full' ? pw / 2 - 0.15 : Math.max(3.6, pw * 0.5) / 2 - 0.15; for (const sg of [-1, 1]) { const p = F.P(cx + sg * hw, -0.04, 2.15); OCT.stalks.push({ x: p.x, y: p.y, z: p.z, s: 0.9 + r() * 0.3, ry: r() * 3 }); } }
-    if (r() < 0.12) { const p = F.P(h.doorX + 1.8, 0, porch ? 4.6 : 3.4), gy = terrainHeight(p.x, p.z); B.wood.add(boxGeo(1.0, 0.45, 0.5, 1), p.x, gy + 0.22, p.z, h.ang + 0.2, C(0xc8a860)); pumpkinAt(new THREE.Vector3(p.x, gy + 0.45, p.z), r() < 0.5, 1, h.ang); }
+    if (r() < 0.12) { const p = F.P(h.doorX + 1.8, 0, porch ? 4.6 : 3.4), gy = terrainHeight(p.x, p.z); OCT.bales.push({ x: p.x, y: gy - 0.02, z: p.z, ry: h.ang + 0.2 }); pumpkinAt(new THREE.Vector3(p.x, gy + 0.45, p.z), r() < 0.5, 1, h.ang); }
   }
   // downtown doorways, the gas station, the school, the park
-  for (const sh of SHOPS) { if (r() > 0.4) continue; const fy = sh.side === 'E' ? -Math.PI / 2 : Math.PI / 2, p = sh.F.P((r() < 0.5 ? -1 : 1) * (sh.s.w / 2 - 0.9), 0.0, 0.7); pumpkinAt(p, r() < 0.5, 1.2, fy); if (r() < 0.35) { B.wood.add(boxGeo(1.0, 0.45, 0.5, 1), p.x, p.y + 0.22, p.z + 0.0, fy, C(0xc8a860)); pumpkinAt(new THREE.Vector3(p.x, p.y + 0.45, p.z), true, 1.1, fy); lanternLight(new THREE.Vector3(p.x, p.y + 0.45, p.z)); } }
-  if (PARK.bandstand) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, p = new THREE.Vector3(PARK.bandstand.x + Math.cos(a) * 4.4, 0.17, PARK.bandstand.z + Math.sin(a) * 4.4); if (k % 2) { B.wood.add(boxGeo(1.0, 0.45, 0.5, 1), p.x, 0.4, p.z, a, C(0xc8a860)); pumpkinAt(p.clone().setY(0.62), true, 1.3, a + Math.PI / 2); lanternLight(p.clone().setY(0.62)); } else pumpkinAt(p, false, 1.6); }
+  for (const sh of SHOPS) { if (r() > 0.4) continue; const fy = sh.side === 'E' ? -Math.PI / 2 : Math.PI / 2, p = sh.F.P((r() < 0.5 ? -1 : 1) * (sh.s.w / 2 - 0.9), 0.0, 0.7); pumpkinAt(p, r() < 0.5, 1.2, fy); if (r() < 0.35) { OCT.bales.push({ x: p.x, y: p.y, z: p.z, ry: fy }); pumpkinAt(new THREE.Vector3(p.x, p.y + 0.45, p.z), true, 1.1, fy); lanternLight(new THREE.Vector3(p.x, p.y + 0.45, p.z)); } }
+  if (PARK.bandstand) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, p = new THREE.Vector3(PARK.bandstand.x + Math.cos(a) * 4.4, 0.17, PARK.bandstand.z + Math.sin(a) * 4.4); if (k % 2) { OCT.bales.push({ x: p.x, y: 0.175, z: p.z, ry: a }); pumpkinAt(p.clone().setY(0.62), true, 1.3, a + Math.PI / 2); lanternLight(p.clone().setY(0.62)); } else pumpkinAt(p, false, 1.6); }
   // scarecrows: the ball field, a few yards
-  const crow = (x, z, ry) => { const y = terrainHeight(x, z), F = new Frame(x, y, z, ry);
-    F.add('wood', cylGeo(0.05, 0.06, 2.6, 6), 0, 1.3, 0, C(0x6a5a4a)); F.box('wood', 0, 1.75, 0, 1.5, 0.06, 0.06, C(0x6a5a4a), 1);
-    F.box('awning', 0, 1.55, 0, 0.55, 0.62, 0.28, C(pick([0x8a2a22, 0x3a5a3a, 0x5a4a8a])), 1); F.box('awning', 0, 1.62, 0, 1.4, 0.16, 0.18, C(pick([0x8a2a22, 0x3a5a3a])), 1);
-    F.box('awning', 0, 1.0, 0, 0.5, 0.55, 0.24, C(0x3a4a6a), 1); F.add('wood', new THREE.SphereGeometry(0.2, 10, 8), 0, 2.08, 0, C(0xc8b080));
-    F.add('dark', cylGeo(0.12, 0.2, 0.22, 10), 0, 2.32, 0, C(0x2a2420)); F.add('dark', cylGeo(0.34, 0.34, 0.03, 14), 0, 2.21, 0, C(0x2a2420)); COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 }); };
+  const crow = (x, z, ry) => { const a = pick([0x7a2a24, 0x3f5a40, 0x54487a]), b = pick([0x7a2a24, 0x3f5a40]); scarecrow(x, z, ry, a, a === 0x54487a ? a : b); };
   crow(92, 72, -1.2); crow(141, 70, 1.4);
   for (const h of HOUSES) if (!h.abandoned && r() < 0.035) { const F = new Frame(h.x, h.floorY, h.z, h.ang), p = F.P(-h.w / 2 - 2.5, 0, 4.5); if (occGet(p.x, p.z) === 0) crow(p.x, p.z, h.ang + 0.4); }
   // leaves under every maple, drifted into the gutters
@@ -117,20 +146,23 @@ function pennants(z, r) {
   const m = new THREE.Mesh(BGU.mergeGeometries(flags, false), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 })); scene.add(m);
 }
 function finishOctober() {
-  const pg = pumpkinGeo(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
-  OCT.lanternMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, emissive: 0xffa040, emissiveMap: lanternFaceTex(), emissiveIntensity: 0 });
-  const place = (list, mat) => instanced(pg, mat, list, (t, m) => m.compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, t.s, t.s)), { shadow: true });
-  place(OCT.pumpkins, pmat); OCT.lanternMesh = place(OCT.lanterns, OCT.lanternMat);
-  // corn stalk bundles: three crossed cards
-  const sg = []; for (let k = 0; k < 3; k++) { const q = quadGeo(0.7, 2.1, 1, 0, 0, 1, 1); q.translate(0, 1.05, 0); q.rotateY(k * Math.PI / 3); sg.push(q.toNonIndexed()); }
+  const pg = pumpkinGeo(), pgFar = pumpkinGeo(true), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }), v = new THREE.Vector3(), q = new THREE.Quaternion();
+  const place = (list, mat) => { if (!list.length) return null; return instanced(pg, mat, list, (t, mx) => mx.compose(v.set(t.x, t.y, t.z), q.setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, t.s * (0.88 + 0.26 * fractOf(t.x * 3.7 + t.z * 1.9)), t.s)), { shadow: true, far: 150, lod: pgFar, lodAt: 16, chunk: 12000, span: 30, maxSpan: 60, tint: (t) => { const h = fractOf(t.x * 7.3 + t.z * 5.1); return _c1.setRGB(1, 0.82 + 0.26 * h, 0.72 + 0.4 * h).multiplyScalar(0.86 + 0.16 * fractOf(h * 17)); } }); };
+  place(OCT.pumpkins, pmat); OCT.lanternMat = []; for (let k = 0; k < 3; k++) { const m = new THREE.MeshStandardMaterial({ map: lanternFaceTex(k, false), vertexColors: true, roughness: 0.48, emissive: 0xffa040, emissiveMap: lanternFaceTex(k, true), emissiveIntensity: 0 }); if (place(OCT.lanterns.filter((_, i) => i % 3 === k), m)) OCT.lanternMat.push(m); }
+  // corn shocks and straw bales
   const smat = windify(alphaMipFix(new THREE.MeshStandardMaterial({ map: stalkTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 })), 0.3);
-  instanced(BGU.mergeGeometries(sg, false), smat, OCT.stalks, (t, m) => m.compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, t.s, t.s)));
+  instanced(stalkGeo(), smat, OCT.stalks, (t, m) => m.compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, t.s, t.s)), { far: 260, shadow: true });
+  instanced(baleGeo(), new THREE.MeshStandardMaterial({ map: strawTex(), vertexColors: true, roughness: 0.95 }), OCT.bales, (t, m) => m.compose(v.set(t.x, t.y, t.z), q.setFromAxisAngle(UP, t.ry), ONE), { shadow: true, far: 260 });
   // leaf litter
   const lg = new THREE.PlaneGeometry(1, 1); lg.rotateX(-Math.PI / 2);
   const lmat = new THREE.MeshStandardMaterial({ map: leafLitterTex(), alphaTest: 0.35, roughness: 0.55, color: 0xc8c0b4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, groundHeight(t.x, t.z) + 0.03, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, 1, t.s)));
+  OCT.leaves = OCT.leaves.filter((t) => { const h = groundHeight(t.x, t.z), k = t.s * 0.4; for (const [a, b] of [[k, 0], [-k, 0], [0, k], [0, -k]]) if (Math.abs(groundHeight(t.x + a, t.z + b) - h) > 0.05 + 0.1 * k) return false; return true; });
+  instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, groundHeight(t.x, t.z) + 0.03, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, 1, t.s)), { far: 170, chunk: 3000, maxSpan: 230, fine: true });
   // posters
   if (OCT.posters.length) { const m = new THREE.Mesh(BGU.mergeGeometries(OCT.posters, false), new THREE.MeshStandardMaterial({ map: posterAtlas(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m); }
-  // banners: double-sided cloth
-  const bt = bannerTex(), bm = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.9 }); for (const z of BANNERS) for (const f of [0, Math.PI]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 1.55), bm); m.position.set(0, 7.0, z + (f ? -0.01 : 0.01)); m.rotation.y = f; m.castShadow = true; scene.add(m); }
+  // banners: cloth that sags between its ropes, bellies out and is cut with wind flaps
+  const bt = bannerTex(), bm = new THREE.MeshStandardMaterial({ map: bt, roughness: 0.9 }), rope = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.9 });
+  for (const z of BANNERS) { const shape = (x, v2) => [x, 7.0 + (v2 - 0.5) * 1.5 - 0.24 * (1 - Math.pow(x / 6.3, 2)) - 0.03 * Math.abs(Math.sin(x * 2.0)) * v2, z + 0.16 * Math.sin((1 - v2) * 2.2) * (0.6 + 0.4 * Math.sin(x * 0.9 + z)) + 0.035 * Math.sin(x * 3.1 + v2 * 2.0)];
+    for (const f of [0, 1]) { const g = new THREE.PlaneGeometry(12.6, 1.5, 42, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [a, b, c] = shape(p.getX(i) * (f ? -1 : 1), p.getY(i) / 1.5 + 0.5); p.setXYZ(i, a, b, c + (f ? -0.006 : 0.006)); } g.computeVertexNormals(); const m = new THREE.Mesh(g, bm); m.castShadow = !f; m.receiveShadow = true; scene.add(m); }
+    const rg = []; for (const sx of [-1, 1]) for (const v2 of [0, 1]) { const a = new THREE.Vector3(...shape(sx * 6.3, v2)), b = new THREE.Vector3(sx * 6.62, v2 ? 7.95 : 6.05, z), g = new THREE.CylinderGeometry(0.01, 0.01, a.distanceTo(b), 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); rg.push(g); } scene.add(new THREE.Mesh(BGU.mergeGeometries(rg, false), rope)); }
 }

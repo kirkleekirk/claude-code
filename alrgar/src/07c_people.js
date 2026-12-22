@@ -152,6 +152,7 @@ function updatePeople(dt) {
   if (!PEOPLE.meshes.hips) return;
   const t = U.time.value, h = STATE.hour, cam = camera.position; pcReset(); if (FOLK.on) folkBegin();
   for (const p of PEOPLE.list) {
+    if (p.drive) { p.active = false; continue; }   // drivers are drawn with their cars
     let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse);
     if (p.mode === 'watch') on = on && updateWatcher(p, dt);
     p.active = on; if (!on) continue;

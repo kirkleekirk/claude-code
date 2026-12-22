@@ -140,7 +140,7 @@ function motelApron(F, x0, x1, z0, z1, rad, mat, yOff, noise = 1.3, seed = 5, no
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 4, pos[i + 2] / 4); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m); return m;
+  addStatic(g, mat);
 }
 const mrand = mulberry32(1996);
 const MC = { siding: 0x7d8b85, sidingB: 0x7a8780, trim: 0xe4ddc8, post: 0x5a4636, roof: 0x363c37, rust: 0x9a4628, teal: 0x2f6866, door2: 0x6a3a28, fascia: 0xd9d0b4 };
@@ -236,7 +236,7 @@ function finishMotel() {
   const M = MOTEL; M.sheetTex = toTex(M.sc, { srgb: true, repeat: false });
   M.signMat = wetMat({ tex: { map: M.sheetTex }, roughness: 0.7, wetScale: 0.4 });
   M.tubeMat = new THREE.MeshStandardMaterial({ map: M.sheetTex, roughness: 0.4, alphaTest: 0.5, envMapIntensity: 0.9 });
-  M.bSign.build(M.signMat, { shadow: false }); const t = M.bTube.build(M.tubeMat, { shadow: false }); if (t) t.receiveShadow = true;
+  M.bSign.build(M.signMat, { shadow: false }); M.bTube.build(M.tubeMat, { shadow: false });
   if (M.cassMat) { M.cassMat.map = M.sheetTex; M.cassMat.needsUpdate = true; }
   finishRoom9();
 }
@@ -266,7 +266,7 @@ function tiledQuad(w, h, tw, th) { const g = new THREE.PlaneGeometry(w, h), uv =
 function motelFloor(F, x0, x1, z0, z1, y, mat, tile = 1.4) { const g = tiledQuad(x1 - x0, z1 - z0, tile, tile); g.rotateX(-Math.PI / 2); return dinerMesh(g, mat, F, (x0 + x1) / 2, y, (z0 + z1) / 2, 0, false); }
 function motelWall(F, x, y, z, sx, sy, sz, mat, tw = 1.6) { const g = boxGeo(sx, sy, sz), uv = g.attributes.uv; /* keep boxGeo's own uv scale */ return dinerMesh(g, mat, F, x, y, z, 0, false); }
 function hingedDoor(F, hx, hy, hz, w, h, build, ang0 = 0) { // hinge at local (hx, hy, hz); the leaf spans +x from the hinge; positive angle swings it inward (toward -z)
-  const db = new Bucket('motelDoorLeaf'); build(db, w, h); const mesh = db.build(MATS.paintedMetal); scene.remove(mesh); const pv = new THREE.Group(); pv.position.copy(F.P(hx, hy, hz)); pv.rotation.y = F.ry + ang0; pv.add(mesh); scene.add(pv); return pv;
+  const db = new Bucket('motelDoorLeaf'); build(db, w, h); const mesh = db.build(MATS.paintedMetal, { loose: true }), pv = new THREE.Group(); pv.position.copy(F.P(hx, hy, hz)); pv.rotation.y = F.ry + ang0; pv.add(mesh); scene.add(pv); return pv;
 }
 
 // ---------------------------------------------------------------- Lorraine's office: stone, cedar, a lobby behind real glass, a counter with a bulletproof partition

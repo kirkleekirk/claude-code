@@ -209,7 +209,8 @@ function updateForest(force) { updateDecid(force); updateUnder(force);
     if (d2 < hiD * hiD) near.push([d2, i]); else if (d2 < farD * farD) { FOREST.look.array[ni] = p.look; put(I, ni++, i); }
   }
   near.sort((a, b) => a[0] - b[0]);
-  for (const [, i] of near) { const p = L[i], H = FOREST.hi[p.kind]; if (total < P().nearTrees && nh[p.kind] < H.instanceMatrix.count) { put(H, nh[p.kind]++, i); total++; } else { FOREST.look.array[ni] = p.look; put(I, ni++, i); } }
+  const hiL = []; for (const [, i] of near) { const p = L[i], H = FOREST.hi[p.kind]; if (total < P().nearTrees && nh[p.kind] < H.instanceMatrix.count) { put(H, nh[p.kind]++, i); total++; hiL.push(i); } else { FOREST.look.array[ni] = p.look; put(I, ni++, i); } }
+  FOREST.far = ni; for (const i of hiL) { FOREST.look.array[ni] = L[i].look; put(I, ni++, i); } FOREST.all = ni; ni = FOREST.far;   // the near ones too, for the mirror pass only
   FOREST.hi.forEach((H, k) => { H.count = nh[k]; }); I.count = ni; FOREST.look.needsUpdate = true;
   for (const im of [...FOREST.hi, I]) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
 }

@@ -235,7 +235,7 @@ function placeHousesAlong(road, side, opts = {}) {
     if (r() < 0.5) { const tp = F.P((r() - 0.5) * h.w, 0, -h.d - 6 - r() * 4); if (occDiskFree(tp.x, tp.z, 2.4)) { YARD_TREES.push({ x: tp.x, z: tp.z, s: 0.8 + r() * 0.4, kind: r() < 0.5 ? 0 : 1 }); occDisk(tp.x, tp.z, 1.2, 2); } }
     // clutter: woodpile under a tarp, trash can, a swing set or a boat on a trailer out back
     if (r() < 0.35) { const lx = -dside * (h.w / 2 + 0.7), lz = -h.d * 0.6, g = gl(lx, lz); F.box('wood', lx, g + 0.5, lz, 0.9, 1.1, 2.4, C(0x9a7a58), 1); F.box('awning', lx, g + 1.08, lz, 1.0, 0.04, 1.6, C(pick([0x2a4a7a, 0x3a5a3a, 0x6a6a6a])), 1); }
-    if (r() < 0.4) { const lx = dxl + dside * 1.9, lz = -0.6, g = gl(lx, lz); F.add('paintedMetal', cylGeo(0.3, 0.27, 0.95, 10), lx, g + 0.47, lz, C(pick([0x2a3a2a, 0x3a3a3a, 0x5a6a7a]))); }
+    if (r() < 0.4) { const lx = dxl + dside * 1.9, lz = -0.6, g = gl(lx, lz); const k = pick([0, 1, 2]); for (let i = 0; i < 1 + (k === 0 ? 1 : 0); i++) { const p = F.P(lx, 0, lz - i * 0.62); propCan(new Frame(p.x, gl(lx, lz - i * 0.62) + F.m.elements[13], p.z, F.ry + i), k); } }
     if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4, g = gl(lx, lz); for (const sx of [-1.6, 1.6]) for (const sz of [-0.6, 0.6]) F.box('metal', lx + sx, g + 1.0, lz + sz * 1.6, 0.05, 2.1, 0.05, C(0x8a8a86), 1, 0, sz * 0.5, 0); F.box('metal', lx, g + 2.05, lz, 3.4, 0.06, 0.06, C(0x8a8a86), 1); }
     HOUSES[HOUSES.length - 1].road = road; HOUSES[HOUSES.length - 1].side = side;
   }
@@ -249,8 +249,7 @@ function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   for (const dx of [-0.95, 0.95]) F.add('paintedMetal', cylGeo(0.05, 0.06, 0.2, 6), dx, 9.96, 0, C(0x6a8a7a));
   if (lamp) {
     F.add('metal', cylGeo(0.035, 0.035, 2.3, 6), dirSign * 1.1, 8.0, 0, C(0x7a7d80), 0, 0, Math.PI / 2 - dirSign * 0.08);
-    F.box('metal', dirSign * 2.35, 7.95, 0, 0.72, 0.18, 0.34, C(0x8d9094), 1);
-    F.box('emissive', dirSign * 2.37, 7.84, 0, 0.5, 0.05, 0.26, C(0xffffff), 1);
+    { const p = F.P(dirSign * 2.35, 7.92, 0), d = F.D(dirSign, 0, 0); cobraHead(p.x, p.y, p.z, d.x, d.z, 0.95); }
     addAnchor({ pos: F.P(dirSign * 2.37, 7.76, 0), dir: F.D(dirSign * 0.2, -1, 0).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 460, angle: 1.0, penumbra: 0.55, distance: 38, glow: 0.5, kind: 'sodium', group: 'street' });
   }
   if (Math.random() < 0.3) F.add('paintedMetal', cylGeo(0.26, 0.26, 0.9, 10), 0.32, 8.4, 0, C(0x7a7c78)); // transformer can
@@ -276,8 +275,8 @@ function polesAlong(road, side, every = 40, lampEvery = 2) {
 }
 // ---------- street name signs and stop signs ----------
 function stopSignUV() {
-  const { x0, y0, uv } = atlasCell(SIGNA); const g = SIGNA.g, cw = SIGNA.cw, ch = SIGNA.ch;
-  g.save(); g.translate(x0, y0); g.fillStyle = '#7a7c7e'; g.fillRect(0, 0, cw, ch); g.translate(cw / 2, ch / 2);
+  const { x0, y0, cw, ch, uv } = signCell(1), g = SIGNA.g;
+  g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); g.fillStyle = '#7a7c7e'; g.fillRect(0, 0, cw, ch); g.translate(cw / 2, ch / 2);
   const oct = (rad, col) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } g.closePath(); g.fillStyle = col; g.fill(); };
   oct(ch * 0.5, '#f2f0ea'); oct(ch * 0.45, '#a8191c');
   g.fillStyle = '#f4f2ec'; g.font = `400 ${Math.round(ch * 0.32)}px ${FONT_BLOCK}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 0, ch * 0.03);
@@ -351,8 +350,8 @@ function buildNeighbourhoods() {
   placeHousesAlong(R('loop'), 1, { seed: 81, start: 60, spacing: 70, skip: 0.35 }); placeHousesAlong(R('loop'), -1, { seed: 82, start: 90, spacing: 85, skip: 0.4 });
   placeHousesAlong(R('hwyS'), 1, { seed: 94, start: 90, spacing: 60, skip: 0.4 }); placeHousesAlong(R('hwyN'), -1, { seed: 92, start: 60, spacing: 55, skip: 0.4 });
   // driveways and front walks
-  for (const DS of DRIVEWAYS) { const m = new THREE.Mesh(ribbonGeo(DS, 1.45, 0.05), MATS.gravelRoad); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m); }
-  const walkG = WALKS.map((WS) => ribbonGeo(WS, 0.55, 0.04, 2)); if (walkG.length) { const m = new THREE.Mesh(BGU.mergeGeometries(walkG, false), MATS.concrete); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m); }
+  for (const DS of DRIVEWAYS) addStatic(ribbonGeo(DS, 1.45, 0.05), MATS.gravelRoad);
+  for (const WS of WALKS) addStatic(ribbonGeo(WS, 0.55, 0.04, 2), MATS.concrete);
   // poles and wires
   for (const [id, sd] of [['hemlock', 1], ['cedar', -1], ['water', 1], ['front', -1], ['west1', 1], ['west2', -1], ['west3', 1], ['west4', -1], ['west5', 1], ['east1', 1], ['east2', -1], ['east3', -1], ['east4', 1], ['east5', 1], ['harbor', 1], ['spruce', 1], ['hwyN', -1], ['hwyMain', -1], ['hwyS', 1], ['loop', 1], ['ridge', 1], ['sandpiper', -1], ['alder', 1]]) polesAlong(R(id), sd);
   buildStreetSigns();

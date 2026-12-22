@@ -13,14 +13,14 @@ async function boot() {
   try {
     setLoad(0.03, 'Setting the type'); await loadFonts(); await nextFrame();
     setLoad(0.1, 'Mixing the paint'); initNoise(); U.noise.value = TEX.noise; FOGU.uFogNoise.value = TEX.noise; await nextFrame();
-    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); await loadFolk(); buildTextures(); await nextFrame();
+    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); await loadRooms(); await loadFolk(); buildTextures(); await nextFrame();
     setLoad(0.26, 'Pouring the roads'); buildMaterials(); occInit(); buildRoadIndex(); occMarkRoads(); await nextFrame();
     setLoad(0.32, 'Shaping the land'); buildWater(); buildRoadNetwork(); await nextFrame();
     setLoad(0.42, 'Raising Main Street'); buildTown(); occMarkColliders(); await nextFrame();
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); await nextFrame();
-    setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); finishTown(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildMystery(); await nextFrame();
+    setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); finishTown(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildMystery(); adoptMeshes(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -46,13 +46,13 @@ function step(dt) {
   applyTimeAndWeather(dt);
   updateEnvironment(false);
   updateLightPool(dt);
-  updateForest(false);
+  updateForest(false); updateChunks(dt);
   updateRain(dt);
   updateSunShadow(dt);
   if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt);
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
-  updateFleet();
+  updateFleet(); updateProps();
   updateAudio(dt);
 }
 function renderFrame(dt) {
