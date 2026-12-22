@@ -186,7 +186,7 @@ function initUI() {
   const tog = (id, key, fn) => { const el = $(id); el.checked = SETTINGS[key]; el.onchange = () => { SETTINGS[key] = el.checked; saveSettings(); fn?.(); }; };
   tog('optRefl', 'refl', () => initReflections());
   tog('optAO', 'ao', () => buildComposer());
-  tog('optVol', 'vol', () => { fogLightPass.enabled = SETTINGS.vol; });
+  tog('optVol', 'vol', () => { fogLightPass.u.uStrength.value = SETTINGS.vol ? 1 : 0; });
   tog('optBloom', 'bloom', () => { bloomPass.enabled = SETTINGS.bloom; });
   tog('optGrain', 'grain');
   tog('optFps', 'showFps', () => { $('fps').textContent = ''; });

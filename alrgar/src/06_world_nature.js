@@ -25,130 +25,116 @@ function windify(mat, amount = 1) {
   mat.customProgramCacheKey = () => prevKeyStr + '|wind' + amount;
   return mat;
 }
-function firCrownR(y) { const t = clamp((y - 3.2) / 30.5, 0, 1); return 0.2 + 4.7 * Math.pow(1 - t, 0.85) * Math.min(1, t * 7 + 0.45); }
-function makeFirHi() {
-  const r = mulberry32(31337);
-  const pos = [], nor = [], uv = [], colA = [], idx = [];
-  // one bough: a gently arched, drooping card of needled frond (3 rows of vertices so it bends)
-  const pushCard = (base, dir, side, len, wid, tint) => {
-    const b = pos.length / 3, mid = base.clone().addScaledVector(dir, len * 0.5), tip = base.clone().addScaledVector(dir, len);
-    mid.y += len * 0.035; tip.y -= len * 0.17;
-    const rows = [[base, 0.3, 0.0, 0.12, 0.88], [mid, 0.46, 0.5, 0.02, 0.98], [tip, 0.5, 1.0, 0.0, 1.0]];
-    for (const [c0, hw, u, v0, v1] of rows) for (const [sg, vv] of [[-1, v0], [1, v1]]) {
-      const p = c0.clone().addScaledVector(side, sg * wid * hw); pos.push(p.x, p.y, p.z); uv.push(u, vv);
-      const n = new THREE.Vector3(p.x, (p.y - 17) * 0.22 + 1.6, p.z).normalize(); nor.push(n.x, n.y, n.z);
-      const d = Math.hypot(p.x, p.z) / (firCrownR(p.y) + 0.01); const ao = lerp(0.55, 1.0, clamp(d, 0, 1)) * lerp(0.72, 1.08, clamp((p.y - 4) / 29, 0, 1)) * tint;
-      colA.push(ao, ao, ao);
-    }
-    idx.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 5, b + 2, b + 5, b + 4);
-  };
+// Four trees, all built from the same scanned Douglas fir twigs (assets/tex/fir: top half = a bough from above, bottom half = the bough from the side with its hanging twigs).
+const FIR_KINDS = [
+  { id: 'open', H: 34, base: 2.2, R: 5.1, pow: 0.82, step: 0.66, whorl: 5, droop: 0.2, sag: 0.34, hang: 0.4, trunk: 0.62 },        // open-grown Douglas fir, boughs almost to the ground
+  { id: 'stand', H: 35, base: 11.5, R: 4.0, pow: 0.7, step: 0.72, whorl: 5, droop: 0.26, sag: 0.36, hang: 0.42, trunk: 0.56 },     // grown in the stand: bare trunk, dead stubs, high crown
+  { id: 'hemlock', H: 30, base: 3.4, R: 4.3, pow: 0.95, step: 0.58, whorl: 5, droop: 0.42, sag: 0.62, hang: 0.5, trunk: 0.46 },    // western hemlock: softer, drooping, nodding tip
+  { id: 'snag', H: 21, base: 99, R: 0, pow: 1, step: 1, whorl: 0, droop: 0, sag: 0, hang: 0, trunk: 0.5 },                         // dead standing trunk, top snapped off
+];
+function firCardTex() {
+  if (SCAN.fir) return SCAN.fir;
+  const c = mkCanvas(1024), g = c.getContext('2d'), n = TEX.needles.image; g.drawImage(n, 0, 0, 1024, 512); g.drawImage(n, 0, 256, 1024, 768); g.clearRect(0, 512 - 2, 1024, 4); const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+function makeFir(K, dense = 1) {
+  const r = mulberry32(31337 + K.id.length * 977), pos = [], nor = [], uv = [], col = [], idx = [], S = [0, 0.3, 0.64, 1];
+  const vert = (x, y, z, nx, ny, nz, u, v, c) => { pos.push(x, y, z); const l = Math.hypot(nx, ny, nz) || 1; nor.push(nx / l, ny / l, nz / l); uv.push(u, v); col.push(c, c, c); return pos.length / 3 - 1; };
+  const top = K.H - 0.6, crown = (y) => { const t = clamp((y - K.base) / (top - K.base), 0, 1); return 0.25 + K.R * Math.pow(1 - t, K.pow) * Math.min(1, t * 6 + 0.55); };
+  const nod = (y) => K.id === 'hemlock' ? 1.1 * Math.pow(clamp((y - K.H * 0.86) / (K.H * 0.14), 0, 1), 2) : 0;   // the leader of a hemlock bends over
   let ang = r() * 6.28;
-  for (let y = 3.2; y < 33.6; y += 0.7) {
-    const R = firCrownR(y), n = y > 29 ? 3 : y > 24 ? 5 : 7, low = y < 8.5;
+  if (K.whorl) for (let y = K.base; y < top; y += K.step * (0.75 + r() * 0.5) / dense * (y > K.H * 0.8 ? 0.72 : 1)) {
+    const ty = clamp((y - K.base) / (top - K.base), 0, 1), R = crown(y), n = y > K.H - 2.4 ? 3 : K.whorl;
     for (let k = 0; k < n; k++) {
-      ang += 2.39996 + (r() - 0.5) * 0.5;
-      if (low && r() < 0.55 * (1 - (y - 3.2) / 5.3)) continue;            // the lowest boughs have died back: bare trunk with a few survivors
-      const droop = -0.26 - r() * 0.24 + (y > 27 ? 0.45 : 0);
-      const dir = new THREE.Vector3(Math.cos(ang), droop, Math.sin(ang)).normalize();
-      const base = new THREE.Vector3(Math.cos(ang) * 0.14, y + (r() - 0.5) * 0.35, Math.sin(ang) * 0.14);
-      const len = R * (0.78 + r() * 0.4) * (low ? 0.85 : 1), wid = clamp(len * 0.72, 0.7, 2.8), tint = 0.86 + r() * 0.28;
-      const side0 = new THREE.Vector3().crossVectors(dir, UP).normalize();
-      for (const roll of [0.55, -0.55]) { const side = side0.clone().applyAxisAngle(dir, roll + (r() - 0.5) * 0.4); pushCard(base, dir, side, len, wid, tint); }
+      ang += 6.283 / n + (r() - 0.5) * 0.7; if (r() < 0.1 + (K.id === 'open' ? 0 : 0.08)) continue;
+      const L = Math.max(0.55, R * (0.62 + r() * 0.56)), W = L * 0.3, ca = Math.cos(ang), sa = Math.sin(ang), y0 = y + (r() - 0.5) * 0.5, tint = 0.8 + r() * 0.4, ox = nod(y);
+      const e0 = lerp(-K.droop, 0.62, smooth(0.62, 1, ty)) + (r() - 0.5) * 0.2, sag = K.sag * (1 - 0.8 * ty) * (0.7 + r() * 0.6), twist = (r() - 0.5) * 0.7;
+      const P = S.map((t) => [t * L, y0 + L * (Math.tan(e0) * t - sag * t * t * 0.9 + sag * 0.42 * t * t * t)]);   // out, down, and the tip turning up again
+      const shade = (t, low) => lerp(0.3, 1.02, Math.pow(t, 0.75)) * lerp(0.72, 1.12, ty) * tint * (low ? 0.82 : 1);
+      // the spray: a shallow roof, its outer twigs hanging
+      let prev = null;
+      S.forEach((t, si) => { const [d, py] = P[si], w = W * (si === 0 ? 0.9 : 1), row = []; for (const q of [-1, 0, 1]) { const sx = -sa * q * w, sz = ca * q * w, yy = py + (q ? -W * (0.32 + 0.3 * t) + q * twist * W * 0.5 : W * 0.06); row.push(vert(ca * (0.12 + d) + sx + ox, yy, sa * (0.12 + d) + sz, ca * 0.45 + sx * 0.5 / W, 1.0, sa * 0.45 + sz * 0.5 / W, t, 0.75 + q * 0.247, shade(t, q !== 0))); }
+        if (prev) for (const q of [0, 1]) idx.push(prev[q], row[q], prev[q + 1], prev[q + 1], row[q], row[q + 1]); prev = row; });
+      // the curtain: twigs hanging off the stem, so the bough has body from the side
+      const Hc = L * K.hang * (0.85 + r() * 0.3), lean = (r() - 0.5) * 0.9; prev = null;
+      S.forEach((t, si) => { const [d, py] = P[si], row = [0.13, -0.87].map((h, hi) => { const off = lean * Hc * (hi ? 0.5 : -0.07); return vert(ca * (0.12 + d) - sa * off + ox, py + h * Hc * (hi ? 1 - 0.25 * t : 1), sa * (0.12 + d) + ca * off, ca * 0.8 - sa * lean * 0.4, 0.75, sa * 0.8 + ca * lean * 0.4, t, hi ? 0.004 : 0.496, shade(t, true) * (hi ? 0.92 : 0.8)); });
+        if (prev) idx.push(prev[0], prev[1], row[0], row[0], prev[1], row[1]); prev = row; });
     }
   }
-  const cards = new THREE.BufferGeometry();
-  cards.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cards.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); cards.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cards.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3)); cards.setIndex(idx);
-  // trunk with a root flare, plus the dead twig-stubs of boughs that gave up in the shade
-  const parts = [];
-  const trunk = setColor(cylGeo(0.1, 0.6, 34, 10, 1.5), new THREE.Color(1, 1, 1)); trunk.translate(0, 17, 0); parts.push(trunk.toNonIndexed());
-  const flare = setColor(cylGeo(0.6, 0.98, 0.9, 10, 1.5), new THREE.Color(0.9, 0.9, 0.9)); flare.translate(0, 0.35, 0); parts.push(flare.toNonIndexed());
-  for (let i = 0; i < 10; i++) {
-    const a = r() * 6.28, y = 1.6 + r() * 6.4, l = 0.45 + r() * 0.85, d = new THREE.Vector3(Math.cos(a), -0.12 - r() * 0.35, Math.sin(a)).normalize();
-    const st = setColor(cylGeo(0.012, 0.04, l, 4, 0.4), new THREE.Color(0.55, 0.5, 0.45));
-    st.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(d.x * (0.5 + l / 2), y + d.y * l / 2, d.z * (0.5 + l / 2)), new THREE.Quaternion().setFromUnitVectors(UP, d), new THREE.Vector3(1, 1, 1))); parts.push(st.toNonIndexed());
-  }
+  // trunk: tapered, slightly bent, with a root flare; dead stubs below the crown
+  const parts = [], rings = 9, segs = 9, tp = [], tn = [], tu = [], ti = [], tc = [], Ht = K.id === 'snag' ? K.H : K.H - 0.4, bx = (r() - 0.5) * 0.5, bz = (r() - 0.5) * 0.5;
+  for (let i = 0; i <= rings; i++) { const t = i / rings, tt = t * t * 0.4 + t * 0.6, y = -0.8 + tt * (Ht + 0.8), rad = K.id === 'snag' ? lerp(K.trunk, 0.2, tt) : Math.max(0.03, lerp(K.trunk, 0.05, Math.pow(tt, 0.85))) + (i === 0 ? 0.42 : i === 1 ? 0.12 : 0);
+    for (let k = 0; k <= segs; k++) { const a = k / segs * Math.PI * 2, rr2 = rad * (1 + (i < 2 ? 0.22 * Math.sin(a * 4 + 1) : 0.04 * Math.sin(a * 3 + i))), jag = K.id === 'snag' && i === rings ? (Math.sin(k * 2.4) * 0.5 + 0.5) * 1.5 : 0; tp.push(Math.cos(a) * rr2 + bx * Math.sin(tt * 3) + nod(y), y + jag, Math.sin(a) * rr2 + bz * Math.sin(tt * 3)); tn.push(Math.cos(a), 0.1, Math.sin(a)); tu.push(k / segs * Math.max(1, Math.round(K.trunk * 6.28 / 1.1)), y / 1.25); const c = K.id === 'snag' ? 1.5 : lerp(0.92, 0.6, smooth(K.base - 3, K.base + 5, y)); tc.push(c, c * (K.id === 'snag' ? 0.98 : 1), c * (K.id === 'snag' ? 0.94 : 1)); }
+    if (i) for (let k = 0; k < segs; k++) { const a = (i - 1) * (segs + 1) + k, b = a + segs + 1; ti.push(a, b, a + 1, a + 1, b, b + 1); } }
+  const trunk = new THREE.BufferGeometry(); trunk.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); trunk.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); trunk.setAttribute('uv', new THREE.Float32BufferAttribute(tu, 2)); trunk.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); trunk.setIndex(ti); parts.push(trunk.toNonIndexed());
+  const stubs = K.id === 'snag' ? 16 : K.id === 'stand' ? 15 : 5;
+  for (let i = 0; i < stubs; i++) { const a = r() * 6.28, y = K.id === 'snag' ? 3 + r() * (K.H - 4) : 1.8 + r() * (Math.max(K.base, 5) - 2.2), l = (0.4 + r() * 1.3) * (K.id === 'snag' ? 1.3 : 1), d = new THREE.Vector3(Math.cos(a), -0.1 - r() * 0.4, Math.sin(a)).normalize();
+    const st = setColor(cylGeo(0.008, 0.035, l, 3, 0.5, true), new THREE.Color(0.8, 0.76, 0.7)); st.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(d.x * (K.trunk * 0.7 + l / 2), y + d.y * l / 2, d.z * (K.trunk * 0.7 + l / 2)), new THREE.Quaternion().setFromUnitVectors(UP, d), new THREE.Vector3(1, 1, 1))); parts.push(st.toNonIndexed()); }
   const bark = BGU.mergeGeometries(parts, false);
-  // a small dark inner mass so you never see straight through the crown
-  const core = new THREE.LatheGeometry(Array.from({ length: 13 }, (_, i) => { const y = 4.2 + i * 2.4; return new THREE.Vector2(Math.max(0.05, firCrownR(y) * (0.2 + 0.04 * Math.sin(i * 2.1))), y); }), 9);
-  const cp = core.attributes.position; for (let i = 0; i < cp.count; i++) { const k = 0.8 + r() * 0.4; cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); }
-  core.computeVertexNormals(); setColor(core, new THREE.Color(0.5, 0.5, 0.5));
-  return BGU.mergeGeometries([bark, core.toNonIndexed(), cards.toNonIndexed()], true);
+  const cards = new THREE.BufferGeometry(); if (!idx.length) { vert(0, 1, 0, 0, 1, 0, 0, 0, 1); idx.push(0, 0, 0); }
+  cards.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cards.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); cards.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cards.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cards.setIndex(idx);
+  return BGU.mergeGeometries([bark, cards.toNonIndexed()], true);
 }
-function makeFirMid() {
-  const r = mulberry32(77), geos = [];
-  for (let i = 0; i < 8; i++) {
-    const yb = 3.6 + i * 3.55, yt = yb + 6.2 - i * 0.25, R = firCrownR(yb) * 1.08 + 0.2;
-    const g = new THREE.ConeGeometry(R, yt - yb, 13, 1, true); g.translate(0, (yb + yt) / 2, 0);
-    const p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) if (p.getY(k) < (yb + yt) / 2 - 0.05) { const j = 0.72 + r() * 0.5; p.setX(k, p.getX(k) * j); p.setZ(k, p.getZ(k) * j); p.setY(k, p.getY(k) - r() * 1.1); }
-    g.computeVertexNormals(); const nn = g.attributes.normal; for (let k = 0; k < nn.count; k++) { const v = new THREE.Vector3(nn.getX(k), nn.getY(k) + 0.9, nn.getZ(k)).normalize(); nn.setXYZ(k, v.x, v.y, v.z); }
-    const shade = 0.78 + i * 0.03; setColor(g, new THREE.Color(shade, shade, shade)); geos.push(g.toNonIndexed());
-  }
-  const t = cylGeo(0.12, 0.55, 8, 6, 1.5); t.translate(0, 4, 0); setColor(t, new THREE.Color(0.42, 0.33, 0.26)); geos.push(t.toNonIndexed());
-  return BGU.mergeGeometries(geos, false);
+// Distant trees are photographs of the 3D ones, taken once at load: six looks, each from the side, from above at 35 degrees and from 69 degrees (for the aerial camera).
+const FIRIMP = { key: 'fir', tile: [144, 176], W: 6.6, H: 19.2, cy: 17, rows: [0, 0.62, 1.2], cut: [0.42, 0], looks: [[0, 0], [0, 1.9], [1, 0], [2, 0], [2, 2.4], [3, 0]] };
+function bakeImpostors(IMPO, geos, matsOf) {
+  const TW = P().tex >= 1024 ? IMPO.tile[1] : IMPO.tile[0], TH = Math.round(TW * IMPO.H / IMPO.W), n = IMPO.looks.length, rows = IMPO.rows.length;
+  const rt = new THREE.WebGLRenderTarget(TW * n, TH * rows, { colorSpace: THREE.SRGBColorSpace, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 });
+  const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-IMPO.W, IMPO.W, IMPO.H, -IMPO.H, 1, 200);
+  const unlit = (map, foliage) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: map } }, vertexColors: true,
+    vertexShader: 'varying vec2 vU; varying vec3 vN, vC; void main() { vU = uv; vN = normalize( mat3( modelMatrix ) * normal ); vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: `uniform sampler2D map; varying vec2 vU; varying vec3 vN, vC; void main() { vec4 t = texture2D( map, vU ); ${foliage ? 'if ( t.a < 0.34 ) discard;' : 't.a = 1.0;'} float s = ${foliage ? '( gl_FrontFacing || vU.y < 0.5 ) ? 1.0 : 0.6' : '1.0'}; gl_FragColor = vec4( t.rgb * vC * s * mix( 0.62, 1.12, vN.y * 0.5 + 0.5 ), 1.0 ); }` });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.9, 1.0 ); }', fragmentShader: 'void main() { gl_FragColor = vec4( 0.018, 0.03, 0.017, 0.0 ); }' })); back.renderOrder = -1; back.frustumCulled = false; sc.add(back);
+  const ac = renderer.autoClear, old = renderer.getRenderTarget(); renderer.autoClear = false; rt.scissorTest = true;
+  IMPO.looks.forEach(([k, az], c) => { const m = new THREE.Mesh(geos[k], matsOf(k, unlit)); m.rotation.y = az; sc.add(m);
+    IMPO.rows.forEach((el, q) => { rt.viewport.set(c * TW, q * TH, TW, TH); rt.scissor.set(c * TW, q * TH, TW, TH); cam.position.set(0, IMPO.cy + Math.sin(el) * 90, Math.cos(el) * 90); cam.up.set(0, 1, 0); cam.lookAt(0, IMPO.cy, 0); cam.updateMatrixWorld(); renderer.setRenderTarget(rt); renderer.clearDepth(); renderer.render(sc, cam); });
+    sc.remove(m); });
+  rt.viewport.set(0, 0, rt.width, rt.height); rt.scissor.set(0, 0, rt.width, rt.height); rt.scissorTest = false; renderer.setRenderTarget(old); renderer.autoClear = ac; return rt.texture;
 }
-function makeFirFar() {
-  const prof = [[0.3, 1.5], [4.5, 5.5], [4.3, 10], [3.6, 16], [2.7, 22], [1.6, 27.5], [0.5, 31.5], [0.02, 34]].map(([x, y]) => new THREE.Vector2(x, y));
-  const g = new THREE.LatheGeometry(prof, 6); g.computeVertexNormals();
-  const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) { const v = new THREE.Vector3(nn.getX(i), nn.getY(i) + 0.8, nn.getZ(i)).normalize(); nn.setXYZ(i, v.x, v.y, v.z); }
-  setColor(g, new THREE.Color(0.85, 0.85, 0.85)); return g;
+function impostorMat(tex, IMPO) {
+  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, roughness: 1, envMapIntensity: FIRLOOK.env, side: THREE.DoubleSide, color: IMPO.color || FIRLOOK.color });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLook; uniform float uTime, uWindS; vec3 impN; vec3 impP;')
+      .replace('#include <uv_vertex>', `
+        { vec3 ip = instanceMatrix[ 3 ].xyz; float sx = length( instanceMatrix[ 0 ].xyz ), sy = length( instanceMatrix[ 1 ].xyz ); vec3 ctr = ip + vec3( 0.0, ${IMPO.cy.toFixed(1)} * sy, 0.0 ), v = cameraPosition - ctr; float hd = max( length( v.xz ), 0.001 ), el = atan( v.y, hd );
+          float row = el < 0.3 ? 0.0 : el < 0.92 ? 1.0 : 2.0, er = row < 0.5 ? 0.0 : row < 1.5 ? ${IMPO.rows[1]} : ${IMPO.rows[2]}; vec3 hv = vec3( v.x, 0.0, v.z ) / hd, rg = vec3( hv.z, 0.0, - hv.x ), upv = vec3( - hv.x * sin( er ), cos( er ), - hv.z * sin( er ) );
+          float look = floor( abs( aLook ) ), flip = aLook < 0.0 ? - 1.0 : 1.0; look -= 1.0; float far = 1.0 + 0.22 * smoothstep( 150.0, 700.0, hd );
+          impP = ctr + rg * position.x * ${IMPO.W.toFixed(2)} * sx * far + upv * position.y * ${IMPO.H.toFixed(2)} * sy;
+          float h = clamp( position.y * 0.5 + 0.5, 0.0, 1.0 ); impP.xz += vec2( 0.9, 0.35 ) * ( sin( uTime * 0.9 + dot( ip.xz, vec2( 0.071, 0.113 ) ) ) * 0.6 + 0.3 ) * uWindS * h * h * 0.8;
+          impN = normalize( rg * position.x * 0.9 + hv * 0.55 + vec3( 0.0, 0.7 + 0.3 * position.y, 0.0 ) );
+          vMapUv = vec2( ( look + 0.5 + position.x * flip * 0.496 ) / ${IMPO.looks.length.toFixed(1)}, ( row + 0.5 + position.y * 0.498 ) / 3.0 ); }`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = impP;')
+      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = ( viewMatrix * vec4( impN, 0.0 ) ).xyz;')
+      .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4( transformed, 1.0 ); gl_Position = projectionMatrix * mvPosition;')
+      .replace('#include <worldpos_vertex>', '#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined( USE_SHADOWMAP ) || defined( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0\n  vec4 worldPosition = vec4( transformed, 1.0 );\n#endif')
+      .replace('#include <fog_vertex>', '#ifdef USE_FOG\n  vFogDepth = - mvPosition.z; vFogWorldPos = transformed;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      vec2 tsz = vec2( textureSize( map, 0 ) ), ddx = dFdx( vMapUv * tsz ), ddy = dFdy( vMapUv * tsz ); float mipL = max( 0.0, 0.5 * log2( max( dot( ddx, ddx ), dot( ddy, ddy ) ) ) );
+      vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 3.2 ) ); sampledDiffuseColor.a *= 1.0 + min( mipL, 5.0 ) * 0.16;
+      ${IMPO.cut[1] ? `{ vec2 tc = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float th = fract( 52.9829189 * fract( dot( tc, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( sampledDiffuseColor.a < ${IMPO.cut[0].toFixed(2)} + ${IMPO.cut[1].toFixed(2)} * th ) discard; sampledDiffuseColor.a = 1.0; }` : ''} diffuseColor *= sampledDiffuseColor;`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal ); nonPerturbedNormal = normal;');
+  };
+  m.customProgramCacheKey = () => 'imp3' + IMPO.key; return m;
 }
-
-function makeFirImpostorTex() {
-  const W = 512, H = 1024, c = mkCanvas(W, H), g = c.getContext('2d'), r = mulberry32(9090);
-  g.clearRect(0, 0, W, H);
-  g.fillStyle = '#3b2d23'; g.fillRect(W / 2 - 7, H * 0.62, 14, H * 0.38);
-  const top = H * 0.02, bot = H * 0.9;
-  for (let i = 0; i < 95; i++) {
-    const t = i / 95, y = top + t * (bot - top), R = (W * 0.47) * Math.pow(t, 0.8) * (0.78 + 0.32 * r()) * Math.min(1, t * 9 + 0.25) + 5;
-    for (const sd of [-1, 1]) {
-      const x0 = W / 2, x1 = W / 2 + sd * R, droop = R * (0.28 + r() * 0.12), th = 10 + t * 26;
-      const shade = 0.75 + r() * 0.5;
-      const gr = g.createLinearGradient(x0, y, x1, y + droop); gr.addColorStop(0, `rgb(${16 * shade | 0},${24 * shade | 0},${16 * shade | 0})`); gr.addColorStop(0.6, `rgb(${36 * shade | 0},${52 * shade | 0},${34 * shade | 0})`); gr.addColorStop(1, `rgb(${58 * shade | 0},${78 * shade | 0},${52 * shade | 0})`);
-      g.fillStyle = gr; g.beginPath(); g.moveTo(x0, y - th * 0.3);
-      g.quadraticCurveTo(x0 + sd * R * 0.55, y - th * 0.4, x1, y + droop);
-      // jagged lower edge back to the trunk
-      const n = 9; for (let k = n; k >= 0; k--) { const tt = k / n; const xx = x0 + sd * R * tt, yy = y + droop * Math.pow(tt, 1.6) + th * (0.6 + 0.8 * r()) * (1 - tt * 0.5); g.lineTo(xx + sd * (r() - 0.5) * 8, yy); }
-      g.closePath(); g.fill();
-    }
-  }
-  // needle fringe noise on the edges
-  g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.22; for (let y = 0; y < H; y += 128) for (let x = 0; x < W; x += 128) g.drawImage(NZ.fine, x, y, 128, 128); g.restore();
-  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
-}
-function makeFirImpostorGeo() {
-  const pos = [], nor = [], uv = [], idx = [], w = 5.6, h = 35;
-  for (let k = 0; k < 3; k++) {
-    const a = k * Math.PI / 3, cx = Math.cos(a), cz = Math.sin(a), b = pos.length / 3;
-    const v = [[-w, 0, 0, 0], [w, 0, 1, 0], [w, h, 1, 1], [-w, h, 0, 1]];
-    for (const [x, y, u, vv] of v) { pos.push(x * cx, y, x * cz); const n = new THREE.Vector3(Math.sign(x) * cx, 0.9, Math.sign(x) * cz).normalize(); nor.push(n.x, n.y, n.z); uv.push(u, vv); }
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  // horizontal crown discs (second material): what you see of a fir from above
-  const p2 = [], n2 = [], u2 = [], i2 = [];
-  for (const [yy, rad, rot] of [[h * 0.2, w * 0.98, 0.0], [h * 0.42, w * 0.72, 0.7], [h * 0.66, w * 0.42, 1.9]]) {
-    const b = p2.length / 3; for (const [x, z, u, vv] of [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]]) { const cr = Math.cos(rot), sr = Math.sin(rot); p2.push((x * cr - z * sr) * rad, yy, (x * sr + z * cr) * rad); n2.push(0, 1, 0); u2.push(u, vv); }
-    i2.push(b, b + 2, b + 1, b, b + 3, b + 2);
-  }
-  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); g2.setAttribute('normal', new THREE.Float32BufferAttribute(n2, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(u2, 2)); g2.setIndex(i2);
-  return BGU.mergeGeometries([g, g2], true);
-}
-function makeFirCrownTopTex() {
-  const S = 256, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(4242); g.clearRect(0, 0, S, S); g.translate(S / 2, S / 2);
-  for (let layer = 0; layer < 3; layer++) {
-    const n = 26 - layer * 6, R0 = S * (0.47 - layer * 0.12);
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + r() * 0.2, len = R0 * (0.75 + r() * 0.25), wd = 0.18 + r() * 0.08, sh = 0.7 + r() * 0.5 + layer * 0.15;
-      const gr = g.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len); gr.addColorStop(0, `rgb(${14 * sh | 0},${20 * sh | 0},${14 * sh | 0})`); gr.addColorStop(1, `rgb(${52 * sh | 0},${70 * sh | 0},${46 * sh | 0})`);
-      g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); const steps = 7;
-      for (let k = 0; k <= steps; k++) { const t = k / steps, aa = a - wd * (1 - t * 0.7), rr2 = len * t; g.lineTo(Math.cos(aa) * rr2 + (r() - 0.5) * 5, Math.sin(aa) * rr2 + (r() - 0.5) * 5); }
-      for (let k = steps; k >= 0; k--) { const t = k / steps, aa = a + wd * (1 - t * 0.7), rr2 = len * t; g.lineTo(Math.cos(aa) * rr2 + (r() - 0.5) * 5, Math.sin(aa) * rr2 + (r() - 0.5) * 5); }
-      g.closePath(); g.fill();
-    }
-  }
-  g.setTransform(1, 0, 0, 1, 0, 0); g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.25; g.drawImage(NZ.fine, 0, 0, S, S); g.restore();
-  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+const FIRLOOK = { color: 0xe6efe0, env: 0.8 };
+// Leaf cards. Small on screen, the gaps between twigs blur away in the mipmaps and a cut-out turns into a solid plate, so the cut-off is dithered per texel there (foliage stays feathery
+// and the average cover stays right). o.sheen: how much of the wet specular to keep; o.under: brightness seen from below; o.fold: uv.y under which a card is lit alike from both sides.
+function foliageMat(o) {
+  const m = new THREE.MeshStandardMaterial({ map: o.map, alphaTest: o.cut || 0.36, side: THREE.DoubleSide, vertexColors: !!o.vcol, roughness: o.rough || 0.85, color: o.color === undefined ? 0xffffff : o.color, envMapIntensity: o.env === undefined ? 0.9 : o.env });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader
+    .replace('#include <map_fragment>', `
+      vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz );
+      float mipL = max( 0.0, 0.25 * ( log2( max( dot( tdx, tdx ), 1e-4 ) ) + log2( max( dot( tdy, tdy ), 1e-4 ) ) ) - ${(o.bias === undefined ? 0.6 : o.bias).toFixed(2)} );
+      vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 4.5 ) );
+      vec2 tcell = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float thash = fract( 52.9829189 * fract( dot( tcell, vec2( 0.06711056, 0.00583715 ) ) ) );
+      if ( sampledDiffuseColor.a < mix( ${(o.cut || 0.36).toFixed(2)}, ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash, smoothstep( 0.6, 2.4, mipL ) ) ) discard;
+      sampledDiffuseColor.a = 1.0; diffuseColor *= sampledDiffuseColor;`)
+    .replace('#include <alphatest_fragment>', '')
+    .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+      { vec3 topN = normal * faceDirection, vd = normalize( vViewPosition ); if ( vMapUv.y < ${(o.fold || 0).toFixed(3)} ) normal = topN; else if ( ! gl_FrontFacing ) { normal = normalize( topN * 0.3 + vd * 0.9 ); diffuseColor.rgb *= ${(o.under || 0.6).toFixed(2)}; } nonPerturbedNormal = normal; }`)
+    .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+      material.specularColor *= ${(o.sheen === undefined ? 0.35 : o.sheen).toFixed(2)}; material.specularColorBlended *= ${(o.sheen === undefined ? 0.35 : o.sheen).toFixed(2)}; material.specularF90 = ${(o.sheen === undefined ? 0.35 : o.sheen).toFixed(2)};`); };
+  m.customProgramCacheKey = () => 'fol' + [o.cut, o.bias, o.thin, o.spread, o.fold, o.under, o.sheen].join('|'); return m;
 }
 function alphaMipFix(mat, maxMip = 4.0) {
   mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader
@@ -189,6 +175,8 @@ function scatterForest() {
   for (const f of FIR_SPOTS) pts.push({ x: f.x, y: terrainHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+  // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
+  pts.forEach((p, i) => { const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
   FOREST.list = pts; FOREST.mats = new Float32Array(pts.length * 16); FOREST.cols = new Float32Array(pts.length * 3);
   pts.forEach((p, i) => { const v = 0.82 + r() * 0.3; FOREST.cols[i * 3] = v * (0.92 + r() * 0.14); FOREST.cols[i * 3 + 1] = v * (0.95 + r() * 0.1); FOREST.cols[i * 3 + 2] = v * (0.9 + r() * 0.12); });
   pts.forEach((p, i) => { q.setFromAxisAngle(UP, p.ry); m.compose(pv.set(p.x, p.y, p.z), q, sv.set(p.s, p.s * (0.92 + (i % 7) * 0.025), p.s)); m.toArray(FOREST.mats, i * 16); });
@@ -196,36 +184,32 @@ function scatterForest() {
 const FOREST_EXCLUDE = [];
 function buildForest() {
   scatterForest();
-  const needleMat = windify(alphaMipFix(new THREE.MeshStandardMaterial({ map: TEX.needles, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95, color: 0xc2d0ae, envMapIntensity: 0.22 })), 1);
-  const barkMat = windify(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 }), 0.4);
-  const coreMat = windify(new THREE.MeshStandardMaterial({ color: 0x33452d, vertexColors: true, roughness: 1, envMapIntensity: 0.6 }), 1);
-  FOREST.hi = new THREE.InstancedMesh(makeFirHi(), [barkMat, coreMat, needleMat], P().nearTrees);
-  FOREST.hi.castShadow = true; FOREST.hi.receiveShadow = true; FOREST.hi.frustumCulled = false; FOREST.hi.count = 0; scene.add(FOREST.hi);
-  const impMat = windify(alphaMipFix(new THREE.MeshStandardMaterial({ map: makeFirImpostorTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.6, color: 0xc8d4c0 })), 0.5);
-  { const prev = impMat.onBeforeCompile; impMat.onBeforeCompile = (sh, r) => { prev(sh, r); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
-      { vec3 ic = vec3( instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2] ); float dcam = distance( ic, cameraPosition );
-        float wide = 1.0 + smoothstep( 120.0, 700.0, dcam ) * 0.7; transformed.xz *= wide; }
-      #include <project_vertex>`); }; const pk = impMat.customProgramCacheKey(); impMat.customProgramCacheKey = () => pk + '|wide'; }
-  const topMat = windify(alphaMipFix(new THREE.MeshStandardMaterial({ map: makeFirCrownTopTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.6, color: 0xc8d4c0 })), 0.5);
-  FOREST.imp = new THREE.InstancedMesh(makeFirImpostorGeo(), [impMat, topMat], FOREST.list.length); FOREST.imp.frustumCulled = false; FOREST.imp.count = 0; scene.add(FOREST.imp);
-  for (const im of [FOREST.hi, FOREST.imp]) { im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+  const tex = firCardTex(), low = P().tex < 1024;
+  const needleMat = windify(foliageMat({ map: tex, vcol: true, fold: 0.5, under: 0.62, sheen: 0.22, rough: 0.8, color: FIRLOOK.color, env: FIRLOOK.env, thin: 0.3, spread: 0.52 }), 1);
+  const barkMat = windify(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.72, wetRough: 0.7, wetReflect: 0.05, wetScale: 0.6, normalScale: 1.2 }), 0.4);
+  const geos = FIR_KINDS.map((k) => makeFir(k, low ? 0.8 : 1)); FOREST.tris = geos.map((g) => g.attributes.position.count / 3);
+  FOREST.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [barkMat, needleMat], k === 3 ? 24 : P().nearTrees); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
+  const impTex = bakeImpostors(FIRIMP, geos, (k, unlit) => [unlit(TEX.bark.map, false), unlit(tex, true)]), quad = new THREE.PlaneGeometry(2, 2); FOREST.impTex = impTex;
+  FOREST.look = new THREE.InstancedBufferAttribute(new Float32Array(FOREST.list.length), 1); FOREST.look.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aLook', FOREST.look);
+  FOREST.imp = new THREE.InstancedMesh(quad, impostorMat(impTex, FIRIMP), FOREST.list.length); FOREST.imp.frustumCulled = false; FOREST.imp.count = 0; scene.add(FOREST.imp);
+  FOREST.list.forEach((p, i) => { const f = i % 2 ? 1 : -1; p.look = f * (1 + (p.kind === 0 ? (i >> 1) % 2 : p.kind === 1 ? 2 : p.kind === 2 ? 3 + ((i >> 1) % 2) : 5)); });
+  for (const im of [...FOREST.hi, FOREST.imp]) { im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
   updateForest(true);
 }
-function updateForest(force) {
+function updateForest(force) { updateDecid(force); updateUnder(force);
   const c = camera.position;
   if (!force && c.distanceToSquared(FOREST.last) < 36) return;
   FOREST.last.copy(c);
-  const hiD = 135, farD = P().midDist * 3.2;
-  const L = FOREST.list, M = FOREST.mats, CL = FOREST.cols, H = FOREST.hi, I = FOREST.imp;
-  let nh = 0, ni = 0; const maxH = H.instanceMatrix.count;
+  const hiD = P().tex >= 1024 ? 120 : 80, farD = P().midDist * 3.6;
+  const L = FOREST.list, M = FOREST.mats, CL = FOREST.cols, I = FOREST.imp, nh = [0, 0, 0, 0]; let ni = 0, total = 0;
   const put = (im, j, i) => { im.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), j * 16); im.instanceColor.array.set(CL.subarray(i * 3, i * 3 + 3), j * 3); };
   const near = [];
   for (let i = 0; i < L.length; i++) {
     const p = L[i], dx = p.x - c.x, dz = p.z - c.z, d2 = dx * dx + dz * dz;
-    if (d2 < hiD * hiD) near.push([d2, i]); else if (d2 < farD * farD) put(I, ni++, i);
+    if (d2 < hiD * hiD) near.push([d2, i]); else if (d2 < farD * farD) { FOREST.look.array[ni] = p.look; put(I, ni++, i); }
   }
   near.sort((a, b) => a[0] - b[0]);
-  for (const [, i] of near) { if (nh < maxH) put(H, nh++, i); else put(I, ni++, i); }
-  H.count = nh; I.count = ni;
-  for (const im of [H, I]) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+  for (const [, i] of near) { const p = L[i], H = FOREST.hi[p.kind]; if (total < P().nearTrees && nh[p.kind] < H.instanceMatrix.count) { put(H, nh[p.kind]++, i); total++; } else { FOREST.look.array[ni] = p.look; put(I, ni++, i); } }
+  FOREST.hi.forEach((H, k) => { H.count = nh[k]; }); I.count = ni; FOREST.look.needsUpdate = true;
+  for (const im of [...FOREST.hi, I]) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
 }

@@ -47,7 +47,7 @@ function buildTraffic() {
   types.forEach((t, i) => TRAFFIC.pool.push(carMesh(t, CAR_PAINTS[(i * 5 + 2) % CAR_PAINTS.length])));
   const r = mulberry32(777);
   TRAFFIC.pool.forEach((mesh, i) => {
-    const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 480, angle: 0.5, penumbra: 0.6, distance: 44, glow: 0.3, kind: 'head', group: 'car' });
+    const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 420, angle: 0.5, penumbra: 0.75, distance: 40, glow: 0.12, kind: 'head', group: 'car' });
     const tail = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1.0, 0.08, 0.04), power: 6, distance: 7, glow: 0.12, kind: 'tail', group: 'car' });
     const rt = (i % R.length);
     TRAFFIC.cars.push({ mesh, head, tail, rt, dir: r() < 0.5 ? 1 : -1, s: r() * R[rt].len, v: R[rt].speed, vmax: R[rt].speed * (0.85 + r() * 0.3), wait: 0, p: {} });
@@ -79,12 +79,19 @@ function updateTraffic(dt) {
       c.v = lerp(c.v, vt, Math.min(1, dt * 1.5)); c.s += c.v * dt * c.dir;
       if (c.s < 0 || c.s > rt.len) { if (rt.loop) c.s = (c.s % rt.len + rt.len) % rt.len; else { c.s = clamp(c.s, 0, rt.len); c.turnT = 2.6; c.v = 0; } }
       p = routeAt(rt, c.s, c.p); dx = p.dx * c.dir; dz = p.dz * c.dir;
-      x = p.x - dz * 1.75; z = p.z + dx * 1.75;              // drive on the right
+      let off = 0;   // someone is standing in the road: ease off and steer around them, toward whichever side is closer
+      { const lx = p.x - dz * 1.75, lz = p.z + dx * 1.75, ex = cam.x - lx, ez = cam.z - lz, ahead = ex * dx + ez * dz, side = ex * -dz + ez * dx, low = cam.y - p.y < 3.2;   // side > 0: they are to the right of the lane centre
+        if (low && ahead > -4 && ahead < 26 && Math.abs(side) < 2.3) { off = side > -0.35 ? side - 2.3 : side + 2.3; if (off > 1.3) off = side - 2.3; c.v = Math.min(c.v, lerp(c.v, ahead < 14 ? 4 : 7, Math.min(1, dt * 2.5))); } }
+      c.off = lerp(c.off || 0, off, 1 - Math.exp(-dt * (off ? 2.6 : 0.9)));
+      const slew = (c.off - (c.offP ?? c.off)) / Math.max(dt, 1e-3) / Math.max(c.v, 3); c.offP = c.off;
+      x = p.x - dz * (1.75 + c.off); z = p.z + dx * (1.75 + c.off);              // drive on the right
+      if (Math.abs(slew) > 1e-3) { const a = clamp(slew, -0.35, 0.35), nx = dx - dz * a, nz = dz + dx * a, nl = Math.hypot(nx, nz); dx = nx / nl; dz = nz / nl; }   // the nose follows the swerve
     }
     const y = (Math.abs(x) < 8 && z > -205 && z < 205) ? 0.03 : groundHeight(x, z) + 0.02;
     c.mesh.visible = true; c.mesh.position.set(x, y, z);
     _te.set(c.turnT > 0 ? 0 : -Math.atan(p.dy * c.dir), Math.atan2(dx, dz), 0, 'YXZ'); c.mesh.quaternion.setFromEuler(_te);
-    c.head.pos.set(x + dx * 2.7, y + 0.72, z + dz * 2.7); c.head.dir.set(dx, -0.09, dz).normalize(); c.head.level = lightsOn ? 1 : 0;
+    c.head.pos.set(x + dx * 2.7, y + 0.72, z + dz * 2.7); c.head.dir.set(dx, -0.12, dz).normalize();
+    { const tx = cam.x - x, tz = cam.z - z, tl = Math.hypot(tx, tz) + 1e-3, face = smooth(0.55, 0.97, (tx * dx + tz * dz) / tl) * smooth(60, 14, tl); c.head.level = lightsOn ? 1 - 0.78 * face : 0; }   // dipped beams: an oncoming car dazzles, it does not flood the road white
     c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
     if (c.sheriff) { const tt = U.time.value, flash = (LOOK.night ?? 0) > 0.4 && Math.floor(tt / 75) % 3 === 0, ph = Math.sin(tt * 11) > 0;
       c.barR.material.emissiveIntensity = flash && ph ? 8 : 0.0; c.barB.material.emissiveIntensity = flash && !ph ? 8 : 0.0;

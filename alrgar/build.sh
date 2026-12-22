@@ -1,6 +1,14 @@
 #!/bin/sh
 # Builds the single-file game: concatenates the files listed in src/ORDER into dist/alrgar.html
+# The @assets line becomes one <script type="text/plain" data-asset="tex/brick">base64</script> per file in assets/.
 cd "$(dirname "$0")" || exit 1
 mkdir -p dist
-grep -v '^#' src/ORDER | sed '/^$/d; s|^|src/|' | xargs cat > dist/alrgar.html
+grep -v '^#' src/ORDER | sed '/^$/d' | while read -r f; do
+  if [ "$f" = "@assets" ]; then
+    for a in assets/tex/* assets/people/* assets/snd/*; do
+      [ -f "$a" ] || continue
+      n=${a#assets/}; printf '<script type="text/plain" data-asset="%s">' "${n%.*}"; base64 < "$a" | tr -d '\n'; printf '</script>\n'
+    done
+  else cat "src/$f"; fi
+done > dist/alrgar.html
 echo "built $(wc -c < dist/alrgar.html) bytes, $(wc -l < dist/alrgar.html) lines"

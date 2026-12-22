@@ -21,10 +21,10 @@ const TEST_MODE = QS.has('test');
 const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 && matchMedia('(pointer: coarse)').matches;
 
 const PRESETS = {
-  low:    { label:'Low (phones)', scale:0.8,  maxDPR:1.0, refl:0,    ao:false, vol:true, volLights:4, bloomRes:0.4,  rain:4000,  spotPool:4,  pointPool:2, rect:false, shadow:0,    nearTrees:110, midDist:420,  tex:512,  aa:'fxaa', ripples:1 },
-  medium: { label:'Medium',       scale:1.0,  maxDPR:1.0, refl:0.35, ao:false, vol:true, volLights:6, bloomRes:0.5,  rain:9000,  spotPool:6,  pointPool:3, rect:true,  shadow:1024, nearTrees:200, midDist:600,  tex:1024, aa:'fxaa', ripples:2 },
-  high:   { label:'High',         scale:1.0,  maxDPR:1.5, refl:0.5,  ao:true,  vol:true, volLights:8, bloomRes:0.5,  rain:15000, spotPool:8,  pointPool:4, rect:true,  shadow:2048, nearTrees:320, midDist:800,  tex:1024, aa:'smaa', ripples:2 },
-  ultra:  { label:'Ultra (trailer)', scale:1.0, maxDPR:2.0, refl:0.75, ao:true, vol:true, volLights:8, bloomRes:0.6, rain:24000, spotPool:10, pointPool:5, rect:true, shadow:4096, nearTrees:480, midDist:1100, tex:1024, aa:'smaa', ripples:2 },
+  low:    { label:'Low (phones)', startDPR:1.35, minDPR:0.8, maxDPR:2.0, refl:0,    ao:false, vol:true, volLights:4, bloomRes:0.4,  rain:4000,  spotPool:4,  pointPool:2, rect:false, shadow:1024, stillShadow:true, nearTrees:64,  midDist:420,  tex:512,  aa:'fxaa', ripples:1 },
+  medium: { label:'Medium',       startDPR:1.0, minDPR:0.8, maxDPR:1.5, refl:0.35, ao:false, vol:true, volLights:6, bloomRes:0.5,  rain:9000,  spotPool:6,  pointPool:3, rect:true,  shadow:1024, nearTrees:200, midDist:600,  tex:1024, aa:'fxaa', ripples:2 },
+  high:   { label:'High',         startDPR:1.5, minDPR:0.8, maxDPR:1.5, refl:0.5,  ao:true,  vol:true, volLights:8, bloomRes:0.5,  rain:15000, spotPool:8,  pointPool:4, rect:true,  shadow:2048, nearTrees:320, midDist:800,  tex:1024, aa:'smaa', ripples:2 },
+  ultra:  { label:'Ultra (trailer)', startDPR:2.0, minDPR:1.0, maxDPR:2.0, refl:0.75, ao:true, vol:true, volLights:8, bloomRes:0.6, rain:24000, spotPool:10, pointPool:5, rect:true, shadow:4096, nearTrees:480, midDist:1100, tex:1024, aa:'smaa', ripples:2 },
 };
 
 const SETTINGS = {

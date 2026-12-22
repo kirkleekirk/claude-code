@@ -26,11 +26,10 @@ function stalkTex() {
     for (let j = 0; j < 6; j++) { const y = 120 + j * 60 + r() * 30; g.fillStyle = `rgb(${160 + r() * 50 | 0},${130 + r() * 40 | 0},${70 + r() * 30 | 0})`; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (r() < 0.5 ? -1 : 1) * 40, y - 30, x + (r() < 0.5 ? -1 : 1) * 55, y + 40); g.lineTo(x + 2, y + 8); g.closePath(); g.fill(); } }
   const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
-function leafLitterTex() {
-  const S = 256, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(1031); g.clearRect(0, 0, S, S);
-  const pal = ['#b8742a', '#c99838', '#9a4a22', '#d0a848', '#7a5a2a', '#a8622a', '#8a3a1e'];
-  for (let i = 0; i < 160; i++) { const rr2 = Math.sqrt(r()) * S * 0.46, a = r() * 6.28, x = S / 2 + Math.cos(a) * rr2, y = S / 2 + Math.sin(a) * rr2, s = 4 + r() * 6; g.save(); g.translate(x, y); g.rotate(r() * 6.28); g.fillStyle = pick(pal);
-    g.beginPath(); for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2, rad = k % 2 ? s * 0.45 : s; g.lineTo(Math.cos(an) * rad, Math.sin(an) * rad); } g.closePath(); g.fill(); g.restore(); }
+function leafLitterTex() { // wet leaves lying flat, thickest in the middle of the drift
+  const S = 512, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(1031), sheet = mapleTex(), im = sheet.image, flip = sheet.flipY === false; g.clearRect(0, 0, S, S);
+  for (let i = 0; i < 150; i++) { const q = Math.pow(r(), 0.62) * S * 0.45, a = r() * 6.28, s = 34 + r() * 26, k = Math.floor(r() * 9), sx = 512 + (k % 3) * 170, sy = 512 + Math.floor(k / 3) * 170; g.save(); g.translate(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q); g.rotate(r() * 6.28); g.filter = 'none'; g.globalAlpha = 1; g.drawImage(im, sx, flip ? 1024 - sy - 170 : sy, 170, 170, -s / 2, -s / 2, s, s); g.restore(); }
+  g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 260; i++) { const x = r() * S, y = r() * S, q = 10 + r() * 34, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(30,18,8,${0.16 + r() * 0.2})`); gr.addColorStop(1, 'rgba(30,18,8,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }
   const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 // ---------- posters ----------
@@ -128,7 +127,7 @@ function finishOctober() {
   instanced(BGU.mergeGeometries(sg, false), smat, OCT.stalks, (t, m) => m.compose(new THREE.Vector3(t.x, t.y, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, t.s, t.s)));
   // leaf litter
   const lg = new THREE.PlaneGeometry(1, 1); lg.rotateX(-Math.PI / 2);
-  const lmat = new THREE.MeshStandardMaterial({ map: leafLitterTex(), alphaTest: 0.35, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const lmat = new THREE.MeshStandardMaterial({ map: leafLitterTex(), alphaTest: 0.35, roughness: 0.55, color: 0xc8c0b4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, groundHeight(t.x, t.z) + 0.03, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, 1, t.s)));
   // posters
   if (OCT.posters.length) { const m = new THREE.Mesh(BGU.mergeGeometries(OCT.posters, false), new THREE.MeshStandardMaterial({ map: posterAtlas(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m); }

@@ -29,7 +29,7 @@ const U = {
 // Height-fog uniforms injected into every built-in material (plain objects are shared, not cloned)
 const FOGU = {
   uHFog: { value: { x: 0.02, y: 0.035, z: 0.0, w: 2.0 } },      // density at base, falloff, base height, start distance
-  uHFog2: { value: { x: 0.6, y: 0.0, z: 0.0, w: 0.0 } },        // noise amount, time, -, -
+  uHFog2: { value: { x: 0.6, y: 0.0, z: 80.0, w: 0.0 } },       // noise amount, time, cloud base height, cloud amount
   uFogNoise: { value: null },
 };
 for (const k of Object.keys(THREE.ShaderLib)) { const u = THREE.ShaderLib[k].uniforms; if (u && u.fogColor) Object.assign(u, FOGU); }
@@ -62,6 +62,9 @@ const FOG_FUNC = `
     float n = texture2D( uFogNoise, sp.xz * 0.0035 + vec2( uHFog2.y * 0.0021, uHFog2.y * 0.0013 ) ).r;
     float n2 = texture2D( uFogNoise, sp.xz * 0.011 - vec2( uHFog2.y * 0.004, 0.0 ) ).g;
     od *= mix( 1.0, 0.45 + ( n * 0.7 + n2 * 0.3 ) * 1.1, uHFog2.x );
+    // the cloud base: hilltops disappear into it, torn by the noise, while the slopes below stay dark and clear
+    float w1 = texture2D( uFogNoise, wp.xz * 0.0011 + vec2( wp.y * 0.0021 + uHFog2.y * 0.0007, 0.0 ) ).r, w2 = texture2D( uFogNoise, wp.xz * 0.0047 + vec2( uHFog2.y * 0.0018, wp.y * 0.006 ) ).g;
+    od += smoothstep( uHFog2.z, uHFog2.z + 110.0, wp.y + ( w1 * 0.7 + w2 * 0.3 - 0.5 ) * 190.0 ) * smoothstep( 110.0, 520.0, dist ) * uHFog2.w * 3.4;
     return 1.0 - exp( - od );
   }`;
 THREE.ShaderChunk.fog_pars_fragment = `
@@ -90,6 +93,11 @@ const LIGHT_CORE_R2 = 1.1;
 { const from = 'float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );';
   if (THREE.ShaderChunk.lights_pars_begin.includes(from)) THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(from, `float distanceFalloff = 1.0 / ( pow( lightDistance, decayExponent ) + ${LIGHT_CORE_R2.toFixed(2)} );`);
   else console.warn('light falloff patch skipped: three.js changed its light chunk'); }
+
+// A wet road at a grazing angle turns a headlight into an almost infinite highlight. Real film rolls off; so does this: the glare keeps its hue and tops out.
+{ const k = 'lights_fragment_end';
+  THREE.ShaderChunk[k] += `
+  { float gl = max( reflectedLight.directSpecular.r, max( reflectedLight.directSpecular.g, reflectedLight.directSpecular.b ) ); reflectedLight.directSpecular /= 1.0 + gl * 0.3; }`; }
 
 // ---------- wet surface material ----------
 const RIPPLE_GLSL = `
@@ -134,14 +142,23 @@ const MARKINGS_GLSL = `
       if ( l2 > paintMask ) pc = vec3( 0.62, 0.62, 0.6 );
       paintMask = max( paintMask, l2 );
     }
+    #ifdef ROAD_WEAR
+    { // cracks, tar repairs and stains, laid out along the road; low noise thins them so the 12 m tile never reads as one
+      vec3 wr = texture2D( uWear, vec2( lat, along ) / 12.0 + 0.13 ).xyz; float thin = smoothstep( 0.3, 0.62, texture2D( uNoise, vWP.xz * 0.013 + 0.31 ).b * 0.6 + texture2D( uNoise, vWP.xz * 0.004 ).g * 0.5 ), age = ( uRoadP.w > 1.5 ? 1.0 : 0.8 ) * thin;
+      tarMask = wr.y * age; float crack = wr.x * age * ( 1.0 - 0.6 * wr.y );
+      diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.56, 0.56, 0.58 ), tarMask * 0.85 ); diffuseColor.rgb *= 1.0 - 0.68 * crack; diffuseColor.rgb *= 1.0 - 0.3 * wr.z * ( 0.4 + 0.6 * thin );
+    }
+    #endif
     if ( uRoadP.w > 1.5 ) { // old country-town asphalt: crumbling edges, patches, cracks sealed with tar
       float en = texture2D( uNoise, vec2( along * 0.11, lat * 0.3 ) ).b * 0.7 + texture2D( uNoise, vWP.xz * 0.31 ).g * 0.5;
       float crumble = smoothstep( uRoadP.x - 0.65 - en * 0.5, uRoadP.x - 0.05, abs( lat ) );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.19, 0.17 ), crumble * 0.75 );
+      #ifndef ROAD_WEAR
       float patchN = texture2D( uNoise, vWP.xz * 0.045 + 3.1 ).a;
       diffuseColor.rgb *= mix( 1.0, 0.72, smoothstep( 0.55, 0.57, patchN ) );
       float tar = smoothstep( 0.012, 0.0, abs( texture2D( uNoise, vWP.xz * 0.09 ).g - 0.5 ) ) * 0.8;
       diffuseColor.rgb *= 1.0 - tar * 0.55;
+      #endif
       puddle = max( puddle, crumble * 0.9 * smoothstep( 0.15, 0.6, uWet ) * smoothstep( 0.4, 0.7, en ) );
     } else if ( uRoadP.w > 0.5 ) { // parking lane edge (Main Street): thin white line between travel and parking lanes
       float e = abs( abs( lat ) - ( uRoadP.x - 2.5 ) );
@@ -153,15 +170,36 @@ const MARKINGS_GLSL = `
     diffuseColor.rgb = mix( diffuseColor.rgb, pc, paintMask * 0.85 );
     float edge = smoothstep( uRoadP.x - 1.1, uRoadP.x - 0.1, abs( lat ) );
     diffuseColor.rgb *= mix( 1.0, 0.72, edge );
-    puddle = max( puddle, edge * 0.85 * smoothstep( 0.35, 0.75, texture2D( uNoise, vWP.xz * 0.06 ).r ) * smoothstep( 0.15, 0.6, uWet ) );
+    { float gn = texture2D( uNoise, vWP.xz * 0.06 ).r * 0.5 + texture2D( uNoise, vWP.xz * 0.27 ).g * 0.35 + texture2D( uNoise, vWP.xz * 0.9 ).b * 0.25; float gut = smoothstep( uRoadP.x - 0.75, uRoadP.x - 0.2, abs( lat ) );
+      puddle = max( puddle, gut * smoothstep( 0.62 - 0.12 * uRain, 0.72 - 0.1 * uRain, gn ) * smoothstep( 0.15, 0.6, uWet ) * ( 0.45 + 0.5 * uRain ) ); }
     puddle *= mix( 0.22 + 0.3 * uRain, 1.0, smoothstep( uRoadP.x * 0.4, uRoadP.x * 0.85, abs( lat ) ) );
     float lane = abs( abs( lat ) - max( uRoadP.x - 4.0, 1.6 ) );
     float tracks = ( 1.0 - smoothstep( 0.18, 0.45, abs( lane - 0.75 ) ) ) * ( 1.0 - paintMask );
     diffuseColor.rgb *= mix( 1.0, 0.9, tracks * 0.6 );
   }`;
+// Ground: lawn, forest floor, gravel, beach and rock photographs, blended by the vertex mix (x duff, y gravel, z sand, w rock).
+// Two turned copies of each tile are swapped by noise so no repeat shows; explicit gradients keep the borders clean; bright detail pokes through first.
+const SPLAT_GLSL = `
+  vec2 gp = vWP.xz; float nB = texture2D( uNoise, gp * 0.037 ).g, nS = texture2D( uNoise, gp * 0.41 ).b, nT = texture2D( uNoise, gp * 0.0075 + 0.4 ).r;
+  mat2 gR = mat2( 1.0 ); if ( nB + ( nS - 0.5 ) * 0.3 > 0.5 ) gR = mat2( 0.7986, 0.6018, - 0.6018, 0.7986 );
+  vec2 gU = gR * gp * 0.4 + ( gR[ 0 ].x < 0.9 ? 0.37 : 0.0 ), gx = gR * dFdx( gp ) * 0.4, gy = gR * dFdy( gp ) * 0.4;
+  vec4 gm = clamp( vMix + ( ( nB - 0.5 ) * 1.5 + ( nS - 0.5 ) * 0.7 ) * vMix * ( 1.0 - vMix ) * 3.0, 0.0, 1.0 );
+  vec3 gc = textureGrad( map, gU, gx, gy ).rgb, pkS = textureGrad( normalMap, gU, gx, gy ).xyz;
+  #define G_LAYER( W, T, TN, SC, K ) if ( W > 0.02 ) { vec3 lc = textureGrad( T, gU * SC, gx * SC, gy * SC ).rgb, ln = textureGrad( TN, gU * SC, gx * SC, gy * SC ).xyz; float lw = smoothstep( 0.32, 0.68, W + ( dot( lc, vec3( 0.333 ) ) - dot( gc, vec3( 0.333 ) ) ) * K * ( 1.0 - abs( W * 2.0 - 1.0 ) ) ); gc = mix( gc, lc, lw ); pkS = mix( pkS, ln, lw ); }
+  G_LAYER( gm.x, tDuff, tDuffN, 0.93, 2.2 )
+  G_LAYER( gm.y, tGrav, tGravN, 1.0, 2.0 )
+  G_LAYER( gm.z, tSand, tSandN, 0.8, 1.0 )
+  if ( gm.w > 0.02 ) { // cliffs and cut banks: projected from the side so the rock is never stretched
+    vec3 rn = abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ) ); vec2 rU = ( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42, rx = dFdx( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42, ry = dFdy( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42; if ( rn.y > 0.8 ) { rU = gU; rx = gx; ry = gy; }
+    vec3 lc = textureGrad( tRock, rU, rx, ry ).rgb, ln = textureGrad( tRockN, rU, rx, ry ).xyz; float lw = smoothstep( 0.3, 0.7, gm.w ); gc = mix( gc, lc, lw ); pkS = mix( pkS, ln, lw );
+  }
+  pkS.xy = ( ( pkS.xy * 2.0 - 1.0 ) * gR ) * 0.5 + 0.5;
+  gc *= 0.72 + 0.56 * nT;
+  diffuseColor.rgb *= gc;`;
 function wetMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, roughness: o.roughness ?? 1, metalness: o.metalness ?? 0, vertexColors: !!o.vcol, envMapIntensity: o.envI ?? 1, side: o.side ?? THREE.FrontSide });
   if (o.tex) { if (o.tex.map) m.map = o.tex.map; if (o.tex.normalMap) m.normalMap = o.tex.normalMap; if (o.tex.roughnessMap) m.roughnessMap = o.tex.roughnessMap; }
+  const pkN = !!(m.normalMap && m.normalMap.userData.packedN), paint = pkN && o.tex.map && o.tex === SCAN.siding, wear = !!o.markings && !!SCAN.wear && pkN, splat = !!o.splat && pkN && ['duff', 'gravel', 'sand', 'rock'].every((k) => SCAN[k]);
   if (o.normalScale !== undefined) m.normalScale.set(o.normalScale, o.normalScale);
   if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity ?? 1; }
   if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }
@@ -170,13 +208,14 @@ function wetMat(o = {}) {
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}`;
+  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY });
-    sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (o.grime) sh.defines.WALL_GRIME = 1;
+    sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
+    if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWP;
+        varying vec3 vWP; ${splat ? 'attribute vec4 aMix; varying vec4 vMix;' : ''}
         ${mark ? 'attribute vec2 roadUV; varying vec2 vRoadUV;' : ''}
         ${refl ? 'uniform mat4 uReflMat; varying vec4 vReflC;' : ''}`)
       .replace('#include <fog_vertex>', `#include <fog_vertex>
@@ -184,19 +223,30 @@ function wetMat(o = {}) {
         #ifdef USE_INSTANCING
           wpx = instanceMatrix * wpx;
         #endif
-        wpx = modelMatrix * wpx; vWP = wpx.xyz;
+        wpx = modelMatrix * wpx; vWP = wpx.xyz; ${splat ? 'vMix = aMix;' : ''}
         ${mark ? 'vRoadUV = roadUV;' : ''}
         ${refl ? 'vReflC = uReflMat * vec4( vWP, 1.0 );' : ''}`);
+    if (pkN) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <map_fragment>', splat ? SPLAT_GLSL : `vec3 pkS = texture2D( normalMap, vNormalMapUv ).xyz;   // normal x, normal y, roughness
+        #include <map_fragment>`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor *= pkS.z;' + (wear ? ' roughnessFactor *= 1.0 - 0.35 * tarMask;' : ''))
+      .replace('#include <normal_fragment_maps>', `{ vec2 pn = pkS.xy * 2.0 - 1.0; vec3 mapN = vec3( pn * normalScale, sqrt( max( 0.05, 1.0 - dot( pn, pn ) ) ) ); ${wear ? 'mapN.xy *= 1.0 - 0.75 * tarMask;' : ''} normal = normalize( tbn * mapN ); }
+        #include <wet_normals>`);
+    else sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#include <wet_normals>');
+    if (paint) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, clamp( ( diffuseColor.a - 0.25 ) / 0.75, 0.0, 1.0 ) ); diffuseColor.a = 1.0;   // the house colour is on the paint; bare boards stay grey cedar
+        #include <color_fragment_wet>`);
+    else sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n#include <color_fragment_wet>');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWP;
+        ${wear ? 'uniform sampler2D uWear; float tarMask = 0.0;' : ''}
+        ${splat ? 'varying vec4 vMix; uniform sampler2D tDuff, tDuffN, tGrav, tGravN, tSand, tSandN, tRock, tRockN;' : ''}
         uniform float uTime; uniform float uWet; uniform float uRain; uniform float uPudTh; uniform float uWetDark;
         uniform sampler2D uNoise; uniform vec4 uWetP; uniform vec4 uRoadP;
         ${mark ? 'varying vec2 vRoadUV;' : ''}
         ${refl ? 'uniform sampler2D uReflTex; uniform float uReflOn; uniform float uReflY; varying vec4 vReflC;' : ''}
         ${pud > 0 ? RIPPLE_GLSL : ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float wetF = uWet * uWetP.z;
+      .replace('#include <color_fragment_wet>', `float wetF = uWet * uWetP.z;
         float paintMask = 0.0;
         float macro = texture2D( uNoise, vWP.xz * 0.0125 ).r;
         diffuseColor.rgb *= 0.84 + 0.32 * macro;
@@ -219,8 +269,7 @@ function wetMat(o = {}) {
         roughnessFactor = mix( roughnessFactor, roughnessFactor * uWetP.x, wetF );
         roughnessFactor = mix( roughnessFactor, 0.42, paintMask );
         roughnessFactor = mix( roughnessFactor, 0.03, puddle );`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        ${pud > 0 ? `
+      .replace('#include <wet_normals>', `${pud > 0 ? `
         {
           vec3 gN = normalize( vNormal );
           normal = normalize( mix( normal, gN, puddle * 0.93 ) );
@@ -308,17 +357,19 @@ scene.add(sun); scene.add(sun.target);
 const hemi = new THREE.HemisphereLight(0x6f8794, 0x20262a, 0.3); scene.add(hemi);   // skylight and moon bounce for the shade side of everything (colour and level set by the time of day)
 function configureShadows() {
   const s = P().shadow; sun.castShadow = s > 0;
-  if (s > 0) { sun.shadow.mapSize.set(s, s); sun.shadow.camera.left = -90; sun.shadow.camera.right = 90; sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90; sun.shadow.camera.near = 1; sun.shadow.camera.far = 420; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 4; sun.shadow.intensity = 0.55;
+  if (s > 0) { sun.shadow.mapSize.set(s, s); sun.shadow.camera.left = -90; sun.shadow.camera.right = 90; sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90; sun.shadow.camera.near = 1; sun.shadow.camera.far = 420; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05 + 130 / s; sun.shadow.radius = s <= 1024 ? 2.6 : s <= 2048 ? 4 : 6; sun.shadow.intensity = 0.74;
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
 }
 const _shTmp = new THREE.Vector3();
-function updateSunShadow() {
+const SHAD = { x: 1e9, z: 1e9, d: new THREE.Vector3(), t: 0 };
+function updateSunShadow(dt = 0.016) {
   if (!sun.castShadow) return;
-  const dir = _shTmp.copy(sun.position).sub(sun.target.position).normalize();
-  const c = camera.position, texel = 180 / P().shadow;
-  const tx = Math.round(c.x / texel) * texel, tz = Math.round(c.z / texel) * texel;
+  const still = P().stillShadow, dir = _shTmp.copy(sun.position).sub(sun.target.position).normalize(), c = camera.position, texel = 180 / P().shadow, snap = still ? 9 : texel;
+  const tx = Math.round(c.x / snap) * snap, tz = Math.round(c.z / snap) * snap; SHAD.t += dt;
   sun.target.position.set(tx, 0, tz); sun.position.set(tx + dir.x * 200, dir.y * 200, tz + dir.z * 200);
   sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+  if (still && tx === SHAD.x && tz === SHAD.z && SHAD.d.distanceToSquared(dir) < 1e-4 && !(TEST_MODE || SHAD.t > 20)) return;   // on phones the map is redrawn when you have walked 9 m, not every frame
+  SHAD.x = tx; SHAD.z = tz; SHAD.d.copy(dir); SHAD.t = 0; renderer.shadowMap.needsUpdate = true;
 }
 
 // ---------- light anchors and the dynamic light pool ----------
@@ -369,9 +420,10 @@ class FogLightPass extends Pass {
     const N = 8;
     this.u = { tDiffuse: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
       uLP: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uLC: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uLD: { value: Array.from({ length: N }, () => new THREE.Vector4(0, -1, 0, -2)) },
-      uCount: { value: 0 }, uStrength: { value: 1 }, uExt: { value: 0.05 } };
+      uCount: { value: 0 }, uStrength: { value: 1 }, uExt: { value: 0.05 }, tAO: { value: null }, uAORes: { value: new THREE.Vector2(1, 1) }, uAOOn: { value: 0 }, uAOAmt: { value: 0.9 } };
     this.material = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
-      uniform sampler2D tDiffuse, tDepth; uniform mat4 uProjInv, uCamWorld; uniform vec3 uCamPos;
+      #define AO_FAR 160.0
+      uniform sampler2D tDiffuse, tDepth, tAO; uniform mat4 uProjInv, uCamWorld; uniform vec3 uCamPos; uniform vec2 uAORes; uniform float uAOOn, uAOAmt;
       uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform vec4 uLD[8]; uniform int uCount; uniform float uStrength; uniform float uExt;
       varying vec2 vUv;
       void main() {
@@ -400,17 +452,68 @@ class FogLightPass extends Pass {
           float phase = 0.5 + 1.0 * pow( max( dot( rd, normalize( L ) ), 0.0 ), 5.0 );
           acc += uLC[ i ] * scat * cone * phase;
         }
-        acc *= uStrength; acc /= 1.0 + acc * 0.6;   // soft shoulder so a close lamp can never paint a white blob
-        gl_FragColor = vec4( base.rgb + acc, base.a );
+        acc *= uStrength; acc /= 1.0 + max( acc.r, max( acc.g, acc.b ) ) * 2.4;   // soft shoulder with a low ceiling: a close lamp or a headlight can never paint the screen white
+        float ao = 1.0;
+        if ( uAOOn > 0.5 && depth < 1.0 ) {   // depth-aware upsampling of the half-size occlusion
+          vec2 tp = vUv * uAORes - 0.5, f = fract( tp ), b0 = ( floor( tp ) + 0.5 ) / uAORes, px = 1.0 / uAORes; float z = - vp.z, sw = 0.0, sa = 0.0;
+          for ( int j = 0; j < 4; j ++ ) {
+            vec2 o = vec2( j == 1 || j == 3 ? 1.0 : 0.0, j > 1 ? 1.0 : 0.0 );
+            vec4 q = texture2D( tAO, b0 + o * px ); float qz = ( q.g + q.b / 255.0 ) * AO_FAR;
+            float w = mix( 1.0 - f.x, f.x, o.x ) * mix( 1.0 - f.y, f.y, o.y ) * ( 0.02 + exp( - abs( qz - z ) / ( 0.04 * z + 0.05 ) * 2.0 ) ) + 1e-4; sw += w; sa += q.r * w;
+          }
+          ao = mix( 1.0, sa / sw, uAOAmt * exp( - z * 0.011 ) );
+          ao = mix( ao, 1.0, smoothstep( 0.8, 3.0, dot( base.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );   // lamps and neon are not shaded
+        }
+        gl_FragColor = vec4( base.rgb * ao + acc, base.a );
       }` });
     this.fsQuad = new FullScreenQuad(this.material);
+    // Contact shade: ambient occlusion from the depth buffer at half size. It is what seats cars, trunks, walls and people on the ground on every preset, phones included.
+    const AOV = `uniform sampler2D tDepth; uniform mat4 uProjInv; uniform vec2 uTexel; varying vec2 vUv;
+      vec3 vpos( vec2 uv ) { float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }`;
+    this.aoU = { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2(1, 1) }, uProj: { value: 1 }, uAspect: { value: 1 } };
+    this.aoMat = new THREE.ShaderMaterial({ uniforms: this.aoU, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
+      #define AO_FAR 160.0
+      ${AOV} uniform float uProj, uAspect;
+      void main() {
+        vec3 P = vpos( vUv ); float z = - P.z;
+        if ( z > AO_FAR * 0.95 ) { gl_FragColor = vec4( 1.0, 1.0, 1.0, 1.0 ); return; }
+        vec3 l = P - vpos( vUv - vec2( uTexel.x, 0.0 ) ), r = vpos( vUv + vec2( uTexel.x, 0.0 ) ) - P, b = P - vpos( vUv - vec2( 0.0, uTexel.y ) ), t = vpos( vUv + vec2( 0.0, uTexel.y ) ) - P;
+        vec3 N = normalize( cross( abs( l.z ) < abs( r.z ) ? l : r, abs( b.z ) < abs( t.z ) ? b : t ) );
+        float R = clamp( 1.5 * uProj / z, 0.012, 0.22 );   // 1.5 m reach, measured on screen
+        vec2 px = floor( gl_FragCoord.xy ); float a0 = 6.2832 * fract( 52.9829189 * fract( dot( px, vec2( 0.06711056, 0.00583715 ) ) ) ), sum = 0.0;
+        for ( int i = 0; i < 11; i ++ ) {
+          float k = ( float( i ) + 0.5 ) / 11.0, an = a0 + float( i ) * 2.39996; vec2 uv = vUv + vec2( cos( an ) / uAspect, sin( an ) ) * R * k * sqrt( k );
+          if ( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) continue;
+          vec3 v = vpos( uv ) - P; float vv = dot( v, v );
+          sum += max( dot( v, N ) - 0.004 * z - 0.02, 0.0 ) / ( vv + 0.06 ) * smoothstep( 9.0, 2.0, vv );
+        }
+        float ao = clamp( 1.0 - sum * 0.21, 0.0, 1.0 ), q = clamp( z / AO_FAR, 0.0, 0.9999 ) * 255.0;
+        gl_FragColor = vec4( pow( ao, 1.25 ), floor( q ) / 255.0, fract( q ), 1.0 );
+      }` });
+    this.aoBlurU = { tAO: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) } };
+    this.aoBlur = new THREE.ShaderMaterial({ uniforms: this.aoBlurU, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
+      uniform sampler2D tAO; uniform vec2 uTexel; varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D( tAO, vUv ); float z = c.g + c.b / 255.0, sw = 1.0, sa = c.r;
+        for ( int y = - 2; y <= 2; y ++ ) for ( int x = - 2; x <= 2; x ++ ) { if ( x == 0 && y == 0 ) continue; if ( abs( x ) + abs( y ) == 4 ) continue;
+          vec4 q = texture2D( tAO, vUv + vec2( float( x ), float( y ) ) * uTexel ); float w = exp( - abs( q.g + q.b / 255.0 - z ) / ( 0.03 * z + 0.0004 ) ); sw += w; sa += q.r * w; }
+        gl_FragColor = vec4( sa / sw, c.gb, 1.0 );
+      }` });
+    this.aoQuad = new FullScreenQuad(this.aoMat); this.aoBlurQuad = new FullScreenQuad(this.aoBlur);
+    const ro = { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; this.rtA = new THREE.WebGLRenderTarget(8, 8, ro); this.rtB = new THREE.WebGLRenderTarget(8, 8, ro);
   }
+  setSize(w, h) { const W = Math.max(8, w >> 1), H = Math.max(8, h >> 1); this.rtA.setSize(W, H); this.rtB.setSize(W, H); this.u.uAORes.value.set(W, H); this.aoU.uTexel.value.set(1 / W, 1 / H); this.aoBlurU.uTexel.value.set(1 / W, 1 / H); }
   render(renderer, writeBuffer, readBuffer) {
     this.u.tDiffuse.value = readBuffer.texture; this.u.tDepth.value = readBuffer.depthTexture;
     this.u.uProjInv.value.copy(camera.projectionMatrixInverse); this.u.uCamWorld.value.copy(camera.matrixWorld); this.u.uCamPos.value.copy(camera.position);
+    if (this.u.uAOOn.value > 0.5) {
+      this.aoU.tDepth.value = readBuffer.depthTexture; this.aoU.uProjInv.value.copy(camera.projectionMatrixInverse); this.aoU.uProj.value = camera.projectionMatrix.elements[5] * 0.5; this.aoU.uAspect.value = camera.aspect;
+      renderer.setRenderTarget(this.rtA); this.aoQuad.render(renderer);
+      this.aoBlurU.tAO.value = this.rtA.texture; renderer.setRenderTarget(this.rtB); this.aoBlurQuad.render(renderer); this.u.tAO.value = this.rtB.texture;
+    }
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.fsQuad.render(renderer);
   }
-  dispose() { this.material.dispose(); this.fsQuad.dispose(); }
+  dispose() { for (const o of [this.material, this.aoMat, this.aoBlur, this.fsQuad, this.aoQuad, this.aoBlurQuad, this.rtA, this.rtB]) o.dispose(); }
 }
 const FOGL = { slots: [] };
 function updateFogLights(pass, dt = 0.016) {   // the nearest glowing lamps; each one fades in and out instead of popping when the set changes
@@ -464,10 +567,32 @@ const GradeShader = {
 
 // ---------- composer ----------
 let composer, renderPass, fogLightPass, bloomPass, outputPass, aaPass, gradePass, aoPass;
-let viewW = innerWidth, viewH = innerHeight, renderScale = 1;
+let viewW = innerWidth, viewH = innerHeight;
+// Resolution that follows the machine: start at a sensible pixel density, climb while frames are quick, back off when they are slow.
+// A phone screen is about 2.6 pixels per CSS pixel, so a fixed 0.8 looked like a blown-up thumbnail; a fixed 2.0 would crawl on an old phone.
+const DRES = { dpr: 0, n: 0, sum: 0, wait: 3000, good: 0, ceil: 9, ceilT: 0, before: 0, from: 0 };
+const maxDpr = () => Math.min(devicePixelRatio || 1, P().maxDPR), minDpr = () => Math.min(maxDpr(), P().minDPR);
+function curDpr() { if (!DRES.dpr) DRES.dpr = Math.min(maxDpr(), P().startDPR); return clamp(DRES.dpr, minDpr(), maxDpr()); }
+function setRenderDpr(d) {
+  DRES.dpr = d; const dpr = curDpr(), w = Math.floor(viewW * dpr), h = Math.floor(viewH * dpr);
+  renderer.setPixelRatio(dpr); renderer.setSize(viewW, viewH, false); composer.setSize(w, h); gradePass.uniforms.uRes.value.set(w, h); initReflections();
+}
+function updateDres(ms, now) {   // ms: time since the last frame, measured, not clamped
+  if (TEST_MODE || document.hidden || ms > 400) { DRES.n = DRES.sum = 0; return; }
+  if (DRES.wait > 0) { DRES.wait -= ms; return; }
+  DRES.n++; DRES.sum += ms; if (DRES.sum < 1500 || DRES.n < 15) return;
+  const avg = DRES.sum / DRES.n, cur = curDpr(); DRES.n = DRES.sum = 0;
+  if (DRES.before) {   // did the last cut help? if not, pixels are not the bottleneck: take it back and leave it alone for a while
+    const helped = avg < DRES.before * 0.92; DRES.before = 0;
+    if (!helped) { DRES.wait = 25000; DRES.ceil = 9; setRenderDpr(DRES.from); return; }
+  }
+  if (avg > 36 && cur > minDpr() + 0.01) { DRES.before = avg; DRES.from = cur; DRES.ceil = cur; DRES.ceilT = now; DRES.good = 0; DRES.wait = 400; setRenderDpr(Math.max(minDpr(), cur * (avg > 55 ? 0.72 : 0.85))); }
+  else if (avg < 21.5 && cur < maxDpr() - 0.01) { if (++DRES.good >= 2 && (cur * 1.15 < DRES.ceil * 0.99 || now - DRES.ceilT > 60000)) { DRES.good = 0; DRES.wait = 400; setRenderDpr(Math.min(maxDpr(), cur * 1.15)); } }
+  else DRES.good = 0;
+}
 function buildComposer() {
   if (composer) { composer.dispose?.(); }
-  const dpr = Math.min(devicePixelRatio || 1, P().maxDPR) * P().scale * renderScale;
+  const dpr = curDpr();
   renderer.setPixelRatio(dpr); renderer.setSize(viewW, viewH, false);
   const w = Math.floor(viewW * dpr), h = Math.floor(viewH * dpr);
   const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true });
@@ -475,7 +600,7 @@ function buildComposer() {
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(1); composer.setSize(w, h);
   renderPass = new RenderPass(scene, camera); composer.addPass(renderPass);
-  fogLightPass = new FogLightPass(); fogLightPass.enabled = SETTINGS.vol && P().vol; composer.addPass(fogLightPass);
+  fogLightPass = new FogLightPass(); fogLightPass.u.uStrength.value = SETTINGS.vol && P().vol ? 1 : 0; fogLightPass.u.uAOOn.value = QS.get('ao') === '0' ? 0 : 1; composer.addPass(fogLightPass);
   aoPass = null;
   if (SETTINGS.ao && P().ao) {
     aoPass = new GTAOPass(scene, camera, w, h);

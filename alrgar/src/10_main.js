@@ -13,14 +13,14 @@ async function boot() {
   try {
     setLoad(0.03, 'Setting the type'); await loadFonts(); await nextFrame();
     setLoad(0.1, 'Mixing the paint'); initNoise(); U.noise.value = TEX.noise; FOGU.uFogNoise.value = TEX.noise; await nextFrame();
-    buildTextures(); await nextFrame();
+    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); buildTextures(); await nextFrame();
     setLoad(0.26, 'Pouring the roads'); buildMaterials(); occInit(); buildRoadIndex(); occMarkRoads(); await nextFrame();
     setLoad(0.32, 'Shaping the land'); buildWater(); buildRoadNetwork(); await nextFrame();
     setLoad(0.42, 'Raising Main Street'); buildTown(); occMarkColliders(); await nextFrame();
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); finishTown(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); buildForest(); buildLife(); buildTownsfolk(); buildMystery(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildMystery(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -48,19 +48,18 @@ function step(dt) {
   updateLightPool(dt);
   updateForest(false);
   updateRain(dt);
-  updateSunShadow();
+  updateSunShadow(dt);
   if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt);
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
   updateAudio(dt);
 }
 function renderFrame(dt) {
-  renderer.shadowMap.needsUpdate = true;
   renderReflection();
   composer.render(dt);
 }
 function loop(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const ms = now - lastT, dt = Math.min(0.05, ms / 1000); lastT = now; updateDres(ms, now);
   step(dt); renderFrame(dt); updateHUD(dt);
   requestAnimationFrame(loop);
 }
@@ -71,7 +70,7 @@ const TEST_API = {
   set(o) { Object.assign(STATE, o); },
   pose(x, y, z, yaw, pitch) { camera.position.set(x, y, z); CAM.yaw = yaw; CAM.pitch = pitch; CAM.mode = 'fly'; camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); FOREST.last.set(1e9, 0, 0); },
   frame(dt = 0.5, n = 1) { for (let i = 0; i < n; i++) { step(dt); renderFrame(dt); } return renderer.info.render; },
-  hide(what) { if (what === 'imp') FOREST.imp.visible = false; if (what === 'hi') FOREST.hi.visible = false; if (what === 'rain') { RAIN.mesh.visible = false; } },
+  hide(what) { if (what === 'imp') FOREST.imp.visible = false; if (what === 'hi') FOREST.hi.forEach((h) => { h.visible = false; }); if (what === 'rain') { RAIN.mesh.visible = false; } },
   audit() { return runAudit(); },
   audio() { AUDIO.forceTest = true; startAudio(); return AUDIO.ctx ? AUDIO.ctx.state : 'none'; },
   where() { const v = (p) => p ? [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)] : null; return { memorial: v(PARK.memorial), bandstand: v(PARK.bandstand), mill: v(MILL.pos), burner: v(MILL.burner), cannery: v(CANNERY.pos), marina: [MARINA.x0, MARINA.z], people: PEOPLE.list.length, dogs: PEOPLE.dogs.length, perched: PEOPLE.perched.length, lanterns: OCT.lanterns.length, pumpkins: OCT.pumpkins.length, leaves: OCT.leaves.length, posters: OCT.posters.length, ghosts: GHOSTA.n, abandoned: HOUSES.filter((h) => h.abandoned).length, ins: (() => { const h = HOUSES.find((q) => q.insomniac); return h ? [h.x, h.floorY, h.z, h.ang] : null; })(), perch: PEOPLE.perchGroups.slice(0, 3).map((g) => v(g.c)), crypt: v(CEMETERY.crypt), center: v(CEMETERY.center), watch: PEOPLE.watcher ? PEOPLE.watcher.spots.slice(0, 3).map(v) : null }; },

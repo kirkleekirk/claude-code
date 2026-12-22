@@ -357,17 +357,21 @@ function makeInteriors() {
   const t = toTex(c, { srgb: true, repeat: false }); return t;
 }
 
-function buildTextures() {
+function buildTextures() {   // scanned surfaces when they are packed in this file (02a_assets.js), otherwise the drawn ones above
   const S = P().tex;
-  TEX.asphalt = makeAsphalt(S);
-  TEX.concrete = makeConcrete(S);
-  TEX.siding = makeSiding(S);
-  TEX.brick = makeBrick(S);
-  TEX.wood = makeWood(S / 2);
-  TEX.bark = makeBark(S / 2);
-  TEX.ground = makeGround(S);
-  TEX.gravel = makeGravel(S / 2);
-  TEX.roof = makeRoof(S / 2);
+  const SG = Math.max(S, 1024);   // the ground and the road fill half the frame: they stay sharp on every preset
+  TEX.asphalt = SCAN.asphalt || makeAsphalt(SG);
+  TEX.concrete = SCAN.concrete || makeConcrete(S);
+  TEX.cement = SCAN.cement || TEX.concrete;
+  TEX.siding = SCAN.siding || makeSiding(S);
+  TEX.brick = SCAN.brick || makeBrick(S);
+  TEX.wood = SCAN.wood || makeWood(S / 2);
+  TEX.bark = SCAN.bark || makeBark(S / 2);
+  TEX.barkmoss = SCAN.barkmoss || TEX.bark;
+  TEX.ground = SCAN.grass || makeGround(SG);
+  TEX.gravel = SCAN.gravel || makeGravel(S / 2);
+  TEX.roof = SCAN.roof || makeRoof(S / 2);
+  TEX.rock = SCAN.rock || TEX.concrete;
   TEX.needles = makeNeedles();
   TEX.glow = makeGlowSprite();
   TEX.interiors = makeInteriors();

@@ -287,14 +287,25 @@ function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
     pos.setXYZ(i, x, h, z); uv.setXY(i, x / 6, z / 6);
   }
   g.computeVertexNormals();
-  const nor = g.attributes.normal, colArr = new Float32Array(n * 3), c = new THREE.Color();
-  for (let i = 0; i < n; i++) { colorFn(pos.getX(i), pos.getY(i), pos.getZ(i), 1 - nor.getY(i), c); colArr[i * 3] = c.r; colArr[i * 3 + 1] = c.g; colArr[i * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  const nor = g.attributes.normal, colArr = new Float32Array(n * 3), c = new THREE.Color(), mix = SCAN.grass ? new Uint8Array(n * 4) : null, w = [0, 0, 0, 0];
+  for (let i = 0; i < n; i++) { colorFn(pos.getX(i), pos.getY(i), pos.getZ(i), 1 - nor.getY(i), c, w); colArr[i * 3] = c.r; colArr[i * 3 + 1] = c.g; colArr[i * 3 + 2] = c.b; if (mix) for (let k = 0; k < 4; k++) mix[i * 4 + k] = clamp(w[k], 0, 1) * 255; }
+  g.setAttribute('color', new THREE.BufferAttribute(colArr, 3)); if (mix) g.setAttribute('aMix', new THREE.BufferAttribute(mix, 4, true));
   return g;
 }
 function buildTerrain() {
   const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a), cDry = linCol(0x8e8450);
-  const colorFn = (x, h, z, slope, c) => {
+  // with the scans: what the ground is made of here (forest floor, gravel, beach, rock; the rest is grass) and a light tint
+  const mixFn = (x, h, z, slope, c, w) => {
+    const nr = nearestRoad(x, z), lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), s = Math.min(x - shoreX(z), mainlandX(z) - x), patch = fbm(x * 0.05, z * 0.05, 3, 22), big = fbm(x * 0.017, z * 0.017, 2, 21);
+    w[0] = clamp((1 - lawn) * (0.35 + 1.1 * smooth(0.3, 0.6, big)) + lawn * 0.55 * smooth(0.56, 0.74, patch), 0, 1);
+    w[1] = nr ? (1 - smooth(nr.half + 0.9, nr.half + 2.6 + (patch - 0.5) * 2.4, nr.d)) : 0;
+    w[2] = smooth(-5, 0.5, s); w[3] = smooth(0.2, 0.42, slope) * (1 - 0.6 * w[2]);
+    const v = 0.8 + 0.42 * fbm(x * 0.13 + 3, z * 0.13, 2, 25), dry = smooth(0.5, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * lawn, wet = smooth(3, 11, s);
+    c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
+    const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); c.multiplyScalar(1 - 0.46 * canopy);   // it is dark under the firs
+  };
+  const colorFn = (x, h, z, slope, c, w) => {
+    if (SCAN.grass) return mixFn(x, h, z, slope, c, w);
     const t = fbm(x * 0.02, z * 0.02, 3, 21);
     c.copy(cMoss).lerp(cDuff, smooth(0.35, 0.7, t));
     const nr = nearestRoad(x, z); const near = nr ? 1 - smooth(nr.half + 0.3, nr.half + 2.2, nr.d) : 0;
@@ -305,7 +316,7 @@ function buildTerrain() {
     c.multiplyScalar(0.86 + 0.3 * fbm(x * 0.13 + 3, z * 0.13, 2, 25)).lerp(cDry, smooth(0.56, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * 0.4 * (1 - smooth(0.2, 0.45, slope)));   // mid-scale patchiness: lighter dry grass, darker damp hollows
     const s = Math.min(x - shoreX(z), mainlandX(z) - x); c.lerp(cSand, smooth(-4, 1, s)); c.lerp(cWetSand, smooth(6, 13, s)); // whichever shore is nearer: the island's or the mainland's
   };
-  const mat = wetMat({ tex: TEX.ground, vcol: true, puddles: 0.1, wetDark: 0.7, wetRough: 0.86, wetReflect: 0.04, normalScale: 0.8, envI: 0.55 });
+  const mat = wetMat({ tex: TEX.ground, vcol: true, splat: true, puddles: 0.1, wetDark: 0.72, wetRough: 0.86, wetReflect: 0.04, normalScale: SCAN.grass ? 1.1 : 0.8, envI: 0.55 });
   // detailed town grid (3 m), base grid (12.5 m), horizon ring (80 m); each sinks where a finer one exists
   const dS = P().tex >= 1024 ? 1260 : 1260, dSeg = P().tex >= 1024 ? 420 : 280, dcx = -120, dcz = -70;
   const inD = (x, z) => Math.abs(x - dcx) < dS / 2 - 8 && Math.abs(z - dcz) < dS / 2 - 8;
@@ -340,7 +351,7 @@ function buildKettle() {
   const base = pos.length / 3; pos.push(cx, Hk - 200, cz); uv.push(0, 0); colA.push(0.2, 0.24, 0.22);
   const top = rings * (seg + 1); for (let i = 0; i < seg; i++) idx.push(base, top + i + 1, top + i);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, wetMat({ tex: TEX.ground, vcol: true, wetDark: 0.8, wetScale: 0.5 })); m.layers.set(LAYER_GROUND); scene.add(m);
+  const m = new THREE.Mesh(g, wetMat({ tex: SCAN.duff ? { normalMap: SCAN.duff.normalMap } : TEX.ground, vcol: true, wetDark: 0.8, wetScale: 0.5 })); m.layers.set(LAYER_GROUND); scene.add(m);
   KETTLE.mesh = m; KETTLE.pos.set(cx, Hk - 120, cz);
 }
 const KETTLE = { mesh: null, pos: new THREE.Vector3() };
@@ -396,19 +407,19 @@ function roadGeo(pts, half, { y = 0.02, follow = false, tile = 4, step = 2 } = {
 }
 
 // ribbon along road samples, following their heights; lateral/along metres in roadUV
-function ribbonGeo(S, half, yOff = 0.05, tile = 4) {
-  const pos = [], nor = [], uv = [], ruv = [], idx = [];
+function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half
+  const pos = [], nor = [], uv = [], ruv = [], idx = [], LAT = inner ? [-half, -inner, inner, half] : [-half, half], n = LAT.length;
   for (let i = 0; i < S.length; i++) {
     const p = S[i], nx = -p.tz, nz = p.tx;
-    for (const side of [-1, 1]) { const x = p.x + nx * half * side, z = p.z + nz * half * side; pos.push(x, p.y + yOff, z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(half * side, p.s); }
-    if (i < S.length - 1) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s); }
+    if (i < S.length - 1) for (let k = 0; k < n - 1; k++) { const b = i * n + k; idx.push(b, b + 1, b + n, b + 1, b + n + 1, b + n); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 2));
   // winding: make the faces point up
-  const a = new THREE.Vector3(pos[0], pos[1], pos[2]), b = new THREE.Vector3(pos[3], pos[4], pos[5]), c = new THREE.Vector3(pos[6], pos[7], pos[8]);
-  const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
-  g.setIndex(n.y > 0 ? idx : idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v)));
+  const a = new THREE.Vector3(pos[0], pos[1], pos[2]), b = new THREE.Vector3(pos[3], pos[4], pos[5]), c = new THREE.Vector3(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]);
+  const up = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+  g.setIndex(up.y > 0 ? idx : idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v)));
   return g;
 }
 function buildRoadNetwork() {
@@ -416,7 +427,7 @@ function buildRoadNetwork() {
     const st = r.spec.style, half = r.spec.half;
     const mat = st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
     const m = new THREE.Mesh(ribbonGeo(r.S, half, st === 'gravel' ? 0.03 : 0.05), mat); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m);
-    if (st !== 'gravel') { const sh = new THREE.Mesh(ribbonGeo(r.S, half + 1.1, 0.02), MATS.shoulder); sh.receiveShadow = true; sh.layers.set(LAYER_GROUND); scene.add(sh); }
+    if (st !== 'gravel') { const sh = new THREE.Mesh(ribbonGeo(r.S, half + 1.35, 0.02, 2.5, half - 0.25, -0.17), MATS.shoulder); sh.receiveShadow = true; sh.layers.set(LAYER_GROUND); scene.add(sh); }
     if (r.spec.bulb) { const e = r.S[r.S.length - 1]; for (const [rad, yo, mt] of [[r.spec.bulb, 0.05, mat], [r.spec.bulb + 1.1, 0.02, MATS.shoulder]]) { const g = new THREE.CircleGeometry(rad, 40); g.rotateX(-Math.PI / 2); const ruv = new Float32Array(g.attributes.position.count * 2).fill(0); const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) { uv.setXY(k, (p.getX(k) + e.x) / 4, (p.getZ(k) + e.z) / 4); ruv[k * 2] = 0; ruv[k * 2 + 1] = -50; } g.setAttribute('roadUV', new THREE.BufferAttribute(ruv, 2)); g.translate(e.x, e.y + yo, e.z); const m = new THREE.Mesh(g, mt); m.receiveShadow = true; m.layers.set(LAYER_GROUND); scene.add(m); } }
   }
 }
@@ -433,7 +444,7 @@ function buildMaterials() {
   MATS.gravelRoad = wetMat({ color: 0x9a948a, tex: TEX.gravel, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, polygonOffset: true });
   MATS.shoulder = wetMat({ tex: TEX.gravel, puddles: 0.35, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.2, normalScale: 1.2, polygonOffset: true, color: 0xcfc8bc });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
-  MATS.concreteV = wetMat({ grime: true, tex: TEX.concrete, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });
+  MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
   MATS.siding = wetMat({ grime: true, tex: TEX.siding, vcol: true, wetDark: 0.85, wetRough: 0.75, wetScale: 0.45, normalScale: 0.9 });
   MATS.brick = wetMat({ grime: true, tex: TEX.brick, vcol: true, wetDark: 0.78, wetRough: 0.7, wetScale: 0.5 });

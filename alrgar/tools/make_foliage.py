@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Composes the game's foliage cards (assets/tex/{fir,maple,under}.webp) from scanned twigs and leaves.
+
+usage: make_foliage.py PACKS_DIR [name ...]        PACKS_DIR as in make_textures.py (needs wtrees/ = webgpu-trees)
+Sources (all CC0): Poly Haven "fir_tree_01" twig cards, ambientCG LeafSet010 (maple) and LeafSet003 (elliptic shrub leaves).
+  fir.webp    1024x1024  top half: a Douglas fir bough seen from above, 3.2 m long, stem at the left edge
+                         bottom half: the same bough from the side, twigs hanging from the stem
+  maple.webp  1024x1024  three bigleaf maple twigs in late October + a sheet of nine loose leaves (bottom right)
+  under.webp  1024x1024  sword fern frond (left quarter), two grass tufts, a salal sprig, dead verge weeds
+"""
+import sys, os
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage as ndi
+PACKS = sys.argv[1]; ONLY = set(sys.argv[2:]); L = PACKS + '/wtrees/package/assets/leaves/'
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'tex')
+lin = lambda s: np.where(s <= 0.04045, s / 12.92, ((np.maximum(s, 0) + 0.055) / 1.055) ** 2.4)
+srgb = lambda l: np.where(l <= 0.0031308, l * 12.92, 1.055 * np.maximum(l, 1e-9) ** (1 / 2.4) - 0.055)
+def bleed(rgba, it=48):      # push the leaf colour out into the empty texels so mipmaps have no dark or grey rims
+    a = np.asarray(rgba).astype(np.float64) / 255; al = a[..., 3]; c = a[..., :3] * al[..., None]; w = al.copy(); out, ow = c.copy(), w.copy(); s = 1.5
+    for _ in range(7):
+        c2 = ndi.gaussian_filter(c, (s, s, 0)); w2 = ndi.gaussian_filter(w, s); m = ow < 0.02; out[m] = c2[m]; ow[m] = np.maximum(w2[m], 1e-6); s *= 2
+    col = np.where((al > 0.02)[..., None], a[..., :3], np.clip(out / np.maximum(ow, 1e-6)[..., None], 0, 1)); return Image.fromarray((np.clip(np.dstack([col, al]), 0, 1) * 255 + 0.5).astype(np.uint8))
+def save(im, name, q=78): im = bleed(im); f = f'{OUT}/{name}.webp'; im.save(f, quality=q, method=6, alpha_quality=70, exact=True); print(name, im.size, os.path.getsize(f) // 1024, 'KB')
+def comp(dst, src, x, y): dst.alpha_composite(src, (int(round(x)), int(round(y)))) if 0 <= x and 0 <= y and x + src.width <= dst.width and y + src.height <= dst.height else _comp(dst, src, int(round(x)), int(round(y)))
+def _comp(dst, src, x, y):
+    x0, y0 = max(0, x), max(0, y); x1, y1 = min(dst.width, x + src.width), min(dst.height, y + src.height)
+    if x1 > x0 and y1 > y0: dst.alpha_composite(src.crop((x0 - x, y0 - y, x1 - x, y1 - y)), (x0, y0))
+def tint(im, mul=(1, 1, 1), sat=1.0, gam=1.0):
+    a = np.asarray(im).astype(np.float64) / 255; c = lin(a[..., :3]); l = (c @ [0.2126, 0.7152, 0.0722])[..., None]; c = (l + (c - l) * sat) * np.array(mul); c = np.clip(c, 0, 1) ** gam; return Image.fromarray((np.dstack([np.clip(srgb(c), 0, 1), a[..., 3]]) * 255 + 0.5).astype(np.uint8))
+def pieces(im, minpx=2500):   # split a card sheet into its separate sprays / leaves
+    a = np.asarray(im)[..., 3] > 60; lab, n = ndi.label(ndi.binary_dilation(a, iterations=6)); out = []
+    for i, sl in enumerate(ndi.find_objects(lab)):
+        m = (lab[sl] == i + 1) & a[sl]
+        if m.sum() < minpx: continue
+        p = np.asarray(im)[sl].copy(); p[..., 3] = np.where(lab[sl] == i + 1, p[..., 3], 0); out.append(Image.fromarray(p))
+    return out
+def place(dst, im, base, ang, length, squash=1.0):   # im grows upward from its bottom centre: put that base at `base`, pointing along ang (0 = +x, y down)
+    s = length / im.height; w, h = max(2, int(im.width * s * squash)), max(2, int(length)); im = im.resize((w, h), Image.LANCZOS); D = int(np.hypot(w, h) * 2) + 4
+    pad = Image.new('RGBA', (D, D)); pad.alpha_composite(im, (D // 2 - w // 2, D // 2 - h)); pad = pad.rotate(-np.degrees(ang) - 90, resample=Image.BICUBIC); comp(dst, pad, base[0] - D / 2, base[1] - D / 2)
+want = lambda n: not ONLY or n in ONLY
+
+if want('fir'):
+    SS = 2; W, H = 1024 * SS, 512 * SS; r = np.random.default_rng(3); src = Image.open(L + 'fir.albedo.avif').convert('RGBA'); tw = sorted(pieces(src, 6000), key=lambda p: -p.height * p.width)[:4]
+    print('fir sprays', [t.size for t in tw]); up = [t for t in tw]
+    def spray(hang):
+        im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im); y0 = H * (0.13 if hang else 0.5); n = 34 if hang else 32
+        stem = lambda t: (6 + t * (W - 60), y0 + np.sin(t * 2.6) * H * (0.03 if hang else 0.02)); layers = []
+        for i in range(n):
+            t = 0.05 + 0.93 * (i / (n - 1)); env = np.interp(t, [0, 0.12, 0.34, 0.7, 1], [0.32, 0.72, 1.0, 0.72, 0.24]); layers.append((t, 1 if i % 2 else -1, env))
+        for ps in (0, 1):      # a darker under-layer, then the lit one
+            for t, sd, env in layers:
+                if r.random() < (0.35 if ps == 0 else 0.1): continue
+                bx, by = stem(t); shade = (0.44 if ps == 0 else 0.86 + 0.3 * t) * (0.8 + 0.4 * r.random()); len_ = env * H * (0.62 if hang else 0.46) * (0.62 + 0.55 * r.random())
+                if hang: a = np.pi / 2 - (0.12 + 0.5 * t) + (r.random() - 0.5) * 0.5; a = -a if sd < 0 and r.random() < 0.3 else a; len_ *= 0.13 if a < 0 else 1
+                else: a = sd * (1.02 - 0.42 * t + (r.random() - 0.5) * 0.22)
+                # side branch: its own thin stem, then twigs to both sides and one at the tip
+                ex, ey = bx + np.cos(a) * len_, by + np.sin(a) * len_ + (len_ * 0.1 if hang else 0); d.line([(bx, by), (ex, ey)], fill=(58, 44, 32, 255), width=int(2.4 * SS)); m = max(2, int(len_ / (36 * SS)))
+                for j in range(m):
+                    f = 0.12 + 0.8 * j / m; px, py = bx + (ex - bx) * f, by + (ey - by) * f; tl = min((0.3 + 0.26 * (1 - f)) * len_ * 0.72 + 26 * SS, 78 * SS); aa = a + (1 if j % 2 else -1) * (0.62 + 0.3 * r.random()); g = shade * (0.9 + 0.25 * f)
+                    k = up[int(r.integers(0, len(up)))]; place(im, tint(k, (g * 0.62, g * 0.74, g * 0.7), 0.8), (px, py), aa, tl, 0.92)
+                k = up[int(r.integers(0, len(up)))]; g = shade * 1.12; place(im, tint(k, (g * 0.72, g * 0.86, g * 0.7), 0.88), (bx + (ex - bx) * 0.82, by + (ey - by) * 0.82), a, min(len_ * 0.3 + 34 * SS, 86 * SS))
+            if ps == 0 or not hang:
+                pts = [stem(t) for t in np.linspace(0, 0.97, 30)]
+                for (p, q), t in zip(zip(pts, pts[1:]), np.linspace(0, 1, 29)): d.line([p, q], fill=(66, 51, 38, 255), width=max(2, int((9 - 7 * t) * SS)))
+        k = up[0]; bx, by = stem(0.9); place(im, tint(k, (0.75, 0.9, 0.72), 0.9), (bx, by), 0.05, 0.1 * W); return im.resize((1024, 512), Image.LANCZOS)
+    sheet = Image.new('RGBA', (1024, 1024)); sheet.paste(spray(False), (0, 0)); sheet.paste(spray(True), (0, 512)); save(sheet, 'fir', 80)
+
+def leaf_autumn(im, r, kind):      # green scan -> late October: keep the veins and light, move the colour
+    a = np.asarray(im).astype(np.float64) / 255; c = lin(a[..., :3]); l = c @ [0.2126, 0.7152, 0.0722]; l = l / max(l[a[..., 3] > 0.5].mean(), 1e-3); H, W = l.shape; yy, xx = np.mgrid[0:H, 0:W] / max(H, W)
+    n = ndi.gaussian_filter(r.standard_normal((H, W)), H / 9); n = (n - n.min()) / (np.ptp(n) + 1e-9); edge = 1 - np.clip(ndi.distance_transform_edt(a[..., 3] > 0.5) / (0.12 * W), 0, 1)
+    pal = {'yellow': ((0.52, 0.36, 0.045), (0.30, 0.13, 0.03)), 'gold': ((0.42, 0.23, 0.03), (0.2, 0.075, 0.022)), 'brown': ((0.2, 0.1, 0.04), (0.09, 0.045, 0.024)), 'green': ((0.22, 0.27, 0.045), (0.38, 0.27, 0.05))}[kind]
+    t = np.clip(n * 0.9 + edge * 0.7 - 0.25, 0, 1)[..., None]; col = np.array(pal[0]) * (1 - t) + np.array(pal[1]) * t; sp = (ndi.gaussian_filter(r.standard_normal((H, W)), 2.2) > 0.27)[..., None] * 0.6; col = col * (1 - sp) + np.array([0.06, 0.03, 0.015]) * sp
+    return Image.fromarray((np.dstack([np.clip(srgb(col * (0.35 + 0.65 * l[..., None])), 0, 1), a[..., 3]]) * 255 + 0.5).astype(np.uint8))
+if want('maple'):
+    r = np.random.default_rng(12); lv = pieces(Image.open(L + 'maple.albedo.avif').convert('RGBA'), 9000); print('maple leaves', [x.size for x in lv]); SS = 2; C = 512 * SS; sheet = Image.new('RGBA', (1024, 1024))
+    def twig(kinds, nl, seed):
+        q = np.random.default_rng(seed); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); ends = []
+        def grow(x, y, a, ln, w, dep):
+            pts = [(x, y)]; 
+            for _ in range(6): a += (q.random() - 0.5) * 0.24; x += np.cos(a) * ln / 6; y += np.sin(a) * ln / 6; pts.append((x, y))
+            d.line(pts, fill=(74, 62, 50, 255), width=max(2, int(w)), joint='curve'); ends.append((x, y, a))
+            if dep:
+                for f, sd in ((0.4, 1), (0.55, -1), (0.75, 1), (0.9, -1))[:2 + dep]: px, py = pts[int(f * 6)]; grow(px, py, a + sd * (0.5 + q.random() * 0.5), ln * (0.42 + 0.2 * q.random()), w * 0.55, dep - 1)
+        grow(C * 0.5, C * 0.99, -np.pi / 2, C * 0.62, 6 * SS, 2); order = q.permutation(len(ends))[:nl]
+        for i in sorted(order, key=lambda i: ends[i][1]):
+            x, y, a = ends[i]; k = lv[int(q.integers(0, len(lv)))]; k = leaf_autumn(k, q, kinds[int(q.integers(0, len(kinds)))]); g = 0.72 + 0.5 * q.random(); place(im, tint(k, (g, g, g)), (x, y), np.pi / 2 + (q.random() - 0.5) * 1.7, C * (0.17 + 0.07 * q.random()), 0.55 + 0.45 * q.random())
+        return im.resize((512, 512), Image.LANCZOS)
+    sheet.paste(twig(['yellow', 'gold', 'yellow', 'green'], 15, 5), (0, 0)); sheet.paste(twig(['gold', 'brown', 'yellow'], 12, 6), (512, 0)); sheet.paste(twig(['brown', 'gold'], 6, 8), (0, 512))
+    for i in range(9):
+        k = leaf_autumn(lv[i % len(lv)], r, ['yellow', 'gold', 'brown', 'gold', 'brown', 'yellow', 'brown', 'gold', 'brown'][i]); cell = Image.new('RGBA', (340, 340)); place(cell, k, (170, 322), -np.pi / 2, 300); cell = cell.rotate(float(r.random() * 360), resample=Image.BICUBIC).resize((170, 170), Image.LANCZOS); sheet.paste(cell, (512 + (i % 3) * 170, 512 + (i // 3) * 170))
+    save(sheet, 'maple', 80)
+
+if want('under'):
+    r = np.random.default_rng(21); SS = 3; sheet = Image.new('RGBA', (1024, 1024)); g8 = lambda c: tuple(int(max(0, min(255, v))) for v in c) + (255,)
+    # sword fern frond: 256 x 1024, base at the bottom
+    W, H = 256 * SS, 1024 * SS; im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im); n = 62
+    for i in range(n):
+        t = i / (n - 1); y = H * (0.95 - 0.92 * t); env = np.interp(t, [0, 0.08, 0.3, 0.75, 1], [0.25, 0.6, 1.0, 0.62, 0.06]) * W * 0.47
+        for sd in (-1, 1):
+            ln = env * (0.9 + 0.2 * r.random()); up = 0.24 + 0.4 * t; wd = (6.4 - 2.6 * t) * SS; x0 = W / 2; tip = (x0 + sd * ln, y - ln * up); c = np.array([46, 74, 30]) * (0.72 + 0.5 * r.random()) * (0.85 + 0.25 * t)
+            if r.random() < 0.05: c = np.array([112, 84, 40])
+            k = np.linspace(0, 1, 13); ax = x0 + sd * ln * k; ay = y - ln * up * k ** 1.25; prof = wd * np.sin(np.clip(k * 1.05 + 0.12, 0, 1) * np.pi) ** 0.6; tooth = 1 + 0.22 * (np.arange(13) % 2)
+            d.polygon([(a, b - p * q) for a, b, p, q in zip(ax, ay, prof, tooth)] + [(a, b + p * 0.75 * q) for a, b, p, q in list(zip(ax, ay, prof, tooth))[::-1]], fill=g8(c)); d.line(list(zip(ax, ay)), fill=g8(c * 1.32), width=SS)
+    d.line([(W / 2, H), (W / 2, H * 0.04)], fill=(92, 84, 44, 255), width=4 * SS); sheet.paste(im.resize((256, 1024), Image.LANCZOS), (0, 0))
+    # grass tufts: 384 x 512 cells, long wet autumn blades
+    def tuft(seed, nb, hmin, hmax, dead):
+        q = np.random.default_rng(seed); W, H = 384 * SS, 512 * SS; im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im)
+        for i in range(nb):
+            f = i / nb; x0 = W * (0.5 + (q.random() - 0.5) * 0.5); lean = (q.random() - 0.5) * 1.5 + (x0 / W - 0.5) * 1.3; h = H * (hmin + (hmax - hmin) * q.random()); wd = (2.6 + 2.6 * q.random()) * SS; k = np.linspace(0, 1, 14); bend = 0.35 + 0.8 * q.random()
+            x = x0 + lean * h * 0.42 * k ** (1.3 + bend); y = H - h * (k - 0.2 * bend * k ** 3 * abs(lean)); sh = 0.5 + 0.55 * f; c = (np.array([124, 112, 62]) if q.random() < dead else np.array([74, 92, 38]) + q.random(3) * [26, 18, 10]) * sh * (0.8 + 0.4 * q.random()); p = wd * (1 - k ** 2.2) * 0.5 + 0.25 * SS
+            for j in range(13): cc = c * (0.55 + 0.6 * k[j]); d.polygon([(x[j] - p[j], y[j]), (x[j] + p[j], y[j]), (x[j + 1] + p[j + 1], y[j + 1]), (x[j + 1] - p[j + 1], y[j + 1])], fill=g8(cc))
+        return im.resize((384, 512), Image.LANCZOS)
+    sheet.paste(tuft(1, 120, 0.3, 0.86, 0.16), (256, 512)); sheet.paste(tuft(2, 90, 0.4, 0.97, 0.55), (640, 512))
+    # salal / evergreen shrub sprig: 512 x 512, leathery elliptic leaves along arching twigs
+    lv = pieces(Image.open(L + 'elliptic.albedo.avif').convert('RGBA'), 3000); print('elliptic leaves', [x.size for x in lv]); C = 512 * 2; im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im)
+    for b in range(9):
+        a = -np.pi / 2 + (b - 4) * 0.27 + (r.random() - 0.5) * 0.15; x, y = C * (0.5 + (b - 4) * 0.012), C * 0.99; ln = C * (0.92 - 0.05 * abs(b - 4)) * (0.8 + 0.2 * r.random()); pts = [(x, y)]
+        for j in range(16):
+            a += (b - 4) * 0.012 + (r.random() - 0.5) * 0.1; x += np.cos(a) * ln / 16; y += np.sin(a) * ln / 16; pts.append((x, y))
+        d.line(pts, fill=(82, 58, 42, 255), width=6)
+        for j in [x / 2 for x in range(5, 33)]:
+            k = lv[int(r.integers(0, len(lv)))]; g = (0.34 + 0.5 * j / 16) * (0.75 + 0.5 * r.random()); red = r.random() < 0.07; k = tint(k, (g * 1.6, g * 0.8, g * 0.4) if red else (g * 0.86, g, g * 0.6), 0.8); p0 = pts[int(j)]; place(im, k, p0, a + (1 if (j * 2) % 2 else -1) * (0.55 + 0.7 * r.random()), C * (0.15 + 0.06 * r.random()), 0.75 + 0.5 * r.random())
+    sheet.paste(im.resize((512, 512), Image.LANCZOS), (256, 0))
+    # dead roadside weeds, gone to seed: 256 x 512
+    W, H = 256 * SS, 512 * SS; im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im)
+    for b in range(9):
+        x, y = W * (0.5 + (r.random() - 0.5) * 0.24), H; a = -np.pi / 2 + (x / W - 0.5) * 1.1 + (r.random() - 0.5) * 0.24; h = H * (0.5 + 0.42 * r.random()); c = np.array([104, 78, 48]) * (0.6 + 0.6 * r.random()); pts = [(x, y)]
+        for j in range(12): a += (r.random() - 0.5) * 0.1; x += np.cos(a) * h / 12; y += np.sin(a) * h / 12; pts.append((x, y))
+        d.line(pts, fill=g8(c * 0.8), width=3 * SS)
+        for j in range(4, 13):
+            for q in range(1 if j < 10 else 5):
+                aa = a + (r.random() - 0.5) * 2.0; l2 = H * (0.03 + 0.05 * r.random()); px, py = pts[j]; ex, ey = px + np.cos(aa) * l2, py + np.sin(aa) * l2; d.line([(px, py), (ex, ey)], fill=g8(c * 0.75), width=int(1.4 * SS))
+                for u in range(7): ox, oy = r.standard_normal(2) * 4.4 * SS; w = (1.2 + 1.8 * r.random()) * SS; d.ellipse([ex + ox - w, ey + oy - w, ex + ox + w, ey + oy + w], fill=g8(c * (0.7 + 0.8 * r.random())))
+    sheet.paste(im.resize((256, 512), Image.LANCZOS), (768, 0)); save(sheet, 'under', 80)
