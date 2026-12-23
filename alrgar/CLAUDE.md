@@ -63,12 +63,13 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/where.py`, `test/audiotest.py`, `test/ab.py` | Landmark positions, the audio smoke test, and A/B renders with query flags. |
 | `test/view.py out w h preset browsers view…` | **The everyday tool.** Renders any mix of shots and free views, also in a building's own frame. Its header lists the forms. |
 | `test/run_js.py file.js [preset]` | Runs a script inside the module. `test/reach.js` checks that each landmark can be reached on foot. |
+| `test/poke.js` | With `run_js.py`, on `low` **and** `medium`: lists places where the ground pokes up through a road (`roads`, must be empty) or a flat surface (`floors`; the big `concreteV` figure is foundations inside houses, `shoulder` lies in the verge on purpose). |
 | `test/phone.py` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. |
 
-**Audit baseline** (keep it here or better): every count is 0 except these two:
+**Audit baseline** (keep it here or better): every count is 0 except this one:
 
 - `houseStilts` 22: houses on slopes with daylight basements; accepted.
-- `roadTerrain` 4: tiny road and terrain intersections.
+- `roadTerrain` must stay 0. The ground mesh (3 m cells, 4.5 m on phones) is pressed down under roads, turning circles and every `PLATFORMS` floor by `pressGround` in `04_world_terrain.js`. Heights on the drawn ground come from `drawnHeight`, not `terrainHeight`.
 - `site` is a new count (checkpoint 5) and must stay 0: nothing but the motel's own parts may stand on an oriented building site (`SITES`).
 - The Highway 9 south house seed (`placeHousesAlong(R('hwyS') … seed: 94`) was changed from 91 when the motel claimed land, because the displaced houses re-rolled the placements down the road and added stilt houses. If you move the motel again, re-check `houseStilts` and try other seeds.
 

@@ -17,13 +17,6 @@ function obbOverlap(a, b) {
   }
   return true;
 }
-function meshHeightDetail(x, z) { // the detail terrain grid as the GPU draws it (3 m cells, PlaneGeometry triangle split)
-  const size = 1260, seg = 420, x0 = -120 - size / 2, z0 = -70 - size / 2, cs = size / seg;
-  const fx = (x - x0) / cs, fz = (z - z0) / cs, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
-  const H = (i, j) => terrainHeight(x0 + i * cs, z0 + j * cs);
-  if (u + v <= 1) { const h00 = H(ix, iz); return h00 + (H(ix + 1, iz) - h00) * u + (H(ix, iz + 1) - h00) * v; }
-  const h11 = H(ix + 1, iz + 1); return h11 + (H(ix, iz + 1) - h11) * (1 - u) + (H(ix + 1, iz) - h11) * (1 - v);
-}
 function runAudit() {
   const R = { houseHouse: [], houseRoad: [], houseWater: [], houseStilts: [], yardTree: [], forestTree: 0, forestSamples: [], pole: [], car: [], carFloat: [], collRoad: [], roadTerrain: [], drive: [], shrub: [], sign: [], site: [] };
   const HB = HOUSES.map((h) => houseOBB(h));
@@ -68,7 +61,7 @@ function runAudit() {
   DRIVEWAYS.forEach((DS, i) => { for (const q of DS) { const k = inHouse(q.x, q.z, 0.2); if (k >= 0) { R.drive.push([i, Math.round(q.x), Math.round(q.z), k]); break; } } });
   // terrain poking through road surfaces (as the GPU draws the 3 m grid)
   for (const r of ROADS) { let bad = 0, worst = 0, at = null;
-    for (const q of r.S) for (const lat of [-0.95, -0.5, 0, 0.5, 0.95]) { const x = q.x - q.tz * lat * r.spec.half, z = q.z + q.tx * lat * r.spec.half; if (Math.abs(x + 120) > 625 || Math.abs(z + 70) > 625) continue; const over = meshHeightDetail(x, z) - (q.y + 0.05); if (over > -0.02) { bad++; if (over > worst) { worst = over; at = [Math.round(x), Math.round(z)]; } } }
+    for (const q of r.S) for (const lat of [-0.95, -0.5, 0, 0.5, 0.95]) { const x = q.x - q.tz * lat * r.spec.half, z = q.z + q.tx * lat * r.spec.half; const over = drawnHeight(x, z) - (q.y + 0.05); if (over > -0.02) { bad++; if (over > worst) { worst = over; at = [Math.round(x), Math.round(z)]; } } }
     if (bad) R.roadTerrain.push([r.spec.id, bad, +worst.toFixed(2), at]); }
   const counts = {}; for (const k of Object.keys(R)) counts[k] = Array.isArray(R[k]) ? R[k].length : R[k];
   return { counts, R, totals: { houses: HOUSES.length, yard: YARD_TREES.length, shrubs: SHRUBS.length, forest: FOREST.list.length, poles: POLES.length, cars: PARKED.length, colliders: COLLIDERS.length, signs: SIGNPOSTS.length } };

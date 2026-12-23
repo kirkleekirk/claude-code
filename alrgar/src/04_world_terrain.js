@@ -203,13 +203,17 @@ function nearestRoad(x, z) {
     const r = ROADS[list[k]], i = list[k + 1], a = r.S[i], b = r.S[i + 1];
     const vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
     const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0, 1), px = a.x + vx * t, pz = a.z + vz * t, d = Math.hypot(x - px, z - pz);
-    let half = r.spec.half; if (r.spec.bulb && i >= r.S.length - 2 && t > 0.5) { const e = r.S[r.S.length - 1]; const db = Math.hypot(x - e.x, z - e.z); if (db < r.spec.bulb + 9) { const dd = db; if (!best || dd - r.spec.bulb < best.d - best.half) best = { d: dd, y: e.y, half: r.spec.bulb, style: r.spec.style, road: r, i, t }; continue; } }
+    let half = r.spec.half; if (r.spec.bulb && i >= r.S.length - 2 && t > 0.5) { const e = r.S[r.S.length - 1]; const db = Math.hypot(x - e.x, z - e.z); if (db < r.spec.bulb + 9) { const dd = db; if (!best || dd - r.spec.bulb < best.d - best.half) best = { d: dd, y: bulbAt(r, x, z).y, half: r.spec.bulb, style: r.spec.style, road: r, i, t }; continue; } }
     if (!best || d - half < best.d - best.half) best = { d, y: lerp(a.y, b.y, t), half, style: r.spec.style, road: r, i, t };
   }
   return best;
 }
 const roadUnder = (r) => { if (r.under === undefined) { r.under = 0; for (const o of ROADS) { if (o === r) break; if (roadRank(o) !== roadRank(r) || !o.S || !o.S.some((a) => r.S.some((b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) < 8))) continue; r.under = Math.max(r.under, roadUnder(o) + 1); } } return r.under; };   // two streets of one kind meeting: how many lie over this one, so that their surfaces are never exactly level
 const roadRank = (r) => ({ hwy: 4, front: 3, rural: 3, res: 2, lane: 1, gravel: 0 })[r.spec.style] ?? 1;
+function bulbAt(r, x, z) {   // the turning circle at a road's end: level, but dipping to meet the road where it comes in. d: metres to the road's own centre line
+  const S = r.S, e = S[S.length - 1]; let d = 99, y = e.y; for (let i = Math.max(0, S.length - 14); i < S.length - 1; i++) { const a = S[i], b = S[i + 1], vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1), q = Math.hypot(x - a.x - vx * t, z - a.z - vz * t); if (q < d) { d = q; y = lerp(a.y, b.y, t); } }
+  const R = r.spec.bulb; return { d, y: lerp(e.y, y, smooth(R * 0.3, R, Math.hypot(x - e.x, z - e.z)) * (1 - smooth(r.spec.half, r.spec.half + 3.5, d))) };
+}
 function otherRoad(x, z, road, above = false) {   // metres to the edge of the nearest road that is not this one (negative: inside it); above: only roads that lie on top of it
   const list = ROAD_HASH.get(rkey(Math.floor(x / RH), Math.floor(z / RH))); let best = 99; if (!list) return best;
   for (let k = 0; k < list.length; k += 2) { const r = ROADS[list[k]], i = list[k + 1]; if (r === road || (above && (roadRank(r) < roadRank(road) || (roadRank(r) === roadRank(road) && ROADS.indexOf(r) > ROADS.indexOf(road))))) continue; const a = r.S[i], b = r.S[i + 1], vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); best = Math.min(best, Math.hypot(x - a.x - vx * t, z - a.z - vz * t) - r.spec.half); }
@@ -280,6 +284,19 @@ function occMarkRoads() {
   for (let iz = 0; iz < OCC.nz; iz += 1) { const z = OCC.z0 + (iz + 0.5) * OCC.cs, sx = shoreX(z) - 9, mx = mainlandX(z) + 6 + (fbm(z * 0.05, 7.7, 2, 95) - 0.5) * 18; for (let ix = 0; ix < OCC.nx; ix++) { const x = OCC.x0 + (ix + 0.5) * OCC.cs; if (x > sx && x < mx) OCC.a[iz * OCC.nx + ix] = 3; } }
 }
 
+// The ground mesh only knows its corners, so between them it can bulge up through a road or a floor (most of all on phones, with their wider cells): press those cells down until everything lies clear on top
+function pressGround(pos, seg, x0, z0, cs) {
+  const at = (i, j) => j * (seg + 1) + i, x1 = x0 + seg * cs, z1 = z0 + seg * cs, P3 = [], add = (x, z, y) => { if (x > x0 && z > z0 && x < x1 && z < z1) P3.push(x, z, y); };
+  for (const r of ROADS) { for (let k = 0; k < r.S.length; k++) { const a = r.S[k], b = r.S[Math.min(k + 1, r.S.length - 1)]; for (const t of [0, 0.5]) for (let l = -1.06; l < 1.07; l += 0.265) add(lerp(a.x, b.x, t) - a.tz * l * r.spec.half, lerp(a.z, b.z, t) + a.tx * l * r.spec.half, lerp(a.y, b.y, t) - 0.05); }
+    if (r.spec.bulb) { const e = r.S[r.S.length - 1], R = r.spec.bulb + 0.3; for (let u = -R; u <= R; u += 0.8) for (let v = -R; v <= R; v += 0.8) if (u * u + v * v < R * R) add(e.x + u, e.z + v, bulbAt(r, e.x + u, e.z + v).y - 0.05); } }
+  const roads = P3.length;
+  for (const p of PLATFORMS) { const w = p.x1 - p.x0, d = p.z1 - p.z0; if (w * d < 2.5 || w * d > 6000) continue; const nx = Math.ceil(w / 0.9), nz = Math.ceil(d / 0.9); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const x = lerp(p.x0, p.x1, i / nx), z = lerp(p.z0, p.z1, j / nz); if (p.ry === undefined || inObb(p, x, z)) add(x, z, p.y - 0.07); } }
+  for (let pass = 0; pass < 8; pass++) { let n = 0;
+    for (let k = 0; k < P3.length; k += 3) { const fx = (P3[k] - x0) / cs, fz = (P3[k + 1] - z0) / cs, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, low = u + v <= 1;
+      const A = low ? at(ix, iz) : at(ix + 1, iz + 1), B = at(ix + 1, iz), C = at(ix, iz + 1), wb = low ? u : 1 - v, wc = low ? v : 1 - u, wa = 1 - wb - wc, d = pos.getY(A) * wa + pos.getY(B) * wb + pos.getY(C) * wc - P3[k + 2]; if (d <= 0.001 || (k >= roads && d > 1.4)) continue;   // (more than that and it is a cellar, not a floor)
+      const q = (d + 0.004) / (wa * wa + wb * wb + wc * wc); pos.setY(A, pos.getY(A) - q * wa); pos.setY(B, pos.getY(B) - q * wb); pos.setY(C, pos.getY(C) - q * wc); n++; }
+    if (!n) break; }
+}
 function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
@@ -288,6 +305,7 @@ function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
     if (holeFn && holeFn(x, z)) h -= 14;
     pos.setXYZ(i, x, h, z); uv.setXY(i, x / 6, z / 6);
   }
+  if (!holeFn) pressGround(pos, seg, cx - size / 2, cz - size / 2, size / seg);
   g.computeVertexNormals();
   const nor = g.attributes.normal, colArr = new Float32Array(n * 3), c = new THREE.Color(), mix = SCAN.grass ? new Uint8Array(n * 4) : null, w = [0, 0, 0, 0];
   for (let i = 0; i < n; i++) { colorFn(pos.getX(i), pos.getY(i), pos.getZ(i), 1 - nor.getY(i), c, w); colArr[i * 3] = c.r; colArr[i * 3 + 1] = c.g; colArr[i * 3 + 2] = c.b; if (mix) for (let k = 0; k < 4; k++) mix[i * 4 + k] = clamp(w[k], 0, 1) * 255; }
@@ -304,17 +322,19 @@ function lawnAttrs(g, M = null, worn = 0.3) {
 }
 function lawnPatch(cx, y, cz, w, d, ry = 0, worn = 0.3) { const g = new THREE.PlaneGeometry(w, d, Math.max(1, Math.round(w / 1.5)), Math.max(1, Math.round(d / 1.5))); g.rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(cx, y, cz); planeUV(g); addStatic(lawnAttrs(g, null, worn), lawnMat()); const s = Math.abs(Math.sin(ry)) > 0.7, hx = (s ? d : w) / 2, hz = (s ? w : d) / 2; LAWNS.push({ x0: cx - hx + 0.15, x1: cx + hx - 0.15, z0: cz - hz + 0.15, z1: cz + hz - 0.15, y: () => y }); }
 function edgeStrip(g, half) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = half - Math.abs(p.getX(i)); g.setAttribute('aEdge', new THREE.BufferAttribute(a, 1)); return g; }   // a strip along local z, for frayed materials
-const TERRA = { mix: null, grid: null, land: null, base: { x0: -2100, z0: -1920, cs: 12.5, n: 288, p: null } };
+const TERRA = { mix: null, grid: null, land: null, south: null, base: { x0: -2100, z0: -1920, cs: 12.5, n: 288, p: null } };
 // the ground as it is drawn: the height on the detailed terrain mesh (its cells are 3 m, 4.5 m on phones), which is what verges, plants and litter have to lie on
 function gridHeight(G, x, z) {   // the height of one ground mesh at a point, exactly as its triangles run; null outside it
   const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return null;
   const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
 }
+function southPatch() { const cs = P().tex >= 1024 ? 3 : 4.5; return { x0: -750 + cs * Math.round(528 / cs), z0: 560, cs, n: 324 / cs, p: null }; }   // the last of Highway 9, south of the town grid and flush with its edge
 function drawnHeight(x, z) {   // the town grid, then the mainland patch, then the coarse grid around both; where two overlap, the one on top
   const G = TERRA.grid || (TERRA.grid = { x0: -750, z0: -700, cs: P().tex >= 1024 ? 3 : 4.5, n: P().tex >= 1024 ? 420 : 280, p: null }); let h = gridHeight(G, x, z);
   if (h !== null && (!TERRA.base.p || (x > G.x0 + 22 && z > G.z0 + 22 && x < G.x0 + G.n * G.cs - 22 && z < G.z0 + G.n * G.cs - 22))) return h;
   if (!TERRA.land) { const n = P().tex >= 1024 ? 100 : 72; TERRA.land = { x0: 512, z0: -650, cs: 300 / n, n, p: null }; }
-  for (const L of [TERRA.land, TERRA.base]) { const g = gridHeight(L, x, z); if (g === null) continue; if (h === null || g > h) h = g; if (!TERRA.base.p) break; }
+  if (!TERRA.south) TERRA.south = southPatch();
+  for (const L of [TERRA.land, TERRA.south, TERRA.base]) { const g = gridHeight(L, x, z); if (g === null) continue; if (h === null || g > h) h = g; if (!TERRA.base.p) break; }
   return h === null ? terrainHeight(x, z) : h;
 }
 // gravel shoulders: from under the asphalt out onto the verge, lying on the ground as drawn, with a loose outer edge
@@ -369,9 +389,11 @@ function buildTerrain() {
   // the mainland landing across the Widow's Span gets its own fine patch
   const mS = 300, mcx = 662, mcz = -500, inM = (x, z) => Math.abs(x - mcx) < mS / 2 - 8 && Math.abs(z - mcz) < mS / 2 - 8;
   { const n = P().tex >= 1024 ? 100 : 72, g = terrainGrid(mS, n, mcx, mcz, null, colorFn); TERRA.land = { x0: mcx - mS / 2, z0: mcz - mS / 2, cs: mS / n, n, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 400, { name: 'terrain' }); }
+  const so = southPatch(), sS = so.cs * so.n, inS = (x, z) => x > so.x0 + 8 && x < so.x0 + sS - 8 && z > so.z0 - 12 && z < so.z0 + sS - 8;
+  { const g = terrainGrid(sS, so.n, so.x0 + sS / 2, so.z0 + sS / 2, null, colorFn); TERRA.south = { ...so, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 400, { name: 'terrain' }); }
   const bS = 3600, bcx = -300, bcz = -120;
   const inB = (x, z) => Math.abs(x - bcx) < bS / 2 - 30 && Math.abs(z - bcz) < bS / 2 - 30;
-  const sunk = (x, z) => inD(x, z) || inM(x, z);
+  const sunk = (x, z) => inD(x, z) || inM(x, z) || inS(x, z);
   { const g = terrainGrid(bS, 288, bcx, bcz, sunk, colorFn); TERRA.base = { x0: bcx - bS / 2, z0: bcz - bS / 2, cs: bS / 288, n: 288, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 900, { name: 'terrain', skip: sunk }); }
   chunkIndexed(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat, 4700, { name: 'terrain', skip: inB, receive: false });
   buildKettle();
@@ -477,7 +499,7 @@ function patchGeo(mat, [cx, cz, hx, hz], cell, sdf, Y, o = {}) {
   const vert = (i, j) => { const k = i * 4096 + j; let v = V.get(k); if (v) return v; let x = x0 + i * cell, z = z0 + j * cell, d = sdf(x, z); const d0 = d;
     if (!o.edge && Math.abs(d) < cell * 0.75) { const gx = (sdf(x + e, z) - sdf(x - e, z)) / (2 * e), gz = (sdf(x, z + e) - sdf(x, z - e)) / (2 * e), l = Math.hypot(gx, gz) || 1; if (Math.abs(d) < cell * 0.5) { x -= gx / l * d; z -= gz / l * d; d = 0; } }
     V.set(k, v = { x, z, d, d0, y: Y(x, z) }); return v; };
-  const put = (a, b, c) => { for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); uv.push(v.x / tile, v.z / tile); if (o.edge || o.road) ed.push(-v.d); if (o.road) { const l = Math.max(0, o.road + v.d); ruv.push(l, (o.along || 0) + Math.atan2(v.z - cz, v.x - cx) * hx, 1); } if (o.color) { const q = o.color(v.x, v.z); col.push(q.r, q.g, q.b); } } };
+  const put = (a, b, c) => { for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); uv.push(v.x / tile, v.z / tile); if (o.edge || o.road) ed.push(-v.d); if (o.road) { ruv.push(v.x - cx, (o.along || 0) + v.z - cz, 0); } if (o.color) { const q = o.color(v.x, v.z); col.push(q.r, q.g, q.b); } } };
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1), m = o.edge ? 0.0 : 0.001; if (o.edge ? Math.min(a.d, b.d, c.d, d.d) > 0 : (a.d + b.d + c.d + d.d) / 4 > -0.02 * cell && Math.min(a.d, b.d, c.d, d.d) > -cell * 0.3) continue; if (o.edge || Math.max(a.d, c.d) <= Math.max(b.d, d.d) + m) { if (o.edge || (a.d <= m && c.d <= m && b.d <= m)) put(a, c, b); if (o.edge || (a.d <= m && d.d <= m && c.d <= m)) put(a, d, c); } else { if (a.d <= m && d.d <= m && b.d <= m) put(a, d, b); if (b.d <= m && d.d <= m && c.d <= m) put(b, d, c); } }
   if (!pos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (o.edge || o.road) g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); if (o.road) g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 3)); if (o.color) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals(); addStatic(g, mat);
@@ -487,7 +509,8 @@ function buildRoadNetwork() {
     const st = r.spec.style, half = r.spec.half;
     const mat = st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
     if (st === 'gravel') addStatic(ribbonGeo(r.S, half + 0.35, 0.03, 2.5, 0, 0, 0.55), mat); else { addStatic(ribbonGeo(r.S, half, 0.042 + 0.004 * roadRank(r) - 0.0015 * Math.min(2, roadUnder(r)), 4, 0, 0, 0, r), mat); }
-    if (r.spec.bulb) { const e = r.S[r.S.length - 1], y = (x, z) => e.y; patchGeo(mat, [e.x, e.z, r.spec.bulb, r.spec.bulb], 1.0, (x, z) => Math.hypot(x - e.x, z - e.z) - r.spec.bulb, (x, z) => e.y + 0.05, { road: half, along: -50 }); patchGeo(MATS.shoulder, [e.x, e.z, r.spec.bulb + 1.6, r.spec.bulb + 1.6], 1.0, (x, z) => Math.hypot(x - e.x, z - e.z) - r.spec.bulb - 1.55, (x, z) => e.y + 0.02 - 0.19 * smooth(r.spec.bulb - 0.2, r.spec.bulb + 1.5, Math.hypot(x - e.x, z - e.z)), { edge: true, tile: 2.5 }); }
+    if (r.spec.bulb) { const e = r.S[r.S.length - 1], R = r.spec.bulb, dist = (x, z) => Math.hypot(x - e.x, z - e.z); patchGeo(mat, [e.x, e.z, R, R], 1.0, (x, z) => dist(x, z) - R, (x, z) => bulbAt(r, x, z).y + 0.05, { road: half, along: -50 });
+      patchGeo(MATS.shoulder, [e.x, e.z, R + 1.6, R + 1.6], 1.0, (x, z) => Math.max(dist(x, z) - R - 1.55, half + 0.1 - bulbAt(r, x, z).d), (x, z) => bulbAt(r, x, z).y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, dist(x, z)), { edge: true, tile: 2.5 }); }
   }
 }
 
