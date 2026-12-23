@@ -162,7 +162,7 @@ function slideDoor(F, x, w, h, col, trim, o = {}) {   // big boarded doors on ro
 }
 function gravelLot(cx, cz, hx, hz, seed) {   // a yard of potholed gravel that runs out into the grass, and up to the asphalt where there is a road
   const sdf = (x, z) => { const a = Math.abs(x - cx) - hx + 1.6, b = Math.abs(z - cz) - hz + 1.6, n = nearestRoad(x, z); return Math.max(Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 1.6 + (fbm(x * 0.35, z * 0.35, 3, seed) - 0.5) * 2.4, n ? 0.25 - (n.d - n.half) : -9); };
-  patchGeo(MATS.gravelRoad, [cx, cz, hx + 1.5, hz + 1.5], 0.9, sdf, (x, z) => drawnHeight(x, z) + 0.045, { edge: true, tile: 2.5 }); for (let x = cx - hx - 1; x < cx + hx + 1; x += 0.45) for (let z = cz - hz - 1; z < cz + hz + 1; z += 0.45) if (sdf(x, z) < -0.25) PAVED.add(pavedKey(x, z)); occRect(cx, cz, hx * 2, hz * 2, 0, 4); return sdf;
+  surface('gravel', cx, cz, hx, hz); patchGeo(MATS.gravelRoad, [cx, cz, hx + 1.5, hz + 1.5], 0.9, sdf, (x, z) => drawnHeight(x, z) + 0.045, { edge: true, tile: 2.5 }); for (let x = cx - hx - 1; x < cx + hx + 1; x += 0.45) for (let z = cz - hz - 1; z < cz + hz + 1; z += 0.45) if (sdf(x, z) < -0.25) PAVED.add(pavedKey(x, z)); occRect(cx, cz, hx * 2, hz * 2, 0, 4); return sdf;
 }
 function yardCar(kind, x, z, ry, col) { placeCar('truck', x, z, ry, col, { kind, slope: true, prop: true }); COLLIDERS.push(obbOf(new Frame(x, 0, z, ry), -1.0, 1.0, -2.6, 2.6)); }
 function pillar(F, x, z, y0, y1, r, col, bucket = 'wood') { F.add(bucket, cylGeo(r, r * 1.12, y1 - y0, 8, 1), x, (y0 + y1) / 2, z, C(col)); }

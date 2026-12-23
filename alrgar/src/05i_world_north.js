@@ -49,6 +49,7 @@ function paintScriptUV(text, aspect, fg, edge) { // the letters a sign painter w
 function tubeSign(F, x, y, z, w, h, text, aspect) { const uv = paintScriptUV(text, aspect, '#f2e8d2', '#b8406c'); const m = new THREE.Mesh(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), DINER.tubeMat); m.applyMatrix4(F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))); m.receiveShadow = true; scene.add(m); }
 // an irregular gravel apron: a grid clipped to a rounded rectangle with a ragged, noisy edge
 function gravelApron(cx, cz, w, d, rad, mat, yOff = 0.05) {
+  surface('gravel', cx, cz, w / 2, d / 2);
   const sdf = (x, z) => { const qx = Math.abs(x - cx) - (w / 2 - rad), qz = Math.abs(z - cz) - (d / 2 - rad); return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rad + (fbm(x * 0.21, z * 0.21, 2, 77) - 0.5) * 2.6 - 0.4; };
   patchGeo(mat, [cx, cz, w / 2 + 2.5, d / 2 + 2.5], 1.0, sdf, (x, z) => drawnHeight(x, z) + yOff, { edge: true, tile: 2.5 });
 }
@@ -328,9 +329,6 @@ function finishNorth() {
   if (DINER.welcomeMat) { DINER.welcomeMat.map = SIGNA.tex; DINER.welcomeMat.emissiveMap = SIGNA.tex; DINER.welcomeMat.needsUpdate = true; }
 }
 // ---------------------------------------------------------------- per frame: the door, the lights, the checkpoint, rain indoors
-function doorBell(vol, pos = DINER.doorPos) { const ctx = AUDIO.ctx; if (!ctx || ctx.state !== 'running') return; const out = tsOut(vol, tsPan(pos)), t0 = ctx.currentTime;
-  for (const [dt, a] of [[0, 1], [0.11, 0.7], [0.26, 0.45], [0.4, 0.25]]) for (const f of [2093, 3136, 4186, 5274]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004);
-    g.gain.setValueAtTime(0, t0 + dt); g.gain.linearRampToValueAtTime(a * 0.25 / (f / 2093), t0 + dt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.9); o.connect(g); g.connect(out); o.start(t0 + dt); o.stop(t0 + dt + 1); } }
 function updateNorth(dt) {
   const h = STATE.hour, t = U.time.value, cam = camera.position;
   DINER.open = isOnHours(h, [6, 22]); DINER.cars = isOnHours(h, [6.5, 21.6]);
@@ -348,7 +346,7 @@ function updateNorth(dt) {
   for (const b of CHECK.amber) { const on = ((t * 1.15 + b.ph) % 1) < 0.42; b.mat.emissiveIntensity = on ? 7 : 0.25; b.a.level = on ? 1 : 0; }
   if (CHECK.red) { const ph = Math.floor(t * 2.7) % 2 === 0, s = Math.sin(t * 23) > -0.3; CHECK.red.material.emissiveIntensity = ph && s ? 10 : 0.3; CHECK.blue.material.emissiveIntensity = !ph && s ? 10 : 0.3; CHECK.redA.level = ph && s ? 1 : 0; CHECK.blueA.level = !ph && s ? 1 : 0; }
   // a faint neon buzz near the sign at night
-  if (AUDIO.ctx && AUDIO.ctx.state === 'running' && DINER.F) {
-    if (!DINER.buzz) { const ctx = AUDIO.ctx, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 120; f.type = 'bandpass'; f.frequency.value = 480; f.Q.value = 4; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(AUDIO.master); o.start(); DINER.buzz = g; }
-    const sign = DINER.F.P(-4, 5, 0.5), d = cam.distanceTo(sign), on = isOnHours(h, [16.4, 31.2]) ? 1 : 0; DINER.buzz.gain.setTargetAtTime(on * 0.035 * clamp(1 - d / 26, 0, 1) * (STATE.indoor ? 0.3 : 1), AUDIO.ctx.currentTime, 0.3); }
+  if (audioOn() && DINER.F) {
+    if (!DINER.buzz || DINER.buzz.context !== AUDIO.ctx) DINER.buzz = neonHum(120);
+    const sign = DINER.F.P(-4, 5, 0.5), d = cam.distanceTo(sign), on = isOnHours(h, [16.4, 31.2]) ? 1 : 0; DINER.buzz.gain.setTargetAtTime(on * 0.05 * Math.pow(clamp(1 - d / 26, 0, 1), 1.6), AUDIO.ctx.currentTime, 0.3); }
 }

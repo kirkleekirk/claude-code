@@ -201,7 +201,7 @@ function initUI() {
   tog('optAO', 'ao', () => buildComposer());
   tog('optVol', 'vol', () => { fogLightPass.u.uStrength.value = SETTINGS.vol ? 1 : 0; });
   tog('optBloom', 'bloom', () => { bloomPass.enabled = SETTINGS.bloom; });
-  tog('optGrain', 'grain');
+  tog('optGrain', 'grain'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
   tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
   $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
   $('hint').textContent = IS_TOUCH ? 'Left thumb moves · right thumb looks · menu for shots and time' : 'Click to look · WASD move · Shift run · V fly · Tab menu · 1-7 shots';

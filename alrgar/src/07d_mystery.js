@@ -23,33 +23,13 @@ function buildMystery() {
   if (MYST.lamp) MYST.lamp.flicker = 0.95;
   MYST.booth.y = groundHeight(MYST.booth.x, MYST.booth.z);
 }
-// ---------- town sounds (all synthesized) ----------
+// ---------- town sounds: when things are heard; how they sound is in 09_audio.js ----------
 const TS = { next: { dog: 6, crow: 4, owl: 20, chime: 3 }, lastHour: -1 };
-function tsNoise(ctx, dur) { const b = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; return s; }
-function tsOut(gain, pan = 0) { const ctx = AUDIO.ctx, g = ctx.createGain(); g.gain.value = gain; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p).connect(AUDIO.master); } else g.connect(AUDIO.master); return g; }
-function tsPan(pos) { const d = new THREE.Vector3().subVectors(pos, camera.position), right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); return d.normalize().dot(right); }
-function bark(pos, vol, n = 1 + Math.floor(Math.random() * 3), f0 = 180 + Math.random() * 160) { const ctx = AUDIO.ctx, t0 = ctx.currentTime, out = tsOut(vol, tsPan(pos));
-  for (let k = 0; k < n; k++) { const t = t0 + k * (0.28 + Math.random() * 0.12), o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), nz = tsNoise(ctx, 0.2), ng = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * 1.6, t); o.frequency.exponentialRampToValueAtTime(f0, t + 0.12); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.6;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17); ng.gain.setValueAtTime(0.25, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    o.connect(bp); nz.connect(ng).connect(bp); bp.connect(g).connect(out); o.start(t); o.stop(t + 0.2); nz.start(t); } }
-function caw(pos, vol) { const ctx = AUDIO.ctx, t0 = ctx.currentTime, out = tsOut(vol, tsPan(pos)), n = 2 + Math.floor(Math.random() * 3);
-  for (let k = 0; k < n; k++) { const t = t0 + k * 0.42, o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(480, t + 0.3); lfo.frequency.value = 38; lg.gain.value = 60; lfo.connect(lg).connect(o.frequency);
-    bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 2.2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.7, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-    o.connect(bp).connect(g).connect(out); o.start(t); o.stop(t + 0.36); lfo.start(t); lfo.stop(t + 0.36); } }
-function churchBell(strikes, vol) { const ctx = AUDIO.ctx, t0 = ctx.currentTime + 0.1, out = tsOut(vol, tsPan(new THREE.Vector3(-21, 0, -120)));
-  for (let k = 0; k < strikes; k++) { const t = t0 + k * 2.6; for (const [f, a, d] of [[196, 0.5, 7], [233, 0.2, 4], [392, 0.25, 4.5], [523, 0.12, 2.5], [784, 0.06, 1.5]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0005, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.1); } } }
-function owl(pos, vol) { const ctx = AUDIO.ctx, t0 = ctx.currentTime, out = tsOut(vol, tsPan(pos));
-  for (const [dt, f, d] of [[0, 380, 0.35], [0.55, 370, 0.22], [0.85, 360, 0.5]]) { const t = t0 + dt, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.88, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05); } }
-function chime(vol) { const ctx = AUDIO.ctx, t0 = ctx.currentTime, out = tsOut(vol, Math.random() * 1.6 - 0.8), notes = [1046, 1175, 1318, 1568, 1760];
-  for (let k = 0; k < 2 + Math.floor(Math.random() * 3); k++) { const t = t0 + k * (0.15 + Math.random() * 0.3), o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = pick(notes); g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.2); o.connect(g).connect(out); o.start(t); o.stop(t + 2.3); } }
-function phoneRing(vol) { const ctx = AUDIO.ctx, t = ctx.currentTime, out = tsOut(vol, tsPan(MYST.booth));
-  for (const f of [440, 480]) { const o = ctx.createOscillator(), g = ctx.createGain(), am = ctx.createOscillator(), ag = ctx.createGain(); o.frequency.value = f; am.frequency.value = 20; ag.gain.value = 0.5; g.gain.value = 0.5;
-    am.connect(ag).connect(g.gain); g.gain.setValueAtTime(0.5, t); g.gain.setValueAtTime(0, t + 1.9); o.connect(g).connect(out); o.start(t); o.stop(t + 2); am.start(t); am.stop(t + 2); } }
 function updateTownSounds(dt) {
-  if (!AUDIO.ctx || AUDIO.ctx.state !== 'running') return;
+  if (!audioOn()) return;
   const h = STATE.hour % 24, cam = camera.position, day = isOnHours(h, [6.5, 18.5]), N = TS.next;
+  if (STATE.rain > 0.4 && (N.roll = (N.roll ?? 25) - dt) < 0) { N.roll = 45 + Math.random() * 80; thunder(4.7); }   // far off, no flash
+  if (h > 3 && h < 4) { for (const k of ['dog', 'owl', 'chime']) N[k] = Math.max(N[k], 4); }   // the dead hour: nothing calls
   let nearH = null, nd = 1e9; for (let i = 0; i < HOUSES.length; i += 3) { const d = Math.hypot(HOUSES[i].x - cam.x, HOUSES[i].z - cam.z); if (d < nd) { nd = d; nearH = HOUSES[i]; } }
   if ((N.dog -= dt) < 0) { N.dog = 8 + Math.random() * (day ? 20 : 30); if (nearH && nd < 220) bark(new THREE.Vector3(nearH.x + (Math.random() - 0.5) * 80, 0, nearH.z + (Math.random() - 0.5) * 80), 0.25 * clamp(1 - nd / 260, 0.15, 1)); }
   if (day && (N.crow -= dt) < 0) { N.crow = 6 + Math.random() * 14; const c = nearestBird('crow', 110); if (c) caw(c.p, 0.3 / (1 + c.d * 0.03)); }

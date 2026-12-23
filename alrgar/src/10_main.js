@@ -74,6 +74,11 @@ const TEST_API = {
   hide(what) { if (what === 'imp') FOREST.imp.visible = false; if (what === 'hi') FOREST.hi.forEach((h) => { h.visible = false; }); if (what === 'rain') { RAIN.mesh.visible = false; } },
   audit() { return runAudit(); },
   audio() { AUDIO.forceTest = true; startAudio(); return AUDIO.ctx ? AUDIO.ctx.state : 'none'; },
+  async bounce(sec, each, solo) { // renders what the player would hear, faster than real time: each(t, dt) runs every tenth of a second. Returns 16-bit stereo as base64
+    const sr = 32000, c = new OfflineAudioContext(2, Math.ceil(sec * sr), sr); AUDIO.forceTest = AUDIO.bounce = true; AUDIO.started = false; startAudio(c); await AUDIO.ready; if (solo) solo(AUDIO);
+    for (let k = 1; k < sec * 10; k++) c.suspend(k / 10).then(() => { try { each?.(k / 10, 0.1); updateAudio(0.1); } finally { c.resume(); } }); updateAudio(0.1);
+    const b = await c.startRendering(), l = b.getChannelData(0), r = b.getChannelData(1), o = new Int16Array(l.length * 2); for (let i = 0; i < l.length; i++) { o[2 * i] = clamp(l[i], -1, 1) * 32767; o[2 * i + 1] = clamp(r[i], -1, 1) * 32767; }
+    const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); },
   where() { const v = (p) => p ? [+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)] : null; return { memorial: v(PARK.memorial), bandstand: v(PARK.bandstand), mill: v(MILL.pos), burner: v(MILL.burner), cannery: v(CANNERY.pos), marina: [MARINA.x0, MARINA.z], people: PEOPLE.list.length, dogs: PEOPLE.dogs.length, perched: PEOPLE.perched.length, lanterns: OCT.lanterns.length, pumpkins: OCT.pumpkins.length, leaves: OCT.leaves.length, posters: OCT.posters.length, ghosts: GHOSTA.n, abandoned: HOUSES.filter((h) => h.abandoned).length, ins: (() => { const h = HOUSES.find((q) => q.insomniac); return h ? [h.x, h.floorY, h.z, h.ang] : null; })(), perch: PEOPLE.perchGroups.slice(0, 3).map((g) => v(g.c)), crypt: v(CEMETERY.crypt), center: v(CEMETERY.center), watch: PEOPLE.watcher ? PEOPLE.watcher.spots.slice(0, 3).map(v) : null }; },
   views(step, side, only) { return surveyViews(step, side, only); },
   ev(src) { return eval(src); },

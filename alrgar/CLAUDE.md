@@ -57,6 +57,7 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/north.py name hour rain fog [preset]` | Close-up contact sheets of the north end (diner, highway, bridge, checkpoint, ferry dock). |
 | `test/topdown.py`, `test/north_top.py CX CZ halfHeight W H out [hour]` | Maps from straight above. |
 | `test/probe.py "expr" ...` | Evaluates JavaScript **inside the module scope** through `ALRGAR.ev`. This is the fastest way to inspect positions and counts, for example `python test/probe.py "DINER.phone" "runAudit().counts"`. |
+| `test/sound.py` | Renders what the player hears to WAV files, offline and faster than real time, and prints loudness. Aim for rain −22, storm −17, quiet night −32 LUFS. |
 | `test/where.py`, `test/audiotest.py`, `test/ab.py` | Landmark positions, the audio smoke test, and A/B renders with query flags. |
 | `test/view.py out w h preset browsers view…` | **The everyday tool.** Renders any mix of shots and free views, also in a building's own frame. Its header lists the forms. |
 | `test/run_js.py file.js [preset]` | Runs a script inside the module. `test/reach.js` checks that each landmark can be reached on foot. |
@@ -117,7 +118,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
-| `09_audio.js` | Procedural WebAudio ambience (rain, roof, wind, sea; muffled indoors through `STATE.indoor`) |
+| `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09b_audit.js` | `runAudit()` and `surveyViews()` |
 | `10_main.js` | Boot order, `step()` and `renderFrame()`, `TEST_API` (`window.ALRGAR` when `?test=1`) |
 | `99_tail.html` | Closes the module and the HTML |
@@ -315,15 +316,14 @@ Not built yet:
 
 - Loop Road woods and Gus's cabin spur, the Mount Kettle glow.
 - Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
-- Real audio files.
+- Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
 ## Left to do in the big redo
 
-Done: all landmarks, the insides of the diner, the motel office and Room 9, and the animals.
+Done: all landmarks, the insides of the diner, the motel office and Room 9, the animals, and recorded sound.
 
-1. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.
-2. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
-3. **Phones:** sharper picture through `DRES`, fewer draw calls.
+1. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
+2. **Phones:** sharper picture through `DRES`, fewer draw calls.
 
 ## Next steps (each one is a checkpoint)
 

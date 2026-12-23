@@ -130,6 +130,7 @@ function tileUV(uv, du, dv) { return [uv[0], uv[1], uv[0] + (uv[2] - uv[0]) * du
 
 // an irregular paved apron in the frame's local coordinates (a grid clipped to a rounded rectangle with a noisy edge)
 function motelApron(F, x0, x1, z0, z1, rad, mat, yOff, noise = 1.3, seed = 5, notches = []) {
+  { const c = F.P((x0 + x1) / 2, 0, (z0 + z1) / 2); surface('asphalt', c.x, c.z, (x1 - x0) / 2, (z1 - z0) / 2, F.ry); }
   const cell = 1.0, w = x1 - x0, d = z1 - z0, cxl = (x0 + x1) / 2, czl = (z0 + z1) / 2, nx = Math.ceil(w / cell) + 4, nz = Math.ceil(d / cell) + 4, lx0 = cxl - (nx * cell) / 2, lz0 = czl - (nz * cell) / 2;
   const sdf = (x, z) => { const qx = Math.abs(x - cxl) - (w / 2 - rad), qz = Math.abs(z - czl) - (d / 2 - rad); let v = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rad + (fbm(x * 0.21 + seed, z * 0.21 + seed * 3, 2, 77) - 0.5) * noise * 2;
     for (const [a, b, c, e] of notches) if (x > a && x < b && z > c && z < e) v = Math.min(v, -0.5); return v; };

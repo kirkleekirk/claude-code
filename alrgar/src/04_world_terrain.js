@@ -235,6 +235,8 @@ function flatW(x, z) { let w = 0; for (const f of FLATS) w = Math.max(w, 1 - smo
 const PLATFORMS = [];
 // oriented boxes: a collider or platform may carry {cx, cz, hx, hz, ry} (the box turned by ry like a Frame) next to its x0..z1 bounds, so buildings that follow a road at an angle can be solid
 function inObb(o, x, z, r = 0) { const dx = x - o.cx, dz = z - o.cz, c = Math.cos(o.ry), s = Math.sin(o.ry), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) <= o.hx + r && Math.abs(lz) <= o.hz + r; }
+const SURFACES = [];  // yards and lots for the sound of footsteps: {k, cx, cz, hx, hz, ry}
+function surface(k, cx, cz, hx, hz, ry = 0) { SURFACES.push({ k, cx, cz, hx, hz, ry }); }
 const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,hx,hz,ry an oriented box whose bounds are x0..z1), optionally {on: () => bool} and {above: (x) => y}: only for eyes higher than that
 const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(x, z) -> y} (bridge deck, ferry apron)
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground

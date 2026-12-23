@@ -29,7 +29,7 @@ const PRESETS = {
 
 const SETTINGS = {
   preset: IS_TOUCH ? 'low' : 'high',
-  refl: true, ao: false, vol: true, bloom: true, grain: true, showFps: false,
+  refl: true, ao: false, vol: true, bloom: true, grain: true, sound: true, showFps: false,
 };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('alrgar.settings') || '{}')); } catch (e) {}
 if (QS.get('preset') && PRESETS[QS.get('preset')]) SETTINGS.preset = QS.get('preset');

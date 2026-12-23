@@ -146,24 +146,10 @@ function zoneFromRoads(p) {
   if (p.x < -60) return { name: 'Hollow Pine Woods', sub: 'Alrgar Island' };
   return { name: 'Alrgar', sub: 'Hollow Sound, Oregon' };
 }
-// ---------- harbor sounds: a foghorn out on the point and a bell buoy ----------
-function harborAudio() {
-  if (!AUDIO.ctx || AUDIO.horn) return; const ctx = AUDIO.ctx;
-  AUDIO.hornG = ctx.createGain(); AUDIO.hornG.gain.value = 0; AUDIO.hornG.connect(AUDIO.master);
-  AUDIO.horn = () => { const t = ctx.currentTime, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(AUDIO.hornG);
-    for (const [f, d] of [[110, 0], [82.4, 2.9]]) { const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 1.004; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.32, t + d + 0.35); g.gain.setValueAtTime(0.32, t + d + 2.1); g.gain.exponentialRampToValueAtTime(0.001, t + d + 2.8); o.connect(g); o2.connect(g); g.connect(lp); o.start(t + d); o2.start(t + d); o.stop(t + d + 3); o2.stop(t + d + 3); } };
-  AUDIO.bell = () => { const t = ctx.currentTime; for (const [f, a] of [[612, 0.2], [1094, 0.12], [1563, 0.08], [2210, 0.05]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 3.5); o.connect(g).connect(AUDIO.hornG); o.start(t); o.stop(t + 3.6); } };
-  AUDIO.nextHorn = 6; AUDIO.nextBell = 3;
-}
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
   updateNorth(dt); updateMotel(dt); updateRooms(dt);
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
-  if (AUDIO.ctx) {
-    harborAudio(); const cp = camera.position, dWater = Math.max(0, shoreX(cp.z) - cp.x), near = clamp(1 - dWater / 500, 0.12, 1);
-    AUDIO.hornG.gain.setTargetAtTime(near * (0.4 + Math.min(1, STATE.fogExtra * 2 + LOOK.night * 0.5) * 0.6), AUDIO.ctx.currentTime, 1.0);
-    AUDIO.nextHorn -= dt; if (AUDIO.nextHorn <= 0) { AUDIO.nextHorn = 28 + Math.random() * 6; AUDIO.horn(); }
-    AUDIO.nextBell -= dt; if (AUDIO.nextBell <= 0) { AUDIO.nextBell = 2.5 + Math.random() * 7; AUDIO.bell(); }
-  }
+  if (audioOn()) harborSounds(dt);
 }
 function buildLife() { buildTraffic(); buildSmoke(); buildBirds(); }

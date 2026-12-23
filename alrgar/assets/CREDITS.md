@@ -1,6 +1,6 @@
 # Asset credits
 
-Everything here is free to use, also commercially, and needs no attribution. It is credited anyway.
+Everything here is free to use, also commercially. Pictures and people need no attribution and are credited anyway. **Three recordings (rain, thunder, surf) are CC BY 4.0: their credit must stay visible in the game** (it is in the menu, under the controls).
 
 ## Textures (`assets/tex`)
 
@@ -49,3 +49,22 @@ Built by `tools/make_people.py` from the **MakeHuman** data set: the base body, 
 - Taken from the npm package `ara3d-data` 1.4.0, which repackages the same CC0 files
 
 `bodies.bin` holds 16 dressed townspeople at three levels of detail; `atlas.webp` is their shared texture. Flannel, wool, rubber, hems and stubble were painted by the script. Walk and jog cycles are hand-written joint curves.
+
+## Sounds (`assets/snd/`)
+
+Cut, cleaned, levelled and turned into loops by `tools/make_sounds.py`; every change we made is in that script. Nobody recorded these for Alrgar and no one listed here endorses it.
+
+| Our file | Recording | By | Licence |
+| --- | --- | --- | --- |
+| rain | <https://freesound.org/people/alex36917/sounds/524605/> | Alex (alex36917) | **CC BY 4.0** |
+| thunder | <https://freesound.org/people/digifishmusic/sounds/41739/> | Digifish Music | **CC BY 4.0** |
+| surf | <https://freesound.org/people/Luftrum/sounds/48412/> | Luftrum | **CC BY 4.0** |
+| wind | <https://freesound.org/people/felix.blume/sounds/217506/> | Felix Blume | CC0 1.0 |
+| gutter | <https://freesound.org/people/gluckose/sounds/333987/> | Gluckose | CC0 1.0 |
+| birds | <https://freesound.org/people/kvgarlic/sounds/156826/> | Kevin Garlic | CC0 1.0 |
+| crickets | <https://soundbible.com/2083-Crickets-Chirping-At-Night.html> | Lisa Redfern | public domain |
+| diner | <https://soundbible.com/1664-Restaurant-Ambiance.html> | stephan | public domain |
+| crow | <https://freesound.org/people/davidworksonline/sounds/54973/> | davidworksonline | CC0 1.0 |
+| unease | <https://freesound.org/people/kaligari/sounds/35392/> | kaligari | CC0 1.0 |
+
+The recordings were taken from two Ubuntu packages that carry them with their licences: `blanket` 0.8.0-2 (rain to diner) and `sonic-pi-samples` (crow, unease). Footsteps, cars, dogs, owl, gulls, wings, bells, the foghorn, the phone and the neon are made in code (`src/09_audio.js`) and are ours.
