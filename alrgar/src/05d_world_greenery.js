@@ -52,28 +52,29 @@ function makeDecidGeo(seed, kind) { // kind 0 yard maple (broad, half its leaves
     for (const [s, h] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { L.pos.push(p.x + side.x * s * hw + d.x * h * size, p.y + side.y * s * hw + d.y * h * size, p.z + side.z * s * hw + d.z * h * size); L.nor.push(n.x, n.y, n.z); L.uv.push(u0 + (s * 0.5 + 0.5) * 0.496 + 0.002, v0 + h * 0.496 + 0.002); L.col.push(sh, sh, sh); }
     L.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
-  const leafy = kind === 0 ? 0.62 : kind === 2 ? 0.26 : 0.0;
+  const leafy = kind === 0 ? 0.62 : kind === 2 ? 0.07 : 0.0;
   const grow = (p0, dir, len, r0, r1, segs, sides, bend, o = {}) => { // walks a branch; bend(t) nudges the direction; returns its points and directions
     const pts = [p0.clone()], rad = [r0], dirs = [dir.clone().normalize()], d = dir.clone().normalize(), p = p0.clone();
     for (let i = 1; i <= segs; i++) { const t = i / segs; d.add(V(rn(o.wob || 0.22), rn((o.wob || 0.22) * 0.8), rn(o.wob || 0.22))); if (bend) d.add(bend(t)); d.normalize(); p.addScaledVector(d, len / segs); pts.push(p.clone()); rad.push(lerp(r0, r1, Math.pow(t, 0.8))); dirs.push(d.clone()); }
-    const s = o.shade || 1; bufTube(B, pts, rad, sides, Math.max(1, Math.round(r0 * 6.28 / 1.1)), [s, s, s]); return { pts, rad, dirs, at: (t) => { const f = t * segs, i = Math.min(segs - 1, Math.floor(f)), k = f - i; return { p: pts[i].clone().lerp(pts[i + 1], k), d: dirs[Math.min(segs, i + 1)], r: lerp(rad[i], rad[i + 1], k) }; } };
+    const s = o.shade || 1, g = o.grey || 0, b0 = B.pos.length / 3; if (o.flare) { rad[0] *= 1.5; rad[1] *= 1.14; } if (o.root) rad[1] *= 1.16;   // root: swells where it leaves the wood below
+    if (o.crotch) { const e = pts[pts.length - 1], q = rad[rad.length - 1], v = dirs[dirs.length - 1]; for (const [h, k] of [[0.1, 0.86], [0.2, 0.55], [0.25, 0.06]]) { pts.push(e.clone().addScaledVector(v, h)); rad.push(q * k); } }
+    bufTube(B, pts, rad, sides, Math.max(1, Math.round(r0 * 6.28 / 1.1)), [s * (1 - 0.06 * g), s * (1 - 0.15 * g), s * (1 + 0.18 * g)]);   // grey: how far the moss has thinned out on the way up
+    if (o.flare) for (let i = 0; i < 3; i++) for (let k = 0; k <= sides; k++) { const j = (b0 + i * (sides + 1) + k) * 3, a = k / sides * 6.28318, w = 1 + [0.2, 0.1, 0.05][i] * Math.sin(a * 4 + seed) + [0.1, 0.06, 0.03][i] * Math.sin(a * 2 + seed * 2.3); for (const c of [0, 2]) { const m = c ? pts[i].z : pts[i].x; B.pos[j + c] = m + (B.pos[j + c] - m) * w; } }   // the foot: buttresses, not a pipe
+    return { pts, rad, dirs, at: (t) => { const f = t * segs, i = Math.min(segs - 1, Math.floor(f)), k = f - i; return { p: pts[i].clone().lerp(pts[i + 1], k), d: dirs[Math.min(segs, i + 1)], r: lerp(rad[i], rad[i + 1], k) }; } };
   };
   const fork = (d, ang, roll) => { const a = Math.abs(d.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0), s = a.cross(d).normalize().applyAxisAngle(d, roll); return d.clone().applyAxisAngle(s, ang).normalize(); };
   const twigs = (b, n, size) => { for (let k = 0; k < n; k++) { const t = k === 0 ? 1 : 0.35 + 0.6 * r(), e = b.at(t); card(e.p, k === 0 ? e.d.clone() : fork(e.d, 0.5 + r() * 0.5, r() * 6.28), size * (0.8 + r() * 0.5), r() < leafy ? (r() < 0.5 ? 0 : 1) : 2); } };
-  const limb = (p, d, len, r0, up, n2 = 5) => { // a main limb with its side branches
-    const b = grow(p, d, len, r0, 0.035, 6, 6, up);
-    for (let k = 0; k < n2; k++) { const e = b.at(0.28 + 0.72 * (k + r() * 0.6) / n2), l2 = len * (0.5 - 0.26 * (k / n2)) * (0.8 + r() * 0.5), c = grow(e.p, fork(e.d, 0.55 + r() * 0.45, k * 2.4 + rn(0.8)), l2, Math.min(e.r * 0.62, 0.07), 0.016, 4, 4, () => V(0, kind === 2 ? 0.02 : 0.05, 0), { shade: 0.9 });
-      twigs(c, 2, 1.2); for (let q = 0; q < 3; q++) { const f = c.at(0.3 + 0.6 * (q + r() * 0.7) / 3), g = grow(f.p, fork(f.d, 0.5 + r() * 0.5, q * 2.4 + r()), l2 * (0.34 + r() * 0.2), 0.016, 0.006, 2, 3, null, { shade: 0.8 }); twigs(g, 2, 1.15); } }
-    twigs(b, 2, 1.3); };
   if (kind === 1) {
-    const H = 14 + r() * 2, T = grow(V(0, -0.3, 0), V(rn(0.1), 1, rn(0.1)), H, 0.2, 0.03, 10, 8, () => V(0, 0.12, 0), { wob: 0.1 }), n = 24;
-    for (let k = 0; k < n; k++) { const t = 0.24 + 0.74 * k / n, e = T.at(t), l = lerp(3.4, 1.0, Math.pow((t - 0.24) / 0.74, 1.2)) * (0.7 + r() * 0.5), a = k * 2.4 + rn(0.6), b = grow(e.p, V(Math.cos(a), 0.5 + t * 0.5, Math.sin(a)), l, Math.min(e.r * 0.5, 0.055), 0.012, 4, 4, () => V(0, 0.09, 0), { shade: 0.95 }); twigs(b, 2, 1.1); for (let q = 0; q < 2; q++) { const f = b.at(0.4 + 0.4 * q + r() * 0.15); twigs(grow(f.p, fork(f.d, 0.6 + r() * 0.3, r() * 6.28), l * 0.36, 0.014, 0.006, 2, 3, null, { shade: 0.85 }), 1, 1.0); } }
-  } else if (kind === 0) {
-    const T = grow(V(0, -0.35, 0), V(rn(0.12), 1, rn(0.12)), 3.3 + r() * 0.9, 0.4, 0.27, 5, 9, null, { wob: 0.1 }); T.rad[0] = 0.55; const n = 4 + (r() < 0.5 ? 1 : 0), a0 = r() * 6.28;
-    for (let k = 0; k < n; k++) { const e = T.at(k === 0 ? 1 : 0.72 + 0.28 * r()), a = a0 + k * 6.283 / n + rn(0.5), o = k === 0 ? 0.22 : 0.75; limb(e.p, V(Math.cos(a) * o, 0.85, Math.sin(a) * o), (k === 0 ? 7.2 : 6.2) * (0.85 + r() * 0.3), k === 0 ? 0.2 : 0.16, (t) => V(0, 0.07, 0), 5); }
-  } else {
-    const T = grow(V(0, -0.4, 0), V(0.14, 1, rn(0.12)), 9.5 + r() * 2, 0.36, 0.17, 8, 9, (t) => V(0.05, 0, 0), { wob: 0.12 });
-    for (const [t, ox, oy, l] of [[0.42, 0.95, 0.55, 7.2], [0.55, -0.55, 0.8, 5.0], [0.66, 0.9, 0.75, 8.2], [0.78, 0.4, 0.9, 6.2], [0.9, 0.9, 0.85, 8.0], [1, 0.35, 1, 6.6]]) { const e = T.at(t); limb(e.p, V(ox, oy, rn(1.1)), l * (0.85 + r() * 0.3), Math.min(e.r * 0.72, 0.17), (q) => V(ox > 0 ? 0.05 : 0, q < 0.4 ? 0.04 : -0.05, 0), 5); }
+    const H = 14 + r() * 2, T = grow(V(0, -0.3, 0), V(rn(0.1), 1, rn(0.1)), H, 0.2, 0.03, 10, 8, () => V(0, 0.12, 0), { wob: 0.1 }), n = 30;
+    for (let k = 0; k < n; k++) { const t = 0.2 + 0.78 * k / n, e = T.at(t), l = lerp(3.4, 1.0, Math.pow((t - 0.2) / 0.78, 1.2)) * (0.7 + r() * 0.5), a = k * 2.4 + rn(0.6), b = grow(e.p, V(Math.cos(a), 0.5 + t * 0.5, Math.sin(a)), l, Math.min(e.r * 0.5, 0.055), 0.012, 5, 4, () => V(0, 0.1, 0), { shade: 0.95, wob: 0.36 }); twigs(b, 2, 1.1); for (let q = 0; q < 2; q++) { const f = b.at(0.4 + 0.4 * q + r() * 0.15); twigs(grow(f.p, fork(f.d, 0.6 + r() * 0.3, r() * 6.28), l * 0.36, 0.014, 0.006, 2, 3, null, { shade: 0.85 }), 1, 1.0); } }
+  } else {   // a stout foot that parts into stems; they sweep out and turn up, crooked all the way. By the road, the ones on that side (local +x) arch over it
+    const road = kind === 2, T = grow(V(0, -0.45, 0), V(road ? 0.1 : rn(0.12), 1, rn(0.2)), road ? 2.2 + r() * 0.8 : 2.7 + r() * 0.8, road ? 0.46 : 0.4, road ? 0.35 : 0.3, 5, 11, null, { wob: 0.14, flare: true, crotch: true, grey: 0.15 }), a0 = road ? rn(0.7) : r() * 6.28, low = P().tex < 1024;
+    const L0 = road ? [[0.9, 0.1, 0.42, 11.6, 0.26, 1], [0.76, 2.3, 0.55, 9.8, 0.215, 0], [0.7, -2.0, 0.62, 9.4, 0.2, 0], [0.82, -0.75, 0.75, 10, 0.21, 1.5], [0.64, 0.95, 0.85, 8.6, 0.17, 1.3]] : [[0.95, 0.4, 0.2, 7.6, 0.21, 0], [0.86, 0, 0.72, 7.0, 0.17, 0], [0.8, 1.3, 0.85, 6.6, 0.16, 0], [0.9, 2.55, 0.7, 7.0, 0.17, 0], [0.76, 3.8, 0.9, 6.4, 0.155, 0], [0.84, 5.05, 0.78, 6.8, 0.165, 0]];
+    for (const [t, a, o, l, r0, arch] of L0.slice(0, L0.length - (seed % 2 ? 0 : 1))) {
+      const A = a0 + a + (road ? 0 : rn(0.4)), e = T.at(t); e.p.y -= 0.12; const L2 = l * (0.88 + r() * 0.24), n2 = road ? (low ? 7 : 9) : low ? 6 : 7, st = grow(e.p, V(Math.cos(A) * o, 1, Math.sin(A) * o), L2, r0, 0.022, 10, 8, (q) => V(arch * 0.075 * q, q < 0.35 ? (road ? 0.1 : 0.05) : arch ? -0.05 * arch * q : 0.05, 0), { wob: 0.34, grey: road ? 0.3 : 0.2, root: true });
+      for (let k = 0; k < n2; k++) { const f = st.at(0.24 + 0.74 * (k + r() * 0.6) / n2), l2 = L2 * (road ? 0.4 - 0.24 * k / n2 : 0.46 - 0.24 * k / n2) * (0.7 + r() * 0.6), c = grow(f.p, fork(f.d, 0.5 + r() * 0.55, k * 2.4 + rn(0.9)), l2, Math.min(f.r * 0.55, 0.075), 0.014, 5, 5, (q) => V(0, 0.09 - 0.05 * arch * q, 0), { shade: 0.86, wob: 0.42, grey: road ? 0.7 : 0.55 });
+        twigs(c, 2, 1.25); for (let j = 0; j < 3; j++) { const h = c.at(0.25 + 0.65 * (j + r() * 0.7) / 3), g = grow(h.p, fork(h.d, 0.5 + r() * 0.5, j * 2.4 + r()), l2 * (0.36 + r() * 0.24), 0.02, 0.007, 3, 3, () => V(0, 0.07, 0), { shade: 0.76, wob: 0.5, grey: 1 }); twigs(g, 2, 1.2); } }
+      twigs(st, 3, 1.35); }
   }
   return BGU.mergeGeometries([bufGeo(B), bufGeo(L)], true);
 }
@@ -82,7 +83,7 @@ function buildDecid() {
   const tex = mapleTex(), geos = [makeDecidGeo(101, 0), makeDecidGeo(202, 0), makeDecidGeo(303, 1), makeDecidGeo(404, 1), makeDecidGeo(505, 2), makeDecidGeo(616, 2), makeDecidGeo(727, 2)], low = P().tex < 1024;
   const moss = windify(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xe6ecdc, wetDark: 0.62, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 1.3 }), 0.3), pale = windify(wetMat({ tex: TEX.bark, vcol: true, norm: 0.27, neutral: 0.6, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 0.7 }), 0.3);
   const leaf = windify(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.4, rough: 0.6, cut: 0.4, bias: 0.8, thin: 0.16, spread: 0.46, env: 1 }), 0.5), cap = low ? 26 : 60;
-  DECID.tris = geos.map((g) => g.attributes.position.count / 3); DECID.maxD = low ? 62 : 115;
+  DECID.tris = geos.map((g) => g.attributes.position.count / 3); DECID.maxD = low ? 52 : 115;
   DECID.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [k === 2 || k === 3 ? pale : moss, leaf], cap); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
   const it = bakeImpostors(DECIDIMP, geos, (k, unlit) => [unlit((k === 2 || k === 3 ? TEX.bark : TEX.barkmoss).map, false), unlit(tex, true)]), quad = new THREE.PlaneGeometry(2, 2);
   DECID.look = new THREE.InstancedBufferAttribute(new Float32Array(YARD_TREES.length), 1); DECID.look.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aLook', DECID.look);

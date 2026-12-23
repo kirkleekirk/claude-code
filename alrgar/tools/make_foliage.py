@@ -87,7 +87,22 @@ if want('maple'):
         for i in sorted(order, key=lambda i: ends[i][1]):
             x, y, a = ends[i]; k = lv[int(q.integers(0, len(lv)))]; k = leaf_autumn(k, q, kinds[int(q.integers(0, len(kinds)))]); g = 0.72 + 0.5 * q.random(); place(im, tint(k, (g, g, g)), (x, y), np.pi / 2 + (q.random() - 0.5) * 1.7, C * (0.17 + 0.07 * q.random()), 0.55 + 0.45 * q.random())
         return im.resize((512, 512), Image.LANCZOS)
-    sheet.paste(twig(['yellow', 'gold', 'yellow', 'green'], 15, 5), (0, 0)); sheet.paste(twig(['gold', 'brown', 'yellow'], 12, 6), (512, 0)); sheet.paste(twig(['brown', 'gold'], 6, 8), (0, 512))
+    def bare():   # a maple shoot after the leaves are down: twigs in pairs, a kink at every joint, buds on short spurs, one curled leaf left
+        q = np.random.default_rng(31); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); left = []
+        def shoot(x, y, a, ln, w, dep):
+            n = (9, 6, 4)[2 - dep] if dep else 3; up = -np.pi / 2
+            for i in range(n):
+                f = i / n; a += (q.random() - 0.5) * 0.5 + (up - a) * (0.05 if dep < 2 else 0.1); st = ln / n * (1.12 - 0.3 * f); x1, y1 = x + np.cos(a) * st, y + np.sin(a) * st; ww = max(SS * 1.25, w * (1 - 0.72 * f)); g = 0.78 + 0.35 * q.random() + 0.12 * (2 - dep)
+                d.line([(x, y), (x1, y1)], fill=(int(74 * g), int(65 * g), int(58 * g), 255), width=max(2, int(ww)), joint='curve'); k = ww * 0.68; d.ellipse([x1 - k, y1 - k, x1 + k, y1 + k], fill=(int(66 * g), int(56 * g), int(50 * g), 255)); x, y = x1, y1
+                if dep and i < n - 1 and (i or dep < 2):
+                    for sd in (-1, 1):
+                        if q.random() < 0.86: shoot(x, y, a + sd * (0.62 + q.random() * 0.45), ln * (0.52 - 0.3 * f) * (0.75 + 0.5 * q.random()), ww * 0.6, dep - 1)
+                elif not dep and q.random() < 0.6: b = a + (0.9 if q.random() < 0.5 else -0.9); s2 = SS * (4 + 5 * q.random()); d.line([(x, y), (x + np.cos(b) * s2, y + np.sin(b) * s2)], fill=(92, 66, 54, 255), width=max(2, int(SS * 1.1)))
+            e = SS * 1.15; d.ellipse([x - e, y - e * 1.2, x + e, y + e * 1.2], fill=(96, 62, 50, 255)); left.append((x, y))
+        shoot(C * 0.5, C * 0.995, -np.pi / 2, C * 0.76, 6.5 * SS, 2)
+        for i in (7, 23): x, y = left[i % len(left)]; k = leaf_autumn(lv[i % len(lv)], q, 'brown'); place(im, tint(k, (0.7, 0.66, 0.62)), (x, y), np.pi / 2 + 0.2, C * 0.11, 0.42)
+        return im.resize((512, 512), Image.LANCZOS)
+    sheet.paste(twig(['yellow', 'gold', 'yellow', 'green'], 15, 5), (0, 0)); sheet.paste(twig(['gold', 'brown', 'yellow'], 12, 6), (512, 0)); sheet.paste(bare(), (0, 512))
     for i in range(9):
         k = leaf_autumn(lv[i % len(lv)], r, ['yellow', 'gold', 'brown', 'gold', 'brown', 'yellow', 'brown', 'gold', 'brown'][i]); cell = Image.new('RGBA', (340, 340)); place(cell, k, (170, 322), -np.pi / 2, 300); cell = cell.rotate(float(r.random() * 360), resample=Image.BICUBIC).resize((170, 170), Image.LANCZOS); sheet.paste(cell, (512 + (i % 3) * 170, 512 + (i // 3) * 170))
     save(sheet, 'maple', 80)
