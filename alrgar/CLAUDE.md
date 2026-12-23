@@ -85,6 +85,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `02a_assets.js` | Unpacks the scans (`SCAN.*`), people and rooms. `SCAN_CAL` and `scanGain` set how bright a surface really is |
 | `03_render.js` | Renderer, AgX tone map, height fog (`FOGU`), sky shader (`SKYU`, includes fog), `wetMat()` wet-surface material (puddles, ripples, planar reflection), light anchor pool (`LIGHTS`), `FogLightPass` volumetric glow, bloom and grade |
 | `03b_batch.js` | Draw-call batching: size classes, chunks, `solidBucket`, `addStatic` (receives shadows, casts none), `instanced` |
+| `03c_farlights.js` | **Every lamp that is not one of the few real lights** (street lamps, porches, pumps, headlights): a half-size pass after the scene works out their light from the depth picture (`farLights`), matched to the real lights by the known sky light (`hemi`), and gives them their glow (`farHalos`). A lamp's share fades as a real light takes it over (`a.real`). Costs nothing by day; `?far=0` or `FARL.on` turns it off |
 | `04_world_terrain.js` | `ROAD_SPECS` (all roads as spline control points), road sampling, `syncJunctions`, terrain (`baseHeight`, `terrainHeight`, `groundHeight`, `shoreX`, `mainlandX`), graded lots (`addFlat`), occupancy grid `OCC`, `COLLIDERS`, `PLATFORMS`, `RAMPS`, `Bucket` (merged static geometry) |
 | `05a_room_table.js`, `05a_windows.js` | The rooms behind windows (`ROOMS`, rendered by `tools/make_rooms.py`), the glass shader, curtains, lettering on glass |
 | `05_world_town.js` | `Frame` builder, shop buildings (`SHOPS`), sign and neon atlases (`signUV`, `neonUV`), window glass with interior mapping (`TOWN.glass`, `GLASSU`) |
@@ -205,7 +206,8 @@ These are learned the hard way. Follow them.
 
 ### Lights
 
-- There are about 500 anchors in `LIGHTS.anchors`, but only a tiny pool of real lights. On High that pool is 4 point lights and 8 spots, given to the nearest anchors.
+- There are about 500 anchors in `LIGHTS.anchors`, but only a tiny pool of real lights; `03c_farlights.js` does all the others, on phones too. Lamps inside walk-in rooms are left out there (kinds `diner`, `tv`, `lamp`): the room already carries their light.
+- On High that pool is 4 point lights and 8 spots, given to the nearest anchors.
 - Pool lights cast **no shadows**, so light goes through walls:
   - Light interiors with **downward spots**.
   - Keep point lights away from facades; chrome eaves pick up specular blobs.
