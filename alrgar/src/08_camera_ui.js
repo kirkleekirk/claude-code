@@ -11,7 +11,7 @@ function setFlash(on) { flashOn = on; flashlight.intensity = on ? 260 : 0; const
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
 function collide(p, r = 0.35) {
   for (const c of COLLIDERS) {
-    if (c.on && !c.on()) continue;
+    if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
         const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
@@ -102,6 +102,8 @@ const SHOTS = [
   { id: 'checkpoint-dusk', name: 'Deputy Haskett\'s checkpoint', fn: () => { const p = V3(CHECK.pos.x + 24, 0, CHECK.pos.z - 2.6); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(CHECK.pos.x - 6, CHECK.pos.y + 1.4, CHECK.pos.z + 0.6) }; }, hour: 16.7, rain: 0.25, fog: 0.1, mode: 'walk' },
   { id: 'bridge-plate', name: "The Widow's Span, name plate", fn: () => { const p = V3(BRIDGE.a.x - 7, 0, BRIDGE.zc + 1.75); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(BRIDGE.a.x + 24, BRIDGE.a.y + 6.4, BRIDGE.zc + 0.4) }; }, hour: 17.6, rain: 0.1, fog: 0.08, mode: 'walk' },
   { id: 'ferry-dock', name: 'The Old Ferry Dock', fn: () => { const p = V3(FERRY.pos.x - 2.5, 0, -512); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(FERRY.pos.x + 16, FERRY.pos.y + 2.0, FERRY.pos.z - 6) }; }, hour: 16.9, rain: 0.1, fog: 0.38, mode: 'walk' },
+  { id: 'ferry-shed', name: 'The ferry ticket shed, night rain', fn: () => { const p = V3(218.6, 0, -537.4); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(216.1, FERRY.pos.y + 1.45, -545) }; }, hour: 20.8, rain: 0.45, fog: 0.3, mode: 'walk' },
+  { id: 'constance', name: 'For the thirty-one', fn: () => { const p = V3(217.2, 0, -529.6); p.y = groundHeight(p.x, p.z) + 1.55; return { pos: p, at: V3(213.5, FERRY.pos.y + 0.75, -531.5) }; }, hour: 18.2, rain: 0.15, fog: 0.2, mode: 'walk' },
   { id: 'span-below', name: 'Under the Widow\'s Span', fn: () => { const p = V3(FERRY.pos.x + 9, 0, FERRY.pos.z + 1); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(BRIDGE.a.x + 120, BRIDGE.a.y + 4, BRIDGE.zc) }; }, hour: 15.9, rain: 0.05, fog: 0.22, mode: 'walk' },
   { id: 'aerial-span', name: "Aerial, the Widow's Span", pos: V3(140, 125, -395), at: V3(345, 0, -515), hour: 15.4, rain: 0.0, fog: 0.0, fogScale: 0.3, mode: 'fly' },
 ];

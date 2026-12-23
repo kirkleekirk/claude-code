@@ -93,6 +93,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05p_civic.js` | Gas station, school, church; steel sash, pumps, cut-out letters (`cutLetters`), `linePaint` |
 | `05q_harbor.js` | Marina, boats, harbormaster, cannery |
 | `05r_mill.js` | Walk-in sawmill, burner, chain-link fence, water tower |
+| `05t_ferry.js` | The Old Ferry Dock: landing, transfer span, lifting frame, wing walls, ticket shed, the Constance stone. `FERRY.end` and `FERRY.locket` mark where Molly stands and where the locket sits |
 | `05s_cemetery.js` | Pioneer Cemetery: the list of graves (`GRAVES`), stone carving, iron, the Ashgrove tomb |
 | `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
@@ -257,6 +258,10 @@ These are learned the hard way. Follow them.
 - `FLATS` pads can be turned (`ry`). `MEADOWS` makes the terrain itself a lawn. A new `openMark` re-rolls the whole forest, because they share one random sequence.
 - The town's layout depends on the order of `rand()`, `rr()` and `pick()` calls. When you rebuild something old, keep its calls or everything after it moves. New things use their own `mulberry32`.
 - `UNDERS` darkens the ground below decks. `dryBox` keeps rain out from under a roof.
+- `TOWN.b.steel` is painted steel rusting through (the tint is the paint). `TOWN.b.rock` is laid stone. `riverRock()` builds a river-rock stack stone by stone. `strut(..., ends, true)` lays the wood grain along a timber.
+- `BEACH_CLEAR` keeps loose boulders and driftwood off built ground. `addWeed()` plants a weed by hand.
+- `TOWN.b.concrete` is already built when the landmarks go up, so anything added to it later never shows. Use `addStatic(geo, material)`.
+- A collider blocks at every height. Give it `above: (x) => y` when people can walk underneath.
 - Interiors get no shade from the sky light, so give them dark colours and one small light.
 - Lines and decals on slabs need `linePaint()`. Panes and letters must stand a few millimetres proud. Never leave two faces in one plane.
 - **Never write a closing script tag anywhere in `src/`,** not even in a comment.
@@ -308,7 +313,7 @@ Not built yet:
 
 ## Left to do in the big redo
 
-1. **Last landmarks:** motel chimney (stacked blocks), ferry ramp and ticket shed, memorial park, side walls of the Main Street shops, lamp glass that goes black when off (05i, 05j, 05k), the diner payphone (`propPhone`) and its pole-sign posts, `hwy9-day` at a brighter hour.
+1. **Last landmarks:** memorial park, side walls of the Main Street shops, lamp glass that goes black when off (05i, 05j, 05k), the diner payphone (`propPhone`) and its pole-sign posts, `hwy9-day` at a brighter hour.
 2. **Interiors:** diner, motel office, Room 9.
 3. **Animals:** dogs, crows, gulls.
 4. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.

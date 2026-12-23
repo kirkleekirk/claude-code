@@ -273,6 +273,13 @@ function makeGlowSprite() { // soft radial glow for lamp halos and light pools
 // 23 florist, 24 optometrist, 25 realty and insurance, 26 newspaper, 27 sporting goods, 28 auto parts, 29 fabric, 30 pharmacy, 31 salon
 // (the atlas is 8 x 4; the window shader reads it that way)
 
+function makeFlake(S = 512) {   // old steelwork, two metres across: the rust itself in the colour, how soon the paint lets go at each spot in the alpha
+  const field = (p, seed) => { const a = new Float32Array(p * p), r = mulberry32(seed); for (let i = 0; i < a.length; i++) a[i] = r(); return (u, v) => { const x = u * p, y = v * p, i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const q = (m, n) => a[(n % p) * p + (m % p)]; return lerp(lerp(q(i, j), q(i + 1, j), f), lerp(q(i, j + 1), q(i + 1, j + 1), f), g); }; };
+  const N = [6, 13, 29, 61, 127].map((p, i) => field(p, 911 + i * 7)), W = [0.3, 0.26, 0.2, 0.14, 0.1], c = mkCanvas(S), hc = mkCanvas(S), g = c.getContext('2d'), q = hc.getContext('2d'), A = g.createImageData(S, S), B = q.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, n = N.map((f) => f(u, v)); let h = 0; n.forEach((k, i) => { h += k * W[i]; }); h = clamp((h - 0.5) * 2.3 + 0.5, 0, 1); const m = clamp(n[2] * 0.5 + n[4] * 0.5, 0, 1), d = clamp(n[1] * 0.6 + n[3] * 0.4, 0, 1), i = (y * S + x) * 4, e = 0.72 + 0.5 * m;
+    A.data[i] = lerp(74, 146, d) * e; A.data[i + 1] = lerp(46, 82, d) * e; A.data[i + 2] = lerp(34, 46, d) * e; A.data[i + 3] = 128 + h * 127; const k = lerp(0.3 + 0.3 * m, 0.72 + 0.04 * m, smooth(0.3, 0.36, h)) * 255; B.data[i] = B.data[i + 1] = B.data[i + 2] = k; B.data[i + 3] = 255; }
+  g.putImageData(A, 0, 0); q.putImageData(B, 0, 0); const t = { map: toTex(c, { srgb: true }), normalMap: toTex(normalFromHeight(hc, 1.5)) }; t.map.repeat.set(0.5, 0.5); t.normalMap.repeat.set(0.5, 0.5); return t;
+}
 function buildTextures() {   // scanned surfaces when they are packed in this file (02a_assets.js), otherwise the drawn ones above
   const S = P().tex;
   const SG = Math.max(S, 1024);   // the ground and the road fill half the frame: they stay sharp on every preset
@@ -293,6 +300,7 @@ function buildTextures() {   // scanned surfaces when they are packed in this fi
   TEX.deck = SCAN.deck || TEX.wood;     // planks lying across a pier
   TEX.iron = SCAN.iron || TEX.roof;     // corrugated iron
   TEX.rust = SCAN.rust || TEX.concrete; // plate gone to rust
+  TEX.steel = makeFlake(P().tex < 1024 ? 256 : 512);   // painted steel, rusting through
   TEX.needles = makeNeedles();
   TEX.glow = makeGlowSprite();
 }

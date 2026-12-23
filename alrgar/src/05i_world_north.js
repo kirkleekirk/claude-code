@@ -8,7 +8,6 @@
 const DINER = { F: null, pos: new THREE.Vector3(), phone: new THREE.Vector3(), lightMat: null, tubeMat: null, lotMat: null, glassMat: null, seats: {}, cars: true, door: null, doorAng: 0, doorPos: new THREE.Vector3(), open: true, floorY: 0, inside: null, buzz: null, bell: 0 };
 const BRIDGE = { lamps: [], a: new THREE.Vector3(), b: new THREE.Vector3(), yAt: null, zc: 0 };
 const CHECK = { pos: new THREE.Vector3(), eli: new THREE.Vector3(), eliYaw: 0, amber: [], red: null, blue: null, redA: null, blueA: null };
-const FERRY = { pos: new THREE.Vector3() };
 const northRoad = (id) => ROADS.find((r) => r.spec.id === id);
 // a local rectangle of a frame turned by a multiple of 90 degrees, as a world collider / platform
 function colL(F, lx0, lx1, lz0, lz1, on) { const a = F.P(lx0, 0, lz0), b = F.P(lx1, 0, lz1), c = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; if (on) c.on = on; COLLIDERS.push(c); return c; }
@@ -286,22 +285,22 @@ function buildBridge() {
   RAMPS.push({ x0, x1, z0: zc - 5.3, z1: zc + 5.3, f: (x, z) => yAt(x) + 0.02 + (Math.abs(z - zc) > 3.7 ? 0.2 : 0) });
   for (let x = x0; x <= x1; x += 2.5) for (const sd of [-1, 1]) B.metal.add(boxGeo(0.07, 1.05, 0.07, 1), x, yAt(x) + 0.75, zAt(x) + sd * 5.12, 0, C(0x6a6e6a));
   for (let x = x0; x < x1 - 0.01; x += 10) { const xb = Math.min(x1, x + 10); for (const sd of [-1, 1]) for (const hy of [0.72, 1.24]) segBox('metal', new THREE.Vector3(x, yAt(x) + hy, zAt(x) + sd * 5.12), new THREE.Vector3(xb, yAt(xb) + hy, zAt(xb) + sd * 5.12), 0.06, 0.07, C(0x6a6e6a)); }
-  for (const sd of [-1, 1]) COLLIDERS.push({ x0: x0 + 1, x1: x1 - 1, z0: zc + sd * 5.12 - 0.1, z1: zc + sd * 5.12 + 0.1 });
+  for (const sd of [-1, 1]) COLLIDERS.push({ x0: x0 + 1, x1: x1 - 1, z0: zc + sd * 5.12 - 0.1, z1: zc + sd * 5.12 + 0.1, above: (x) => yAt(x) - 0.2 });
   // the trusses
   const tA = x0 + 8, tB = x1 - 6, SL = (tB - tA) / 3, spans = [[tA, tA + SL], [tA + SL, tA + 2 * SL], [tA + 2 * SL, tB]], Ht = 11.5, W = 6.0;
   spans.forEach(([sa, sb], si) => {
     const n = 10, dx = (sb - sa) / n, node = (i, sd, top) => new THREE.Vector3(sa + i * dx, yAt(sa + i * dx) - 0.15 + (top ? Ht : 0), zAt(sa + i * dx) + sd * W);
     for (const sd of [-1, 1]) {
-      for (let i = 0; i < n; i++) segBox('paintedMetal', node(i, sd, 0), node(i + 1, sd, 0), 0.5, 0.65, col());
-      for (let i = 1; i < n - 1; i++) segBox('paintedMetal', node(i, sd, 1), node(i + 1, sd, 1), 0.55, 0.6, col());
-      segBox('paintedMetal', node(0, sd, 0), node(1, sd, 1), 0.55, 0.6, col()); segBox('paintedMetal', node(n, sd, 0), node(n - 1, sd, 1), 0.55, 0.6, col());
-      for (let i = 1; i < n; i++) segBox('paintedMetal', node(i, sd, 0), node(i, sd, 1), 0.36, 0.36, col());
-      for (let i = 1; i < n - 1; i++) { const lft = i < n / 2, a = lft ? node(i, sd, 1) : node(i, sd, 0), b = lft ? node(i + 1, sd, 0) : node(i + 1, sd, 1); segBox('paintedMetal', a, b, 0.3, 0.3, col()); }
+      for (let i = 0; i < n; i++) segBox('steel', node(i, sd, 0), node(i + 1, sd, 0), 0.5, 0.65, col());
+      for (let i = 1; i < n - 1; i++) segBox('steel', node(i, sd, 1), node(i + 1, sd, 1), 0.55, 0.6, col());
+      segBox('steel', node(0, sd, 0), node(1, sd, 1), 0.55, 0.6, col()); segBox('steel', node(n, sd, 0), node(n - 1, sd, 1), 0.55, 0.6, col());
+      for (let i = 1; i < n; i++) segBox('steel', node(i, sd, 0), node(i, sd, 1), 0.36, 0.36, col());
+      for (let i = 1; i < n - 1; i++) { const lft = i < n / 2, a = lft ? node(i, sd, 1) : node(i, sd, 0), b = lft ? node(i + 1, sd, 0) : node(i + 1, sd, 1); segBox('steel', a, b, 0.3, 0.3, col()); }
     }
-    for (let i = 1; i < n; i++) { segBox('paintedMetal', node(i, -1, 1), node(i, 1, 1), 0.3, 0.35, green); if (i < n - 1) { segBox('paintedMetal', node(i, -1, 1), node(i + 1, 1, 1), 0.14, 0.14, green); segBox('paintedMetal', node(i, 1, 1), node(i + 1, -1, 1), 0.14, 0.14, green); } }
-    for (let i = 0; i <= n; i++) segBox('paintedMetal', node(i, -1, 0).add(new THREE.Vector3(0, -0.95, 0)), node(i, 1, 0).add(new THREE.Vector3(0, -0.95, 0)), 0.4, 0.9, green);
-    for (const i of [1, n - 1]) { const a = node(i, -1, 1), b = node(i, 1, 1); segBox('paintedMetal', a.clone().add(new THREE.Vector3(0, -0.95, 0)), b.clone().add(new THREE.Vector3(0, -0.95, 0)), 0.3, 1.5, green);
-      for (const sd of [-1, 1]) segBox('paintedMetal', node(i, sd, 1).add(new THREE.Vector3(0, -2.7, 0)), new THREE.Vector3(a.x, a.y - 0.95, zAt(a.x) + sd * (W - 1.9)), 0.24, 0.24, green); }
+    for (let i = 1; i < n; i++) { segBox('steel', node(i, -1, 1), node(i, 1, 1), 0.3, 0.35, green); if (i < n - 1) { segBox('steel', node(i, -1, 1), node(i + 1, 1, 1), 0.14, 0.14, green); segBox('steel', node(i, 1, 1), node(i + 1, -1, 1), 0.14, 0.14, green); } }
+    for (let i = 0; i <= n; i++) segBox('steel', node(i, -1, 0).add(new THREE.Vector3(0, -0.95, 0)), node(i, 1, 0).add(new THREE.Vector3(0, -0.95, 0)), 0.4, 0.9, green);
+    for (const i of [1, n - 1]) { const a = node(i, -1, 1), b = node(i, 1, 1); segBox('steel', a.clone().add(new THREE.Vector3(0, -0.95, 0)), b.clone().add(new THREE.Vector3(0, -0.95, 0)), 0.3, 1.5, green);
+      for (const sd of [-1, 1]) segBox('steel', node(i, sd, 1).add(new THREE.Vector3(0, -2.7, 0)), new THREE.Vector3(a.x, a.y - 0.95, zAt(a.x) + sd * (W - 1.9)), 0.24, 0.24, green); }
     // lamps on the verticals, alternating sides, hanging out over the lanes
     for (const i of [2, 5, 8]) { const sd = (i === 5) ? 1 : -1, p = node(i, sd, 0), y = p.y + 7.2;
       segBox('metal', new THREE.Vector3(p.x, y, p.z - sd * 0.2), new THREE.Vector3(p.x, y + 0.25, p.z - sd * 2.0), 0.08, 0.08, C(0x5a5e5a));
@@ -368,57 +367,6 @@ function edgeBlock(road, i, dirSign) { // where the slice ends: a fallen fir and
   const q = road.S[clamp(i, 0, road.S.length - 1)], ang = Math.atan2(q.tx, q.tz);
   fallenTree(q.x + q.tx * 6 * dirSign, q.z + q.tz * 6 * dirSign, ang + Math.PI / 2 + 0.28, 26);
   const F = barricade(q.x - q.tx * 3 * dirSign, q.z - q.tz * 3 * dirSign, dirSign > 0 ? ang + Math.PI : ang, 3.2); F.sign(0, 1.58, 0.04, 2.6, 0.55, signUV('ROAD CLOSED', 'block', 4.6, '#f4f2ec', '#1a1a1a', 'SLIDE AHEAD · NO ACCESS')); for (const sx of [-1.0, 1.0]) F.box('wood', sx, 1.45, -0.02, 0.06, 0.6, 0.05, C(0xe8e4da), 1);
-}
-// ---------------------------------------------------------------- the Old Ferry Dock, north of the bridge
-function buildFerryDock() {
-  const B = TOWN.b, zc = -534, sx = shoreX(zc), r = mulberry32(1959);
-  const ax = sx - 1.0, ay = Math.max(terrainHeight(ax, zc), -2.6) + 0.35, ex = sx + 20, ey = WORLD.waterLevel + 0.55;
-  // concrete abutment and the steel transfer span sloping down to where the ferry's bow used to meet it
-  B.concreteV.add(boxGeo(5, 3.2, 11, 2), ax - 2.5, ay - 1.55, zc, 0, C(0x8e8a82));
-  segBox('paintedMetal', new THREE.Vector3(ax, ay - 0.2, zc), new THREE.Vector3(ex, ey - 0.2, zc), 9, 0.4, C(0x4a5450));
-  for (let k = 0; k < 9; k++) { const t = (k + 0.5) / 9; segBox('paintedMetal', new THREE.Vector3(lerp(ax, ex, t), lerp(ay, ey, t) - 0.05, zc - 4.3), new THREE.Vector3(lerp(ax, ex, t), lerp(ay, ey, t) - 0.05, zc + 4.3), 0.12, 0.08, C(0x6a7470)); }
-  for (const sd of [-1, 1]) segBox('paintedMetal', new THREE.Vector3(ax, ay + 0.5, zc + sd * 4.6), new THREE.Vector3(ex, ey + 0.5, zc + sd * 4.6), 0.3, 1.0, C(0x3e4844));
-  RAMPS.push({ x0: ax - 5, x1: ex, z0: zc - 4.4, z1: zc + 4.4, f: (x) => (x < ax ? ay + 0.05 : lerp(ay, ey, (x - ax) / (ex - ax)) + 0.05) });
-  for (const sd of [-1, 1]) COLLIDERS.push({ x0: ax, x1: ex, z0: zc + sd * 4.6 - 0.15, z1: zc + sd * 4.6 + 0.15 }); COLLIDERS.push({ x0: ex - 0.3, x1: ex + 0.3, z0: zc - 4.6, z1: zc + 4.6 });
-  // the lifting gantry over the outer end: two four-legged lattice towers braced on every face, rusting, with counterweights, cables and a caged work lamp
-  for (const sd of [-1, 1]) { const tx = ex + 0.5, tz = zc + sd * 5.6, rust = (k) => C(0x5a6660).lerp(C(0x7a4a34), (r() * 0.5 + (k % 2) * 0.12));
-    for (const ox of [-0.7, 0.7]) for (const oz of [-0.55, 0.55]) B.paintedMetal.add(boxGeo(0.3, 13, 0.3), tx + ox, ey + 3.5, tz + oz, 0, rust(Math.abs(ox) > 0 ? 1 : 0));
-    for (let hh = 0; hh < 5; hh++) { const y0 = ey - 1 + hh * 2.6, y1 = y0 + 2.6, flip = (hh + (sd > 0 ? 1 : 0)) % 2 ? 1 : -1;
-      for (const oz of [-0.55, 0.55]) { segBox('paintedMetal', new THREE.Vector3(tx - 0.7 * flip, y0, tz + oz), new THREE.Vector3(tx + 0.7 * flip, y1, tz + oz), 0.1, 0.1, rust(hh)); segBox('paintedMetal', new THREE.Vector3(tx + 0.7 * flip, y0, tz + oz), new THREE.Vector3(tx - 0.7 * flip, y1, tz + oz), 0.08, 0.08, rust(hh + 1)); }
-      for (const ox of [-0.7, 0.7]) segBox('paintedMetal', new THREE.Vector3(tx + ox, y0, tz - 0.55 * flip), new THREE.Vector3(tx + ox, y1, tz + 0.55 * flip), 0.1, 0.1, rust(hh + 2));
-      B.paintedMetal.add(boxGeo(1.5, 0.1, 1.2), tx, y1, tz, 0, rust(hh)); }
-    B.paintedMetal.add(boxGeo(1.3, 2.0, 1.0), tx, ey + 6.5, tz + sd * 0.9, 0, C(0x3a3e3c)); addWire(new THREE.Vector3(tx, ey + 9.7, tz), new THREE.Vector3(ex - 0.3, ey + 0.8, zc + sd * 4.4), 0.05, 0.025);
-    B.metal.add(boxGeo(0.08, 0.08, 0.5), tx, ey + 10.3, tz + sd * 0.8, 0, C(0x2a2e2c)); B.bulb.add(boxGeo(0.16, 0.2, 0.16), tx, ey + 10.1, tz + sd * 1.05, 0, C(0xffffff)); B.metal.add(boxGeo(0.28, 0.06, 0.28), tx, ey + 10.3, tz + sd * 1.05, 0, C(0x2a2e2c));
-    addAnchor({ pos: new THREE.Vector3(tx, ey + 9.8, tz + sd * 1.3), dir: new THREE.Vector3(-0.3, -1, 0).normalize(), color: new THREE.Color(1.0, 0.78, 0.5), power: 110, angle: 1.0, penumbra: 0.8, distance: 22, glow: 0.05, kind: 'sodium', group: 'street', flicker: 0.15 });
-    for (let k = 0; k < 5; k++) B.dark.add(boxGeo(0.05, 1.2 + r() * 2.4, 0.01), tx + (r() - 0.5) * 1.3, ey + 1.8 + r() * 6, tz - 0.58 * (k % 2 ? 1 : -1), 0, C(0x3a2218)); }                         // rust streaks
-  segBox('paintedMetal', new THREE.Vector3(ex + 0.5, ey + 10, zc - 5.8), new THREE.Vector3(ex + 0.5, ey + 10, zc + 5.8), 0.6, 0.8, C(0x5a6660));
-  // rotting timber wing walls flaring out to the slip mouth, and the dolphins
-  for (const sd of [-1, 1]) { for (let t = 0; t <= 30; t += 1.3) { if (r() < 0.12) continue; const x = ex + 1 + t, z = zc + sd * (6.2 + t * 0.22); pilings(B, x, z, ey + 1.5 + (r() - 0.5) * 0.6 - (r() < 0.2 ? 1.2 : 0), 0.2); }
-    for (const hy of [0.6, 1.4]) segBox('wood', new THREE.Vector3(ex + 1, ey + hy, zc + sd * 6.0), new THREE.Vector3(ex + 31, ey + hy - (hy > 1 ? 0.5 : 0), zc + sd * (6.0 + 30 * 0.22)), 0.25, 0.3, C(0x4a3e32));
-    for (let k = 0; k < 7; k++) { const a = k / 6 * 6.28, rad = k ? 0.55 : 0, x = ex + 36 + Math.cos(a) * rad, z = zc + sd * 14.5 + Math.sin(a) * rad; pilings(B, x, z, ey + (k ? 1.6 : 2.4), 0.22); } }
-  // the ticket shed above the beach, its sad schedule, and the plaque for the Constance
-  const shx = sx - 4.5, shz = zc - 10, sy = drawnHeight(shx, shz), F = new Frame(shx, sy + 0.35, shz, -Math.PI / 2);
-  F.box('wood', 0, -0.12, -1.5, 4.2, 0.2, 3.6, C(0x6a5a48), 1); for (const [px, pz] of [[-1.9, 0.1], [1.9, 0.1], [-1.9, -3.1], [1.9, -3.1], [0, 0.1], [0, -3.1]]) { const w = F.P(px, 0, pz), gy = terrainHeight(w.x, w.z), h = Math.max(0.9, sy + 0.35 - 0.22 - gy + 0.4);
-    F.box('wood', px, -0.22 - h / 2 + 0.0, pz, 0.2, h, 0.2, C(0x4a3e32), 1); F.box('concreteV', px, -0.22 - h + 0.42, pz, 0.46, 0.24, 0.46, C(0x7a766e), 1); }
-  F.box('siding', 0, 1.4, -1.5, 3.6, 2.8, 3.0, C(0x6a8a8a), 2.4); F.box('roof', 0, 2.98, -1.5, 4.3, 0.12, 3.7, C(0x3a3c3e), 3, 0, 0.12);
-  F.win(-0.7, 1.6, 0.012, 1.2, 0.9, 1.5, 5, 0); frameWin(F, -0.7, 1.6, 0.0, 1.2, 0.9, C(0xd8d4c8)); F.box('dark', 1.0, 1.05, 0.03, 0.8, 2.0, 0.05, C(0x2a3a3a), 1);
-  F.sign(0, 2.58, 0.05, 3.2, 0.36, signUV('HOLLOW SOUND FERRY', 'block', 8.6, '#e8e2cc', '#2e3e36'));
-  F.sign(-0.7, 1.6, 0.03, 0.82, 0.52, signUV('NO SAILINGS', 'block', 1.6, '#f0ece0', '#8a1a14', 'OCT 1 – APR 30'));
-  F.box('bulb', 0.4, 2.32, 0.12, 0.12, 0.16, 0.12, C(0xffffff), 1); addAnchor({ pos: F.P(0.4, 2.2, 0.5), color: new THREE.Color(1.0, 0.72, 0.42), power: 12, distance: 9, glow: 0.03, kind: 'porch', group: 'street', flicker: 0.4 });
-  { const p = F.P(-2.6, 0, 1.2), y = drawnHeight(p.x, p.z), PF = new Frame(p.x, y, p.z, -Math.PI / 2); PF.box('concreteV', 0, 0.55, 0, 0.7, 1.1, 0.25, C(0x8a8680), 1); PF.sign(0, 0.82, 0.13, 0.56, 0.44, signUV('THE CONSTANCE', 'serif', 1.27, '#5a4a2a', '#e0c88a', 'OCT 31 1959 · 31 SOULS')); COLLIDERS.push({ x0: p.x - 0.4, x1: p.x + 0.4, z0: p.z - 0.4, z1: p.z + 0.4 }); }
-  colL(F, -2.1, 2.1, -3.3, 0.2);
-  // chain across the top of the ramp
-  for (const sd of [-1, 1]) B.paintedMetal.add(cylGeo(0.07, 0.07, 1.0, 8), ax - 0.3, ay + 0.5, zc + sd * 4.4, 0, C(0xd8c020));
-  addWire(new THREE.Vector3(ax - 0.3, ay + 0.92, zc - 4.4), new THREE.Vector3(ax - 0.3, ay + 0.92, zc + 4.4), 0.35, 0.02);
-  // the muddy path: off the highway shoulder, down the bluff, along the beach, under the first span, out to the dock
-  const H = northRoad('hwyN'), hq = H.S[Math.max(0, H.S.length - 24)], ux = BRIDGE.a.x + 16;
-  const pts = [[hq.x - hq.tz * -4.6, hq.z + hq.tx * -4.6], [hq.x + 6, hq.z + 8.5], [hq.x + 20, hq.z + 12.5], [sx - 8, -489], [sx + 2, -492], [ux, -499], [ux + 1, -508], [ux - 1, -518], [ax - 4.5, zc + 6]];
-  const P = []; for (let i = 0; i < pts.length - 1; i++) { const n = Math.max(2, Math.ceil(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) / 1.5)); for (let k = 0; k < n; k++) { const t = k / n; P.push({ x: lerp(pts[i][0], pts[i + 1][0], t) + Math.sin((i * 7 + k) * 0.9) * 0.25, z: lerp(pts[i][1], pts[i + 1][1], t) }); } }
-  P.push({ x: pts[pts.length - 1][0], z: pts[pts.length - 1][1] });
-  let s = 0; P.forEach((p, i) => { if (i) s += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); p.s = s; p.y = drawnHeight(p.x, p.z) + 0.04; const b = P[Math.min(P.length - 1, i + 1)], a = P[Math.max(0, i - 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; });
-  addStatic(ribbonGeo(P, 1.05, 0.05, 2.5, 0, 0, 0.4), wetMat({ tex: SCAN.duff || TEX.ground, color: 0xcfc4b4, fray: 0.4, puddles: 1.0, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.18, polygonOffset: true }));
-  P.forEach((p, i) => occDisk(p.x, p.z, i < 8 ? 2.4 : 1.6, 4));
-  occRect(sx + 6, zc, 46, 34, 0, 3); FERRY.pos.set(ax, ay, zc);
 }
 function buildNorth() {
   buildDiner(); buildBridge(); buildCheckpoint(); buildFerryDock(); buildHighway9();

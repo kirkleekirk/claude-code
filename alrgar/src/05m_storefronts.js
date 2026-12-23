@@ -17,9 +17,10 @@ class MeshBits {   // small hand-built meshes: only the faces you can see
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2], flip = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0; if (!uv) return flip ? this.quad(d, c, b, a, s) : this.quad(a, b, c, d, s);
     const P = flip ? [d, c, b, a] : [a, b, c, d], T = flip ? [uv[3], uv[2], uv[1], uv[0]] : uv; for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...P[i]); this.n.push(...n); this.t.push(...T[i]); } return this;
   }
-  strut(a, b, w, h, ends = false) {   // a squared timber from a to b: w across, h deep
+  strut(a, b, w, h, ends = false, grain = false) {   // a squared timber from a to b: w across, h deep. grain: the wood runs along it
+    const T = (d) => { if (!grain) return null; const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), o = Math.abs(Math.sin(a[0] * 7.1 + a[1] * 13.3 + a[2] * 3.7)) * 5; return [[o, o * 3], [o, o * 3 + l], [o + d, o * 3 + l], [o + d, o * 3]]; };
     const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...e) || 1; for (let i = 0; i < 3; i++) e[i] /= l; let c = Math.abs(e[1]) > 0.99 ? [1, 0, 0] : [-e[2], 0, e[0]]; const cl = Math.hypot(...c); c = c.map((v) => v / cl); const u = [c[1] * e[2] - c[2] * e[1], c[2] * e[0] - c[0] * e[2], c[0] * e[1] - c[1] * e[0]], P = (p, i, j) => [0, 1, 2].map((k) => p[k] + c[k] * w / 2 * i + u[k] * h / 2 * j), neg = (v) => v.map((q) => -q);
-    this.face(P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1), c); this.face(P(a, -1, -1), P(b, -1, -1), P(b, -1, 1), P(a, -1, 1), neg(c)); this.face(P(a, -1, 1), P(b, -1, 1), P(b, 1, 1), P(a, 1, 1), u); this.face(P(a, -1, -1), P(b, -1, -1), P(b, 1, -1), P(a, 1, -1), neg(u));
+    this.face(P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1), c, T(h)); this.face(P(a, -1, -1), P(b, -1, -1), P(b, -1, 1), P(a, -1, 1), neg(c), T(h)); this.face(P(a, -1, 1), P(b, -1, 1), P(b, 1, 1), P(a, 1, 1), u, T(w)); this.face(P(a, -1, -1), P(b, -1, -1), P(b, 1, -1), P(a, 1, -1), neg(u), T(w));
     if (ends) { this.face(P(a, -1, -1), P(a, 1, -1), P(a, 1, 1), P(a, -1, 1), neg(e)); this.face(P(b, -1, -1), P(b, 1, -1), P(b, 1, 1), P(b, -1, 1), e); } return this;
   }
   taper(x, z, y0, y1, r0, r1, s = 1) {   // a square post, half-width r0 at the foot and r1 at the top

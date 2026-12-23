@@ -235,7 +235,7 @@ function flatW(x, z) { let w = 0; for (const f of FLATS) w = Math.max(w, 1 - smo
 const PLATFORMS = [];
 // oriented boxes: a collider or platform may carry {cx, cz, hx, hz, ry} (the box turned by ry like a Frame) next to its x0..z1 bounds, so buildings that follow a road at an angle can be solid
 function inObb(o, x, z, r = 0) { const dx = x - o.cx, dz = z - o.cz, c = Math.cos(o.ry), s = Math.sin(o.ry), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) <= o.hx + r && Math.abs(lz) <= o.hz + r; }
-const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,hx,hz,ry an oriented box whose bounds are x0..z1), optionally {on: () => bool}
+const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,hx,hz,ry an oriented box whose bounds are x0..z1), optionally {on: () => bool} and {above: (x) => y}: only for eyes higher than that
 const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(x, z) -> y} (bridge deck, ferry apron)
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
   let h = drawnHeight(x, z);
@@ -500,6 +500,8 @@ function buildMaterials() {
   MATS.roof = wetMat({ moss: true, tex: TEX.roof, vcol: true, roughness: 0.92, wetDark: 0.72, wetRough: 0.66, wetReflect: 0.08, wetScale: 1.0 });
   MATS.deck = wetMat({ tex: TEX.deck, vcol: true, puddles: 0.25, wetDark: 0.58, wetRough: 0.5, wetReflect: 0.16, normalScale: 1.1 });
   MATS.iron = wetMat({ grime: true, tex: TEX.iron, vcol: true, metalness: 0.3, wetDark: 0.72, wetRough: 0.6, wetScale: 0.8 });
+  MATS.steel = wetMat({ tex: TEX.steel, vcol: true, flake: 0.24, wetDark: 0.74, wetRough: 0.55, wetScale: 0.8 });
+  MATS.rock = wetMat({ tex: TEX.rock, vcol: true, norm: 0.8, neutral: 0.85, color: SCAN.rock ? 0xffffff : 0xe0e0e0, wetDark: 0.6, wetRough: 0.42, wetScale: 0.9, normalScale: 0.9 });   // laid and loose stone, tinted stone by stone
   MATS.rust = wetMat({ tex: TEX.rust, vcol: true, wetDark: 0.66, wetRough: 0.55, wetScale: 0.8 });
   MATS.metal = wetMat({ vcol: true, roughness: 0.45, metalness: 0.85, wetRough: 0.6, wetScale: 0.6 });
   MATS.paintedMetal = wetMat({ vcol: true, roughness: 0.5, metalness: 0.2, wetRough: 0.6, wetScale: 0.6 });

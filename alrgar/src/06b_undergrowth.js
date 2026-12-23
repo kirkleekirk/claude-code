@@ -56,9 +56,12 @@ function buildUnder() {
   UNDER.R = Math.max(...UNDER.kinds.filter((q) => !['log', 'stump', 'litter'].includes(q.id)).map((q) => Math.sqrt(q.R2))); UNDER.Rbig = 85 * k;
   for (const t of YARD_TREES) if (t.kind !== 1) { const key = Math.floor(t.x / 9) + ':' + Math.floor(t.z / 9); if (!UNDER.trees.has(key)) UNDER.trees.set(key, []); UNDER.trees.get(key).push(t); }
 }
+const WEEDS = [];   // what comes up through cracks and along old walls, planted by hand: [kind, x, y, z, size]
+const addWeed = (kind, x, y, z, s = 1) => WEEDS.push([kind, x, y, z, s]);
 function underCell(ci, cj) {
   const cs = UNDER.cs, r = mulberry32(((ci * 73856093) ^ (cj * 19349663)) >>> 0), out = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   const put = (id, x, y, z, sx, sy, sz, ry, tint = 1, tilt = 0, warm = 0) => { m.compose(pv.set(x, y, z), q.setFromEuler(e.set(tilt, ry, 0, 'YXZ')), sv.set(sx, sy, sz)); (out[id] || (out[id] = [])).push([x, z, Float32Array.from(m.elements), tint * (1 + warm), tint, tint * (1 - warm)]); };
+  if (WEEDS.length) { if (!WEEDS.cells) { WEEDS.cells = new Map(); for (const w of WEEDS) { const k = Math.floor(w[1] / cs) + ':' + Math.floor(w[3] / cs); if (!WEEDS.cells.has(k)) WEEDS.cells.set(k, []); WEEDS.cells.get(k).push(w); } } for (const [id, x, y, z, k] of WEEDS.cells.get(ci + ':' + cj) || []) { const h = Math.abs(Math.sin(x * 12.9 + z * 78.2)); put(id, x, y, z, k * (0.85 + 0.3 * h), k * (0.8 + 0.4 * h), k * (0.85 + 0.3 * h), h * 40, 0.75 + 0.3 * h); } }
   const maples = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = UNDER.trees.get((ci + i) + ':' + (cj + j)); if (L) maples.push(...L); }
   if (maples.length) for (let k = 0; k < 9; k++) { const x = (ci + r()) * cs, z = (cj + r()) * cs, g = occGet(x, z), ry = r() * 6.28, dm = Math.min(...maples.map((t) => Math.hypot(t.x - x, t.z - z) / t.s)); if (g === 2 || dm > 8.5 || r() < dm / 11) continue; const y = groundHeight(x, z); if (Math.abs(y - terrainHeight(x, z)) < 0.3) put('leaf', x, y + 0.012, z, 1, 1, 1, ry, 0.8 + r() * 0.35); }
   for (const t of UNDER.firs.get(ci + ':' + cj) || []) { // what gathers at the foot of a fir: shed needles where it stands on grass, ferns and dead sticks between the roots
