@@ -99,6 +99,20 @@ const LIGHT_CORE_R2 = 1.1;
   THREE.ShaderChunk[k] += `
   { float gl = max( reflectedLight.directSpecular.r, max( reflectedLight.directSpecular.g, reflectedLight.directSpecular.b ) ); reflectedLight.directSpecular /= 1.0 + gl * 0.3; }`; }
 
+// A car has two headlamps, not one in the middle of its bumper: a spot light marked with CAR_DECAY is split into a left and a right lamp of half the strength, so a wet road shows two streaks.
+const CAR_DECAY = 2.001, CAR_LAMP_X = 0.66;
+{ const k = 'lights_fragment_begin', src = THREE.ShaderChunk[k], at = src.indexOf('SpotLight spotLight;'), info = 'getSpotLightInfo( spotLight, geometryPosition, directLight );', re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  let q = src.slice(at); const ok = at > 0 && q.includes(info) && q.includes(re);
+  if (ok) {
+    q = q.replace('SpotLight spotLight;', 'SpotLight spotLight; bool carLamps; vec3 lampSide;')
+      .replace(info, `carLamps = spotLight.decay > 2.0005; lampSide = carLamps ? normalize( cross( spotLight.direction, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) * ${CAR_LAMP_X.toFixed(2)} : vec3( 0.0 ); spotLight.position += lampSide;
+		${info}
+		if ( carLamps ) directLight.color *= 0.5;`)
+      .replace(re, `${re}
+		if ( carLamps ) { spotLight.position -= 2.0 * lampSide; ${info} directLight.color *= 0.5; ${re} }`);
+    THREE.ShaderChunk[k] = src.slice(0, at) + q;
+  } else console.warn('car lamp patch skipped: three.js changed its light chunk'); }
+
 // ---------- wet surface material ----------
 const RIPPLE_GLSL = `
   vec2 hash22( vec2 p ) { p = vec2( dot( p, vec2( 127.1, 311.7 ) ), dot( p, vec2( 269.5, 183.3 ) ) ); return fract( sin( p ) * 43758.5453 ); }
@@ -439,7 +453,7 @@ function updateLightPool(dt) {
     if (u.out && u.f <= 0) { u.a = null; u.out = false; l.intensity = 0; continue; }
     const e = u.f * u.f * (3 - 2 * u.f);
     l.color.copy(a.color); l.intensity = a.power * anchorLevel(a) * e; l.distance = a.distance; l.position.copy(a.pos);
-    if (l.isSpotLight) { l.angle = a.angle; l.penumbra = a.penumbra; l.target.position.copy(a.pos).add(a.dir); l.target.updateMatrixWorld(); }
+    if (l.isSpotLight) { l.decay = a.kind === 'head' ? CAR_DECAY : 2; l.angle = a.angle; l.penumbra = a.penumbra; l.target.position.copy(a.pos).add(a.dir); l.target.updateMatrixWorld(); }
   }
 }
 

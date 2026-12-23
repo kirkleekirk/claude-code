@@ -62,6 +62,7 @@
   #zone { position:absolute; right:22px; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:right; opacity:0;
     transition:opacity 1.4s ease; text-shadow:0 2px 8px rgba(0,0,0,.9); }
   #zone.show { opacity:1; }
+  @media (pointer:coarse) { #zone { bottom:calc(12px + env(safe-area-inset-bottom)); } #zone .z1 { font-size:min(7vw,28px) !important; line-height:1.15; } #zone .z2 { font-size:min(3.2vw,12px) !important; margin-top:0 !important; } }   /* clear of the thumb buttons */
   #zone .z1 { font-size:min(7vw,34px); font-style:italic; color:#f0eadc; }
   #zone .z2 { font-size:min(3.6vw,15px); letter-spacing:.22em; text-transform:uppercase; color:#b7b0a0; margin-top:2px; font-family: Georgia, serif; }
   #hint { position:absolute; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%);

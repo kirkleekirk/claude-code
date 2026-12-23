@@ -113,15 +113,17 @@ if want('under'):
             for j in range(13): cc = c * (0.55 + 0.6 * k[j]); d.polygon([(x[j] - p[j], y[j]), (x[j] + p[j], y[j]), (x[j + 1] + p[j + 1], y[j + 1]), (x[j + 1] - p[j + 1], y[j + 1])], fill=g8(cc))
         return im.resize((384, 512), Image.LANCZOS)
     sheet.paste(tuft(1, 120, 0.3, 0.86, 0.16), (256, 512)); sheet.paste(tuft(2, 90, 0.4, 0.97, 0.55), (640, 512))
-    # salal / evergreen shrub sprig: 512 x 512, leathery elliptic leaves along arching twigs
-    lv = pieces(Image.open(L + 'elliptic.albedo.avif').convert('RGBA'), 3000); print('elliptic leaves', [x.size for x in lv]); C = 512 * 2; im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im)
-    for b in range(9):
-        a = -np.pi / 2 + (b - 4) * 0.27 + (r.random() - 0.5) * 0.15; x, y = C * (0.5 + (b - 4) * 0.012), C * 0.99; ln = C * (0.92 - 0.05 * abs(b - 4)) * (0.8 + 0.2 * r.random()); pts = [(x, y)]
-        for j in range(16):
-            a += (b - 4) * 0.012 + (r.random() - 0.5) * 0.1; x += np.cos(a) * ln / 16; y += np.sin(a) * ln / 16; pts.append((x, y))
-        d.line(pts, fill=(82, 58, 42, 255), width=6)
-        for j in [x / 2 for x in range(5, 33)]:
-            k = lv[int(r.integers(0, len(lv)))]; g = (0.34 + 0.5 * j / 16) * (0.75 + 0.5 * r.random()); red = r.random() < 0.07; k = tint(k, (g * 1.6, g * 0.8, g * 0.4) if red else (g * 0.86, g, g * 0.6), 0.8); p0 = pts[int(j)]; place(im, k, p0, a + (1 if (j * 2) % 2 else -1) * (0.55 + 0.7 * r.random()), C * (0.15 + 0.06 * r.random()), 0.75 + 0.5 * r.random())
+    # salal: 512 x 512, a mound of zigzag twigs with leathery leaves about as long as a finger (a card is a metre or more across), dark inside, paler where the light gets at it
+    lv = pieces(Image.open(L + 'elliptic.albedo.avif').convert('RGBA'), 3000); lv = [k.resize((max(2, k.width * 160 // k.height), 160), Image.LANCZOS) for k in lv]; print('elliptic leaves', len(lv)); C = 512 * 2; im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); q = np.random.default_rng(1996); twigs = []
+    while len(twigs) < 165:
+        x, y = q.random() * 2 - 1, q.random(); lim = (1 - abs(x) ** 5) ** 0.7 * (0.8 + 0.1 * np.sin(x * 6 + 1) + 0.09 * np.sin(x * 15))
+        if 0.04 < y < lim: twigs.append((q.random() * 0.75 + 0.25 * y / max(lim, 0.1), x, y, y / max(lim, 0.1)))
+    for dep, x, y, rim in sorted(twigs):
+        x0, y0, x1, y1 = C * (0.5 + x * 0.3 + (q.random() - 0.5) * 0.1), C, C * (0.5 + x * 0.475), C * (0.99 - y); lean = (q.random() - 0.5) * 0.12 * C; t = np.linspace(0, 1, 19); px = x0 + (x1 - x0) * t ** 1.5 + lean * np.sin(t * np.pi); py = y0 + (y1 - y0) * t ** 0.85; zz = np.where(np.arange(19) % 2, 1, -1) * 2.6; px = px + zz; g0 = 0.2 + 0.5 * dep + 0.22 * rim
+        d.line(list(zip(px, py)), fill=(int(70 * g0 + 20), int(44 * g0 + 14), int(34 * g0 + 10), 255), width=3); n0 = 19 - int(6 + 5 * q.random())
+        for i in range(max(3, n0), 19):
+            sd = 1 if i % 2 else -1; ta = np.arctan2(py[i] - py[i - 1], (px[i] - px[max(0, i - 2)]) or 1e-3); a = ta + sd * (0.75 + 0.45 * q.random()) if i < 18 else ta; g = g0 * (0.78 + 0.44 * q.random()) * (0.86 + 0.016 * (i - n0)); c = q.random()
+            col = (g * 1.1, g * 0.62, g * 0.34) if c < 0.035 else (g * 0.98, g * 1.04, g * 0.5) if c > 0.9 else (g * 0.72, g * 0.92, g * 0.52); k = lv[int(q.integers(0, len(lv)))]; place(im, tint(k, col, 0.85), (px[i], py[i]), a, C * (0.07 + 0.034 * q.random()) * (1 - 0.25 * (i == 18)), 0.92 - 0.35 * q.random())
     sheet.paste(im.resize((512, 512), Image.LANCZOS), (256, 0))
     # dead roadside weeds, gone to seed: 256 x 512
     W, H = 256 * SS, 512 * SS; im = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(im)

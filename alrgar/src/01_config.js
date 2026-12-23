@@ -15,7 +15,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 
-const BUILD = 'Beta · Phase A · Checkpoint 1 (Main Street)';
+const BUILD = 'Beta · Phase A · Alrgar, October 1996';
 const QS = new URLSearchParams(location.search);
 const TEST_MODE = QS.has('test');
 const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 && matchMedia('(pointer: coarse)').matches;
