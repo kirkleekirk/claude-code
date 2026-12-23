@@ -35,6 +35,20 @@ function roadPath(id, side, off = 0.9) { const rd = ROADS.find((r) => r.spec.id 
 function mainPath(side, z0 = -194, z1 = 194) { const P = []; for (let z = z0; z <= z1; z += 4) P.push(new THREE.Vector3(side * (7.2 + Math.random() * 0.9), 0.15, z)); return P; }
 function pathLen(P) { let s = 0; P[0].s = 0; for (let i = 1; i < P.length; i++) { s += P[i].distanceTo(P[i - 1]); P[i].s = s; } P.len = s; return P; }
 function pathAt(P, s, out) { s = clamp(s, 0, P.len); let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s < s) lo = m; else hi = m; } const a = P[lo], b = P[hi], t = (s - a.s) / Math.max(1e-4, b.s - a.s); out.set(lerp(a.x, b.x, t), 0, lerp(a.z, b.z, t)); return Math.atan2(b.x - a.x, b.z - a.z); }
+// ---------- nobody walks through a parking meter ----------
+function gapTo(c, x, z) { if (c.cx !== undefined) { const co = Math.cos(c.ry), si = Math.sin(c.ry), dx = x - c.cx, dz = z - c.cz, u = Math.abs(dx * co - dz * si) - c.hx, v = Math.abs(dx * si + dz * co) - c.hz; return u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); }
+  const u = Math.max(c.x0 - x, x - c.x1), v = Math.max(c.z0 - z, z - c.z1); return u > 0 || v > 0 ? Math.hypot(Math.max(u, 0), Math.max(v, 0)) : Math.max(u, v); }
+function clearPath(P, room = 0.34) {   // the same walk, stepping round whatever stands in it
+  const step = 0.7, Q = [], len = P.len ?? pathLen(P).len, v = new THREE.Vector3(); for (let s = 0; s <= len; s += step) { const yaw = pathAt(P, s, v); Q.push({ x: v.x, z: v.z, y: P[0].y, nx: Math.cos(yaw), nz: -Math.sin(yaw), o: 0 }); }
+  let X0 = 1e9, X1 = -1e9, Z0 = 1e9, Z1 = -1e9; for (const q of Q) { X0 = Math.min(X0, q.x); X1 = Math.max(X1, q.x); Z0 = Math.min(Z0, q.z); Z1 = Math.max(Z1, q.z); }
+  const near = COLLIDERS.filter((c) => !c.on && !c.above && !c.onRoad && c.x1 > X0 - 3 && c.x0 < X1 + 3 && c.z1 > Z0 - 3 && c.z0 < Z1 + 3), free = (q, o) => { const x = q.x + q.nx * o, z = q.z + q.nz * o; for (const c of near) if (x > c.x0 - 0.5 && x < c.x1 + 0.5 && z > c.z0 - 0.5 && z < c.z1 + 0.5 && gapTo(c, x, z) < room) return false; return true; };
+  for (let pass = 0; pass < 3; pass++) { const add = new Float32Array(Q.length); let any = false;
+    for (let i = 0; i < Q.length; i++) { if (free(Q[i], Q[i].o)) continue; let j = i; while (j + 1 < Q.length && (!free(Q[j + 1], Q[j + 1].o) || (j + 2 < Q.length && !free(Q[j + 2], Q[j + 2].o)))) j++;
+      let best = null; for (const sg of [1, -1]) { let m = 0; for (let k = i; k <= j && m < 99; k++) { let o = 0; while (o < 3.2 && !free(Q[k], Q[k].o + sg * o)) o += 0.08; m = o >= 3.2 ? 99 : Math.max(m, o); } if (m < 99 && (!best || m < Math.abs(best))) best = sg * m; }
+      if (best !== null) { any = true; for (let k = Math.max(0, i - 4); k <= Math.min(Q.length - 1, j + 4); k++) { const d = k < i ? i - k : k > j ? k - j : 0, w = 1 - d / 5, o = best * w * w * (3 - 2 * w); if (Math.abs(o) > Math.abs(add[k])) add[k] = o; } } i = j; }
+    if (!any) break; for (let k = 0; k < Q.length; k++) Q[k].o += add[k]; }
+  return pathLen(Q.map((q) => new THREE.Vector3(q.x + q.nx * q.o, q.y, q.z + q.nz * q.o)));
+}
 // ---------- the cast ----------
 function person(o) {
   const r = Math.random, p = Object.assign({ pos: new THREE.Vector3(), yaw: 0, phase: r() * 6.28, s: 0, dir: 1, speed: 1.25 + r() * 0.35, scale: 0.95 + r() * 0.12, hours: [7, 19], mode: 'walk',
@@ -57,7 +71,7 @@ function buildCast() {
   if (PARK.benches) PARK.benches.forEach((b, i) => st(b.clone().setY(0.15), Math.atan2(-Math.sign(b.x), 0), i ? [10, 17] : [12, 19.5], 'sit', { top: i ? 0x6a3a2a : 0x3a4a6a, hair: 0xb0a890 }));
   { const rialto = SHOPS.find((s) => /GUTTED SALMON/i.test(s.s.sign || '')) || SHOPS[Math.floor(SHOPS.length / 2)]; const p = rialto.F.P(rialto.s.w / 2 - 0.7, 0.0, 0.9); st(p, Math.atan2(-Math.sign(p.x), 0.3), [19, 25.3], 'smoke', { top: 0x2a2a2a, hat: 0x1c2a44 }); const p2 = rialto.F.P(-rialto.s.w / 2 + 1.2, 0.0, 1.4); st(p2, Math.atan2(-Math.sign(p2.x), -0.4), [20, 24], 'idle', { top: 0x5a1a22 }); }
   st(MARINA.fish.clone(), Math.PI, [5, 11.5], 'fish', { top: 0xc8a020, hat: 0xc8a020 });
-  st(new THREE.Vector3(23.2, 0, -241.5), 0.4, [6, 23], 'idle', { top: 0x8a6a40, hat: 0x8a2a22 });
+  st(new THREE.Vector3(23.2, 0, -240.55), 0.4, [6, 23], 'idle', { kind: 'overall', hatKind: 'cap', top: 0x8a6a40, hat: 0x8a2a22 });
   st(new THREE.Vector3(CANNERY.pos.x - 24.5, CANNERY.pos.y + 0.18, CANNERY.pos.z + 8), -Math.PI / 2, [16, 23.5], 'smoke', { top: 0x3a5a5a, hat: 0x1a1a1a });
   if (DINER.F) { const D = DINER, fy = D.floorY, b2 = D.seats.booths[1], b4 = D.seats.booths[3];
     st(D.F.P(-3.2, 0, -10.2), Math.PI / 2, [6, 22], 'idle', { kind: 'june', stance: 3, top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.98 });                       // June, behind the counter
@@ -77,6 +91,7 @@ function buildCast() {
     bx(0.5, 0.05, 0.48, cx, -0.04 + 0.42, cz); bx(0.5, 0.52, 0.04, cx, -0.04 + 0.7, cz - 0.24); for (const sx of [-0.22, 0.22]) { for (const sz of [-0.21, 0.21]) bx(0.04, 0.4, 0.04, cx + sx, -0.04 + 0.2, cz + sz); bx(0.04, 0.04, 0.44, cx + sx * 1.15, -0.04 + 0.62, cz); } ps++; }
   if (chairs.length) { const m = new THREE.Mesh(BGU.mergeGeometries(chairs.map((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); return g; }), false), new THREE.MeshStandardMaterial({ color: 0x6a5240, roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   PEOPLE.sitters = ps;
+  for (const p of PEOPLE.list) if (p.path) { p.path = clearPath(p.path); p.s = Math.min(p.s, p.path.len); }
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
   const spots = [];
