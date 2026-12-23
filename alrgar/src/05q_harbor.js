@@ -126,7 +126,7 @@ function cruiser(F, L, hc, name, q, side) {   // a small cabin boat with an outb
 }
 function skiff(F, L, hc, q, motor = true) {   // a flat-bottomed plank dory: three thwarts, oars, rainwater in the bottom
   const B = L * 0.33, H = hullOf(F, { L, B, D: 0.16, a: 0.46, f: 0.82, tr: 0.7, rake: L * 0.13, deck: 0.1, wall: 0.045, full: 2.3 }, { side: hc, boot: hc, bottom: C(0x5a5e58), band: C(0xb4b0a0), cap: C(0x7a6448), deck: C(0x5a5a50), inside: C(0x8a8672) }), M = new MeshBits(); for (const z of [-L * 0.36, -L * 0.08, L * 0.2]) { const x = H.hb(H.at(z), 0.34) - 0.05; M.bar(-x, x, 0.3, 0.335, z - 0.13, z + 0.13, 'flrtbk'); } for (let k = 0; k < 5; k++) { const z = -L * 0.3 + k * L * 0.14, x = H.hb(H.at(z), 0.4) - 0.05; for (const s of [1, -1]) M.strut([s * (x - 0.05), 0.11, z], [s * x, 0.46, z], 0.03, 0.045); }
-  M.strut([0.22, 0.38, -L * 0.3], [0.3, 0.42, L * 0.22], 0.045, 0.045, true); M.strut([0.3, 0.42, L * 0.22], [0.32, 0.43, L * 0.32], 0.14, 0.018, true); M.put(F, 'trim', C(0x8e7c5e)); if (motor) outboard(F, 0, 0.42, -L / 2 - 0.08, 0.95); F.add('paintedMetal', roundBox(0.3, 0.26, 0.42, 0.04, 1), -0.2, 0.1, -L * 0.24, C(0x9a2a1e));
+  M.strut([0.22, 0.38, -L * 0.3], [0.3, 0.42, L * 0.22], 0.045, 0.045, true); M.strut([0.3, 0.42, L * 0.22], [0.32, 0.43, L * 0.32], 0.14, 0.018, true); M.put(F, 'trim', C(0x8e7c5e)); if (motor) outboard(F, 0, 0.42, -L / 2 - 0.08, 0.95); F.add('paintedMetal', roundBox(0.3, 0.26, 0.42, 0.04, 1), -0.2, 0.1, -L * 0.24, C(0x9a2a1e)); return H;
 }
 // ---------- gear ----------
 function crabPot(F, x, y, z, q, buoy = true) {   // a round commercial pot: rusty hoops, web of steel mesh, a bait jar's hatch

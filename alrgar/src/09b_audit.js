@@ -56,7 +56,7 @@ function runAudit() {
     if (worst > 0.3) R.carFloat.push([i, Math.round(b.cx), Math.round(b.cz), +worst.toFixed(2)]);
   });
   // downtown and landmark buildings over the new roads
-  COLLIDERS.forEach((c, i) => { if ((c.x1 - c.x0) * (c.z1 - c.z0) < 6 || c.onRoad) return; for (let x = c.x0 + 0.5; x < c.x1; x += 1.5) for (let z = c.z0 + 0.5; z < c.z1; z += 1.5) { if (rd(x, z) < -0.3) { R.collRoad.push([i, Math.round((c.x0 + c.x1) / 2), Math.round((c.z0 + c.z1) / 2)]); return; } } });
+  COLLIDERS.forEach((c, i) => { if (c.onRoad) return; if (c.hx && Math.min(c.hx, c.hz) < 0.5) { const L = Math.max(c.hx, c.hz), u = c.hx > c.hz ? [Math.cos(c.ry), -Math.sin(c.ry)] : [Math.sin(c.ry), Math.cos(c.ry)]; for (let t = -L; t <= L; t += 0.5) if (rd(c.cx + u[0] * t, c.cz + u[1] * t) < -0.1) { R.collRoad.push([i, Math.round(c.cx), Math.round(c.cz)]); return; } return; } if ((c.x1 - c.x0) * (c.z1 - c.z0) < 6) return; for (let x = c.x0 + 0.5; x < c.x1; x += 1.5) for (let z = c.z0 + 0.5; z < c.z1; z += 1.5) { if ((!c.hx || inObb(c, x, z, 0)) && rd(x, z) < -0.3) { R.collRoad.push([i, Math.round((c.x0 + c.x1) / 2), Math.round((c.z0 + c.z1) / 2)]); return; } } });
   // driveways crossing houses
   DRIVEWAYS.forEach((DS, i) => { for (const q of DS) { const k = inHouse(q.x, q.z, 0.2); if (k >= 0) { R.drive.push([i, Math.round(q.x), Math.round(q.z), k]); break; } } });
   // terrain poking through road surfaces (as the GPU draws the 3 m grid)

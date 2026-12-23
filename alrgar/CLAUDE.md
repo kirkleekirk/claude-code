@@ -94,6 +94,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05b_world_street.js` | Main Street furniture, wires, `finishTown()` (builds every bucket) |
 | `05l_cars.js` | All cars: bodies, glass, wheels, drivers, `placeCar` |
 | `05c_world_houses.js` | Neighbourhood houses (`planHouse`, `buildHouse`, `HOUSES`), fences, mailboxes, power poles (`polesAlong`), street signs |
+| `05cb_yards.js` | What people keep in their yards (`YARD_KIT`: boat on a trailer, crab pots, satellite dish, washing, garden, leaf bags…), lawn signs (`lawnCell`) and the yellow ribbons for Molly on the poles. Runs after the dogs, only on free ground; the forest keeps clear of `YARDS.spots` without re-rolling. `test/run_js.py` with `YARDS.spots` lists where everything stands |
 | `05o_houses.js` | House parts: roofs, porches, steps, railings, chimneys, fences, mailboxes |
 | `05p_civic.js` | Gas station, school, church; steel sash, pumps, cut-out letters (`cutLetters`), `linePaint` |
 | `05pb_school_grounds.js` | Sidewalk, front walk, fence, crossing and signs at the school, `SCHOOL.trees`, and its people by the hour (`schoolFolk`: before the bell, recess 10:15 to 11:36, home time). Built after the houses, so it moves nobody. `besideWater(z, e, side)` gives a spot beside Water Street; `zoneSign` finds a free one |

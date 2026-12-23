@@ -176,8 +176,10 @@ function scatterForest() {
     if (r() > dens) continue;
     const s = (0.62 + r() * 0.62 + (1 - town) * 0.18) * lerp(1, 0.72, Math.max(open, town));
     if (!occDiskFree(px, pz, 1.6 + 2.0 * s)) continue;              // never on a road, a house, a yard tree or the beach
-    pts.push({ x: px, y: drawnHeight(px, pz) - 0.12, z: pz, s, ry: r() * 6.28 });
+    const ry = r() * 6.28; if (YARDS.spots.some((y) => Math.hypot(y.x - px, y.z - pz) < y.r + 0.9 + 1.1 * s)) continue;   // somebody keeps a boat there
+    pts.push({ x: px, y: drawnHeight(px, pz) - 0.12, z: pz, s, ry });
   }
+  for (const y of YARDS.spots) occDisk(y.x, y.z, Math.max(1, y.r), 2);
   for (const f of FIR_SPOTS) pts.push({ x: f.x, y: drawnHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
