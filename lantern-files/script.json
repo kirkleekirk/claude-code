@@ -1,0 +1,418 @@
+[
+ {
+  "act": "HOOK",
+  "lines": [
+   {
+    "text": "If you trip on this road at night, don't get up.",
+    "key": "trip don't get up",
+    "after": 0.28,
+    "cap": "If you trip / on this road at night, / don't get up."
+   },
+   {
+    "text": "Sit down.",
+    "key": "Sit down",
+    "after": 0.24,
+    "cap": "Sit down."
+   },
+   {
+    "text": "And act like you meant to.",
+    "key": "meant to",
+    "after": 0.72,
+    "cap": "And act like / you meant to."
+   }
+  ]
+ },
+ {
+  "act": "CARD",
+  "lines": [
+   {
+    "text": "In Japan, they call it Okuri-inu.",
+    "key": "Okuri-inu",
+    "after": 0.28,
+    "cap": "In Japan, / they call it / Okuri-inu."
+   },
+   {
+    "text": "The escorting dog.",
+    "key": "dog",
+    "after": 1.6,
+    "cap": "The escorting dog."
+   }
+  ]
+ },
+ {
+  "act": "ARRIVAL",
+  "lines": [
+   {
+    "text": "I'm spending the week with my friend Haru, where the road climbs straight into the trees.",
+    "key": "Haru trees",
+    "after": 0.28,
+    "cap": "I'm spending the week / with my friend Haru, / where the road / climbs straight / into the trees."
+   },
+   {
+    "text": "By the door, his grandmother keeps three things.",
+    "key": "three things",
+    "after": 0.28,
+    "cap": "By the door, / his grandmother / keeps three things."
+   },
+   {
+    "text": "One straw sandal.",
+    "key": "sandal",
+    "after": 0.28,
+    "cap": "One straw sandal."
+   },
+   {
+    "text": "A bowl of red rice.",
+    "key": "red rice",
+    "after": 0.28,
+    "cap": "A bowl / of red rice."
+   },
+   {
+    "text": "And a coil of cord that smells like smoke.",
+    "key": "cord smoke",
+    "after": 0.48,
+    "cap": "And a coil of cord / that smells like smoke."
+   }
+  ]
+ },
+ {
+  "act": "LEGEND",
+  "lines": [
+   {
+    "text": "Walk the mountain after dark, she says, and something will walk behind you.",
+    "key": "something behind you",
+    "after": 0.32,
+    "cap": "Walk the mountain / after dark, she says, / and something / will walk behind you."
+   },
+   {
+    "text": "A dog. Some say a wolf.",
+    "key": "dog wolf",
+    "after": 0.28,
+    "cap": "A dog. / Some say a wolf."
+   },
+   {
+    "text": "It follows, step for step.",
+    "key": "step for step",
+    "after": 0.24,
+    "cap": "It follows, / step for step."
+   },
+   {
+    "text": "Stay on your feet, and it leaves you be.",
+    "key": "leaves you be",
+    "after": 0.32,
+    "cap": "Stay on your feet, / and it leaves you be."
+   },
+   {
+    "text": "Fall, and it eats you.",
+    "key": "Fall eats you",
+    "after": 0.56,
+    "cap": "Fall, / and it eats you."
+   },
+   {
+    "text": "Unless you sit, as if you're only resting.",
+    "key": "sit resting",
+    "after": 0.32,
+    "cap": "Unless you sit, / as if you're / only resting."
+   },
+   {
+    "text": "Make it home, thank it, give it a gift, and it goes.",
+    "key": "thank gift",
+    "after": 0.56,
+    "cap": "Make it home, / thank it, / give it a gift, / and it goes."
+   }
+  ]
+ },
+ {
+  "act": "NIGHT",
+  "lines": [
+   {
+    "text": "Tonight, Haru left his coat at the shrine.",
+    "key": "coat shrine",
+    "after": 0.16,
+    "cap": "Tonight, / Haru left his coat / at the shrine."
+   },
+   {
+    "text": "We went to get it.",
+    "key": "",
+    "after": 0.2,
+    "cap": "We went to get it."
+   },
+   {
+    "text": "Coming down, he ran ahead.",
+    "key": "ran ahead",
+    "after": 0.28,
+    "cap": "Coming down, / he ran ahead."
+   },
+   {
+    "text": "That's when I heard it.",
+    "key": "heard",
+    "after": 0.4,
+    "cap": "That's when / I heard it."
+   },
+   {
+    "text": "Pat. Pat.",
+    "key": "Pat",
+    "after": 0.32,
+    "cap": "Pat. Pat."
+   },
+   {
+    "text": "Right in time with me.",
+    "key": "in time",
+    "after": 0.32,
+    "cap": "Right in time / with me."
+   },
+   {
+    "text": "I stopped.",
+    "key": "stopped",
+    "after": 0.56,
+    "cap": "I stopped."
+   },
+   {
+    "text": "It stopped.",
+    "key": "It stopped",
+    "after": 0.8,
+    "cap": "It stopped."
+   },
+   {
+    "text": "Good dog, I thought.",
+    "key": "Good dog",
+    "after": 0.32,
+    "cap": "Good dog, / I thought."
+   },
+   {
+    "text": "Good dog.",
+    "key": "Good dog",
+    "after": 0.56,
+    "cap": "Good dog."
+   }
+  ]
+ },
+ {
+  "act": "SIGHTING",
+  "lines": [
+   {
+    "text": "I looked back through the bamboo.",
+    "key": "bamboo",
+    "after": 0.24,
+    "cap": "I looked back / through the bamboo."
+   },
+   {
+    "text": "Two yellow eyes, as high as my shoulder, watching my feet.",
+    "key": "yellow eyes watching feet",
+    "after": 0.36,
+    "cap": "Two yellow eyes, / as high as / my shoulder, / watching my feet."
+   },
+   {
+    "text": "I walked on, and counted the steps.",
+    "key": "counted",
+    "after": 0.32,
+    "cap": "I walked on, / and counted / the steps."
+   },
+   {
+    "text": "A dog has four legs.",
+    "key": "four",
+    "after": 0.48,
+    "cap": "A dog / has four legs."
+   },
+   {
+    "text": "I was hearing six.",
+    "key": "six",
+    "after": 1.36,
+    "cap": "I was hearing six."
+   }
+  ]
+ },
+ {
+  "act": "FALL",
+  "lines": [
+   {
+    "text": "Then my foot caught a root.",
+    "key": "root",
+    "after": 0.12,
+    "cap": "Then my foot / caught a root."
+   },
+   {
+    "text": "I hit the ground.",
+    "key": "ground",
+    "after": 0.32,
+    "cap": "I hit the ground."
+   },
+   {
+    "text": "The steps stopped.",
+    "key": "stopped",
+    "after": 0.72,
+    "cap": "The steps stopped."
+   },
+   {
+    "text": "Warm breath touched my ear.",
+    "key": "breath ear",
+    "after": 0.32,
+    "cap": "Warm breath / touched my ear."
+   },
+   {
+    "text": "Don't get up.",
+    "key": "Don't get up",
+    "after": 0.4,
+    "cap": "Don't get up."
+   },
+   {
+    "text": "I stretched out my legs, yawned as wide as I could, and said,",
+    "key": "yawned",
+    "after": 0.16,
+    "cap": "I stretched out / my legs, / yawned as wide / as I could, / and said,"
+   },
+   {
+    "text": "\"What a nice place for a rest.\"",
+    "key": "rest",
+    "after": 0.56,
+    "cap": "\"What a nice place / for a rest.\""
+   },
+   {
+    "text": "It waited.",
+    "key": "waited",
+    "after": 0.56,
+    "cap": "It waited."
+   },
+   {
+    "text": "I waited.",
+    "key": "waited",
+    "after": 0.72,
+    "cap": "I waited."
+   },
+   {
+    "text": "Behind me, something tall unfolded from the bamboo.",
+    "key": "tall unfolded",
+    "after": 0.56,
+    "cap": "Behind me, / something tall / unfolded / from the bamboo."
+   },
+   {
+    "text": "The dog did not look at me.",
+    "key": "not",
+    "after": 0.32,
+    "cap": "The dog did not / look at me."
+   },
+   {
+    "text": "It jumped clean over my head.",
+    "key": "jumped over",
+    "after": 0.72,
+    "cap": "It jumped clean / over my head."
+   }
+  ]
+ },
+ {
+  "act": "HOME",
+  "lines": [
+   {
+    "text": "I didn't see the rest.",
+    "key": "",
+    "after": 0.16,
+    "cap": "I didn't see / the rest."
+   },
+   {
+    "text": "I heard growling, then nothing.",
+    "key": "growling nothing",
+    "after": 0.88,
+    "cap": "I heard growling, / then nothing."
+   },
+   {
+    "text": "When the steps came back, there were four.",
+    "key": "four",
+    "after": 0.4,
+    "cap": "When the steps / came back, / there were four."
+   },
+   {
+    "text": "At the gate, Grandmother was swinging the smoking cord.",
+    "key": "smoking cord",
+    "after": 0.24,
+    "cap": "At the gate, / Grandmother was / swinging the / smoking cord."
+   },
+   {
+    "text": "The dog stopped there.",
+    "key": "stopped",
+    "after": 0.32,
+    "cap": "The dog / stopped there."
+   },
+   {
+    "text": "I washed my feet, bowed, and said,",
+    "key": "",
+    "after": 0.12,
+    "cap": "I washed my feet, / bowed, and said,"
+   },
+   {
+    "text": "\"Thank you for walking me home.\"",
+    "key": "Thank you",
+    "after": 0.4,
+    "cap": "\"Thank you for / walking me home.\""
+   },
+   {
+    "text": "I set down the red rice and the sandal.",
+    "key": "red rice sandal",
+    "after": 0.64,
+    "cap": "I set down / the red rice / and the sandal."
+   }
+  ]
+ },
+ {
+  "act": "MORNING",
+  "lines": [
+   {
+    "text": "This morning, the rice was gone.",
+    "key": "gone",
+    "after": 0.2,
+    "cap": "This morning, / the rice was gone."
+   },
+   {
+    "text": "So was the sandal.",
+    "key": "sandal",
+    "after": 0.28,
+    "cap": "So was the sandal."
+   },
+   {
+    "text": "In their place lay a long grey fingernail.",
+    "key": "fingernail",
+    "after": 0.56,
+    "cap": "In their place / lay a long / grey fingernail."
+   },
+   {
+    "text": "Grandmother turned it over.",
+    "key": "",
+    "after": 0.28,
+    "cap": "Grandmother / turned it over."
+   },
+   {
+    "text": "\"He didn't catch it,\" she said.",
+    "key": "didn't catch it",
+    "after": 0.8,
+    "cap": "\"He didn't catch it,\" / she said."
+   }
+  ]
+ },
+ {
+  "act": "LOOP",
+  "lines": [
+   {
+    "text": "It's dark now.",
+    "key": "dark",
+    "after": 0.32,
+    "cap": "It's dark now."
+   },
+   {
+    "text": "Outside, I hear steps on the road.",
+    "key": "steps",
+    "after": 0.48,
+    "cap": "Outside, / I hear steps / on the road."
+   },
+   {
+    "text": "Only two.",
+    "key": "two",
+    "after": 0.56,
+    "cap": "Only two."
+   },
+   {
+    "text": "No dog.",
+    "key": "No dog",
+    "after": 2.56,
+    "cap": "No dog."
+   }
+  ]
+ }
+]
