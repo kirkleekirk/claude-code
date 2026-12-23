@@ -214,7 +214,8 @@ const SPLAT_GLSL = `
     gf *= mix( vec3( 1.0 ), gk, gG ); }
   pkS.xy = ( ( pkS.xy * 2.0 - 1.0 ) * gR ) * 0.5 + 0.5;
   gf *= 0.72 + 0.56 * nT;
-  diffuseColor.rgb *= gf;`;
+  diffuseColor.rgb *= gf;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.03, 0.046, 0.031 ) * ( 0.6 + 0.8 * nS ), smoothstep( 0.8, 1.0, length( vViewPosition ) / TREES_END ) * smoothstep( 0.12, 0.36, gm.x + gm.w ) * ( 1.0 - gm.z ) );   // where the trees are too far to be drawn, their crowns are painted on the hill`;
 // ---------- neon and lit windows on wet ground ----------
 // Every glowing rectangle that matters (a sign, a shop window) is known here. Wet ground mirrors the view ray into the few that count most and drags them out into long streaks,
 // the way rough wet asphalt does. No second picture of the world is needed, so phones get it too; in puddles the real mirror takes over where there is one.
@@ -281,7 +282,7 @@ function wetMat(o = {}) {
         ${mark ? 'vRoadUV = roadUV;' : ''}
         ${refl ? 'vReflC = uReflMat * vec4( vWP, 1.0 );' : ''}`);
     if (pkN) sh.fragmentShader = sh.fragmentShader
-      .replace('#include <map_fragment>', splat ? SPLAT_GLSL : `vec3 pkS = texture2D( normalMap, vNormalMapUv ).xyz;   // normal x, normal y, roughness
+      .replace('#include <map_fragment>', splat ? SPLAT_GLSL.replace('TREES_END', (P().midDist * 3.6).toFixed(1)) : `vec3 pkS = texture2D( normalMap, vNormalMapUv ).xyz;   // normal x, normal y, roughness
         #include <map_fragment>`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        ' + (o.mixed ? 'roughnessFactor = vPbr.x * mix( 1.0, pkS.z, step( 0.01, vPbr.z ) );' : oxide ? 'roughnessFactor *= mix( 0.5, 0.94, oxR );' : 'roughnessFactor *= pkS.z;') + (wear ? ' roughnessFactor *= 1.0 - 0.35 * tarMask;' : ''))
       .replace('#include <normal_fragment_maps>', `{ vec2 pn = pkS.xy * 2.0 - 1.0; vec3 mapN = vec3( pn * ${o.mixed ? 'vPbr.z' : 'normalScale'}, sqrt( max( 0.05, 1.0 - dot( pn, pn ) ) ) ); ${wear ? 'mapN.xy *= 1.0 - 0.75 * tarMask;' : ''} normal = normalize( tbn * mapN ); }

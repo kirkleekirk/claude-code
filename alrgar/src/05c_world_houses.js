@@ -25,7 +25,7 @@ function driveMesh(DS) { // gravel with loose edges and banks; on about half of 
   if (g.attributes.normal.getY(m) < 0) { g.setIndex(idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v))); g.computeVertexNormals(); } addStatic(g, MATS.gravelRoad);
 }
 function walkMesh([a, b]) { // a front walk of old concrete slabs, each settled a little differently
-  const dl = Math.hypot(b.x - a.x, b.z - a.z); if (dl < 1.4) return; pave(a, b, 0.6); const n = Math.max(1, Math.round(dl / 1.22)), L = dl / n, tx = (b.x - a.x) / dl, tz = (b.z - a.z) / dl, q = houseRand(a.x + 3, a.z), geo = boxGeo(1.12, 0.12, L - 0.022, 3), tone = 0.86 + q() * 0.2, X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
+  const dl = Math.hypot(b.x - a.x, b.z - a.z); if (dl < 0.8) return; pave(a, b, 0.6); const n = Math.max(1, Math.round(dl / 1.22)), L = dl / n, tx = (b.x - a.x) / dl, tz = (b.z - a.z) / dl, q = houseRand(a.x + 3, a.z), geo = boxGeo(1.12, 0.12, L - 0.022, 3), tone = 0.86 + q() * 0.2, X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
   for (let i = 0; i < n; i++) { const s = (i + 0.5) * L, x = a.x + tx * s, z = a.z + tz * s, h = (u, v) => drawnHeight(x - tz * u + tx * v, z + tx * u + tz * v), f = L / 2, hs = [h(-0.56, -f), h(0.56, -f), h(-0.56, f), h(0.56, f)], mid = (hs[0] + hs[1] + hs[2] + hs[3]) / 4, gu = (hs[1] + hs[3] - hs[0] - hs[2]) / 2 / 1.12 + (q() - 0.5) * 0.018, gv = (hs[2] + hs[3] - hs[0] - hs[1]) / 2 / L + (q() - 0.5) * 0.024; let up = 0; hs.forEach((v, k) => { up = Math.max(up, v - (mid + gu * (k % 2 ? 0.56 : -0.56) + gv * (k > 1 ? f : -f))); });
     X.set(-tz, gu, tx).normalize(); Z.set(tx, gv, tz).normalize(); Y.crossVectors(Z, X).normalize(); if (Y.y < 0) { X.negate(); Y.negate(); } Z.crossVectors(X, Y); M.makeBasis(X, Y, Z).setPosition(x, mid + Math.min(up, 0.12) + 0.035 - 0.06, z); const k = tone * (0.93 + q() * 0.14); TOWN.b.concreteV.addMatrix(geo, M, new THREE.Color(0.66 * k, 0.645 * k, 0.6 * k)); }
 }
@@ -103,12 +103,13 @@ function placeHousesAlong(road, side, opts = {}) {
     // mailbox at the road edge, on the far side of the driveway
     { const mp = F.P(dxl + dside * 2.2, 0, setback - half - 1.0); mailbox(mp.x, mp.z, ang, plan.num); }
     // picket fence or low rail along the front for some houses, with a gate gap at the walk and none across the driveway
+    const foot = (z) => Math.min((F.front ?? 2.1) + 0.12, z - 0.1);
     if (r() < 0.42) { const fz = setback - half - 2.2, fc = C(pick([0xece8de, 0xd8d2c4, 0x9a8a76, 0x6a5a4a])), pk = r() < 0.7;
       const xl = dside < 0 ? dxl + 1.9 : -h.w / 2 - 2.5, xr = dside > 0 ? dxl - 1.9 : h.w / 2 + 2.5;
       fenceRun(F, h.floorY, xl, h.doorX - 0.75, fz, fc, pk); fenceRun(F, h.floorY, h.doorX + 0.75, xr, fz, fc, pk);
-      // front walk from the gate to the steps
-      WALKS.push([F.P(h.doorX, 0, fz), F.P(h.doorX, 0, 2.2)]); }
-    else { const w = [F.P(h.doorX, 0, setback - half - 1.5), F.P(h.doorX, 0, 2.2)]; if (r() < 0.6) WALKS.push(w); }
+      // front walk from the gate to the foot of the steps
+      WALKS.push([F.P(h.doorX, 0, fz), F.P(h.doorX, 0, foot(fz))]); }
+    else { const w = [F.P(h.doorX, 0, setback - half - 1.5), F.P(h.doorX, 0, foot(setback - half - 1.5))]; if (r() < 0.6) WALKS.push(w); }
     // yard tree: front corner opposite the driveway, clear of the road, the roof and the neighbours
     if (r() < 0.75) { const tp = F.P(-dside * (h.w / 2 + 4.2 + r() * 1.5), 0, (setback - half) * 0.45);
       if (occDiskFree(tp.x, tp.z, 2.0)) { YARD_TREES.push({ x: tp.x, z: tp.z, s: 0.7 + r() * 0.45, kind: r() < 0.6 ? 0 : 1 }); occDisk(tp.x, tp.z, 1.2, 2); } }
