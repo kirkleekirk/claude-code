@@ -223,6 +223,11 @@ function buildMainStreet() {
     const gi = roadGeo([{ x: 0, z: c - 5 }, { x: 0, z: c + 5 }], ms.roadHalf + 1.1, { y: 0.02 });   // runs on under the mouths of the cross streets and the rounded corners
     addStatic(gi, MATS.roadPlain);
   }
+  for (const sg of [-1, 1]) {   // where the parking lanes run out, the asphalt narrows to the highway's width over a dozen metres, with gravel washed up along it
+    const zc = sg * 210, W = (z) => { const t = clamp((Math.abs(z) - 204.5) / 12, 0, 1); return lerp(ms.roadHalf, 3.55, t * t * (3 - 2 * t)); };
+    patchGeo(MATS.roadPlain, [0, zc, 6.5, 7.5], 0.75, (x, z) => Math.max(Math.abs(x) - W(z), 203.6 - Math.abs(z), Math.abs(z) - 216.6), () => 0.024, { road: true, along: zc });
+    for (const sx of [-1, 1]) patchGeo(MATS.shoulder, [sx * 5.6, zc, 3, 8.5], 0.75, (x, z) => Math.max(Math.abs(x) - W(z) - 1.5, W(z) - 0.5 - Math.abs(x), 202.5 - Math.abs(z), Math.abs(z) - 218), (x, z) => lerp(0.014, drawnHeight(x, z) - 0.03, smooth(W(z) - 0.05, W(z) + 1.3, Math.abs(x))), { edge: true, tile: 2.5 });
+  }
   buildSidewalks(conc);
   conc.build(MATS.concrete, { shadow: false, layer: LAYER_GROUND, chunk: 1500, span: 150 });
 }
