@@ -33,11 +33,19 @@
     touch-action:none; -webkit-tap-highlight-color:transparent; }
   canvas#view { position:fixed; inset:0; width:100%; height:100%; display:block; }
   .hidden { display:none !important; }
-  #loading { position:fixed; inset:0; z-index:50; background:#030405; display:flex; flex-direction:column;
+  #loading { position:fixed; inset:0; z-index:50; background:radial-gradient(ellipse 75% 70% at 50% 50%, rgba(3,4,5,.36), rgba(3,4,5,.12) 60%, rgba(3,4,5,.62)); display:flex; flex-direction:column;
     align-items:center; justify-content:center; gap:18px; transition:opacity 1.2s ease; }
   #loading.fade { opacity:0; pointer-events:none; }
+  #shade { position:absolute; inset:0; z-index:-1; background:#030405; transition:opacity 1s ease; }
+  #shade.off { opacity:0; }
+  #loading > div:not(#shade), #enter { transition:opacity .7s ease, color .7s, border-color .3s; }
+  #loading.go > div:not(#shade), #loading.go #enter { opacity:0; }
+  #loading.live .title { text-shadow:0 2px 28px rgba(0,0,0,.75), 0 0 60px rgba(0,0,0,.5); }
+  #loading.live .sub, #loading.live .status { color:#d2cbbb; text-shadow:0 1px 6px #000; }
+  #loading.live #enter { background:rgba(4,6,7,.45); border-color:#a39a88; }
+  body.title #hud, body.title #menuBtn, body.title #touch { display:none; }
   #loading .title { font-family:'Bebas Neue', Impact, 'Arial Narrow', 'sans-serif-condensed', sans-serif;
-    font-size:min(22vw,150px); letter-spacing:0.08em; line-height:0.85; color:#efe9dc; text-shadow:0 0 40px rgba(255,190,120,0.08); }
+    font-size:min(22vw,150px,30vh); letter-spacing:0.08em; line-height:0.85; color:#efe9dc; text-shadow:0 0 40px rgba(255,190,120,0.08); }
   #loading .sub { font-style:italic; color:var(--dim); font-size:min(4.5vw,19px); letter-spacing:0.04em; }
   #loading .bar { width:min(70vw,420px); height:2px; background:#1a1c1d; position:relative; overflow:hidden; }
   #loading .bar i { position:absolute; left:0; top:0; bottom:0; width:0%; background:var(--accent); transition:width .25s; }
@@ -112,6 +120,7 @@
 <canvas id="grainOverlay" width="256" height="256"></canvas>
 
 <div id="loading">
+  <div id="shade"></div>
   <div class="title">ALRGAR</div>
   <div class="sub">Hollow Sound, Oregon &middot; October 1996</div>
   <div class="bar"><i id="loadBar"></i></div>

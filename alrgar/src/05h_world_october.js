@@ -100,7 +100,7 @@ function buildOctober() {
   // porches
   for (const h of HOUSES) {
     if (h.abandoned || r() > 0.55) continue;
-    const F = new Frame(h.x, h.floorY, h.z, h.ang), porch = h.porch !== 'stoop', pz = porch ? 2.0 : 0.95, n = 1 + Math.floor(r() * 3);
+    const F = new Frame(h.x, h.floorY, h.z, h.ang), porch = h.porch !== 'stoop', pz = porch ? 1.84 : 0.95, n = 1 + Math.floor(r() * 3);
     for (let k = 0; k < n; k++) { const lx = h.doorX + (k % 2 ? 1 : -1) * (porch ? 0.95 + Math.floor(k / 2) * 0.5 : 0.62), p = F.P(lx, porch ? -0.04 : -0.02, pz - (k > 1 ? 0.45 : 0)); const lan = r() < 0.55; pumpkinAt(p, lan, 1, h.ang + (r() - 0.5) * 0.6); if (lan && k < 2) lanternLight(p); }
     if (porch && r() < 0.4) { const pw = h.w, cx = h.porch === 'full' ? 0 : h.doorX, hw = h.porch === 'full' ? pw / 2 - 0.15 : Math.max(3.6, pw * 0.5) / 2 - 0.15; for (const sg of [-1, 1]) { const p = F.P(cx + sg * hw, -0.04, 2.15); OCT.stalks.push({ x: p.x, y: p.y, z: p.z, s: 0.9 + r() * 0.3, ry: r() * 3 }); } }
     if (r() < 0.12) { const p = F.P(h.doorX + 1.8, 0, porch ? 4.6 : 3.4), gy = drawnHeight(p.x, p.z); OCT.bales.push({ x: p.x, y: gy - 0.02, z: p.z, ry: h.ang + 0.2 }); pumpkinAt(new THREE.Vector3(p.x, gy + 0.45, p.z), r() < 0.5, 1, h.ang); }

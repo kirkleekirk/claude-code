@@ -77,7 +77,7 @@ function glassMat() {
   m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uRoom: GLASSU.pic, uRoomZ: GLASSU.z, uStreet: GLASSU.street, uDecal: GLASSU.decal, uNoiseG: U.noise, uWindows: U.windows, uBright: GLASSU.bright, uGroups: GLASSU.groups, uBed: GLASSU.bed, uTV: GLASSU.tv, uTimeW: U.time, uPixA: GLASSU.pix, uWetW: U.wet, uNightW: U.night });
-    sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 22 : 56;
+    sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 40 : 72;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 winUV, aRP, aRoom, aCell, aWin, aCov, aDec, aDecP; attribute vec3 aAvg;
       varying vec4 vUV4; varying vec3 vRP, vWP2; flat varying vec4 vRoom, vCell, vWin, vCov, vDec, vDecP; flat varying vec3 vAvg; flat varying float vLit;`)
@@ -96,10 +96,10 @@ function glassMat() {
         float q0 = C / ( C + p.z ), q1 = C / ( C + max( e.z, 0.0 ) );
         vec3 a = vec3( 0.5 + ( p.xy / R.xy - 0.5 ) * q0, q0 ), b = vec3( 0.5 + ( e.xy / R.xy - 0.5 ) * q1, q1 ), m = b, edge = b;
         vec2 path = abs( b.xy - a.xy ) * vCell.zw * vec2( textureSize( uRoomZ, 0 ) ); int n = int( clamp( ceil( max( path.x, path.y ) / 3.0 ), 3.0, float( ROOM_STEPS ) ) );   // only as many steps as the ray crosses pixels
-        float s0 = 0.0, blur = 0.0; bool front = true, hit = false;
+        float s0 = 0.0, blur = 0.0, jit = path.x + path.y > 60.0 ? fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 0.95 : 0.0; bool front = true, hit = false;   // seen along the glass: every pixel starts a little further on, so no stairs show
         for ( int i = 1; i <= ROOM_STEPS; i ++ ) {
           if ( i > n ) break;
-          float s = float( i ) / float( n ) * 0.999; vec3 h = mix( a, b, s );
+          float s = ( float( i ) - jit ) / float( n ) * 0.999; vec3 h = mix( a, b, s );
           if ( h.z < roomQ( h.xy ) - 0.0015 ) {
             if ( front ) {
               float lo = s0, hi = s; for ( int r = 0; r < 5; r ++ ) { float md = 0.5 * ( lo + hi ); vec3 g = mix( a, b, md ); if ( g.z < roomQ( g.xy ) - 0.0015 ) hi = md; else lo = md; }

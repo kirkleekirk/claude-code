@@ -28,10 +28,10 @@ async function boot() {
     try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); }
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
-    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(() => ({ p: [camera.position.x, camera.position.y, camera.position.z], yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra })); hot.ready?.((d) => { if (d && Array.isArray(d.p)) { camera.position.set(d.p[0], d.p[1], d.p[2]); CAM.yaw = d.yaw || 0; CAM.pitch = d.pitch || 0; Object.assign(STATE, { hour: d.hour ?? STATE.hour, rain: d.rain ?? STATE.rain, fogExtra: d.fog ?? STATE.fogExtra }); } }); } } catch (e) { }
+    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(() => { const b = TITLE.on && TITLE.back; return b ? { p: b.p, yaw: b.yaw, pitch: b.pitch, hour: b.state.hour, rain: b.state.rain, fog: b.state.fogExtra } : { p: [camera.position.x, camera.position.y, camera.position.z], yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra }; }); hot.ready?.((d) => { if (d && Array.isArray(d.p) && TITLE.on) { const b = TITLE.back; b.p = d.p; b.yaw = d.yaw || 0; b.pitch = d.pitch || 0; Object.assign(b.state, { hour: d.hour ?? b.state.hour, rain: d.rain ?? b.state.rain, fogExtra: d.fog ?? b.state.fogExtra }); } else if (d && Array.isArray(d.p)) { camera.position.set(d.p[0], d.p[1], d.p[2]); CAM.yaw = d.yaw || 0; CAM.pitch = d.pitch || 0; Object.assign(STATE, { hour: d.hour ?? STATE.hour, rain: d.rain ?? STATE.rain, fogExtra: d.fog ?? STATE.fogExtra }); } }); } } catch (e) { }
     if (TEST_MODE) { $('loading').classList.add('hidden'); $('grainOverlay').classList.add('hidden'); document.body.classList.add('photo'); window.__ready = true; return; }
     const btn = $('enter'); btn.classList.remove('hidden');
-    btn.onclick = () => { startAudio(); $('loading').classList.add('fade'); $('grainOverlay').classList.add('hidden'); setTimeout(() => $('loading').classList.add('hidden'), 1300); };
+    btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); titleLeave(); }; titleStart();
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e); $('loadStatus').textContent = 'Something broke while loading: ' + (e && e.message ? e.message : e);
@@ -40,7 +40,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  updateCamera(dt);
+  if (TITLE.on) titleStep(); else updateCamera(dt);
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);
