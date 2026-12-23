@@ -186,7 +186,7 @@ const MARKINGS_GLSL = `
     diffuseColor.rgb *= mix( 1.0, 0.72, edge );
     { float gn = texture2D( uNoise, vWP.xz * 0.06 ).r * 0.5 + texture2D( uNoise, vWP.xz * 0.27 ).g * 0.35 + texture2D( uNoise, vWP.xz * 0.9 ).b * 0.25; float gut = open * smoothstep( uRoadP.x - 0.75, uRoadP.x - 0.2, abs( lat ) );
       puddle = max( puddle, gut * smoothstep( 0.62 - 0.12 * uRain, 0.72 - 0.1 * uRain, gn ) * smoothstep( 0.15, 0.6, uWet ) * ( 0.12 + 0.8 * uRain ) ); }
-    puddle *= mix( 0.22 + 0.3 * uRain, 1.0, smoothstep( uRoadP.x * 0.4, uRoadP.x * 0.85, abs( lat ) ) );
+    puddle *= mix( 0.22 + 0.3 * uRain, 1.0, open * smoothstep( uRoadP.x * 0.4, uRoadP.x * 0.85, abs( lat ) ) );   // where roads overlap both must agree, or a puddle is cut in a straight line
     float lane = abs( abs( lat ) - max( uRoadP.x - 4.0, 1.6 ) );
     float tracks = ( 1.0 - smoothstep( 0.18, 0.45, abs( lane - 0.75 ) ) ) * ( 1.0 - paintMask );
     diffuseColor.rgb *= mix( 1.0, 0.9, tracks * 0.6 );

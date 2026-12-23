@@ -483,10 +483,10 @@ function roadGeo(pts, half, { y = 0.02, follow = false, tile = 4, step = 2 } = {
 // ribbon along road samples, following their heights; lateral/along metres in roadUV
 function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0, loose = 0, road = null) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half; loose > 0: a frayed edge that wide (see wetMat fray)
   // road: a paved surface; the third road coordinate says how clear a spot is of other roads (no paint, gutters or worn edges inside a junction), and what lies wholly under a bigger road is left out
-  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length;
+  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length, bulb = road && road.spec.bulb ? S[S.length - 1] : null;
   for (let i = 0; i < S.length; i++) {
     const p = S[i], nx = -p.tz, nz = p.tx; let under = !!road;
-    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, otherRoad(x, z, road)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * (1 - ruv[ruv.length - 1]) : 9); }
+    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, Math.min(otherRoad(x, z, road), bulb ? Math.hypot(x - bulb.x, z - bulb.z) - road.spec.bulb : 99)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * (1 - ruv[ruv.length - 1]) : 9); }
     hid.push(under);
   }
   for (let i = 0; i < S.length - 1; i++) if (!(hid[i] && hid[i + 1])) for (let k = 0; k < n - 1; k++) { const b = i * n + k; idx.push(b, b + 1, b + n, b + 1, b + n + 1, b + n); }
