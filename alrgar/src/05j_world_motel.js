@@ -369,14 +369,22 @@ function buildMotelLot(F, y0) {
 function NA() { return MOTEL.NA; }
 
 // ---------------------------------------------------------------- out the back: the dumpster, the laundry door, the gravel, and Gus Fairweather's truck under a blue tarp
+function motelBackWall(F, zb) {   // a small high bathroom window for every room, its fan, the pipes; the meters at the end
+  const { RW, FL, WH, XA0, XB1, NA, NB, FZ } = MOTEL, q = mulberry32(612), tr = C(0xb9b19c), galv = C(0x8d918f), pipe = C(0x70695f), top = FL + WH - 0.18;
+  const bay = (S, u, o = {}) => { const y = FL + 1.98; if (!o.blind) { sashWin(S, u, y, 0.72, 0.52, { trim: tr, fixed: true, variant: 3, lit: q() < 0.35 ? 5 : 1, cover: [9, 1], casing: 0.075 }); if (q() < 0.3) S.box('metal', u, y - 0.02, 0.05, 0.76, 0.05, 0.02, galv, 1); } else q(); louvre(S, u + 0.78, FL + 2.28, 0.3, 0.26, C(0x8a8a80));
+    rod(S, 'paintedMetal', [u - 0.8, -0.1, 0.07], [u - 0.8, top + 0.1, 0.07], 0.04, pipe, 9); S.add('paintedMetal', cylGeo(0.06, 0.06, 0.1, 10), u - 0.8, 0.55, 0.07, pipe); for (const v of [0.95, 2.1]) S.box('paintedMetal', u - 0.8, v, 0.035, 0.13, 0.035, 0.07, pipe, 1); if (o.tap) { rod(S, 'metal', [u + 0.3, 0.5, 0.0], [u + 0.3, 0.5, 0.1], 0.012, C(0x9a7a4a), 6); S.add('metal', lathe([[0, 0], [0.035, 0.004], [0.035, 0.014], [0, 0.018]], 8), u + 0.3, 0.535, 0.09, C(0x7a2a22)); } };
+  const K = subFrame(F, 0, 0, zb, Math.PI), E = sideFrame(F, 1, XB1); for (let k = 0; k < NA; k++) { const c = XA0 + (k + 0.5) * RW; if (k !== 2) bay(K, -c - 0.4, { tap: k % 3 === 1 }); } for (let j = 0; j < NB; j++) bay(E, -(FZ + (j + 0.5) * RW), { blind: j === 0, tap: j === 2 });
+  rod(K, 'metal', [-XB1 + 0.9, top - 0.05, 0.03], [-XA0 - 0.7, top - 0.05, 0.03], 0.016, galv, 6); for (let k = 0; k < NA; k += 2) K.box('paintedMetal', -(XA0 + (k + 0.5) * RW) + 1.4, top - 0.05, 0.035, 0.11, 0.11, 0.07, C(0x8c908c), 1); wallMeter(K, -XB1 + 1.6, -0.1, top - 0.1);
+}
 function buildMotelBack(F, y0) {
   const M = MOTEL, { WD, FZ, XA0, XB1 } = M, B = TOWN.b, zb = FZ - WD, gy = y0 + 0.05;
   // laundry door and a caged bulb on the back wall, a dumpster, pallets, a propane cage, a rusting ice chest
-  F.box('dark', -2.0, 1.1, zb - 0.04, 1.0, 2.1, 0.06, C(0x3a3a38), 1); F.box('bulb', -2.0, 2.55, zb - 0.16, 0.12, 0.16, 0.12, C(0xffffff), 1); F.box('metal', -2.0, 2.7, zb - 0.13, 0.2, 0.05, 0.28, C(0x3a3a38), 1); F.box('metal', -2.0, 2.65, zb - 0.16, 0.06, 0.07, 0.06, C(0x3a3a38), 1);
+  { const K = subFrame(F, 0, 0, zb, Math.PI), sc = C(0x5c6660); steelDoor(K, 2.0, 0.95, 2.08, 0.02, { color: sc, trim: sc.clone().multiplyScalar(0.7), hand: 1, view: true }); K.box('concreteV', 2.0, -0.06, 0.5, 1.5, 0.2, 1.0, C(0x8f8a7f), 3); shadeLamp(K, 2.0, 2.44, true, false); louvre(K, 3.4, 2.0, 0.5, 0.4, C(0x8a8a80)); }
   addAnchor({ pos: F.P(-2.0, 2.4, zb - 0.7), color: new THREE.Color(1.0, 0.75, 0.45), power: 14, distance: 10, glow: 0.03, kind: 'porch', group: 'always' });
-  F.box('paintedMetal', 9.0, 0.6, zb - 2.0, 2.4, 1.2, 1.3, C(0x2f4a36), 1); F.box('paintedMetal', 9.0, 1.27, zb - 2.0, 2.5, 0.08, 1.4, C(0x1e3024), 1, 0, -0.1); colO(F, 7.7, 10.3, zb - 2.8, zb - 1.2);
+  motelBackWall(F, zb); dumpster(F, 9.0, 0.05, zb - 2.0, Math.PI + 0.05, 0x2f4a36, 1); colO(F, 7.7, 10.3, zb - 2.8, zb - 1.2);
   for (let k = 0; k < 3; k++) pallet(F, 14.0 + [0, 0.02, -0.015][k], k * 0.13, zb - 2.0, 0.06 * k); colO(F, 13.3, 14.8, zb - 2.6, zb - 1.4);
-  { const t = cylGeo(0.3, 0.3, 1.2, 12, 1); F.add('paintedMetal', t, 18.5, 0.7, zb - 1.0, C(0xd8d8d0)); F.box('metal', 18.5, 0.7, zb - 1.0, 0.9, 1.4, 0.9, C(0x4a4a48), 1, 0, 0, 0); colO(F, 18.0, 19.0, zb - 1.5, zb - 0.5); }
+  { const G = subFrame(F, 18.5, 0, zb - 1.0, Math.PI), I = new MeshBits(), a = 0.46, h = 1.5, bot = (x, z, r, t) => G.add('paintedMetal', lathe([[0, 0.06], [r * 0.92, 0.06], [r, 0.12], [r, t], [r * 0.8, t + 0.08], [r * 0.3, t + 0.12], [r * 0.3, t + 0.18], [0, t + 0.18]], 16), x, 0, z, C(0xd2d0c4));   // the propane cage
+    bot(-0.24, 0, 0.19, 1.05); bot(0.2, -0.18, 0.15, 0.4); bot(0.24, 0.2, 0.15, 0.4); I.bar(-a, a, 0.02, 0.06, -a, a, 'flrt'); I.bar(-a - 0.03, a + 0.03, h, h + 0.03, -a - 0.03, a + 0.03, 'flrtbk'); for (const x of [-a, a]) for (const z of [-a, a]) I.taper(x, z, 0, h, 0.02, 0.02); for (const y of [0.4, 0.8, 1.15]) for (const s of [-1, 1]) { I.strut([-a, y, s * a], [a, y, s * a], 0.014, 0.014); I.strut([s * a, y, -a], [s * a, y, a], 0.014, 0.014); } for (let i = 1; i < 9; i++) { const u = lerp(-a, a, i / 9); for (const s of [-1, 1]) { I.taper(u, s * a, 0.04, h, 0.006, 0.006); I.taper(s * a, u, 0.04, h, 0.006, 0.006); } } I.put(G, 'paintedMetal', C(0x55625c)); G.sign(0, 1.3, a + 0.012, 0.5, 0.17, signUV('PROPANE', 'block', 3.0, '#d8d4c4', '#8a241c', 'NO SMOKING')); colO(F, 18.0, 19.0, zb - 1.5, zb - 0.5); }
   // Gus's 1978 pickup: faded green, nose to the south, tailgate toward the corner where somebody walking round the building would find it
   const tl = F.P(-4.0, 0, zb - 7.2), yaw = F.ry - Math.PI / 2 + 0.06, ty = y0 + 0.07;
   placeCar('truck', tl.x, tl.z, yaw, 0x4c5a40, { y: ty, kind: 'pickup', plain: true, age: 0.9 });

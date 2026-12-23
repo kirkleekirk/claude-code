@@ -29,7 +29,7 @@ function roomFallback() {   // without the packed pictures: plain box rooms draw
 // callers that only give a number get a room of that kind; 5 and 3 are homes (picked per window)
 const HOME_ROOMS = ['living1', 'living2', 'living3', 'dining', 'kitchen1', 'kitchen2', 'living1', 'living2', 'stairs', 'study'], UP_ROOMS = ['bed1', 'bed2', 'kid', 'bed1', 'bed2', 'attic', 'bath', 'study'];
 const VARIANT_ROOM = { 0: 'mercantile', 1: 'hardware', 2: 'bar', 3: null, 4: 'grange', 5: null, 6: 'video', 7: 'laundry', 8: 'grange', 9: 'cinema', 10: 'sheriff', 11: 'library' };
-const COVER = { none: 0, drapes: 1, shade: 2, blinds: 3, closed: 4, cafe: 5, stained: 6, net: 7, paper: 8 };
+const COVER = { none: 0, drapes: 1, shade: 2, blinds: 3, closed: 4, cafe: 5, stained: 6, net: 7, paper: 8, frost: 9 };
 
 // ---------- lettering painted on the glass ----------
 const DECA = { c: null, g: null, n: 0, W: 2048, H: 1792, cw: 340, ch: 212 };
@@ -125,6 +125,7 @@ function glassMat() {
         else if ( kind < 4.5 ) { m = smoothstep( 0.0, 0.02, abs( n.x - 0.5 - 0.02 * sin( n.y * 5.0 + sd * 9.0 ) ) - 0.006 ); f = 0.62 + 0.38 * sin( q.x * 55.0 + 2.0 * sin( q.x * 11.0 + sd * 30.0 ) ) * fine; }
         else if ( kind < 5.5 ) { float hem = 0.5 + 0.008 * sin( q.x * 70.0 ); m = max( 1.0 - smoothstep( hem - 0.01, hem, n.y ), smoothstep( 0.86, 0.87, n.y + 0.012 * sin( q.x * 42.0 ) ) ); f = 0.66 + 0.34 * sin( q.x * 62.0 + sd * 9.0 ) * fine; }
         else if ( kind < 7.5 ) { m = 0.0; lace = 0.6 + 0.16 * sin( q.x * 48.0 + 2.0 * sin( q.x * 9.0 ) ) * fine; }
+        else if ( kind > 8.5 ) { vec4 z = texture2D( uNoiseG, q * 17.0 + sd ), y = texture2D( uNoiseG, q * 0.55 + sd ); m = 1.0; c = mix( vec3( 0.42, 0.46, 0.44 ), vec3( 0.34, 0.34, 0.28 ), smoothstep( 0.35, 0.0, n.y ) * 0.7 ); f = 0.7 + 0.34 * z.g * fine + 0.18 * y.r + 0.12 * n.y; }   // pebbled glass, dirty at the sill
         else { vec4 z = texture2D( uNoiseG, q * 0.8 + sd ); float s = step( 0.5, fract( ( q.x + z.r * 0.1 ) / 0.42 ) ); m = step( 0.06, z.g + 0.2 * s ); c = vec3( 0.46, 0.43, 0.36 ) * ( 0.8 + 0.2 * s ) * ( 1.0 - 0.35 * step( 0.5, fract( q.y * 38.0 ) ) * step( 0.35, z.b ) * fine ); f = 1.0; }
         return vec4( c * f, m );
       }
