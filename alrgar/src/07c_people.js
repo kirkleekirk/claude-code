@@ -28,7 +28,7 @@ function partGeos() {
 const PART_COUNT = { hips: 1, torso: 1, head: 1, hat: 1, arm: 2, fore: 2, thigh: 2, shin: 2, foot: 2, ember: 1, leash: 1 };
 function buildPeopleMeshes() {
   const G = partGeos();
-  const mk = (k, n, mat) => { const m = new THREE.InstancedMesh(G[k], mat || new THREE.MeshStandardMaterial({ roughness: 0.85 }), n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); PEOPLE.meshes[k] = m; };
+  const mk = (k, n, mat) => { const m = new THREE.InstancedMesh(G[k], mat || roomFill(new THREE.MeshStandardMaterial({ roughness: 0.85 })), n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); PEOPLE.meshes[k] = m; };
   for (const [k, c] of Object.entries(PART_COUNT)) mk(k, PEOPLE.N * c, k === 'ember' ? new THREE.MeshBasicMaterial({ color: 0xff6020 }) : k === 'leash' ? new THREE.MeshStandardMaterial({ color: 0x8a2a22 }) : null);
   mk('dbody', PEOPLE.ND); mk('dhead', PEOPLE.ND); mk('dleg', PEOPLE.ND * 4); mk('dtail', PEOPLE.ND);
   PEOPLE.meshes.ember.castShadow = false; PEOPLE.meshes.leash.castShadow = false;
@@ -63,7 +63,7 @@ function buildCast() {
   st(new THREE.Vector3(23.2, 0, -241.5), 0.4, [6, 23], 'idle', { top: 0x8a6a40, hat: 0x8a2a22 });
   st(new THREE.Vector3(CANNERY.pos.x - 24.5, CANNERY.pos.y + 0.18, CANNERY.pos.z + 8), -Math.PI / 2, [16, 23.5], 'smoke', { top: 0x3a5a5a, hat: 0x1a1a1a });
   if (DINER.F) { const D = DINER, fy = D.floorY, b2 = D.seats.booths[1], b4 = D.seats.booths[3];
-    st(D.F.P(-3.2, 0, -9.3), Math.PI / 2, [6, 22], 'idle', { kind: 'june', stance: 3, top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.98 });                       // June, behind the counter
+    st(D.F.P(-3.2, 0, -10.2), Math.PI / 2, [6, 22], 'idle', { kind: 'june', stance: 3, top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.98 });                       // June, behind the counter
     if (MOTEL.pos.lorraine) { const M = MOTEL;                                                                                          // Lorraine, behind the glass, with the fishing show on
       st(M.pos.lorraine, M.ry - Math.PI / 2, [7, 23], 'sit', { kind: 'granny', seatH: 0.5, top: 0x6a3a4c, pants: 0x2a2a3a, hair: 0xc8c0b0, hat: null, scale: 1 });
       st(M.F.P(-9.6, 0.0, -24.8), M.ry + Math.PI * 0.8, [18.2, 23.4], 'smoke', { kind: 'logger', hatKind: 'cap', top: 0x4a5a3a, pants: 0x2a2a2a, hat: 0x2f4a36 }); }          // a logger by his truck, smoking in the rain

@@ -193,7 +193,7 @@ function harborAudio() {
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt);
+  updateNorth(dt); updateMotel(dt); updateRooms(dt);
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (AUDIO.ctx) {
     harborAudio(); const cp = camera.position, dWater = Math.max(0, shoreX(cp.z) - cp.x), near = clamp(1 - dWater / 500, 0.12, 1);

@@ -82,13 +82,8 @@ function buildDiner() {
   F.box('paintedMetal', -4.05, 2.0, -12.0, 14.3, 4.0, 0.2, cream, 1);
   F.box('paintedMetal', 3.15, 0.6, -6.05, 0.3, 1.2, 11.7, cream, 1); F.box('paintedMetal', 3.15, 3.2, -6.05, 0.3, 1.6, 11.7, cream, 1);
   for (const [a, b] of [[-11.9, -10.6], [-8.2, -0.2]]) F.box('paintedMetal', 3.15, 1.8, (a + b) / 2, 0.3, 1.2, b - a, cream, 1);
-  F.box('metal', 2.95, 1.22, -9.4, 0.5, 0.05, 2.5, chrome, 1);
-  F.box('metal', 3.27, 1.8, -9.4, 0.02, 1.2, 2.4, C(0x3a3c3c), 1);                                     // the kitchen beyond: steel, a ticket rail, a heat lamp
-  F.box('metal', 3.18, 2.2, -9.4, 0.14, 0.03, 2.3, C(0x9a9ea2), 1); for (let k = 0; k < 4; k++) F.box('paintedMetal', 3.2, 2.1, -10.3 + k * 0.55, 0.01, 0.16, 0.12, C(0xf0ece0), 1);
-  dinerMesh(boxGeo(0.08, 0.04, 2.2), DINER.lightMat, F, 3.2, 2.35, -9.4, 0, false);
   // ---- roof, ceiling, the false front that carries the neon, a chrome eave
   F.box('roof', -4.05, 4.05, -6.05, 14.5, 0.2, 12.5, C(0x3a3c3e), 2);
-  DINER.ceilMat = new THREE.MeshStandardMaterial({ color: 0xece8dc, roughness: 0.9, emissive: 0x6a5a44, emissiveIntensity: 0.6 }); dinerMesh(boxGeo(14.0, 0.06, 11.9), DINER.ceilMat, F, -4.05, 3.9, -6.05, 0, false);
   const panel = C(0x1d5452); F.box('paintedMetal', -4.05, 5.15, -0.05, 14.5, 2.1, 0.3, panel, 1); F.box('metal', -4.05, 6.24, -0.05, 14.6, 0.1, 0.36, chrome, 1); F.box('metal', -4.05, 4.08, 0.28, 14.7, 0.12, 0.62, chrome, 1);
   F.box('paintedMetal', -11.15, 5.15, -0.35, 0.2, 2.1, 0.4, panel, 1); F.box('paintedMetal', 3.05, 5.15, -0.35, 0.2, 2.1, 0.4, panel, 1);
   for (const x of [-9.2, -4.05, 1.1]) dinerMesh(cylGeo(0.13, 0.13, 0.03, 12), DINER.lightMat, F, x, 4.0, 0.42, 0, false);                 // canopy downlights under the eave
@@ -101,7 +96,9 @@ function buildDiner() {
   F.sign(-1.2, 1.38, -0.3, 0.85, 0.36, signUV('MARIONBERRY', 'painted', 2.4, '#efe9da', '#7a1a2a', 'PIE OF THE DAY'));
   // ---- kitchen and June's flat
   const sideC = C(0xd1cab6), trim = C(0xeeeae0);
-  F.box('siding', 7.2, 3.5, -6.5, 7.8, 7.0, 11, sideC, 2.4); F.box('trim', 7.2, 3.55, -0.97, 7.9, 0.14, 0.1, trim, 1); F.box('trim', 7.2, 6.95, -0.97, 7.9, 0.12, 0.1, trim, 1);
+  { const g = boxGeo(7.8, 7.0, 11, 2.4), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;   // open below the dining room's roof on the side where the hatch looks in
+    for (let i = 0; i < p.count; i++) if (n.getX(i) < -0.5 && p.getY(i) < 0) { const v = Math.abs(uv.getY(i) * 2.4 - p.getY(i)) < 0.01; p.setY(i, 0.35); if (v) uv.setY(i, 0.35 / 2.4); else uv.setX(i, Math.sign(uv.getX(i)) * 0.35 / 2.4); } F.add('siding', g, 7.2, 3.5, -6.5, sideC); }
+  F.box('trim', 7.2, 3.55, -0.97, 7.9, 0.14, 0.1, trim, 1); F.box('trim', 7.2, 6.95, -0.97, 7.9, 0.12, 0.1, trim, 1);
   { const rise = 2.6, half = 3.9, ang = Math.atan2(rise, half), ext = half + 0.6;
     for (const sg of [-1, 1]) { const xc = 7.2 + sg * ext / 2, yc = 7.0 + rise * (1 - (ext / 2) / half) + 0.08; F.box('roof', xc, yc, -6.5, ext / Math.cos(ang), 0.14, 11.8, C(0x3a3c3e), 3, 0, 0, -sg * ang); }
     for (const zz of [-1.06, -11.94]) F.add('siding', triPrism(7.8, rise, 0.12, 2.4), 7.2, 7.0, zz, sideC); }
@@ -124,49 +121,7 @@ function buildDiner() {
   F.box('paintedMetal', 5, 0.7, -14.2, 2.0, 1.4, 1.3, C(0x2f4a36), 1); F.box('paintedMetal', 5, 1.45, -14.2, 2.1, 0.08, 1.4, C(0x1e3024), 1, 0, -0.15); colL(F, 3.9, 6.1, -15.0, -13.4);
   { const t = cylGeo(0.55, 0.55, 2.4, 14, 1); t.rotateZ(Math.PI / 2); F.add('paintedMetal', t, -7, 0.8, -14.2, C(0xe8e8e2)); for (const sx of [-0.7, 0.7]) F.box('concreteV', -7 + sx, 0.15, -14.2, 0.2, 0.3, 0.6, slab, 1); colL(F, -8.3, -5.7, -14.8, -13.6); }
   for (let k = 0; k < 4; k++) F.box('paintedMetal', 1 + (k % 2) * 0.48, 0.17 + Math.floor(k / 2) * 0.34, -13.0, 0.42, 0.32, 0.42, C(k % 3 ? 0x2a4a8a : 0x8a2a22), 1);
-  // ---- inside: checkerboard floor, wainscot, the counter and nine stools, back bar with pies, six booths, jukebox, menu boards, the clock
-  { const g = new THREE.PlaneGeometry(13.8, 11.7); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 13.8 / 2.4, uv.getY(i) * 11.7 / 2.4);
-    dinerMesh(g, new THREE.MeshStandardMaterial({ map: checkerTex(), roughness: 0.22, metalness: 0.0, envMapIntensity: 0.9 }), F, -4.0, 0.02, -6.05, 0, false); }
-  // painted plaster on the inside of the walls, warm with the room's own light (the light pool can't spare a lamp for every wall)
-  DINER.wallMat = new THREE.MeshStandardMaterial({ color: 0xe8e0c8, roughness: 0.85, emissive: 0x7a5c3c, emissiveIntensity: 0.32 });
-  { const W = (x, y, z, sx, sy, sz) => dinerMesh(boxGeo(sx, sy, sz), DINER.wallMat, F, x, y, z, 0, false);
-    W(-3.99, 2.495, -11.885, 13.94, 2.75, 0.01); W(-3.99, 3.235, -0.215, 13.94, 1.27, 0.01);
-    W(-10.985, 3.235, -6.05, 0.01, 1.27, 11.7); for (const [a, b] of [[-11.88, -9.4], [-7.0, -5.0], [-2.6, -0.22]]) W(-10.985, 1.86, (a + b) / 2, 0.01, 1.48, b - a);
-    W(2.985, 3.14, -6.05, 0.01, 1.46, 11.7); for (const [a, b] of [[-11.88, -10.6], [-8.2, -0.22]]) W(2.985, 1.8, (a + b) / 2, 0.01, 1.2, b - a); W(2.985, 0.6, -6.05, 0.01, 1.2, 11.7); }
-  F.box('paintedMetal', -4.05, 0.55, -11.86, 13.8, 1.1, 0.04, teal, 1); F.box('paintedMetal', -10.96, 0.55, -6.05, 0.04, 1.1, 11.7, teal, 1); F.box('metal', -4.05, 1.12, -11.85, 13.8, 0.04, 0.05, chrome, 1);
-  F.box('paintedMetal', -4.2, 0.55, -7.6, 11, 1.1, 0.7, red, 1); F.box('metal', -4.2, 0.08, -7.24, 11, 0.16, 0.04, chrome, 1); F.box('metal', -4.2, 0.85, -7.24, 11, 0.04, 0.03, chrome, 1);
-  F.box('paintedMetal', -4.2, 1.14, -7.55, 11.3, 0.06, 0.95, C(0xdcd5c6), 1); F.box('metal', -4.2, 1.11, -7.06, 11.3, 0.05, 0.04, chrome, 1); colL(F, -9.8, 1.4, -8.0, -7.2);
-  DINER.seats.counter = [];
-  for (let k = 0; k < 9; k++) { const x = -9.2 + k * 1.24; F.add('metal', cylGeo(0.05, 0.13, 0.7, 8), x, 0.36, -6.55, chrome); F.add('paintedMetal', cylGeo(0.21, 0.2, 0.1, 14), x, 0.75, -6.55, red); F.add('metal', cylGeo(0.215, 0.215, 0.02, 14), x, 0.7, -6.55, chrome); DINER.seats.counter.push(F.P(x, 0, -6.55)); }
-  // on the counter: register, a pie under glass, napkins, sugar
-  F.box('dark', 0.6, 1.33, -7.7, 0.45, 0.32, 0.4, C(0x2a2a28), 1); F.box('metal', 0.6, 1.52, -7.78, 0.4, 0.06, 0.25, chrome, 1);
-  F.add('paintedMetal', cylGeo(0.17, 0.17, 0.06, 16), -6.8, 1.2, -7.55, C(0x8a2a3a)); F.add('metal', new THREE.SphereGeometry(0.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), -6.8, 1.17, -7.55, C(0xd8e8ea));
-  for (const x of [-8.6, -5.1, -2.6, -0.3]) { F.box('metal', x, 1.24, -7.4, 0.12, 0.14, 0.07, chrome, 1); F.add('metal', cylGeo(0.035, 0.035, 0.12, 8), x + 0.14, 1.23, -7.4, C(0xe8e8e8)); }
-  F.box('wood', -4.2, 0.5, -11.3, 12, 1.0, 0.7, C(0x8a8478), 1); F.box('paintedMetal', -4.2, 1.02, -11.3, 12.1, 0.05, 0.75, C(0xdcd5c6), 1); colL(F, -10.3, 1.9, -11.7, -10.9);
-  F.box('metal', -6.5, 1.36, -11.3, 1.5, 0.62, 0.6, C(0xd8e8e8), 1); for (let k = 0; k < 3; k++) for (const sh of [1.15, 1.45]) F.add('paintedMetal', cylGeo(0.17, 0.17, 0.07, 14), -7.0 + k * 0.5, sh, -11.3, C([0xa83a2a, 0xc8a050, 0x6a2a4a][(k + (sh > 1.3 ? 1 : 0)) % 3]));
-  F.box('metal', -2.4, 1.45, -11.36, 1.1, 0.8, 0.5, C(0xb8bcc0), 1); for (const x of [-2.75, -2.05]) F.add('dark', cylGeo(0.09, 0.08, 0.22, 10), x, 1.16, -11.06, C(0x2a1a10));
-  F.box('metal', 0.2, 1.27, -11.3, 0.42, 0.5, 0.42, C(0x8ac8c0), 1);
-  ['BREAKFAST ALL DAY', 'PIE · COFFEE 50¢', 'CHOWDER · BURGERS'].forEach((t, k) => F.sign(-8.2 + k * 3.6, 2.72, -11.87, 3.0, 0.72, signUV(t, 'block', 4.2, '#1c1c1a', '#f0ece0')));
-  { const cxk = -4.2, cyk = 3.45; F.add('paintedMetal', (() => { const g = cylGeo(0.3, 0.3, 0.05, 20); g.rotateX(Math.PI / 2); return g; })(), cxk, cyk, -11.87, C(0xf2eee2)); F.add('metal', (() => { const g = cylGeo(0.32, 0.32, 0.04, 20); g.rotateX(Math.PI / 2); return g; })(), cxk, cyk, -11.89, chrome);
-    for (const [len, ang, wid] of [[0.17, (3 + 12 / 60) / 12 * Math.PI * 2, 0.035], [0.26, 12 / 60 * Math.PI * 2, 0.022]]) F.box('dark', cxk + Math.sin(ang) * len / 2, cyk + Math.cos(ang) * len / 2, -11.83, wid, len, 0.01, C(0x111111), 1, 0, 0, -ang); } // stopped at 3:12
-  DINER.seats.booths = [];
-  [-9.6, -7.7, -5.8, -2.3, -0.4, 1.5].forEach((x, k) => {
-    F.box('paintedMetal', x, 0.74, -1.05, 0.75, 0.05, 1.15, C(0xdcd5c6), 1); F.box('metal', x, 0.715, -1.05, 0.77, 0.02, 1.17, chrome, 1); F.add('metal', cylGeo(0.05, 0.05, 0.72, 8), x, 0.37, -1.05, chrome);
-    for (const sx of [-0.68, 0.68]) { F.box('paintedMetal', x + sx, 0.42, -1.05, 0.5, 0.18, 1.4, red, 1); F.box('paintedMetal', x + sx * 1.32, 0.86, -1.05, 0.12, 0.9, 1.4, red, 1); F.box('dark', x + sx, 0.17, -1.05, 0.5, 0.33, 1.3, C(0x2a2a28), 1); F.box('metal', x + sx * 1.32, 1.32, -1.05, 0.14, 0.03, 1.4, chrome, 1); }
-    F.add('metal', cylGeo(0.03, 0.03, 0.13, 8), x + 0.15, 0.83, -0.66, C(0xe8e8e8)); F.add('paintedMetal', cylGeo(0.03, 0.03, 0.18, 8), x - 0.15, 0.86, -0.66, red); F.box('metal', x, 0.82, -0.62, 0.1, 0.12, 0.08, chrome, 1);
-    DINER.seats.booths.push({ a: F.P(x - 0.68, 0, -1.05), b: F.P(x + 0.68, 0, -1.05) });
-    colL(F, x - 0.98, x + 0.98, -1.78, -0.3);
-    if (k === 5) { // booth six: three weeks of pancakes nobody ate, and a little book left open
-      F.add('paintedMetal', cylGeo(0.17, 0.17, 0.012, 16), x - 0.1, 0.772, -1.25, C(0xf2f2ec)); for (let s = 0; s < 3; s++) F.add('paintedMetal', cylGeo(0.12, 0.12, 0.024, 14), x - 0.1, 0.79 + s * 0.025, -1.25, C(0xc8964a));
-      F.box('dark', x + 0.18, 0.775, -0.92, 0.16, 0.012, 0.22, C(0xe8e0c8), 1, 0.35); F.box('dark', x + 0.18, 0.772, -0.92, 0.17, 0.006, 0.23, C(0x2a2018), 1, 0.35); }
-  });
-  { const jp = F.P(-10.45, 0, -4.6), J = new Frame(jp.x, jp.y, jp.z, F.ry + Math.PI / 2);
-    J.box('wood', 0, 0.75, 0, 0.9, 1.5, 0.55, C(0x6a3a2a), 1); J.add('wood', (() => { const g = cylGeo(0.45, 0.45, 0.55, 16, 1); g.rotateX(Math.PI / 2); return g; })(), 0, 1.5, 0, C(0x7a4a32));
-    J.neon(0, 1.15, 0.29, 0.7, 0.75, neonUV('♫', '#ffb040', 'block', 0.93, '#fff1d2'), 3, [6, 22], 0xffa040, 0.05, 0); J.box('metal', 0, 0.45, 0.28, 0.7, 0.3, 0.02, chrome, 1); colL(F, -10.95, -10.15, -5.1, -4.1); }
-  F.box('paintedMetal', -10.55, 0.9, -9.6, 0.7, 1.8, 0.55, C(0x7a1a1a), 1); F.box('metal', -10.2, 1.2, -9.6, 0.02, 0.5, 0.45, chrome, 1); colL(F, -10.95, -10.15, -9.95, -9.25);
-  for (const [x, z] of [[-9, -3.2], [-6, -3.2], [-3, -3.2], [0.4, -3.2], [-8, -9.2], [-4.2, -9.2], [-0.4, -9.2]]) { dinerMesh(new THREE.SphereGeometry(0.2, 14, 10), DINER.lightMat, F, x, 3.32, z, 0, false); F.box('metal', x, 3.65, z, 0.02, 0.5, 0.02, C(0x2a2a28), 1); F.add('metal', cylGeo(0.06, 0.09, 0.06, 10), x, 3.54, z, chrome); }
-  for (const [x, z] of [[-7.4, -4.6], [-1.0, -4.6], [-4.2, -9.6]]) addAnchor({ pos: F.P(x, 3.7, z), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.8, 0.56), power: 150, angle: 1.3, penumbra: 0.9, distance: 12, glow: 0.0, kind: 'diner', group: 'diner' });
-  addAnchor({ pos: F.P(-4.2, 2.5, -9.2), color: new THREE.Color(1.0, 0.82, 0.6), power: 26, distance: 7.5, glow: 0.0, kind: 'diner', group: 'diner' }); // warm fill on the back bar and walls
+  dinerInside(F);   // see 05w_diner.js
   // glass you can see through: the booth windows, the side windows, the door
   { const gm = new THREE.MeshPhysicalMaterial({ color: 0x9ab0b0, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.14, envMapIntensity: 1.6, depthWrite: false, emissive: 0xffc890, emissiveIntensity: 0 }); DINER.glassMat = gm;
     for (const [a, b] of wins) dinerMesh(new THREE.PlaneGeometry(b - a, 1.55), gm, F, (a + b) / 2, 1.8, -0.06, 0, false).renderOrder = 3;
@@ -380,9 +335,8 @@ function updateNorth(dt) {
   const h = STATE.hour, t = U.time.value, cam = camera.position;
   DINER.open = isOnHours(h, [6, 22]); DINER.cars = isOnHours(h, [6.5, 21.6]);
   if (DINER.lightMat) DINER.lightMat.emissiveIntensity = DINER.open ? 2.4 : 0.25;
-  if (DINER.ceilMat) DINER.ceilMat.emissiveIntensity = DINER.open ? 0.6 : 0.04;
-  if (DINER.wallMat) DINER.wallMat.emissiveIntensity = DINER.open ? 0.32 : 0.02;
-  if (DINER.glassMat) DINER.glassMat.emissiveIntensity = DINER.open && !STATE.indoor ? 0.32 * (LOOK.night ?? 0) : 0; // the windows read warm from the lot after dark
+  for (const R of [DINE.room, DINE.kitchen]) if (R) { const want = DINER.open ? 1 : R === DINE.kitchen ? 0.05 : 0.015; R.level += (want - R.level) * (dt > 0 ? 1 - Math.exp(-dt * 3) : 1); }
+  if (DINER.glassMat) DINER.glassMat.emissiveIntensity = DINER.open && !STATE.indoor ? 0.05 * (LOOK.night ?? 0) : 0; // the windows read warm from the lot after dark
   if (DINER.mercMat) DINER.mercMat.emissiveIntensity = (LOOK.lamps ?? 0) * 9;
   if (DINER.phoneMat) DINER.phoneMat.emissiveIntensity = (LOOK.lamps ?? 0) * 2.2;
   if (DINER.welcomeMat) DINER.welcomeMat.emissiveIntensity = (LOOK.lamps ?? 0) * 0.32;

@@ -95,6 +95,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05r_mill.js` | Walk-in sawmill, burner, chain-link fence, water tower |
 | `05t_ferry.js` | The Old Ferry Dock: landing, transfer span, lifting frame, wing walls, ticket shed, the Constance stone. `FERRY.end` and `FERRY.locket` mark where Molly stands and where the locket sits |
 | `05u_park.js` | The Loggers' Memorial, the walk-in bandstand, the diner's pay phone (`gusPhone`), and `sideDress()`: doors, windows, meters, gutters and fire escapes on the exposed side walls of the shops. The memorial's fourth tablet is blank on purpose |
+| `05v_rooms.js` | `Room`: light for a walk-in room. Build between `R.begin()` and `R.finish()` with the `r…` finishes (`rVinyl`, `rChrome`, `rWood`…) as buckets, name the lamps, windows and big blocks, and every corner gets its lamp, bounce and sky light worked out once at load. `R.level` dims the lamps, `R.night` the night lights. Chrome reflects a picture of the real room. `roomFill(material)` gives people inside the room its soft light |
+| `05w_diner.js` | Inside the Lantern Hours: `DINE` print sheet, booths, counter, back bar, jukebox, kitchen behind the hatch. Canon: the clock stopped at 3:12, booth six is reserved, the man at the counter eats plain celery |
 | `05s_cemetery.js` | Pioneer Cemetery: the list of graves (`GRAVES`), stone carving, iron, the Ashgrove tomb |
 | `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
