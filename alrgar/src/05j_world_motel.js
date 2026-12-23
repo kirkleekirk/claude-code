@@ -75,7 +75,7 @@ function buildMotelSheet() {
   U.dnd = mcell(96, 128, (g, w, h) => { g.fillStyle = '#c8321e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f0e8d4'; g.fillRect(6, 40, w - 12, 48); g.fillStyle = '#1a1a1a'; g.textAlign = 'center'; g.font = `400 26px ${FONT_BLOCK}`; g.fillText('DO NOT', w / 2, 66); g.fillText('DISTURB', w / 2, 86); weatherCell(g, w, h, 0.3, 29); });
   U.hotwater = mcell(160, 80, (g, w, h) => { g.fillStyle = '#efe8d2'; g.fillRect(0, 0, w, h); g.fillStyle = '#1a1a1a'; g.textAlign = 'center'; g.font = `400 18px ${FONT_BLOCK}`; g.fillText('HOT WATER IS NOT FREE', w / 2, 24); g.font = `400 14px ${FONT_SCRIPT}`; g.fillText('Turn it off when you leave. — MGMT', w / 2, 52); weatherCell(g, w, h, 0.3, 31); });
 }
-function motelCork(g, w, h) { // Gus's corkboard: three clippings, a sketch of Mount Kettle, KETTLE and 37 circled, red string between them
+function motelCork(g, w, h, bare = false) { // Gus's corkboard: three clippings, a sketch of Mount Kettle, KETTLE and 37 circled, red string between them
   g.fillStyle = '#9a7448'; g.fillRect(0, 0, w, h); const r = mulberry32(37);
   for (let i = 0; i < 1400; i++) { g.fillStyle = r() < 0.5 ? 'rgba(60,36,16,0.35)' : 'rgba(210,170,110,0.28)'; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
   g.strokeStyle = '#3a2814'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
@@ -87,7 +87,7 @@ function motelCork(g, w, h) { // Gus's corkboard: three clippings, a sketch of M
     let yy = -ch / 2 + 17; for (const t of head) { yy += hs * 0.95; g.fillText(t, 0, yy); yy += hs * 0.14; }
     const ss = fitPx(sub, ch * 0.07, 5.5); g.font = `400 ${ss}px ${FONT_SERIF}`; g.fillStyle = '#4a4034'; yy += ss * 1.25; g.fillText(sub, 0, yy);
     g.fillStyle = 'rgba(40,34,28,0.55)'; yy += ch * 0.055; for (let i = 0; i < lines && yy + i * ch * 0.07 < ch / 2 - 7; i++) g.fillRect(-cw / 2 + 10, yy + i * ch * 0.07, avail - (i % 3) * 16, 3);
-    g.fillStyle = '#c0242a'; g.beginPath(); g.arc(0, -ch / 2 + 7, 4.5, 0, 7); g.fill(); g.restore(); };
+    if (!bare) { g.fillStyle = '#c0242a'; g.beginPath(); g.arc(0, -ch / 2 + 7, 4.5, 0, 7); g.fill(); } g.restore(); };
   clip(34, 34, 164, 128, -0.05, ['SETTLERS LOST', 'IN STORM'], 'ALRGAR SENTINEL · Nov. 3, 1885', 7);
   clip(w - 206, 28, 170, 132, 0.04, ['FOUR FISHERMEN', 'VANISH OFF', 'HESPER POINT'], 'HOLLOW SOUND HERALD · 1922', 6);
   clip(40, h - 172, 172, 134, 0.03, ['ASHGROVE GIRL, 9,', 'LOST FROM', 'WIDOW\'S SPAN'], 'ALRGAR HERALD · Nov. 1, 1959', 6);
@@ -95,6 +95,7 @@ function motelCork(g, w, h) { // Gus's corkboard: three clippings, a sketch of M
   g.beginPath(); g.ellipse(1, -34, 10, 3, 0, 0, 7); g.stroke(); g.strokeStyle = '#b02020'; g.lineWidth = 3; g.beginPath(); g.moveTo(-6, -50); g.lineTo(-2, -40); g.moveTo(4, -52); g.lineTo(2, -41); g.stroke();
   g.fillStyle = '#1c2a4a'; g.font = `400 18px ${FONT_SCRIPT}`; g.textAlign = 'center'; g.fillText('KETTLE', 0, 62); g.restore();
   g.fillStyle = '#e9e0c4'; g.fillRect(w - 118, h - 118, 92, 78); g.fillStyle = '#1c2a4a'; g.font = `400 52px ${FONT_SCRIPT}`; g.textAlign = 'center'; g.fillText('37', w - 72, h - 60); g.strokeStyle = '#b02020'; g.lineWidth = 3.5; g.beginPath(); g.ellipse(w - 72, h - 72, 40, 28, -0.2, 0, 7); g.stroke();
+  if (bare) return;   // in Room 9 the pins and the string are real
   g.strokeStyle = '#a81818'; g.lineWidth = 2.6; const pin = (x, y) => { g.fillStyle = '#c0242a'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); };
   const link = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 5); g.lineTo(b[0], b[1]); g.stroke(); };
   const P1 = [110, 46], P2 = [w - 110, 38], P3 = [126, h - 164], PK = [w * 0.5, h * 0.52 - 64], P37 = [w - 72, h - 98];
@@ -205,7 +206,7 @@ function buildMotel() {
     F.box('metal', xc, eaveY + rise + 0.16, zc, 0.22, 0.1, lenB, capC, 1);
     F.add('siding', triPrism(2 * half, rise + 0.02, 0.16, 2.4), xc, eaveY, FZ + NB * RW - 0.08, bodyC); F.box('trim', xc, eaveY + 0.07, zE, 2 * half, 0.22, 0.1, fasc, 1); }
   { const run = 2.55, drop = 0.34, ang = Math.atan2(drop, run), len = Math.hypot(run, drop), yHi = FL + WH - 0.3, yc = yHi - drop / 2, zB1 = FZ + NB * RW + 0.6;
-    F.box('roof', (XA0 - 0.6 + XB0 + 0.1) / 2, yc + 0.07, FZ + run / 2, XB0 - XA0 + 0.7, 0.12, len, roofCol(), 3, 0, ang); F.box('trim', (XA0 - 0.6 + XB0 + 0.1) / 2, yHi - drop - 0.08, FZ + run, XB0 - XA0 + 0.7, 0.26, 0.1, fasc, 1);
+    F.box('roof', (XA0 - 0.1 + XB0 + 0.1) / 2, yc + 0.07, FZ + run / 2, XB0 - XA0 + 0.2, 0.12, len, roofCol(), 3, 0, ang); F.box('trim', (XA0 - 0.6 + XB0 + 0.1) / 2, yHi - drop - 0.08, FZ + run, XB0 - XA0 + 0.7, 0.26, 0.1, fasc, 1);
     F.box('wood', (XA0 + XB0 + 0.2) / 2, FL + 2.4, FZ + run - 0.45, XB0 - XA0 + 0.4, 0.2, 0.24, C(0x4a3a2e), 1);
     for (let k = 0; k <= NA - 2; k += 2) { const x = XA0 + k * RW; F.add('wood', cylGeo(0.1, 0.13, 2.4, 8, 1), x, FL + 1.2, FZ + run - 0.45, postC); colO(F, x - 0.18, x + 0.18, FZ + run - 0.63, FZ + run - 0.27); }
     F.add('wood', cylGeo(0.1, 0.13, 2.4, 8, 1), XB0 - 2.0, FL + 1.2, FZ + run - 0.45, postC); colO(F, XB0 - 2.18, XB0 - 1.82, FZ + run - 0.63, FZ + run - 0.27);
@@ -233,41 +234,23 @@ function finishMotel() {
   M.signMat = wetMat({ tex: { map: M.sheetTex }, roughness: 0.7, wetScale: 0.4 });
   M.tubeMat = new THREE.MeshStandardMaterial({ map: M.sheetTex, roughness: 0.4, alphaTest: 0.5, envMapIntensity: 0.9 });
   M.bSign.build(M.signMat, { shadow: false }); M.bTube.build(M.tubeMat, { shadow: false });
-  if (M.cassMat) { M.cassMat.map = M.sheetTex; M.cassMat.needsUpdate = true; }
   finishRoom9();
 }
 
 // ---------------------------------------------------------------- shared bits: a leaf on a hinge, interior materials
 function motelTextures() {
-  const mk = (size, fn) => { const c = mkCanvas(size), g = c.getContext('2d'); fn(g, size); const t = toTex(c, { srgb: true, repeat: true }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const M = MOTEL; if (M.carpetTex) return;
-  M.carpetTex = mk(128, (g, S) => { g.fillStyle = '#6c5a46'; g.fillRect(0, 0, S, S); const r = mulberry32(5); for (let i = 0; i < 1100; i++) { g.fillStyle = ['#7c6852', '#574636', '#8a6a48', '#4a5a50'][i % 4]; g.fillRect(r() * S, r() * S, 2, 2); }
-    g.strokeStyle = 'rgba(160,126,80,0.42)'; g.lineWidth = 2; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(i * 32 + 16, j * 32); g.lineTo(i * 32 + 32, j * 32 + 16); g.lineTo(i * 32 + 16, j * 32 + 32); g.lineTo(i * 32, j * 32 + 16); g.closePath(); g.stroke(); } });
-  M.tileTex = mk(256, (g, S) => { const N = 12, t = S / N, r = mulberry32(61);   // 4-inch glazed tile in a pale sage, every tile a hair different, a little soap scum down the grout
-    g.fillStyle = '#b9bcae'; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const v = 0.93 + r() * 0.1, x = i * t, y = j * t; g.fillStyle = `rgb(${176 * v | 0},${203 * v | 0},${191 * v | 0})`; g.fillRect(x + 1, y + 1, t - 2, t - 2);
-      g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(x + 1, y + 1, t - 2, 1.3); g.fillRect(x + 1, y + 1, 1.3, t - 2); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x + 1, y + t - 2.3, t - 2, 1.3); g.fillRect(x + t - 2.3, y + 1, 1.3, t - 2); }
-    for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(86,82,56,${0.02 + r() * 0.045})`; g.fillRect(r() * S, 0, 1 + r() * 2, S * (0.25 + r() * 0.75)); } });
-  M.paperTex = mk(128, (g, S) => { g.fillStyle = '#cfc4a0'; g.fillRect(0, 0, S, S); g.fillStyle = 'rgba(128,104,60,0.22)'; for (let x = 0; x < S; x += 32) g.fillRect(x, 0, 14, S); g.fillStyle = 'rgba(150,120,70,0.28)'; for (let y = 8; y < S; y += 32) for (let x = 8; x < S; x += 32) { g.beginPath(); g.arc(x + 7, y, 3, 0, 7); g.fill(); } g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.14; g.drawImage(NZ.mid, 0, 0, S, S); });
-  M.paneTex = mk(128, (g, S) => { g.fillStyle = '#5a4430'; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(20,10,4,0.55)'; g.lineWidth = 2; for (let x = 0; x < S; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); } g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.5; g.drawImage(NZ.mid, 0, 0, S, S); });
-  const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.9, envMapIntensity: 0.5 }, o));
-  const rep = (t, a, b) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(a, b); return c; };
-  M.mat = { carpet: std({ map: M.carpetTex, emissive: 0x3a2a1a, emissiveMap: M.carpetTex, emissiveIntensity: 0.0 }), tile: std({ map: M.tileTex, roughness: 0.35, emissive: 0x6a685a, emissiveMap: M.tileTex, emissiveIntensity: 0.0 }),
-    wall: std({ map: M.paperTex, emissive: 0x6a5a38, emissiveMap: M.paperTex, emissiveIntensity: 0.0 }), pane: std({ map: M.paneTex, emissive: 0x4a3420, emissiveMap: M.paneTex, emissiveIntensity: 0.0 }), ceil: std({ color: 0xd8d2bc, emissive: 0x6a5a44, emissiveIntensity: 0.0 }) };
+  const M = MOTEL; if (M.glassMat) return;
   M.glassMat = new THREE.MeshPhysicalMaterial({ color: 0x9fb4b0, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false, emissive: 0xffc890, emissiveIntensity: 0 });
   M.glowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0.4 });
   M.bGlow = new Bucket('motelGlow');
 }
-function tiledQuad(w, h, tw, th) { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tw, uv.getY(i) * h / th); return g; }
-function motelFloor(F, x0, x1, z0, z1, y, mat, tile = 1.4) { const g = tiledQuad(x1 - x0, z1 - z0, tile, tile); g.rotateX(-Math.PI / 2); return dinerMesh(g, mat, F, (x0 + x1) / 2, y, (z0 + z1) / 2, 0, false); }
-function motelWall(F, x, y, z, sx, sy, sz, mat, tw = 1.6) { const g = boxGeo(sx, sy, sz), uv = g.attributes.uv; /* keep boxGeo's own uv scale */ return dinerMesh(g, mat, F, x, y, z, 0, false); }
-function hingedDoor(F, hx, hy, hz, w, h, build, ang0 = 0) { // hinge at local (hx, hy, hz); the leaf spans +x from the hinge; positive angle swings it inward (toward -z)
-  const db = new Bucket('motelDoorLeaf'); build(db, w, h); const mesh = db.build(MATS.paintedMetal, { loose: true }), pv = new THREE.Group(); pv.position.copy(F.P(hx, hy, hz)); pv.rotation.y = F.ry + ang0; pv.add(mesh); scene.add(pv); return pv;
+function hingedDoor(F, hx, hy, hz, w, h, build, ang0 = 0, mat = null) { // hinge at local (hx, hy, hz); the leaf spans +x from the hinge; positive angle swings it inward (toward -z)
+  const db = new Bucket('motelDoorLeaf'); build(db, w, h); const mesh = db.build(mat || MATS.paintedMetal, { loose: true }), pv = new THREE.Group(); pv.position.copy(F.P(hx, hy, hz)); pv.rotation.y = F.ry + ang0; pv.add(mesh); scene.add(pv); return pv;
 }
 
 // ---------------------------------------------------------------- Lorraine's office: stone, cedar, a lobby behind real glass, a counter with a bulletproof partition
 function buildMotelOffice(F, y0, B, roofCol) {
-  const M = MOTEL, { WD, WH, FZ, XA0 } = M, FL = M.FL, ox0 = M.ox0; motelTextures(); const MM = M.mat;
+  const M = MOTEL, { WD, WH, FZ, XA0 } = M, FL = M.FL, ox0 = M.ox0; motelTextures();
   const bodyC = C(MC.siding), trim = C(MC.trim), cedar = C(0x86684a), stone = (k) => C(0x6e6a64).lerp(C(0xa49a8c), (k * 0.37) % 1);
   const xc = (ox0 + XA0) / 2, zF = FZ + 2.0, zB = FZ - WD, D = zF - zB, lx0 = -23.6, lx1 = -14.6, zL0 = zF - 0.2, zL1 = zF - 3.6;
   M.office = { F, lx0, lx1, zL0, zL1 };
@@ -280,7 +263,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
   F.box('siding', XA0 - 0.2, FL + WH / 2, zB + (zL0 - zB) / 2 + 0.0, 0.4, WH, zF - zB - 0.2, bodyC, 2.4);                    // east wall
   F.box('siding', (lx0 + XA0) / 2, FL + WH / 2, zB + 0.1, XA0 - lx0, WH, 0.2, bodyC, 2.4);                                  // back wall
   for (const [a, b] of [[-23.0, -20.4], [-17.8, -15.2]]) { frameWin(F, (a + b) / 2, FL + 1.55, zF, b - a, 1.4, trim); F.box('trim', (a + b) / 2, FL + 0.82, zF + 0.1, b - a + 0.3, 0.06, 0.22, trim, 1); }
-  F.box('trim', -19.2, FL + 1.1, zF + 0.02, 1.34, 2.3, 0.06, trim, 1); F.box('trim', -19.2, FL + 2.32, zF + 0.05, 1.5, 0.12, 0.12, trim, 1);
+  for (const s of [-1, 1]) F.box('trim', -19.2 + s * 0.585, FL + 1.1, zF + 0.02, 0.17, 2.3, 0.06, trim, 1); F.box('trim', -19.2, FL + 2.32, zF + 0.05, 1.5, 0.12, 0.12, trim, 1);
   // cedar shake gable above, stone chimney at the west end, a big roof that makes it look like a lodge
   const pitchO = 0.42, halfO = (XA0 + 0.1 - ox0) / 2 + 0.4, riseO = halfO * Math.tan(pitchO), eaveO = FL + WH - 0.02, xcO = (ox0 + XA0 + 0.1) / 2 - 0.0;
   for (const sg of [-1, 1]) F.box('roof', xcO + sg * halfO / 2, eaveO + riseO / 2 + 0.07, zB + (D + 1.6) / 2 - 0.6, halfO / Math.cos(pitchO), 0.14, D + 1.6, roofCol(), 3, 0, 0, -sg * pitchO);
@@ -317,49 +300,16 @@ function buildMotelOffice(F, y0, B, roofCol) {
     const z = zF + 0.46; F.box('paintedMetal', x, FL + h / 2, z, 0.92, h, 0.8, C(col), 1); F.box('metal', x, FL + h + 0.02, z, 0.96, 0.05, 0.84, C(0x8a8e90), 1);
     const m = F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, FL + h / 2 + 0.02, z + 0.41)); M.bGlow.addMatrix(quadGeo(0.8, h * 0.94, 1, uv[0], uv[1], uv[2], uv[3]), m, _white); colO(F, x - 0.47, x + 0.47, z - 0.41, z + 0.41); M.pos[id] = F.P(x, FL + 1.0, z + 0.9); });
   addAnchor({ pos: F.P(-25.5, FL + 1.8, zF + 1.2), color: new THREE.Color(0.9, 0.95, 1.0), power: 18, distance: 6, glow: 0.03, kind: 'fluor', group: 'street' });
-  // ---- inside: carpet, paper on the walls, a ceiling that holds the light, the counter and its partition, what Lorraine keeps behind it
-  motelFloor(F, lx0, lx1, zL1 - 4.8, zL0, FL + 0.012, MM.carpet, 1.2);
-  { const W = (x, y, z, sx, sy, sz) => motelWall(F, x, FL + y, z, sx, sy, sz, MM.wall); const zm = (zL0 + zB + 0.2) / 2, dz = zL0 - (zB + 0.2);
-    W((lx0 + lx1) / 2, 1.4, zB + 0.206, lx1 - lx0, 2.8, 0.01); W(lx0 + 0.006, 1.4, zm, 0.01, 2.8, dz); W(lx1 - 0.006, 1.4, zm, 0.01, 2.8, dz);
-    for (const [a, b] of [[lx0, -23.0], [-20.4, -19.7], [-18.7, -17.8], [-15.2, lx1]]) W((a + b) / 2, 1.4, zL0 - 0.006, b - a, 2.8, 0.01);
-    for (const [a, b] of [[-23.0, -20.4], [-17.8, -15.2]]) { W((a + b) / 2, 0.42, zL0 - 0.006, b - a, 0.85, 0.01); W((a + b) / 2, 2.52, zL0 - 0.006, b - a, 0.56, 0.01); }
-    W(-19.2, 2.5, zL0 - 0.006, 1.0, 0.6, 0.01);
-    motelWall(F, (lx0 + lx1) / 2, FL + 0.55, zB + 0.215, lx1 - lx0, 1.1, 0.012, MM.pane); motelWall(F, (lx0 + lx1) / 2, FL + 0.55, zL0 - 0.016, lx1 - lx0, 1.1, 0.012, MM.pane); }
-  { const g = tiledQuad(lx1 - lx0, zL0 - zB - 0.2, 1.2, 1.2); g.rotateX(Math.PI / 2); dinerMesh(g, MM.ceil, F, (lx0 + lx1) / 2, FL + 2.78, (zL0 + zB + 0.2) / 2, 0, false); }
-  { const zc = zL1 + 0.3; // the counter with the partition: laminate top, wood front, thick glass to the ceiling, a tray, a speak-hole
-    F.box('wood', (lx0 + lx1) / 2, FL + 0.52, zc, lx1 - lx0 - 0.1, 1.04, 0.62, C(0x5a4636), 1); F.box('wood', (lx0 + lx1) / 2, FL + 1.06, zc + 0.04, lx1 - lx0 - 0.04, 0.06, 0.74, C(0xb8a888), 1);
-    F.box('metal', (lx0 + lx1) / 2, FL + 2.05, zc - 0.08, lx1 - lx0 - 0.1, 0.06, 0.1, C(0x6a6e70), 1); F.box('metal', (lx0 + lx1) / 2, FL + 1.12, zc - 0.08, lx1 - lx0 - 0.1, 0.05, 0.1, C(0x6a6e70), 1);
-    for (const x of [lx0 + 0.1, -21.6, -19.2, -16.8, lx1 - 0.1]) F.box('metal', x, FL + 1.6, zc - 0.08, 0.07, 1.0, 0.1, C(0x6a6e70), 1);
-    dinerMesh(new THREE.PlaneGeometry(lx1 - lx0 - 0.1, 0.95), M.glassMat, F, (lx0 + lx1) / 2, FL + 1.6, zc - 0.08, 0, false).renderOrder = 3;
-    F.box('metal', -19.2, FL + 1.12, zc + 0.1, 0.6, 0.06, 0.34, C(0x9a9ea0), 1); F.box('metal', -19.2, FL + 1.38, zc - 0.07, 0.07, 0.26, 0.03, C(0x2a2c2c), 1); F.box('dark', -19.2, FL + 1.43, zc - 0.07, 0.3, 0.05, 0.03, C(0x2a2c2c), 1);
-    for (let k = 0; k < 4; k++) F.box('dark', -19.2 + (k - 1.5) * 0.045, FL + 1.43, zc - 0.095, 0.02, 0.025, 0.01, C(0x111111), 1);
-    F.add('metal', (() => { const g = cylGeo(0.07, 0.07, 0.05, 12); return g; })(), -17.0, FL + 1.12, zc + 0.12, C(0xd0b060)); F.box('metal', -17.0, FL + 1.18, zc + 0.12, 0.02, 0.1, 0.02, C(0xd0b060), 1);   // the bell
-    colO(F, lx0, lx1, zc - 0.38, zc + 0.36); M.pos.counter = F.P(-19.2, FL, zc + 0.9); }
-  { const zb = zB + 0.35; // behind the glass: key rack, TV on a shelf, the desk, Lorraine's chair, a heater, the clock
-    F.box('wood', -19.2, FL + 1.55, zb, 4.2, 1.1, 0.06, C(0x6a5238), 1); for (let k = 0; k < 24; k++) { const kx = -20.9 + (k % 12) * 0.31, ky = FL + 1.28 + Math.floor(k / 12) * 0.5; F.box('metal', kx, ky, zb + 0.06, 0.04, 0.04, 0.04, C(0xc8b060), 1); if (!(k === 8 || k === 17)) F.box('paintedMetal', kx, ky - 0.1, zb + 0.07, 0.07, 0.1, 0.02, C(k % 3 ? 0xa83a22 : 0xe8e0c8), 1); }
-    F.box('wood', -21.8, FL + 0.55, zb + 0.9, 2.2, 0.06, 0.8, C(0x5a4636), 1); F.box('wood', -21.8, FL + 0.28, zb + 0.9, 2.1, 0.5, 0.7, C(0x4a382a), 1);
-    F.box('dark', -22.8, FL + 1.28, zb + 0.55, 0.62, 0.52, 0.5, C(0x2a2a28), 1); const tv = new THREE.Mesh(boxGeo(0.46, 0.36, 0.02), M.tvMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x5a9ac8, emissiveIntensity: 0 })); tv.applyMatrix4(F.m.clone().multiply(new THREE.Matrix4().makeTranslation(-22.8, FL + 1.28, zb + 0.82))); scene.add(tv);
-    F.box('wood', -22.8, FL + 0.97, zb + 0.55, 0.9, 0.04, 0.6, C(0x5a4636), 1); F.box('metal', -22.8, FL + 0.5, zb + 0.55, 0.06, 1.0, 0.06, C(0x3a3a38), 1);
-    M.tvAnchor = addAnchor({ pos: F.P(-22.8, FL + 1.2, zb + 1.5), color: new THREE.Color(0.5, 0.72, 1.0), power: 9, distance: 5, glow: 0.0, kind: 'tv', group: 'blink' });
-    F.box('wood', -17.4, FL + 0.55, zb + 1.0, 2.2, 0.06, 1.0, C(0x5a4636), 1); F.box('wood', -17.4, FL + 0.28, zb + 1.0, 2.1, 0.5, 0.9, C(0x4a382a), 1); F.box('metal', -17.9, FL + 0.8, zb + 1.1, 0.3, 0.5, 0.3, C(0x2a2a28), 1);
-    F.box('paintedMetal', -16.5, FL + 0.7, zb + 0.2, 0.5, 1.4, 0.4, C(0x7a7c72), 1); // the heater
-    F.add('paintedMetal', (() => { const g = cylGeo(0.2, 0.2, 0.04, 20); g.rotateX(Math.PI / 2); return g; })(), -19.2, FL + 2.2, zB + 0.24, C(0xf0ece0));
-    mq(F, -16.2, FL + 1.75, zB + 0.24, 0.9, 0.56, M.uv.rates, 0);
-    M.pos.lorraine = F.P(-20.3, FL, zb + 1.5); M.lorraineYaw = F.ry; colO(F, -23.5, -20.9, zb + 0.4, zb + 1.5); colO(F, -18.6, -16.2, zb + 0.4, zb + 1.5); }
-  // lobby: a bench, the brochure rack, a rubber plant, on the wall the fishing report, the rates, the calendar
-  F.box('wood', -22.6, FL + 0.28, zL0 - 0.55, 1.4, 0.06, 0.4, C(0x6a4a32), 1); for (const sx of [-0.55, 0.55]) F.box('metal', -22.6 + sx, FL + 0.14, zL0 - 0.55, 0.05, 0.28, 0.34, C(0x1a1c1c), 1); colO(F, -23.35, -21.85, zL0 - 0.8, zL0 - 0.3);
-  F.box('wood', -14.95, FL + 1.0, zL0 - 1.4, 0.3, 2.0, 0.5, C(0x5a4636), 1); for (let k = 0; k < 4; k++) F.box('paintedMetal', -14.95, FL + 0.7 + k * 0.4, zL0 - 1.25, 0.04, 0.3, 0.3, C([0xe8d8a8, 0x7aa8b8, 0xc8782a, 0x7a9a5a][k]), 1);
-  F.add('paintedMetal', cylGeo(0.2, 0.15, 0.4, 10), -14.95, FL + 0.2, zL0 - 3.0, C(0x7a4a2a)); for (let k = 0; k < 8; k++) F.add('awning', (() => { const g = new THREE.SphereGeometry(0.2, 7, 5); g.scale(1.6, 0.3, 0.7); return g; })(), -14.95 + Math.cos(k) * 0.12, FL + 0.55 + k * 0.1, zL0 - 3.0 + Math.sin(k) * 0.12, C(0x3a5a34), k * 0.8);
-  mq(F, -22.0, FL + 1.75, zL0 - 0.03, 0.8, 0.5, M.uv.fishing, Math.PI); mq(F, -16.6, FL + 1.8, zL0 - 0.03, 0.6, 0.38, M.uv.rates, Math.PI);
-  mq(F, lx1 - 0.02, FL + 1.65, zL0 - 2.3, 0.5, 0.66, M.uv.calendar, -Math.PI / 2);
-  // light inside: a tube and a warm bulb over the counter (the 'blink' group, driven by the office hours)
-  M.lobbyTubeMat = new THREE.MeshStandardMaterial({ roughness: 0.4, color: 0xc9cecc, emissive: 0xd8f0ff, emissiveIntensity: 0 });
-  for (const z of [zL0 - 1.8, zB + 2.4]) dinerMesh(boxGeo(1.6, 0.04, 0.3), M.lobbyTubeMat, F, -19.2, FL + 2.74, z, 0, false);
-  M.lobbyLights = [addAnchor({ pos: F.P(-19.2, FL + 2.7, zL0 - 1.7), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.85, 0.96, 1.0), power: 55, angle: 1.3, penumbra: 0.9, distance: 10, glow: 0.0, kind: 'fluor', group: 'blink' }),
-    addAnchor({ pos: F.P(-19.2, FL + 2.7, zB + 2.4), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.86, 0.62), power: 30, angle: 1.3, penumbra: 0.9, distance: 8, glow: 0.0, kind: 'diner', group: 'blink' })];
+  officeInside(F, FL);   // see 05x_motel_inside.js
+  { const zc = zL1 + 0.3; colO(F, lx0, lx1, zc - 0.38, zc + 0.36); M.pos.counter = F.P(-19.2, FL, zc + 0.9); M.pos.lorraine = F.P(M.lorraineAt[0], FL, M.lorraineAt[1]); M.lorraineYaw = F.ry;
+    dinerMesh(new THREE.PlaneGeometry(lx1 - lx0, 1.08), M.glassMat, F, (lx0 + lx1) / 2, FL + 1.64, zc - 0.09, 0, false).renderOrder = 3; }
+  M.lobbyLights = [addAnchor({ pos: F.P(-19.2, FL + 2.6, -28.6), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.82, 0.58), power: 26, angle: 1.3, penumbra: 0.95, distance: 7, glow: 0.0, kind: 'diner', group: 'blink' }), addAnchor({ pos: F.P(-19.0, FL + 2.6, -32.0), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.92, 1.0, 0.88), power: 18, angle: 1.3, penumbra: 0.95, distance: 6, glow: 0.0, kind: 'fluor', group: 'blink' })];
   // real glass in the two windows, the door: a leaf on a hinge, with a bell
   dinerMesh(new THREE.PlaneGeometry(2.6, 1.4), M.glassMat, F, -21.7, FL + 1.55, zF - 0.06, 0, false).renderOrder = 3; dinerMesh(new THREE.PlaneGeometry(2.6, 1.4), M.glassMat, F, -16.5, FL + 1.55, zF - 0.06, 0, false).renderOrder = 3;
-  { const pv = hingedDoor(F, -19.7, FL, zF - 0.1, 1.0, 2.2, (db, w, h) => { const t = C(MC.trim), g = C(0x2a2018); db.add(boxGeo(0.1, h, 0.05), 0.05, h / 2, 0, 0, t); db.add(boxGeo(0.1, h, 0.05), w - 0.05, h / 2, 0, 0, t); db.add(boxGeo(w, 0.12, 0.05), w / 2, h - 0.06, 0, 0, t); db.add(boxGeo(w, 0.1, 0.05), w / 2, 0.05, 0, 0, t); db.add(boxGeo(w, 0.5, 0.05), w / 2, 0.35, 0, 0, C(MC.teal)); db.add(boxGeo(0.04, 0.2, 0.05), w - 0.14, 1.0, 0.04, 0, C(0xc0c0b8)); });
+  { const pv = hingedDoor(F, -19.7, FL, zF - 0.1, 1.0, 2.2, (db, w, h) => { const t = C(0x7d8f88), k = C(MC.teal), br = C(0x9a7a3c), b = (sx, sy, sz, x, y, z, c) => db.add(boxGeo(sx, sy, sz), x, y, z, 0, c);
+      b(0.12, h - 0.02, 0.045, 0.06, h / 2, 0, t); b(0.12, h - 0.02, 0.045, w - 0.06, h / 2, 0, t); b(w - 0.24, 0.14, 0.045, w / 2, h - 0.08, 0, t); b(w - 0.24, 0.16, 0.045, w / 2, 0.09, 0, t); b(w - 0.24, 0.1, 0.045, w / 2, 0.74, 0, t); b(w - 0.24, 0.52, 0.02, w / 2, 0.43, 0, k);   // stiles, rails, a teal panel
+      for (const s of [-1, 1]) { b(w - 0.1, 0.12, 0.004, w / 2, 0.09, s * 0.0245, br); b(0.07, 0.26, 0.005, w - 0.06, 1.05, s * 0.025, br); b(0.022, 0.2, 0.022, w - 0.06, 1.05, s * 0.062, br); for (const y of [0.96, 1.14]) b(0.018, 0.018, 0.045, w - 0.06, y, s * 0.042, br); }   // kick plates, push plates, pulls
+      for (const y of [0.25, 1.1, 1.95]) b(0.03, 0.1, 0.012, 0.004, y, -0.027, br); }, 0, roomFill(wetMat({ vcol: true, wetScale: 0, roughness: 0.5 })));
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.3), M.glassMat); gl.position.set(0.5, 1.4, 0); gl.renderOrder = 3; pv.add(gl); M.door = pv; M.doorAng = 0; M.doorPos = F.P(-19.2, FL + 1.0, zF); M.bell = 0;
     colO(F, -19.75, -18.65, zF - 0.2, zF, () => !M.open); }
   colO(F, ox0, lx0, zB, zF); colO(F, lx0, -23.0, zF - 0.22, zF + 0.02); colO(F, -20.4, -19.75, zF - 0.22, zF + 0.02); colO(F, -18.65, -17.8, zF - 0.22, zF + 0.02); colO(F, -15.2, XA0, zF - 0.22, zF + 0.02);

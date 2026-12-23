@@ -95,8 +95,9 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05r_mill.js` | Walk-in sawmill, burner, chain-link fence, water tower |
 | `05t_ferry.js` | The Old Ferry Dock: landing, transfer span, lifting frame, wing walls, ticket shed, the Constance stone. `FERRY.end` and `FERRY.locket` mark where Molly stands and where the locket sits |
 | `05u_park.js` | The Loggers' Memorial, the walk-in bandstand, the diner's pay phone (`gusPhone`), and `sideDress()`: doors, windows, meters, gutters and fire escapes on the exposed side walls of the shops. The memorial's fourth tablet is blank on purpose |
-| `05v_rooms.js` | `Room`: light for a walk-in room. Build between `R.begin()` and `R.finish()` with the `r…` finishes (`rVinyl`, `rChrome`, `rWood`…) as buckets, name the lamps, windows and big blocks, and every corner gets its lamp, bounce and sky light worked out once at load. `R.level` dims the lamps, `R.night` the night lights. Chrome reflects a picture of the real room. `roomFill(material)` gives people inside the room its soft light |
+| `05v_rooms.js` | `Room`: light for a walk-in room. Build between `R.begin()` and `R.finish()` with the `r…` finishes (`rVinyl`, `rChrome`, `rWood`…) as buckets, name the lamps, windows and big blocks, and every corner gets its lamp, bounce and sky light worked out once at load. `R.level` dims the lamps, `R.night` the night lights. Chrome reflects a picture of the real room. `roomFill(material)` gives people and doors inside the room its soft light. The building may be turned; at most six rooms |
 | `05w_diner.js` | Inside the Lantern Hours: `DINE` print sheet, booths, counter, back bar, jukebox, kitchen behind the hatch. Canon: the clock stopped at 3:12, booth six is reserved, the man at the counter eats plain celery |
+| `05x_motel_inside.js` | Inside the Driftwood: `DRIFT` print sheet, repeating surfaces (`driftTex`: wallpaper, shag, linoleum…), `officeInside()` (Lorraine, the glass, key rack, a clock that shows the game's time, the fishing show), `room9Inside()` and `bath9Inside()`. Helpers worth reusing: `pineWall`, `gridWall`, `tileWall`, `softLoft` (smooth rounded shapes from rings), `drape`, `drapedCover`, `tvSet`, `tableLamp` |
 | `05s_cemetery.js` | Pioneer Cemetery: the list of graves (`GRAVES`), stone carving, iron, the Ashgrove tomb |
 | `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
@@ -104,8 +105,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, chain-link wire |
 | `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, scarecrows, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
 | `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
-| `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), Lorraine's office (walk-in, real glass, hinged door and bell), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
-| `05k_world_motel_rooms.js` | Room 9 (walk-in, corkboard, salt lines, fogged mirror, the shower that runs by itself, the dying porch bulb), `updateMotel()` (sign stutter, office hours and door, shower, buzz, `STATE.indoor`) |
+| `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), the shell of Lorraine's office (walk-in, real glass, hinged door and bell; its inside is in 05x), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
+| `05k_world_motel_rooms.js` | Room 9's shell, door, salt lines, curtain, fogged mirror, the shower that runs by itself, the dying porch bulb (its furniture is in 05x), `updateMotel()` (sign stutter, office hours and door, shower, buzz, `STATE.indoor`) |
 | `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
 | `06b_undergrowth.js` | Ferns, salal, litter, grass blades near the camera |
 | `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
@@ -280,7 +281,7 @@ These are learned the hard way. Follow them.
 | 4 | The north end (`docs/checkpoints/checkpoint-4`), contents below | Built; verdict not recorded here |
 | 5 | The Driftwood Motor Lodge and the polish items (`docs/checkpoints/checkpoint-5`), contents below | **Built, waiting for Shneegle's verdict** |
 
-| 6 | **The big redo** (his request: "anything and everything you can do better"): light, ground, trees, cars, people, shops, houses, gas station, school, church, harbour, mill, water tower, cemetery, ferry dock, memorial, bandstand, pay phone (`docs/checkpoints/checkpoint-6`) | In progress. "This all looks really good" |
+| 6 | **The big redo** (his request: "anything and everything you can do better"): light, ground, trees, cars, people, shops, houses, gas station, school, church, harbour, mill, water tower, cemetery, ferry dock, memorial, bandstand, pay phone, and the insides of the diner, the motel office and Room 9 (`docs/checkpoints/checkpoint-6`) | In progress. "This all looks really good" |
 
 Checkpoint 4 contains:
 
@@ -316,12 +317,12 @@ Not built yet:
 
 ## Left to do in the big redo
 
-1. **Last landmarks:** memorial park, side walls of the Main Street shops, lamp glass that goes black when off (05i, 05j, 05k), the diner payphone (`propPhone`) and its pole-sign posts, `hwy9-day` at a brighter hour.
-2. **Interiors:** diner, motel office, Room 9.
-3. **Animals:** dogs, crows, gulls.
-4. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.
-5. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
-6. **Phones:** sharper picture through `DRES`, fewer draw calls.
+Done: all landmarks, and the insides of the diner, the motel office and Room 9.
+
+1. **Animals:** dogs, crows, gulls.
+2. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.
+3. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
+4. **Phones:** sharper picture through `DRES`, fewer draw calls.
 
 ## Next steps (each one is a checkpoint)
 

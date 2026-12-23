@@ -29,7 +29,7 @@ function neonWords(F, words, cx, y, z, h, color, core, intensity, onHours, color
   const k = h / NEONA.ch; let total = 0; words.forEach((w, i) => { total += W[i] * k + (w.gap ? sp * k : 0); });
   let x = cx - total / 2; const out = [];
   words.forEach((w, i) => {
-    const tw = W[i] * k, A = (W[i] / (0.84 * NEONA.ch)) * 1.04, qw = A * h, uv = neonUV(w.t, color, 'script', A, core), xc = x + tw / 2;
+    const tw = W[i] * k, A = (W[i] / (0.84 * NEONA.ch)) * 1.04 + (w.flicker ? 0.42 : 0.14), qw = A * h, uv = neonUV(w.t, color, 'script', A, core), xc = x + tw / 2;
     F.neon(xc, y, z, qw, h, uv, intensity, onHours, colorHex, w.flicker || 0, 0); out.push(NEONS[NEONS.length - 1]);
     if (tubes) tubeSign(F, xc, y, z - 0.03, qw, h, w.t, A);
     x += tw + (w.gap ? sp * k : 0);
