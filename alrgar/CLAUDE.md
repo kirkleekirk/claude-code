@@ -66,6 +66,7 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/poke.js` | With `run_js.py`, on `low` **and** `medium`: lists places where the ground pokes up through a road (`roads`, must be empty) or a flat surface (`floors`; the big `concreteV` figure is foundations inside houses, `shoulder` lies in the verge on purpose). |
 | `test/feet.js` | With `run_js.py`: does everybody stand on the ground as drawn? Lists each spot that is off by more than 2 cm. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
+| `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
 | `test/phone.py` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
@@ -308,7 +309,7 @@ These are learned the hard way. Follow them.
 - `SWINGS` keeps swing sets clear of back steps; `between()` in `05ub_backs.js` runs pipes and ducts between windows.
 - Never start more than two test browsers at once: three can run the container out of memory.
 - **Walking height** (`groundHeight`) knows Main Street (flat at 0.02), the gravel verges and all of a turning circle. `nearestRoad` alone does not: it sees only the far half of a turning circle.
-- **People** (`tools/make_people.py`): cloth counts as lining only if the body behind it faces the other way; hands are never dropped or tucked under a coat; the trousers under a long coat are slimmer and end 15 cm above its hem. `SHADES` in `07e_folk.js` lays soft shade under people and dogs.
+- **People** (`tools/make_people.py`): cloth counts as lining only if the body behind it faces the other way; hands are never dropped or tucked under a coat; the trousers under a long coat are slimmer and end 15 cm above its hem. `SHADES` in `07e_folk.js` lays soft shade under people and dogs. Irises are resized and recoloured (`eye_img`); the hairline is painted softly from where there really is hair (`hair_points`).
 - Front walks end at the foot of the steps (`F.front`, set by `houseSteps`).
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
