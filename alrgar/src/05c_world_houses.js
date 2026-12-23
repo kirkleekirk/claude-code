@@ -139,7 +139,7 @@ function polesAlong(road, side, every = 40, lampEvery = 2) {
   const S = road.S, half = road.spec.half, onWalk = (x, z) => WALKS.some(([a, b]) => { const vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); return Math.hypot(x - a.x - vx * t, z - a.z - vz * t) < 0.95; });
   let prev = null, k = 0, last = -1e9, due = null, gap = 1.8; // gap: how far apart two poles may be and still be wired (wider across a building site)
   for (let i = 0; i < S.length; i++) {
-    const q = S[i]; if (q.s - last < every) continue;
+    const q = S[i]; if (q.s - last < every || (road.spec.id === 'hwyMain' && q.s < 14)) continue;   // the bridge's end posts stand there
     if (Math.abs(q.x) < 14 && q.z > -214 && q.z < 214) continue;               // Main Street has its own poles
     const nx = -q.tz * side, nz = q.tx * side, px = q.x + nx * (half + 1.9), pz = q.z + nz * (half + 1.9);
     if (SITES.some((st) => inObb(st, px, pz, 1.2))) { gap = 3.4; continue; }      // not on the motel's lot

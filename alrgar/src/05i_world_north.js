@@ -204,8 +204,8 @@ function signPost(x, z, ang, w, h, uv, opts = {}) { // a road sign on one or two
   return F;
 }
 const WPROF = [[-0.155, 0.012], [-0.125, 0.0], [-0.095, 0.03], [-0.07, 0.078], [-0.035, 0.078], [-0.012, 0.02], [0.012, 0.02], [0.035, 0.078], [0.07, 0.078], [0.095, 0.03], [0.125, 0.0], [0.155, 0.012]];   // height, depth toward the road
-function wBeam(P) {   // corrugated highway rail through the points P (each with the direction to the road); n: how each facet leans
-  const a = P[0], b = P[1], y = P[P.length - 1], z = P[P.length - 2], end = (e, f, t, h) => ({ x: e.x + (e.x - f.x) * t, y: drawnHeight(e.x + (e.x - f.x) * t, e.z + (e.z - f.z) * t) + h, z: e.z + (e.z - f.z) * t, nx: e.nx, nz: e.nz, old: true }), L = [end(a, b, 1.9, -0.2), end(a, b, 0.9, 0.36), ...P, end(y, z, 0.9, 0.36), end(y, z, 1.9, -0.2)];
+function wBeam(P, head, tail) {   // corrugated highway rail through the points P (each with the direction to the road); n: how each facet leans
+  const a = P[0], b = P[1], y = P[P.length - 1], z = P[P.length - 2], end = (e, f, t, h) => ({ x: e.x + (e.x - f.x) * t, y: drawnHeight(e.x + (e.x - f.x) * t, e.z + (e.z - f.z) * t) + h, z: e.z + (e.z - f.z) * t, nx: e.nx, nz: e.nz, old: true }), L = [...(head || [end(a, b, 1.9, -0.2), end(a, b, 0.9, 0.36)]), ...P, ...(tail || [end(y, z, 0.9, 0.36), end(y, z, 1.9, -0.2)])];   // the free ends dive into the ground; head, tail: bolted to something instead
   const pos = [], nor = [], uv = [], put = (p, k, s) => { const [h, d] = WPROF[k]; pos.push(p.x + p.nx * d, p.y + h, p.z + p.nz * d); }, col = [];
   for (let i = 0; i + 1 < L.length; i++) { const p = L[i], q = L[i + 1], c = q.old ? C(0x84897a) : C(0x9b9f9b);
     for (let k = 0; k + 1 < WPROF.length; k++) { const dh = WPROF[k + 1][0] - WPROF[k][0], dd = WPROF[k + 1][1] - WPROF[k][1], l = Math.hypot(dh, dd), nn = (e) => [e.nx * dh / l, -dd / l, e.nz * dh / l];
@@ -215,18 +215,20 @@ function wBeam(P) {   // corrugated highway rail through the points P (each with
   // cut into 24 m lengths so the batches stay local
   const per = (WPROF.length - 1) * 12, n = pos.length / 3; for (let s = 0; s < n; s += per * 12) { const e = Math.min(n, s + per * 12), h = new THREE.BufferGeometry(); for (const [k, z2] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) h.setAttribute(k, new THREE.BufferAttribute(g.attributes[k].array.slice(s * z2, e * z2), z2)); h.userData.cls = 2; TOWN.b.paintedMetal.addMatrix(h, new THREE.Matrix4(), null, true); }
 }
-function roadsideDress(R, s0, s1, seed) { // mossy guardrails, white delineators and bare maples leaning in over the lanes
+function roadsideDress(R, s0, s1, seed, bridge = 0) {   // bridge: the end (1 last, -1 first) where the rail is bolted to the bridge's end posts
+  // mossy guardrails, white delineators and bare maples leaning in over the lanes
   const B = TOWN.b, S = R.S, half = R.spec.half, r = mulberry32(seed), at = (s) => S[clamp(Math.round(s / 2), 0, S.length - 1)];
   const otherRoad = (x, z, m = 6) => { const n = nearestRoad(x, z); return n && n.road !== R && n.d < n.half + m; };
   for (const sd of [-1, 1]) { let run = [];
-    const flush = () => { if (run.length > 2) wBeam(run); run = []; };
+    const bolt = () => { const e = bridge > 0 ? BRIDGE.a : BRIDGE.b, at = (u) => ({ x: e.x + bridge * u, y: e.y + 0.68, z: e.z + sd * (5.1 - (u < 0 ? 0.03 : 0)), nx: 0, nz: -sd, old: false }); return bridge > 0 ? [at(-0.1), at(0.78)] : [at(0.78), at(-0.1)]; };
+    const flush = (last) => { if (run.length > 2) wBeam(run, bridge < 0 && run[0].s === s0 ? bolt() : null, bridge > 0 && last ? bolt() : null); run = []; };
     for (let s = s0; s <= s1; s += 2) {
       const q = at(s), px = q.x - q.tz * sd * (half + 1.15), pz = q.z + q.tx * sd * (half + 1.15), oc = occGet(px, pz);
       if (otherRoad(px, pz) || oc === 2 || oc === 4 || terrainHeight(px, pz) < WORLD.waterLevel + 0.5) { flush(); continue; }
       const py = drawnHeight(px, pz), ang = Math.atan2(q.tx, q.tz), nx = q.tz * sd, nz = -q.tx * sd, pc = r() < 0.55 ? C(0x6c7258) : C(0x74644f);
       B.wood.add(boxGeo(0.16, 1.0, 0.2, 1), px, py + 0.38, pz, ang, pc); B.wood.add(boxGeo(0.15, 0.34, 0.16, 1), px + nx * 0.155, py + 0.66, pz + nz * 0.155, ang, pc);
-      run.push({ x: px + nx * 0.235, y: py + 0.66, z: pz + nz * 0.235, nx, nz, old: run.length ? r() < 0.4 : false });
-    } flush(); }
+      run.push({ s, x: px + nx * 0.235, y: py + 0.66, z: pz + nz * 0.235, nx, nz, old: run.length ? r() < 0.4 : false });
+    } flush(true); }
   for (let s = s0; s < s1; s += 44) for (const sd of [-1, 1]) { const q = at(s), px = q.x - q.tz * sd * (half + 2.0), pz = q.z + q.tx * sd * (half + 2.0); if (otherRoad(px, pz) || occGet(px, pz) === 2) continue; const py = drawnHeight(px, pz), ang = Math.atan2(q.tx, q.tz);
     B.paintedMetal.add(boxGeo(0.1, 1.5, 0.06, 1), px, py + 0.395, pz, ang, C(0xe8e8e2)); B.paintedMetal.add(boxGeo(0.08, 0.16, 0.07, 1), px, py + 1.0, pz, ang, C(sd > 0 ? 0xd89020 : 0xe8e8e2)); }
   for (let s = s0; s < s1; s += 7 + r() * 5) for (const sd of [-1, 1]) {
@@ -237,7 +239,7 @@ function roadsideDress(R, s0, s1, seed) { // mossy guardrails, white delineators
 }
 function buildHighway9() {
   const R = northRoad('hwyN'), L = R.len, M = northRoad('hwyMain');
-  roadsideDress(R, 150, L - 4, 909); roadsideDress(M, 4, M.len - 16, 919);
+  roadsideDress(R, 150, L - 4, 909, 1); roadsideDress(M, 4, M.len - 16, 919, -1);
   const sideAt = (RR, s, sd, off) => { const q = RR.S[clamp(Math.round(s / 2), 0, RR.S.length - 1)]; return { x: q.x - q.tz * sd * (RR.spec.half + off), z: q.z + q.tx * sd * (RR.spec.half + off), ang: Math.atan2(q.tx, q.tz) }; };
   // signs for traffic coming into town (sd -1, facing back along the road: ang) and for traffic heading out (sd +1, ang + PI)
   { const p = sideAt(R, L - 34, -1, 2.9); const F = signPost(p.x, p.z, p.ang - 0.18, 5.4, 2.1, signUV('WELCOME TO ALRGAR', 'serif', 5.4 / 2.1, '#4a2e1a', '#ecd9a8', 'EST. 1889  ·  LUCKY EVER SINCE'), { wood: true, ph: 0.9, roof: true });
@@ -261,13 +263,12 @@ function buildBridge() {
   const green = C(0x4f665c), rust = C(0x5e5444), conc = C(0x9a968e), rr = mulberry32(1931), col = () => (rr() < 0.1 ? rust : rr() < 0.3 ? C(0x56685c) : green);
   // deck, road with its double yellow, curbs and sidewalks, railings
   const DS = []; for (let x = x0; x <= x1 + 0.01; x += 2) DS.push({ x, z: zAt(x), y: yAt(x), s: x - x0, tx: 1, tz: 0 });
+  if (DS[DS.length - 1].x < x1 - 0.05) DS.push({ x: x1, z: zAt(x1), y: yAt(x1), s: x1 - x0, tx: 1, tz: 0 });
   addStatic(ribbonGeo(DS, 3.7, 0.03), MATS.roadHwy);
   for (let x = x0; x < x1 - 0.01; x += 10) { const xb = Math.min(x1, x + 10), a = new THREE.Vector3(x, yAt(x) - 0.37, zAt(x)), b = new THREE.Vector3(xb, yAt(xb) - 0.37, zAt(xb));
-    segBox('concreteV', a, b, 12.2, 0.7, conc); for (const sd of [-1, 1]) segBox('concreteV', a.clone().add(new THREE.Vector3(0, 0.48, sd * 4.45)), b.clone().add(new THREE.Vector3(0, 0.48, sd * 4.45)), 1.5, 0.22, C(0xa9a59b)); }
-  RAMPS.push({ x0, x1, z0: zc - 5.3, z1: zc + 5.3, f: (x, z) => yAt(x) + 0.02 + (Math.abs(z - zc) > 3.7 ? 0.2 : 0) });
-  for (let x = x0; x <= x1; x += 2.5) for (const sd of [-1, 1]) B.metal.add(boxGeo(0.07, 1.05, 0.07, 1), x, yAt(x) + 0.75, zAt(x) + sd * 5.12, 0, C(0x6a6e6a));
-  for (let x = x0; x < x1 - 0.01; x += 10) { const xb = Math.min(x1, x + 10); for (const sd of [-1, 1]) for (const hy of [0.72, 1.24]) segBox('metal', new THREE.Vector3(x, yAt(x) + hy, zAt(x) + sd * 5.12), new THREE.Vector3(xb, yAt(xb) + hy, zAt(xb) + sd * 5.12), 0.06, 0.07, C(0x6a6e6a)); }
-  for (const sd of [-1, 1]) COLLIDERS.push({ x0: x0 + 1, x1: x1 - 1, z0: zc + sd * 5.12 - 0.1, z1: zc + sd * 5.12 + 0.1, above: (x) => yAt(x) - 0.2 });
+    segBox('concreteV', a, b, 12.2, 0.7, conc); { const g = B.concreteV.geos[B.concreteV.geos.length - 1], n = g.attributes.normal, c = g.attributes.color; for (let i = 0; i < n.count; i++) if (n.getY(i) < -0.5) c.setXYZ(i, c.getX(i) * 2.6, c.getY(i) * 2.5, c.getZ(i) * 2.3); }   // light thrown up from the water
+    const wa = x === x0 ? a.clone().lerp(b, 1 / (xb - x)) : a, wb = xb === x1 ? b.clone().lerp(a, 1 / (xb - x)) : b; for (const sd of [-1, 1]) segBox('concreteV', wa.clone().add(new THREE.Vector3(0, 0.48, sd * 4.45)), wb.clone().add(new THREE.Vector3(0, 0.48, sd * 4.45)), 1.5, 0.22, C(0xa9a59b)); }
+  RAMPS.push({ x0, x1, z0: zc - 5.3, z1: zc + 5.3, f: (x, z) => yAt(x) + 0.02 + (Math.abs(z - zc) > 3.7 ? 0.2 * clamp(Math.min(x - x0, x1 - x) + 0.35, 0, 1) : 0) });
   // the trusses
   const tA = x0 + 8, tB = x1 - 6, SL = (tB - tA) / 3, spans = [[tA, tA + SL], [tA + SL, tA + 2 * SL], [tA + 2 * SL, tB]], Ht = 11.5, W = 6.0;
   spans.forEach(([sa, sb], si) => {
@@ -281,6 +282,9 @@ function buildBridge() {
     }
     for (let i = 1; i < n; i++) { segBox('steel', node(i, -1, 1), node(i, 1, 1), 0.3, 0.35, green); if (i < n - 1) { segBox('steel', node(i, -1, 1), node(i + 1, 1, 1), 0.14, 0.14, green); segBox('steel', node(i, 1, 1), node(i + 1, -1, 1), 0.14, 0.14, green); } }
     for (let i = 0; i <= n; i++) segBox('steel', node(i, -1, 0).add(new THREE.Vector3(0, -0.95, 0)), node(i, 1, 0).add(new THREE.Vector3(0, -0.95, 0)), 0.4, 0.9, green);
+    // under the deck: five stringers from floor beam to floor beam, and crossed angles below them
+    for (let i = 0; i < n; i++) { const P = (k, w, h) => node(k, 0, 0).add(new THREE.Vector3(0, h, w)); for (const w of [-4.2, -2.1, 0, 2.1, 4.2]) { segBox('steel', P(i, w, -0.79), P(i + 1, w, -0.79), 0.05, 0.46, green); segBox('steel', P(i, w, -1.02), P(i + 1, w, -1.02), 0.26, 0.04, green); }
+      segBox('steel', P(i, -5.6, -1.3), P(i + 1, 5.6, -1.3), 0.13, 0.05, green); segBox('steel', P(i, 5.6, -1.36), P(i + 1, -5.6, -1.36), 0.13, 0.05, green); }
     for (const i of [1, n - 1]) { const a = node(i, -1, 1), b = node(i, 1, 1); segBox('steel', a.clone().add(new THREE.Vector3(0, -0.95, 0)), b.clone().add(new THREE.Vector3(0, -0.95, 0)), 0.3, 1.5, green);
       for (const sd of [-1, 1]) segBox('steel', node(i, sd, 1).add(new THREE.Vector3(0, -2.7, 0)), new THREE.Vector3(a.x, a.y - 0.95, zAt(a.x) + sd * (W - 1.9)), 0.24, 0.24, green); }
     // lamps on the verticals, alternating sides, hanging out over the lanes
@@ -295,8 +299,7 @@ function buildBridge() {
       for (const sd of [-1, 1]) { const cw = cylGeo(2.3, 2.3, 2.88, 4, 1); cw.scale(1, 1, 1.4); cw.rotateY(Math.PI / 4); B.concreteV.add(cw, px, WORLD.waterLevel - 0.6, zAt(px) + sd * 5.7, 0, C(0x7e7a72)); }
       B.concreteV.add(boxGeo(4.7, 0.25, 11.5, 2), px, WORLD.waterLevel + 0.15, zAt(px), 0, C(0x4a5a46)); }
   });
-  // abutments
-  for (const px of [x0 + 6, x1 - 4]) { const y = yAt(px); B.concreteV.add(boxGeo(4.28, y + 16, 14, 2), px, (y - 16) / 2 - 0.55, zAt(px), 0, conc); for (const sd of [-1, 1]) B.concreteV.add(boxGeo(10, y + 15, 0.8, 2), px + (px < 400 ? -3 : 3), (y - 15) / 2 - 0.6, zAt(px) + sd * 7.4, 0, conc); }
+  spanEnds(yAt, zAt, x0, x1, tA, tB);   // abutments, end posts, parapets, railing: 05ia_span_ends.js
   // name plates over the portals facing each approach
   for (const [si, face] of [[0, -1], [2, 1]]) { const [sa, sb] = spans[si], dx = (sb - sa) / 10, px = face < 0 ? sa + dx : sb - dx, y = yAt(px) - 0.15 + Ht - 1.1;
     const PF = new Frame(px + face * 0.157, y, zAt(px), face < 0 ? -Math.PI / 2 : Math.PI / 2); PF.sign(0, 0, 0, 7.6, 1.5, signUV("WIDOW'S SPAN", 'serif', 7.6 / 1.5, '#1c2a24', '#f4eed4', 'HOLLOW SOUND  ·  1931'));
