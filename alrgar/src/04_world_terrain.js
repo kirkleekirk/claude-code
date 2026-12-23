@@ -410,30 +410,6 @@ function buildTerrain() {
   chunkIndexed(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat, 4700, { name: 'terrain', skip: inB, receive: false });
   buildKettle();
 }
-// Mount Kettle: dormant volcano in the island's centre, crater lake on top
-function buildKettle() {
-  const R = 3300, Hk = 1180, seg = 160, rings = 70;
-  const pos = [], colA = [], uv = [], idx = [];
-  const cx = -4300, cz = -1500, c1 = new THREE.Color(0x2c3a28), c2 = new THREE.Color(0x5a5a52), c3 = new THREE.Color(0x3a4434);
-  for (let j = 0; j <= rings; j++) {
-    const t = j / rings;
-    for (let i = 0; i <= seg; i++) {
-      const a = i / seg * Math.PI * 2, nr = 1 + (fbm(Math.cos(a) * 3 + 7, Math.sin(a) * 3, 4, 61) - 0.5) * 0.35;
-      const r = (1 - t) * R * nr + 380 * t;
-      let h = Hk * Math.pow(t, 1.35) + (fbm(Math.cos(a) * 9, Math.sin(a) * 9 + t * 6, 3, 62) - 0.5) * 140 * Math.sin(t * Math.PI);
-      const ridge = Math.abs(Math.sin(a * 11 + fbm(t * 4, a, 2, 63) * 3)); h -= ridge * 60 * t * (1 - t) * 2;
-      pos.push(cx + Math.cos(a) * r, h - 20, cz + Math.sin(a) * r); uv.push(Math.cos(a) * r / 30, Math.sin(a) * r / 30);
-      const cc = c1.clone().lerp(c3, smooth(0.3, 0.7, fbm(a * 3, t * 5, 3, 64))).lerp(c2, smooth(0.72, 0.95, t)); colA.push(cc.r, cc.g, cc.b);
-    }
-  }
-  for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  const base = pos.length / 3; pos.push(cx, Hk - 200, cz); uv.push(0, 0); colA.push(0.2, 0.24, 0.22);
-  const top = rings * (seg + 1); for (let i = 0; i < seg; i++) idx.push(base, top + i + 1, top + i);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, wetMat({ tex: SCAN.duff ? { normalMap: SCAN.duff.normalMap } : TEX.ground, vcol: true, wetDark: 0.8, wetScale: 0.5 })); m.layers.set(LAYER_GROUND); scene.add(m);
-  KETTLE.mesh = m; KETTLE.pos.set(cx, Hk - 120, cz);
-}
-const KETTLE = { mesh: null, pos: new THREE.Vector3() };
 
 // ---------------------------------- water ----------------------------------
 function buildWater() {
@@ -490,10 +466,10 @@ function roadGeo(pts, half, { y = 0.02, follow = false, tile = 4, step = 2 } = {
 // ribbon along road samples, following their heights; lateral/along metres in roadUV
 function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0, loose = 0, road = null, clip = null) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half; loose > 0: a frayed edge that wide (see wetMat fray)
   // road: a paved surface; the third road coordinate says how clear a spot is of other roads (no paint, gutters or worn edges inside a junction), and what lies wholly under a bigger road is left out
-  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = clip ? Array.from({ length: 7 }, (_, i) => half * (i / 3 - 1)) : inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length, bulb = road && road.spec.bulb ? S[S.length - 1] : null;
+  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = clip ? Array.from({ length: 7 }, (_, i) => half * (i / 3 - 1)) : inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length, bulb = road && road.spec.bulb ? S[S.length - 1] : null, kerbed = road && /^(west|east)\d$/.test(road.spec.id);   // kerbed: the first 30 m of the cross streets run between curbs (buildSidewalks), where the asphalt meets the stone instead of crumbling
   for (let i = 0; i < S.length; i++) {
     const p = S[i], nx = -p.tz, nz = p.tx; let under = !!road;
-    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, Math.min(otherRoad(x, z, road), bulb ? Math.hypot(x - bulb.x, z - bulb.z) - road.spec.bulb : 99)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(clip && i < 24 ? Math.min(half - Math.abs(l), otherRoad(x, z, clip) + 0.75 * loose + 0.35) : half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * (1 - ruv[ruv.length - 1]) : 9); }
+    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, Math.min(otherRoad(x, z, road), bulb ? Math.hypot(x - bulb.x, z - bulb.z) - road.spec.bulb : 99)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(clip && i < 24 ? Math.min(half - Math.abs(l), otherRoad(x, z, clip) + 0.75 * loose + 0.35) : half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * Math.max(1 - ruv[ruv.length - 1], kerbed ? 1 - smooth(28.5, 31, Math.abs(p.x)) : 0) : 9); }
     hid.push(under);
   }
   for (let i = 0; i < S.length - 1; i++) if (!(hid[i] && hid[i + 1])) for (let k = 0; k < n - 1; k++) { const b = i * n + k; idx.push(b, b + 1, b + n, b + 1, b + n + 1, b + n); }

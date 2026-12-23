@@ -55,7 +55,7 @@ function updateTraffic(dt) {
     // cars join and leave the roads out of sight: a car only appears or vanishes more than 90 m from the camera
     const far = !c.mesh.visible || c.mesh.position.distanceToSquared(cam) > 90 * 90;
     if (i < want) { if (!c.act && far) c.act = true; } else if (c.act && far) c.act = false;
-    if (!c.act) { c.mesh.visible = false; c.head.level = 0; c.tail.level = 0; return; }
+    if (!c.act) { c.mesh.visible = false; c.head.level = 0; c.tail.level = 0; if (c.red) c.red.level = c.blue.level = 0; return; }
     // keep distance from the car ahead on the same route and direction
     let vt = c.vmax;
     for (const o of TRAFFIC.cars) { if (o === c || o.rt !== c.rt || o.dir !== c.dir || !o.mesh.visible) continue; const ahead = (o.s - c.s) * c.dir; if (ahead > 0 && ahead < 16) vt = Math.min(vt, o.v * (ahead < 9 ? 0.4 : 0.95)); }
@@ -150,7 +150,7 @@ function zoneFromRoads(p) {
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateRooms(dt);
+  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt);
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (audioOn()) harborSounds(dt);
 }

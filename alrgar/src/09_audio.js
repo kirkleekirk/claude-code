@@ -77,7 +77,7 @@ function updateAudio(dt) {
   const r = STATE.rain, h = STATE.hour % 24, c = camera.position, I = MILL.inside, shed = !!I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, room = !!STATE.indoor, D = DINER, diner = room && !!D.inside && c.x > D.inside.x0 && c.x < D.inside.x1 && c.z > D.inside.z0 && c.z < D.inside.z1;
   const t = U.time.value, core = coreMask(c.x, c.z), wild = 1 - core, right = _aR.set(1, 0, 0).applyQuaternion(camera.quaternion), night = LOOK.night ?? 0;
   const door = diner && D.doorAng < -0.25 ? clamp(1 - c.distanceTo(D.doorPos) / 5, 0, 1) : 0;
-  glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : 1, 0.18);
+  glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : 1 - 0.8 * EDGE.k, 0.18);
   const dead = smooth(2.96, 3.02, h) * (1 - smooth(3.9, 4.05, h));   // three in the morning: the town's own sounds drop out, and what is left is the hum
   // rain: a drizzle is thin and high, a downpour has a body; under a roof you hear it drum overhead
   const w = Math.pow(r, 0.62); vol('rain', w * 0.62 * lerp(1, 0.5, dead), 1); { const L = AUDIO.L.rain; if (L) { glide(L.fx[0].frequency, lerp(1100, 70, Math.min(1, r * 1.5))); glide(L.fx[1].gain, lerp(-1, 3, r)); } }
@@ -95,7 +95,7 @@ function updateAudio(dt) {
   const dark = Math.max(smooth(18.4, 19.8, h), 1 - smooth(4.2, 5.6, h));
   if (dark > 0.5 && wild > 0.6 && dry > 0.5 && !room) { if (AUDIO.hush > 0) AUDIO.hush -= ddt; else if ((AUDIO.nextHush -= ddt) < 0) { AUDIO.hush = 9 + Math.random() * 14; AUDIO.nextHush = 100 + Math.random() * 180; } } else AUDIO.hush = 0;   // now and then everything out there stops at once
   vol('crickets', AUDIO.hush > 0 ? 0 : dark * dry * wild * 0.13 * (1 - dead), AUDIO.hush > 0 ? 0.03 : 2.5);
-  vol('unease', night * (room || shed ? 0 : 1) * (AUDIO.hush > 0 ? 0.24 : (wild * 0.05 + dead * 0.14 + STATE.fogExtra * 0.05) * (0.6 + 0.4 * Math.sin(t * 0.11))), AUDIO.hush > 0 ? 3 : 4);
+  vol('unease', EDGE.k > 0.1 ? 0.3 * EDGE.k : night * (room || shed ? 0 : 1) * (AUDIO.hush > 0 ? 0.24 : (wild * 0.05 + dead * 0.14 + STATE.fogExtra * 0.05) * (0.6 + 0.4 * Math.sin(t * 0.11))), AUDIO.hush > 0 ? 3 : 4);
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);

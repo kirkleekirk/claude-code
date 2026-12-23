@@ -60,6 +60,9 @@ function mshot(lx, lz, h, ax, az, ah, abs) { const F = MOTEL.F, p = F.P(lx, 0, l
 const cshot = (x0, z0, h0, x1, z1, y1) => { const F = CABIN.F, p = F.P(x0, 0, z0); if (h0 === null) p.y = groundHeight(p.x, p.z) + 1.62; else p.y = F.m.elements[13] + h0; return { pos: p, at: F.P(x1, y1, z1) }; };   // from the cabin's own frame; null: standing on the ground there
 const sshot = (s0, o0, h0, s1, o1, h1) => { const S = ROADS.find((r) => r.spec.id === 'gus').S, at = (s, o, h) => { const q = S.find((v) => v.s >= s) || S[S.length - 1]; return V3(q.x - q.tz * o, q.y + h, q.z + q.tx * o); }; return { pos: at(s0, o0, h0), at: at(s1, o1, h1) }; };   // along the spur
 const SHOTS = [
+  { id: 'kettle-dusk', name: 'Mount Kettle, dusk', pos: V3(28.5, 1.8, 2.7), at: V3(-60, 14, -21), hour: 17.5, rain: 0.3, fog: 0.05, mode: 'walk' },
+  { id: 'kettle-night', name: 'Mount Kettle, night', pos: V3(28, 1.8, 141), at: V3(-60, 15, 118), hour: 22, rain: 0.2, fog: 0.05, mode: 'walk' },
+  { id: 'kettle-day', name: 'Mount Kettle from the marina', pos: V3(274, 6, 118), at: V3(-4300, 700, -1500), hour: 13, rain: 0, fog: 0.05 },
   { id: 'main-dusk', name: 'Main Street, dusk rain', ref: 'street', pos: V3(-1.4, 1.7, 172), at: V3(-0.2, 2.4, 40), hour: 17.55, rain: 0.55, fog: 0.15, mode: 'walk' },
   { id: 'main-night', name: 'Main Street, night', pos: V3(2.4, 1.65, 52), at: V3(-1.5, 2.6, -40), hour: 22.4, rain: 0.4, fog: 0.1, mode: 'walk' },
   { id: 'main-day', name: 'Main Street, overcast noon', pos: V3(-2.2, 1.7, 128), at: V3(1.0, 3.0, 20), hour: 12.4, rain: 0.06, fog: 0.05, mode: 'walk' },

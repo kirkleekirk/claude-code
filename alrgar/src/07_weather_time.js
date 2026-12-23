@@ -54,7 +54,7 @@ function applyTimeAndWeather(dt) {
   FOGU.uHFog2.value.x = 0.55; FOGU.uHFog2.value.y = U.time.value; FOGU.uHFog2.value.z = lerp(78, 34, smooth(0, 0.7, rain) * 0.8 + STATE.fogExtra * 0.5); FOGU.uHFog2.value.w = (STATE.fogScale ?? 1) < 0.5 ? 0 : (0.55 + 0.4 * smooth(0, 0.6, rain)) * (1 - 0.35 * k.night);   // low cloud sits on the hilltops
   // sky
   SKYU.uHorizon.value.copy(fc); SKYU.uZenith.value.copy(k.skyZ).lerp(fc, rain * 0.3); SKYU.uCloudCol.value.copy(k.cloud).lerp(fc, 0.2);
-  SKYU.uCloud.value = 0.65 + rain * 0.3; SKYU.uNight.value = k.night;
+  SKYU.uCloud.value = 0.65 + rain * 0.3; SKYU.uNight.value = k.night; edgeFog();
   SKYU.uGlowCol.value.setRGB(0.07, 0.045, 0.02).multiplyScalar(1 + rain);
   // sun / moon
   const el = THREE.MathUtils.degToRad(k.elev), az = THREE.MathUtils.degToRad(215);

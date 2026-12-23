@@ -555,7 +555,7 @@ class FogLightPass extends Pass {
           acc += uLC[ i ] * scat * cone * phase;
         }
         acc *= uStrength; acc /= 1.0 + max( acc.r, max( acc.g, acc.b ) ) * 2.4;   // soft shoulder with a low ceiling: a close lamp or a headlight can never paint the screen white
-        float ao = 1.0; vec4 far = uFar > 0.5 && uAOOn < 0.5 ? texture2D( tFar, vUv ) : vec4( 0.0 ), fs = vec4( 0.0 );
+        float ao = 1.0, fg = depth < 1.0 ? alrgarFog( wp ) : 1.0; vec4 far = uFar > 0.5 && uAOOn < 0.5 ? texture2D( tFar, vUv ) : vec4( 0.0 ), fs = vec4( 0.0 );
         if ( uAOOn > 0.5 && depth < 1.0 ) {   // depth-aware upsampling of the half-size occlusion
           vec2 tp = vUv * uAORes - 0.5, f = fract( tp ), b0 = ( floor( tp ) + 0.5 ) / uAORes, px = 1.0 / uAORes; float z = - vp.z, sw = 0.0, sa = 0.0;
           for ( int j = 0; j < 4; j ++ ) {
@@ -564,11 +564,11 @@ class FogLightPass extends Pass {
             float w = mix( 1.0 - f.x, f.x, o.x ) * mix( 1.0 - f.y, f.y, o.y ) * ( 0.02 + exp( - abs( qz - z ) / ( 0.04 * z + 0.05 ) * 2.0 ) ) + 1e-4; sw += w; sa += q.r * w; if ( uFar > 0.5 ) fs += texture2D( tFar, b0 + o * px ) * w;
           }
           far = fs / sw;
-          ao = mix( 1.0, sa / sw, uAOAmt * exp( - z * 0.011 ) );
+          ao = mix( 1.0, sa / sw, uAOAmt * exp( - z * 0.006 ) * ( 1.0 - fg ) );   // the shade lies on the surface, under the fog in front of it
           ao = mix( ao, 1.0, smoothstep( 0.8, 3.0, dot( base.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );   // lamps and neon are not shaded
         }
         if ( uFar > 0.5 && depth < 1.0 && far.g + far.r > 0.002 ) {   // lamps that are not real lights (03c_farlights): the surface without its fog, times lamp light over sky light
-          float fg = alrgarFog( wp ); vec3 lit = max( base.rgb - fogColor * fg, 0.0 ); base.rgb += min( lit, uFarCap * ( 1.0 - fg ) * ( 1.0 + far.a ) ) * far.rgb / ( 1.0 + far.a );
+          vec3 lit = max( base.rgb - fogColor * fg, 0.0 ); base.rgb += min( lit, uFarCap * ( 1.0 - fg ) * ( 1.0 + far.a ) ) * far.rgb / ( 1.0 + far.a );
         }
         float ev = uEye.y > 0.0 ? exp2( clamp( ( uEye.x - texture2D( tEye, vec2( 0.5 ) ).r ) * uEye.y, uEye.z, uEye.w ) ) : 1.0;
         gl_FragColor = vec4( ( base.rgb * ao + acc ) * ev, base.a );
@@ -631,8 +631,8 @@ class FogLightPass extends Pass {
       renderer.setRenderTarget(this.rtA); this.aoQuad.render(renderer);
       this.aoBlurU.tAO.value = this.rtA.texture; renderer.setRenderTarget(this.rtB); this.aoBlurQuad.render(renderer); this.u.tAO.value = this.rtB.texture;
     }
-    const far = farLights(renderer, sceneRT.width, sceneRT.height); this.u.uFar.value = far ? 1 : 0;
-    if (far) { this.u.tFar.value = FARL.rtL.texture; this.u.fogColor.value.copy(scene.fog.color); this.u.fogDensity.value = scene.fog.density; this.u.uFarCap.value.copy(FARL.u.uSkyE.value).add(FARL.u.uFlatE.value).multiplyScalar(0.42 / Math.PI); }   // nothing in town reflects more than about 0.42: a lit window or a neon tube is not a very white wall
+    const far = farLights(renderer, sceneRT.width, sceneRT.height); this.u.uFar.value = far ? 1 : 0; this.u.fogColor.value.copy(scene.fog.color); this.u.fogDensity.value = scene.fog.density;
+    if (far) { this.u.tFar.value = FARL.rtL.texture; this.u.uFarCap.value.copy(FARL.u.uSkyE.value).add(FARL.u.uFlatE.value).multiplyScalar(0.42 / Math.PI); }   // nothing in town reflects more than about 0.42: a lit window or a neon tube is not a very white wall
     const out = this.renderToScreen ? null : writeBuffer; renderer.setRenderTarget(out); this.fsQuad.render(renderer); if (far) farHalos(renderer, out);
   }
   dispose() { for (const o of [this.material, this.aoMat, this.aoBlur, this.fsQuad, this.aoQuad, this.aoBlurQuad, this.rtA, this.rtB, this.rtE, this.eyeA, this.eyeB, ...(this.rtE1 || [])]) o?.dispose(); EYE.snap = 3; }

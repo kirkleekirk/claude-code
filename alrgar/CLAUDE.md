@@ -87,6 +87,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `03b_batch.js` | Draw-call batching: size classes, chunks, `solidBucket`, `addStatic` (receives shadows, casts none), `instanced` |
 | `03c_farlights.js` | **Every lamp that is not one of the few real lights** (street lamps, porches, pumps, headlights): a half-size pass after the scene works out their light from the depth picture (`farLights`), matched to the real lights by the known sky light (`hemi`), and gives them their glow (`farHalos`). A lamp's share fades as a real light takes it over (`a.real`). Costs nothing by day; `?far=0` or `FARL.on` turns it off |
 | `04_world_terrain.js` | `ROAD_SPECS` (all roads as spline control points), road sampling, `syncJunctions`, terrain (`baseHeight`, `terrainHeight`, `groundHeight`, `shoreX`, `mainlandX`), graded lots (`addFlat`), occupancy grid `OCC`, `COLLIDERS`, `PLATFORMS`, `RAMPS`, `Bucket` (merged static geometry) |
+| `04b_kettle.js` | **Mount Kettle.** It fades into the exact piece of sky behind it (the sky shader, stopped before it writes), so it is always visible over the ridge. `KETTLE.glow` is how awake it is (0.6 now, 1 after the prologue), the crater beats like a heart after dark, a lamp burns in the fire lookout from 1:36 to 3:24. For tests: `KETTLE.force` (beat), `KETTLE.lampOn` |
 | `05a_room_table.js`, `05a_windows.js` | The rooms behind windows (`ROOMS`, rendered by `tools/make_rooms.py`), the glass shader, curtains, lettering on glass |
 | `05_world_town.js` | `Frame` builder, shop buildings (`SHOPS`), sign and neon atlases (`signUV`, `neonUV`), window glass with interior mapping (`TOWN.glass`, `GLASSU`) |
 | `05m_storefronts.js` | The shopfronts, and the part builder everything newer uses: `MeshBits` (`bar`, `face`, `strut`, `ring`, `taper`), `subFrame`, `wallPanel`, `sashWin`, `shopDoor` |
@@ -130,6 +131,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `08b_title.js` | The title screen: slow live shots of the town behind the name (`TITLE.shots`), cut through black; `titleEnd` puts the player where they belong |
+| `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09b_audit.js` | `runAudit()` and `surveyViews()` |
 | `10_main.js` | Boot order, `step()` and `renderFrame()`, `TEST_API` (`window.ALRGAR` when `?test=1`) |
@@ -293,6 +295,8 @@ These are learned the hard way. Follow them.
 - `poleGeo` is a round pole with smooth sides; `layFallen` lays a fir with its torn root plate; `makeDecidGeo`'s `grow()` takes `flare`, `crotch`, `root`, `grey`. Leaf sheets come from `tools/make_foliage.py`, people from `tools/make_people.py`.
 - `vRoadUV.z` (`open`) is 0 where a road lies inside another road or a turning circle: no edge line, no gravel, no puddle rim there.
 - A yard tree with `late: true` is pushed last and drops its own leaves, so no other tree changes. Worn road paint: `wetMat` with `fray` and an `aEdge` that is lower in the wheel tracks. Parked cars take `plain: true` to keep exactly the paint you give.
+- Contact shade (`uAOAmt` in `FogLightPass`) is laid on the surface, under the fog in front of it. Anything added after the scene must do the same (`alrgarFog(wp)`).
+- The first 30 m of the cross streets run between curbs: `ribbonGeo` keeps the asphalt from crumbling there (`kerbed`).
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status
@@ -337,7 +341,6 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- The Mount Kettle glow.
 - Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
@@ -354,7 +357,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The aerial view shows a very uniform mainland forest.
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
-3. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
+3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
 4. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
 
 ## Known issues
