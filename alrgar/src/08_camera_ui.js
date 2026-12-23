@@ -41,7 +41,7 @@ function updateCamera(dt) {
   const p = camera.position, ox = p.x, oz = p.z;
   p.addScaledVector(CAM.vel, dt);
   if (!fly) {
-    collide(p);
+    bumpPeople(p); collide(p);
     { // nobody walks off the edge of a pier: a big step down, or a small one into deep water, stops you or turns you along the edge
       const foot = p.y - CAM.eye, edge = (x, z) => { const d = foot - groundHeight(x, z, foot); return d > 1.25 || (d > 0.45 && foot - d < WORLD.waterLevel + 0.15); };
       if (edge(p.x, p.z)) { if (!edge(p.x, oz)) p.z = oz; else if (!edge(ox, p.z)) p.x = ox; else { p.x = ox; p.z = oz; } } }

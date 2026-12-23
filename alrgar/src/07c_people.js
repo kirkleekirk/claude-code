@@ -153,10 +153,11 @@ function updatePeople(dt) {
     p.moving = false;
     if (p.path) {
       if (p.wait > 0) { p.wait -= dt; p.look = Math.sin(t * 0.5) * 0.8; }
+      else if (p.blocked) { p.moving = false; }
       else { p.s += p.speed * dt * p.dir; p.moving = true; p.look = 0;
         if (p.s > p.path.len || p.s < 0) { p.dir *= -1; p.s = clamp(p.s, 0, p.path.len); p.wait = 1 + Math.random() * 4; }
         if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
-      const yaw = pathAt(p.path, p.s, p.pos); p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
+      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
       p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201 ? 0 : 0.05);
       if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
@@ -168,6 +169,18 @@ function updatePeople(dt) {
   if (FOLK.on) { drawDrivers(t); folkEnd(); }
   PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
 }
+// ---------- manners: walkers step round you, and give you a look as they pass ----------
+function stepRound(p, cam, dt) {
+  const s = p.dir < 0 ? -1 : 1, yaw = p.walkYaw + (s < 0 ? Math.PI : 0), fx = Math.sin(yaw), fz = Math.cos(yaw), nx = fz, nz = -fx, dx = cam.x - p.pos.x, dz = cam.z - p.pos.z, along = dx * fx + dz * fz, lat = dx * nx + dz * nz, up = cam.y - groundHeight(p.pos.x, p.pos.z, cam.y);
+  let want = 0; p.blocked = false; const R = 0.95, o = p.o || 0;
+  if (up > 0.2 && up < 2.9 && along > -1.1 && along < 3.2 + p.speed * 1.5 && Math.abs(lat) < R + 0.05) {
+    if (!p.os || along > 1.2 && Math.abs(lat + p.os * R) > 1.9) { const pref = lat > 0 ? -1 : 1, ok = (sg) => { const q = lat + sg * R, x = p.pos.x + fx * along + nx * q, z = p.pos.z + fz * along + nz * q; if (Math.abs(q) > 1.8 || Math.abs(groundHeight(x, z, cam.y) - groundHeight(p.pos.x, p.pos.z, cam.y)) > 0.3) return false; for (const c of COLLIDERS) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3 && gapTo(c, x, z) < 0.28 && (!c.on || c.on())) return false; return true; }; p.os = ok(pref) ? pref : ok(-pref) ? -pref : 0; }
+    if (p.os) want = lat + p.os * R; else if (along > 0 && along < 1.5) p.blocked = true;
+  } else p.os = 0;
+  p.o = Math.hypot(along, lat - o) < 0.6 && want ? want : o + clamp(want - o, -dt * 1.1, dt * 1.1); p.pos.x += nx * p.o; p.pos.z += nz * p.o;
+  if (along > 0.2 && along < 5 && Math.abs(lat) < 3 && up < 2.9) p.look = clamp(((Math.atan2(cam.x - p.pos.x, cam.z - p.pos.z) - p.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1, 1) * smooth(5, 3, along) * 0.8;
+}
+function bumpPeople(q, r = 0.62) { for (const p of PEOPLE.list) if (p.active && !p.drive && Math.abs(q.y - 1 - p.pos.y) < 1.5) { const dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-3) { q.x += dx / d * (r - d); q.z += dz / d * (r - d); } } }
 function lerpAngle(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
 function updateWatcher(p, dt) { // stands where the woods begin and watches you; never there when you get close
   const cam = camera.position; if (p.gone > 0) { p.gone -= dt; return false; }

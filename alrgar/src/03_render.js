@@ -526,6 +526,7 @@ class FogLightPass extends Pass {
       varying vec2 vUv;
       void main() {
         vec4 base = texture2D( tDiffuse, vUv ); if ( any( isnan( base ) ) || any( isinf( base ) ) ) base = vec4( 0.0, 0.0, 0.0, 1.0 );   // one broken pixel would be smeared into a black box by the bloom
+        base.rgb = clamp( base.rgb, 0.0, 40.0 );   // and one that is far too bright into a white screen
         float depth = texture2D( tDepth, vUv ).x;
         vec4 vp = uProjInv * vec4( vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0 ); vp /= vp.w;
         vec3 wp = ( uCamWorld * vec4( vp.xyz, 1.0 ) ).xyz;

@@ -28,7 +28,7 @@ CAST = {
     'logger':  dict(cm=183, sex=1, age=41, mus=.78, wt=.62, ht=.66, skin='middleage_caucasian_male', outfit='male_casualsuit03', shoes='shoes01', top='plaid', pants='denim', beard=.95, hair=0x5a3a24, hairmesh='short02', brow='eyebrow010', seed=3),
     'vest':    dict(cm=178, sex=1, age=31, mus=.55, wt=.46, ht=.60, skin='young_caucasian_male2', outfit='male_casualsuit05', shoes='shoes02', top='vest', pants='denim', beard=.35, hair=0x4e3622, hairmesh='short04', brow='eyebrow006', seed=8),
     'overall': dict(cm=175, sex=1, age=52, mus=.62, wt=.78, ht=.52, race='african', skin='middleage_african_male', outfit='male_worksuit01', shoes='shoes01', top='thermal', pants='overall', beard=.30, hair=0x2c2622, brow='eyebrow009', seed=14, eyes='darkbrown'),
-    'coat':    dict(cm=180, sex=1, age=47, mus=.50, wt=.56, ht=.62, skin='middleage_caucasian_male', outfit='toigo_male_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', under=(.075, .078, .085), long=1.7, beard=.18, hair=0x49382a, hairmesh='short04', brow='eyebrow007', seed=21),
+    'coat':    dict(cm=180, sex=1, age=47, mus=.50, wt=.56, ht=.62, skin='middleage_caucasian_male', outfit='toigo_male_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', tie=(.13, .035, .03), under=(.30, .29, .27), long=1.7, beard=.18, hair=0x49382a, hairmesh='short04', brow='eyebrow007', seed=21),
     'oldman':  dict(cm=171, sex=1, age=74, mus=.36, wt=.50, ht=.44, skin='old_caucasian_male', outfit='toigo_male_double-breasted_suit', shoes='shoes04', top='canvas', pants='twill', under=(.20, .055, .04), beard=.30, hair=0xb4aea4, brow='eyebrow011', seed=5),
     'young':   dict(cm=179, sex=1, age=20, mus=.46, wt=.38, ht=.62, skin='young_caucasian_male', outfit='male_casualsuit03', shoes='shoes06', top='plaid', pants='denim', beard=0, hair=0x6a4c30, hairmesh='short01', brow='eyebrow001', seed=31),
     'mia':     dict(cm=166, sex=0, age=33, mus=.45, wt=.48, ht=.50, skin='middleage_caucasian_female', outfit='male_casualsuit03', shoes='shoes01', top='plaid', pants='denim', hair=0x5c3e28, hairmesh='culturalibre_hair_01', brow='eyebrow004', seed=41),
@@ -271,6 +271,11 @@ def build(name):
         z = 1 - 1.55 * (i + .5) / 56; ph = i * 2.39996; d = np.array([np.sqrt(max(0, 1 - z * z)) * np.cos(ph), z, np.sqrt(max(0, 1 - z * z)) * np.sin(ph)]); a = np.cross(d, [0, 0, 1] if abs(d[1]) > .9 else [0, 1, 0]); a /= np.linalg.norm(a); b = np.cross(d, a); ij = lambda X: (((X @ a) / g).astype(int) + 120, ((X @ b) / g).astype(int) + 220); zb = np.full((400, 440), -9.0); I, K = ij(S); np.maximum.at(zb, (np.clip(I, 0, 399), np.clip(K, 0, 439)), S @ d); I, K = ij(VA + NA * 0.006); c = np.maximum(NA @ d, 0) * (1 if z > 0 else .5); vis += c * (((VA + NA * 0.006) @ d) > zb[np.clip(I, 0, 399), np.clip(K, 0, 439)] - 0.016); tot += c
     raw = vis / np.maximum(tot, 1e-6); ao = np.clip(raw, .3, 1); E = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]); adj = sparse.coo_matrix((np.ones(len(E) * 2), (np.concatenate([E[:, 0], E[:, 1]]), np.concatenate([E[:, 1], E[:, 0]]))), (nv, nv)).tocsr(); deg = np.maximum(np.asarray(adj.sum(1)).ravel(), 1)
     for _ in range(4): ao = .4 * ao + .6 * (adj @ ao) / deg
+    for b, sd in ((5, 'L'), (8, 'R')):      # the fold under the arm: open while the arms are spread for modelling, shut and dark once they hang
+        aj = jh[f'upperarm01.{sd}']; mix = (np.minimum(Wr[:, b], Wr[:, :3].sum(1)) > .2) & (V0[:, 1] < aj[1] - .05) & (np.abs(V0[:, 0] - aj[0]) < .1) & (pv == kinds.index('outfit'))
+        if mix.any(): pit = V0[mix]; pit = pit[pit[:, 1] < pit[:, 1].min() + .05]; dd, _ = cKDTree(pit).query(V0); ao = ao * (1 - ss(.075, .012, dd)) - .2 * ss(.075, .012, dd)
+    lab = [c['id'] for c in charts if c.get('label')]
+    if lab: isl = np.isin(cor[:, 0, 1], lab); lv = np.unique(tri[isl]); cv = np.setdiff1d(np.unique(tri[~isl & (pv[tri[:, 0]] == kinds.index('outfit'))]), lv); lnear = cv[cKDTree(V0[cv]).query(V0[lv], k=6)[1]]; ao[lv] = ao[lnear].mean(1)
     # pack the charts into the cell
     for scale in np.arange(1500, 300, -25):
         rects = []
@@ -278,15 +283,22 @@ def build(name):
         pos = pack_rects([(w + 4, h + 4) for w, h in rects], CELL)
         if pos: break
     print(name, 'height %.2f' % top, 'tris', len(tri), 'charts', len(charts), 'px/m', scale, flush=True)
-    uvn = np.zeros((len(tri), 3, 2)); atlas = np.zeros((CELL, CELL, 4)); fi = 0; browp = brow_points(brow, o)
+    from scipy.spatial import cKDTree; hairtree = cKDTree(pieces['hair']['V']) if 'hair' in pieces else None; uvn = np.zeros((len(tri), 3, 2)); atlas = np.zeros((CELL, CELL, 4)); fi = 0; browp = brow_points(brow, o)
     for c, (w, h), (x, y) in zip(charts, rects, pos):
         n = len(c['f3']); f = slice(fi, fi + n); fi += n; p = pieces[c['piece']]; uv = p['uv'][cor[f][..., 0]]; q = (uv - c['q0']) / np.maximum(c['q1'] - c['q0'], 1e-9); q = q[..., ::-1] if c['rot'] else q      # q in the chart, y up
         px = np.stack([x + 2 + q[..., 0] * w, y + 2 + (1 - q[..., 1]) * h], -1); uvn[f] = px / CELL
         X0 = V0[tri[f]]; attr = np.concatenate([X0, N3[tri[f]], ao[tri[f]][..., None], V[tri[f]][..., 1:2]], -1); G2, mask = raster(px - [x, y], attr, w + 4, h + 4)
-        tile = bake(o, c, w, h, G2, mask, r, browp, dict(waist=waist, hy=hy, hz=hz, H=H, crotch=crotch, eye=eyeJ, mouth=mouthJ, chin=chin)); atlas[y:y + h + 4, x:x + w + 4] = tile
+        tile = bake(o, c, w, h, G2, mask, r, browp, dict(waist=waist, hy=hy, hz=hz, H=H, crotch=crotch, eye=eyeJ, mouth=mouthJ, chin=chin, hair=hairtree)); atlas[y:y + h + 4, x:x + w + 4] = tile
     Image.fromarray((np.clip(atlas, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{CACHE}/{name}.png')
+    if lab: oc = ~isl & (pv[tri[:, 0]] == kinds.index('outfit')); dd, ii = cKDTree(V0[tri[oc]].reshape(-1, 3)).query(V0[tri[isl]].reshape(-1, 3)); uvn[isl] = uvn[oc].reshape(-1, 2)[ii].reshape(-1, 3, 2); print('  label corners off by', round(float(dd.max()), 4))      # the label wears the cloth round it
     # drop what nobody can see: linings, the inside of shoes, skin well under the cloth
-    deep = cover & ~(adj @ (~cover & used).astype(float) > 0); hid = (raw < .045); hid &= pv != (kinds.index('hair') if 'hair' in kinds else -1); hid &= pv != kinds.index('eyes'); hid &= pv != kinds.index('plug'); gonef = hid[tri].all(1) | deep[tri].all(1); print('  hidden faces dropped', int(gonef.sum()), 'of', len(tri), flush=True)
+    deep = cover & ~(adj @ (~cover & used).astype(float) > 0); hid = (raw < .045); hid &= pv != (kinds.index('hair') if 'hair' in kinds else -1); hid &= pv != kinds.index('eyes'); hid &= pv != kinds.index('plug')
+    if lab: hid[lv] = False
+    else: lv = np.zeros(0, int)
+    for s in 'LR': aj = jh[f'upperarm01.{s}']; hid &= ~((np.linalg.norm(V0[:, :2] - aj[:2], axis=1) < .15) & (V0[:, 1] < aj[1] + .01) & (pv == kinds.index('outfit')))      # the armpits: out of sight with the arms down, but not when they swing
+    fc3 = V0[tri].mean(1); fn3 = np.cross(V0[tri[:, 1]] - V0[tri[:, 0]], V0[tri[:, 2]] - V0[tri[:, 0]]); fn3 /= np.maximum(np.linalg.norm(fn3, axis=1), 1e-12)[:, None]; body = P[np.unique(bt)]; dd, ii = cKDTree(body).query(fc3); tob = body[ii] - fc3; lining = np.zeros(len(tri), bool)
+    for s in 'LR': aj = jh[f'upperarm01.{s}']; lining |= (pv[tri[:, 0]] == kinds.index('outfit')) & (np.linalg.norm(fc3 - aj, axis=1) < .24) & (fc3[:, 1] < aj[1] + .02) & (np.abs(fc3[:, 0]) > .07) & ((tob * fn3).sum(1) > .25 * dd) & (dd > .002)      # the lining of the armholes looks at the body; it would turn out through the seam once the arm hangs
+    gonef = hid[tri].all(1) | deep[tri].all(1) | lining; print('  lining dropped', int(lining.sum())); print('  hidden faces dropped', int(gonef.sum()), 'of', len(tri), flush=True)
     # simplify, weld corners into vertices
     wt = np.ones(nv); headv = Wr[:, 4] > .5; skinv = np.zeros(nv, bool); skinv[:len(P)] = True; wt[headv & skinv & (V0[:, 2] > hz + 0.03)] = 26; wt[headv & ~skinv] = 4; wt[(Wr[:, 7] + Wr[:, 10]) > .5] = 5; wt = np.where(nearc > 0, np.maximum(wt, 9), wt)
     key, inv = np.unique(cor.reshape(-1, 2), axis=0, return_inverse=True); wu = inv.reshape(-1, 3); ukey = np.zeros((len(key), 2)); ukey[inv.ravel()] = uvn.reshape(-1, 2); rk = np.zeros(len(key), int); rk[inv.ravel()] = np.repeat(reg, 3)
@@ -298,7 +310,7 @@ def build(name):
     joints = np.array([J[b] for b in BONES]) + [0, lift, 0]; ends = np.array([jt['finger3-1.L'] + [0, lift, 0], jt['finger3-1.R'] + [0, lift, 0], J0['head____head'] * [0, 0, 0] + [0, top, hz], [0, J0['eye.L____head'][1] + lift, J0['eye.L____head'][2]]]); lods = simplify(V, tri[~gonef], wu[~gonef], wt, list(LODS)); hd = P[np.unique(bt)]; hl = eyeJ[1] + .036; sl = hd[(np.abs(hd[:, 1] - hl) < .012) & (hd[:, 1] > hy)]; cl = V[np.unique(tri[np.isin(cor[:, 0, 1], [c['id'] for c in charts if c['piece'] == 'outfit'])])]; yh = jh['upperleg01.L'][1] + lift; band = lambda y, q=.03: cl[(np.abs(cl[:, 1] - y) < q) & (np.abs(cl[:, 0]) < .30 * o['cm'] / 175)]; wa = jh['spine03'][1] + lift
     girth = np.array([band(wa)[:, 2].max(), np.percentile(np.abs(band(yh)[:, 0]), 99), band(yh + .02)[:, 2].max(), band(yh)[:, 2].min(), wa, jh['spine01'][1] + lift, cl[(np.abs(cl[:, 1] - jh['spine01'][1] - lift) < .04) & (np.abs(cl[:, 0]) < .1)][:, 2].max()]); res = dict(girth=girth, hat=np.array([hl + lift, (sl[:, 2].max() + sl[:, 2].min()) / 2, np.abs(sl[:, 0]).max(), hd[:, 1].max() - hl, np.ptp(sl[:, 2]) / 2]), joints=joints, ends=ends, height=top)
     for i, k in enumerate(LODS):
-        t, u = lods[k]; NL = normals(V, t); hv = pv == (kinds.index('hair') if 'hair' in kinds else -1); hc = np.array([0, eyeJ[1] + lift + .005, hz - .02]); rad = (V - hc) * [1, .8, 1]; rad /= np.maximum(np.linalg.norm(rad, axis=1), 1e-6)[:, None]; NL[hv] = np.where((NL[hv] * rad[hv]).sum(1)[:, None] < 0, -NL[hv], NL[hv]) * .45 + rad[hv]; NL /= np.maximum(np.linalg.norm(NL, axis=1), 1e-9)[:, None]; cc = np.stack([t.ravel(), u.ravel()], 1); kk, iv = np.unique(cc, axis=0, return_inverse=True); w4 = Wr[kk[:, 0]]; top = np.argsort(-w4, 1)[:, :4]; ww = np.take_along_axis(w4, top, 1); ww /= ww.sum(1, keepdims=True); res.update({f'p{i}': V[kk[:, 0]], f'n{i}': NL[kk[:, 0]], f't{i}': ukey[kk[:, 1]], f'r{i}': rk[kk[:, 1]], f'w{i}': ww, f'b{i}': top, f'i{i}': iv.reshape(-1, 3)}); print('  lod', i, len(t), 'tris', len(kk), 'verts', flush=True)
+        t, u = lods[k]; NL = normals(V, t); hv = pv == (kinds.index('hair') if 'hair' in kinds else -1); hc = np.array([0, eyeJ[1] + lift + .005, hz - .02]); rad = (V - hc) * [1, .8, 1]; NL[lv] = N3[lnear].mean(1) if lab else 0; rad /= np.maximum(np.linalg.norm(rad, axis=1), 1e-6)[:, None]; NL[hv] = np.where((NL[hv] * rad[hv]).sum(1)[:, None] < 0, -NL[hv], NL[hv]) * .45 + rad[hv]; NL /= np.maximum(np.linalg.norm(NL, axis=1), 1e-9)[:, None]; cc = np.stack([t.ravel(), u.ravel()], 1); kk, iv = np.unique(cc, axis=0, return_inverse=True); w4 = Wr[kk[:, 0]]; top = np.argsort(-w4, 1)[:, :4]; ww = np.take_along_axis(w4, top, 1); ww /= ww.sum(1, keepdims=True); res.update({f'p{i}': V[kk[:, 0]], f'n{i}': NL[kk[:, 0]], f't{i}': ukey[kk[:, 1]], f'r{i}': rk[kk[:, 1]], f'w{i}': ww, f'b{i}': top, f'i{i}': iv.reshape(-1, 3)}); print('  lod', i, len(t), 'tris', len(kk), 'verts', flush=True)
     np.savez_compressed(f'{CACHE}/{name}.npz', **res)
 
 def material(o, c, waist, crotch):
@@ -315,6 +327,8 @@ def material(o, c, waist, crotch):
     if o['outfit'] == 'female_elegantsuit01': return 'blouse' if r > g * 1.2 or c['y'][1] > waist + .2 else 'skirt'
     if o['outfit'].startswith('toigo'):
         if c['y'][1] < waist + .2 and c['y'][0] < crotch - .15: return 'twill'
+        if '_male' in o['outfit'] and c['x'] < .03 and .002 < c['area'] < .008 and g > r: return 'tie'
+        if .0005 < c['area'] < .0010 and c['y'][0] > 1.1 and .07 < c['x'] < .13: c['label'] = True; return o['top']      # the label on the back fills a hole in the cloth: make it cloth too
         return 'metal' if c['area'] < .0022 else 'shirt' if (r + g + b) > 420 or (r > g * 1.7) else o['top']
     return o['pants'] if c['y'][1] < waist + .2 and c['y'][0] < crotch else o['top']
 
@@ -369,6 +383,7 @@ def bake(o, c, w, h, G, M, r, brow, k):
             Bx, ba = brow; near = np.where((np.abs(X[..., 1] - eye[1] - .012) < .035) & (X[..., 2] > k['hz']))
             if len(near[0]):
                 dd, ii = cKDTree(Bx[:, :2]).query(X[near][:, :2], k=12, distance_upper_bound=.0045); ok = np.isfinite(dd); wgt = np.where(ok, np.exp(-(np.where(ok, dd, 1) / .0024) ** 2), 0); a = (wgt * ba[np.minimum(ii, len(ba) - 1)]).sum(1) / np.maximum(wgt.sum(1), 1e-6) * ok.any(1); e = np.clip(a * 1.5, 0, .9)[:, None]; col[near] = col[near] * (1 - e) + hr * .45 * e
+        if kind in ('scalp', 'face') and k.get('hair') is not None: dd, _ = k['hair'].query(X.reshape(-1, 3)); stub = np.maximum(stub, ss(.022, .010, dd.reshape(H2, W2)) * ss(k['hz'] - .014, k['hz'] - .026, X[..., 2]) * (col @ [1, 1, 1] > 0))      # the skin under the hair behind the ears: no bare streaks between the strands
         if kind in ('scalp', 'face'): m = np.clip(stub * (1.15 + .25 * n1), 0, 1)[..., None] * (.95 if o.get('hairmesh') else .8); col = col * (1 - m) + hr * (.7 + .25 * n1.clip(-2, 2))[..., None] * m
         col = col * (0.45 + 0.55 * np.clip(ao * 1.15, 0, 1))[..., None]; al = np.ones_like(al)
     elif kind == 'hollow': col = np.ones_like(col) * np.array([.030, .010, .009]); al = np.ones_like(al)
@@ -380,7 +395,7 @@ def bake(o, c, w, h, G, M, r, brow, k):
         lumS = col @ [.2126, .7152, .0722]; al = np.ones_like(al); det = lumS / np.maximum(ndi.gaussian_filter(lumS, max(2, .02 / mpx)), 1e-4)
         if kind == 'denim': md = max(np.median(lumS[M]) if M.any() else .1, 1e-3); q = (lumS / md).clip(.05, 6); g = col / np.maximum(lumS, 1e-4)[..., None]; col = (q ** .7)[..., None] * (g * .34 + .66 * np.array([.93, 1.0, 1.05])) * .10
         else:
-            f = {'plaid': 'plaid', 'wool': 'wool', 'canvas': 'canvas', 'rubber': 'rubber', 'vest': 'puffer', 'thermal': 'ribbed', 'overall': 'twill', 'blouse': 'plain', 'skirt': 'plain', 'jersey': 'plain', 'track': 'plain', 'uniform': 'plain', 'tights': 'plain', 'twill': 'plain', 'shirt': 'plaid' if o['outfit'] == 'male_casualsuit05' else 'plain', 'metal': 'plain'}[kind]; L, _ = cloth(f, u, v, r); tone = {'shirt': np.array([.36, .10, .07]) if o['outfit'] == 'male_casualsuit05' else np.array(o.get('under', (.55, .54, .50))), 'metal': np.array([.09, .08, .07]), 'tights': np.array(o.get('tights', (.05, .05, .05))), 'uniform': np.array([.105, .22, .212])}.get(kind, np.array([.62, .62, .62]))
+            f = {'plaid': 'plaid', 'wool': 'wool', 'canvas': 'canvas', 'rubber': 'rubber', 'vest': 'puffer', 'thermal': 'ribbed', 'overall': 'twill', 'blouse': 'plain', 'skirt': 'plain', 'jersey': 'plain', 'track': 'plain', 'uniform': 'plain', 'tights': 'plain', 'twill': 'plain', 'shirt': 'plaid' if o['outfit'] == 'male_casualsuit05' else 'plain', 'metal': 'plain', 'tie': 'plain'}[kind]; L, _ = cloth(f, u, v, r); tone = {'shirt': np.array([.36, .10, .07]) if o['outfit'] == 'male_casualsuit05' else np.array(o.get('under', (.55, .54, .50))), 'metal': np.array([.09, .08, .07]), 'tie': np.array(o.get('tie', o.get('under', (.1, .1, .1)))), 'tights': np.array(o.get('tights', (.05, .05, .05))), 'uniform': np.array([.105, .22, .212])}.get(kind, np.array([.62, .62, .62]))
             if kind == 'uniform': wy = k['waist'] + .075; ap = (np.abs(X[..., 1] - wy) < .018) | ((X[..., 1] < wy) & (np.abs(X[..., 0]) < .15) & (Nn[..., 2] > -.1) & (X[..., 1] > wy - .40) & (X[..., 2] > 0)); tone = np.where(ap[..., None], np.array([.60, .59, .55]), tone)
             col = np.clip(L, .05, 1.5)[..., None] * tone * np.clip(det, .55, 1.35)[..., None] ** .8
         hem = ss(.42, .06, X[..., 1]) if kind in ('denim', 'twill', 'overall') else 0; mud = np.clip(hem * (.55 + .35 * noise((H2, W2), 5, r)), 0, .8) if np.ndim(hem) else 0

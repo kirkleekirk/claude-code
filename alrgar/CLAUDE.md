@@ -118,6 +118,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, `updateLife()` |
 | `07c_people.js` | Who is where and when: walkers, still people through `st()`, the Watcher |
 | `07e_folk.js` | The people themselves: 16 dressed bodies, skeleton, poses, feet on the ground |
+| `07ea_hats.js` | The hats: one cloth sheet (`hatSheet`), one shape per kind (`hatGeo(kind, fine)`), near and far versions. Half-clear parts of the sheet (the mill's badge) keep their own colour |
 | `07f_animals.js` | Bodies of the dogs (four breeds, five coats), crows and gulls: smooth flesh from rounded shapes (`Flesh`), skeleton and gaits (`dogRig`, `poseDog`), fur in shells, the feather sheet |
 | `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
@@ -278,6 +279,12 @@ These are learned the hard way. Follow them.
 - Lines and decals on slabs need `linePaint()`. Panes and letters must stand a few millimetres proud. Never leave two faces in one plane.
 - **Never write a closing script tag anywhere in `src/`,** not even in a comment.
 - Every page load picks its own exposure (`EYE`): dark places brighten like they do for a real eye.
+- `addGlint(F, x, y, z, w, h, color, level, {uv, i, panes})` makes a sign or lit window mirror in wet ground on every preset (`WETGLOW` in `03_render.js`); `F.neon` and the shopfronts do it themselves. `puddles` above 1 in `wetMat` means ground that holds more water.
+- A single runaway pixel (a normal of length zero, a bump map seen edge-on) turns into a white screen through the bloom. `FogLightPass` caps it; still, guard every `normalize`.
+- Walkers step round the camera (`stepRound`) and the walking camera cannot pass through people (`bumpPeople`).
+- `poleGeo` is a round pole with smooth sides; `layFallen` lays a fir with its torn root plate; `makeDecidGeo`'s `grow()` takes `flare`, `crotch`, `root`, `grey`. Leaf sheets come from `tools/make_foliage.py`, people from `tools/make_people.py`.
+- `vRoadUV.z` (`open`) is 0 where a road lies inside another road or a turning circle: no edge line, no gravel, no puddle rim there.
+- Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status
 
