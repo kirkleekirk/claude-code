@@ -1,4 +1,4 @@
-# trace.py points.txt : tells which line of code made the part at each point ("x y z [bucket]" per line). Works on a copy of the build in which every part remembers who added it.
+# trace.py points.txt [n] : tells which line of code made the part at each point ("x y z [bucket]" per line; n: the n smallest parts there). Works on a copy of the build in which every part remembers who added it.
 import os, sys, asyncio, json, re, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
@@ -17,9 +17,9 @@ async def main():
     try:
         async with async_playwright() as pw:
             b, page, logs = await open_page(pw, 320, 180); await page.goto(Path(tmp).as_uri() + '?test=1&preset=low'); await page.wait_for_function('window.__ready === true', timeout=600000)
-            R = await page.evaluate('''(P) => P.map(([x, y, z, n]) => { let best = null, bv = 1e18; for (const t of window.__TR) { const e = 0.03; if (x < t[0] - e || x > t[3] + e || y < t[1] - e || y > t[4] + e || z < t[2] - e || z > t[5] + e || (n && t[6] !== n)) continue; const v = (t[3] - t[0] + .01) * (t[4] - t[1] + .01) * (t[5] - t[2] + .01); if (v < bv) { bv = v; best = t; } } return best; })''', P); await b.close()
+            R = await page.evaluate('''([P, N]) => P.map(([x, y, z, n]) => { const L = []; for (const t of window.__TR) { const e = 0.03; if (x < t[0] - e || x > t[3] + e || y < t[1] - e || y > t[4] + e || z < t[2] - e || z > t[5] + e || (n && t[6] !== n)) continue; const v = (t[3] - t[0] + .01) * (t[4] - t[1] + .01) * (t[5] - t[2] + .01); L.push([v, t]); } return L.sort((a, b) => a[0] - b[0]).slice(0, N).map((q) => q[1]); })''', [P, int(sys.argv[2]) if len(sys.argv) > 2 else 1]); await b.close()
     finally: os.remove(tmp)
-    for p, t in zip(P, R):
+    for p, t in [(p, t) for p, L in zip(P, R) for t in (L or [None])]:
         if not t: print(*p, '-> nothing'); continue
         st = [];
         for fn, ln, col in re.findall(r'at (?:(?:new )?([\w.<> ]+) \()?[^\n]*?:(\d+):(\d+)\)?', t[7]):

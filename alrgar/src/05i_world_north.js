@@ -60,7 +60,7 @@ function buildDiner() {
   const gy = addFlat(-24.5, cz, 41, 46, 9), F = new Frame(cx, gy + 0.25, cz, Math.PI / 2); DINER.F = F; DINER.pos.copy(F.P(-4, 0, -6)); DINER.floorY = gy + 0.27;
   // local +z faces Highway 9 (east), local +x points north. Dining room: x -11..3, z -12..0. Kitchen with June's flat above: x 3.3..11.1, z -12..-1.
   const cream = C(0xe9e4d4), teal = C(0x2b7c79), chrome = C(0xc9cdd1), red = C(0xa4232a), dark = C(0x182426), slab = C(0x9a968e);
-  DINER.tubeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.0, alphaTest: 0.5, envMapIntensity: 0.8 });
+  DINER.tubeMat = letterMat({ color: 0xffffff, roughness: 0.55, envMapIntensity: 0.8 });
   DINER.lightMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffe0ae, emissiveIntensity: 2.4 });
   DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.42, normalScale: 1.2, polygonOffset: true });
   gravelApron(-23.8, cz, 41, 45, 5, DINER.lotMat, 0.05);
@@ -94,7 +94,7 @@ function buildDiner() {
   main[0].anchor = addAnchor({ pos: F.P(-4.05, 6.4, 1.6), dir: F.D(0, -0.7, 1).normalize(), color: new THREE.Color(0xff62ae), power: 62, angle: 1.2, penumbra: 0.85, distance: 26, glow: 0.2, kind: 'neon', group: 'neon' });
   F.neon(-9.0, 2.0, -0.32, 1.3, 0.5, neonUV('OPEN', '#ff3a2e', 'block', 2.6, '#ffe2da'), 4, [6, 22], 0xff3a2e, 0, 0);
   F.neon(1.0, 2.25, -0.32, 1.7, 0.48, neonUV('COFFEE · PIE', '#3fdcff', 'block', 3.5, '#e2fbff'), 3.5, [6, 22], 0x3fdcff, 0, 0);
-  F.sign(-1.2, 1.38, -0.3, 0.85, 0.36, signUV('MARIONBERRY', 'painted', 2.4, '#efe9da', '#7a1a2a', 'PIE OF THE DAY'));
+  F.sign(-1.2, 1.38, -0.326, 0.85, 0.36, signUV('MARIONBERRY', 'painted', 2.4, '#efe9da', '#7a1a2a', 'PIE OF THE DAY'));
   // ---- kitchen and June's flat
   const sideC = C(0xd1cab6), trim = C(0xeeeae0);
   { const g = boxGeo(7.8, 7.0, 11, 2.4), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;   // open below the dining room's roof on the side where the hatch looks in
@@ -129,7 +129,7 @@ function buildDiner() {
     for (const [a, b] of [[-9.4, -7.0], [-5.0, -2.6]]) dinerMesh(new THREE.PlaneGeometry(b - a, 1.55), gm, F, -11.1, 1.8, (a + b) / 2, -Math.PI / 2, false).renderOrder = 3; }
   // the door: a real leaf on a hinge; it swings in when you walk up while the diner is open, and the little bell rings
   { const db = new Bucket('dinerDoor'); db.add(boxGeo(0.06, 2.18, 0.05), -0.97, 1.09, 0, 0, chrome); db.add(boxGeo(0.06, 2.18, 0.05), -0.03, 1.09, 0, 0, chrome); db.add(boxGeo(1.0, 0.07, 0.05), -0.5, 2.15, 0, 0, chrome);
-    db.add(boxGeo(1.0, 0.9, 0.04), -0.5, 0.47, 0, 0, C(0xb8bcc0)); db.add(boxGeo(0.7, 0.05, 0.05), -0.5, 1.05, 0.06, 0, chrome); db.add(boxGeo(0.7, 0.05, 0.05), -0.5, 1.05, -0.06, 0, chrome);
+    db.add(boxGeo(1.0, 0.9, 0.04), -0.5, 0.47, 0, 0, C(0xb8bcc0)); db.add(boxGeo(0.7, 0.05, 0.05), -0.5, 1.05, 0.06, 0, chrome); db.add(boxGeo(0.7, 0.05, 0.05), -0.5, 1.05, -0.06, 0, chrome); for (const dx of [-0.8, -0.2]) db.add(boxGeo(0.04, 0.04, 0.1), dx, 1.05, 0, 0, chrome);
     const mesh = db.build(MATS.metal, { loose: true }), pv = new THREE.Group(); pv.position.copy(F.P(-3.56, 0.02, -0.1)); pv.rotation.y = F.ry; pv.add(mesh);
     const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.15), DINER.glassMat); gl.position.set(-0.5, 1.5, 0); gl.renderOrder = 3; pv.add(gl); scene.add(pv);
     DINER.door = pv; DINER.doorPos.copy(F.P(-4.05, 1.0, 0)); colL(F, -4.6, -3.5, -0.2, 0.0, () => !DINER.open); }
@@ -168,7 +168,7 @@ function signPost(x, z, ang, w, h, uv, opts = {}) { // a road sign on one or two
   const y = drawnHeight(x, z), F = new Frame(x, y, z, ang), ph = opts.ph ?? 2.1, wood = !!opts.wood;
   for (const sx of (w > 1.4 ? [-w * 0.3, w * 0.3] : [0])) F.box(wood ? 'wood' : 'metal', sx, (opts.roof ? ph + h + 0.27 : ph + h / 2) / 2 - 0.15, -0.06, wood ? 0.16 : 0.07, (opts.roof ? ph + h + 0.27 : ph + h / 2) + 0.3, wood ? 0.16 : 0.07, C(wood ? 0x5a4030 : 0x8a8e90), 1);
   if (opts.diamond) { const g = quadGeo(w, w, 1, uv[0], uv[1], uv[2], uv[3]); g.rotateZ(Math.PI / 4); TOWN.b.signs.addMatrix(g, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, ph + w * 0.35, 0.02)), _white); F.box('paintedMetal', 0, ph + w * 0.35, -0.01, w * 0.72, w * 0.72, 0.02, C(0x8a8e90), 1, 0, 0, Math.PI / 4); }
-  else { F.sign(0, ph + h / 2, 0.02, w, h, uv); F.box(wood ? 'wood' : 'paintedMetal', 0, ph + h / 2, -0.02, w + (wood ? 0.24 : 0.04), h + (wood ? 0.24 : 0.04), wood ? 0.1 : 0.02, C(wood ? 0x4a3020 : 0x8a8e90), 1); }
+  else { F.sign(0, ph + h / 2, wood ? 0.036 : -0.006, w, h, uv); F.box(wood ? 'wood' : 'paintedMetal', 0, ph + h / 2, -0.02, w + (wood ? 0.24 : 0.04), h + (wood ? 0.24 : 0.04), wood ? 0.1 : 0.02, C(wood ? 0x4a3020 : 0x8a8e90), 1); }
   if (opts.roof) { F.box('roof', 0, ph + h + 0.3, -0.06, w + 0.8, 0.08, 0.75, C(0x3a3028), 2, 0, 0.28); }
   COLLIDERS.push({ x0: x - 0.25, x1: x + 0.25, z0: z - 0.25, z1: z + 0.25 }); SIGNPOSTS.push({ x, z });
   return F;
@@ -213,7 +213,7 @@ function buildHighway9() {
   { const p = sideAt(R, L - 34, -1, 2.9); const F = signPost(p.x, p.z, p.ang - 0.18, 5.4, 2.1, signUV('WELCOME TO ALRGAR', 'serif', 5.4 / 2.1, '#4a2e1a', '#ecd9a8', 'EST. 1889  ·  LUCKY EVER SINCE'), { wood: true, ph: 0.9, roof: true });
     F.box('wood', 0, 0.28, 0.6, 4.6, 0.32, 0.7, C(0x5a4030), 1); for (const x of [-1.7, -0.6, 0.6, 1.7]) F.add('paintedMetal', cylGeo(0.13, 0.11, 0.24, 10), x, 0.56, 0.6, C(0xc8641a)); for (const x of [-1.15, 1.15]) F.add('paintedMetal', cylGeo(0.09, 0.08, 0.18, 10), x, 0.53, 0.6, C(0xd8a040));
     const uvw = signUV('WELCOME TO ALRGAR', 'serif', 5.4 / 2.1, '#4a2e1a', '#ecd9a8', 'EST. 1889  ·  LUCKY EVER SINCE'); DINER.welcomeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, emissive: 0xffd8a0, emissiveIntensity: 0 });
-    { const m = new THREE.Mesh(quadGeo(5.4, 2.1, 1, uvw[0], uvw[1], uvw[2], uvw[3]), DINER.welcomeMat); m.applyMatrix4(F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.9 + 1.05, 0.03))); scene.add(m); }
+    { const m = new THREE.Mesh(quadGeo(5.4, 2.1, 1, uvw[0], uvw[1], uvw[2], uvw[3]), DINER.welcomeMat); m.applyMatrix4(F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.9 + 1.05, 0.046))); scene.add(m); }
     for (const x of [-1.6, 1.6]) { F.box('metal', x, 0.15, 1.3, 0.22, 0.18, 0.26, C(0x2a2a28), 1, 0, -0.5); dinerMesh(boxGeo(0.16, 0.02, 0.1), DINER.lightMat, F, x, 0.24, 1.22, 0, false); } }
   { const p = sideAt(R, 152, -1, 2.6); signPost(p.x, p.z, p.ang, 0.75, 1.0, signUV('SPEED LIMIT', 'block', 0.75, '#f4f2ec', '#1a1a1a', '35')); }
   { const p = sideAt(R, 250, 1, 2.6); signPost(p.x, p.z, p.ang + Math.PI, 0.9, 0.9, signUV('DEER', 'block', 1, '#e8c020', '#1a1a1a', 'CROSSING'), { diamond: true }); }
@@ -262,14 +262,14 @@ function buildBridge() {
     if (si < 2) { const px = sb, ty = yAt(px) - 1.05;
       for (const sd of [-1, 1]) B.concreteV.add(cylGeo(1.15, 1.3, ty + 14, 16, 2), px, (ty - 14) / 2, zAt(px) + sd * 4.3, 0, conc);
       B.concreteV.add(boxGeo(2.6, 1.6, 13.6, 2), px, ty - 0.25, zAt(px), 0, conc); B.concreteV.add(boxGeo(4.6, 3.0, 11.4, 2), px, WORLD.waterLevel - 0.6, zAt(px), 0, C(0x7e7a72));
-      for (const sd of [-1, 1]) { const cw = cylGeo(2.3, 2.3, 3.0, 4, 1); cw.scale(1, 1, 1.4); cw.rotateY(Math.PI / 4); B.concreteV.add(cw, px, WORLD.waterLevel - 0.6, zAt(px) + sd * 5.7, 0, C(0x7e7a72)); }
+      for (const sd of [-1, 1]) { const cw = cylGeo(2.3, 2.3, 2.88, 4, 1); cw.scale(1, 1, 1.4); cw.rotateY(Math.PI / 4); B.concreteV.add(cw, px, WORLD.waterLevel - 0.6, zAt(px) + sd * 5.7, 0, C(0x7e7a72)); }
       B.concreteV.add(boxGeo(4.7, 0.25, 11.5, 2), px, WORLD.waterLevel + 0.15, zAt(px), 0, C(0x4a5a46)); }
   });
   // abutments
-  for (const px of [x0 + 6, x1 - 4]) { const y = yAt(px); B.concreteV.add(boxGeo(4.4, y + 16, 14, 2), px, (y - 16) / 2 - 0.55, zAt(px), 0, conc); for (const sd of [-1, 1]) B.concreteV.add(boxGeo(10, y + 15, 0.8, 2), px + (px < 400 ? -3 : 3), (y - 15) / 2 - 0.6, zAt(px) + sd * 7.4, 0, conc); }
+  for (const px of [x0 + 6, x1 - 4]) { const y = yAt(px); B.concreteV.add(boxGeo(4.28, y + 16, 14, 2), px, (y - 16) / 2 - 0.55, zAt(px), 0, conc); for (const sd of [-1, 1]) B.concreteV.add(boxGeo(10, y + 15, 0.8, 2), px + (px < 400 ? -3 : 3), (y - 15) / 2 - 0.6, zAt(px) + sd * 7.4, 0, conc); }
   // name plates over the portals facing each approach
   for (const [si, face] of [[0, -1], [2, 1]]) { const [sa, sb] = spans[si], dx = (sb - sa) / 10, px = face < 0 ? sa + dx : sb - dx, y = yAt(px) - 0.15 + Ht - 1.1;
-    const PF = new Frame(px + face * 0.17, y, zAt(px), face < 0 ? -Math.PI / 2 : Math.PI / 2); PF.sign(0, 0, 0, 7.6, 1.5, signUV("WIDOW'S SPAN", 'serif', 7.6 / 1.5, '#1c2a24', '#f4eed4', 'HOLLOW SOUND  ·  1931'));
+    const PF = new Frame(px + face * 0.157, y, zAt(px), face < 0 ? -Math.PI / 2 : Math.PI / 2); PF.sign(0, 0, 0, 7.6, 1.5, signUV("WIDOW'S SPAN", 'serif', 7.6 / 1.5, '#1c2a24', '#f4eed4', 'HOLLOW SOUND  ·  1931'));
     PF.box('metal', 0, 0.86, 0.12, 7.9, 0.08, 0.1, C(0x2a2e2c), 1); for (const lx of [-3.6, 0, 3.6]) PF.box('metal', lx, 0.9, 0.0, 0.08, 0.05, 0.34, C(0x2a2e2c), 1); for (const lx of [-2.6, 2.6]) { PF.box('metal', lx, 0.84, 0.28, 0.06, 0.06, 0.3, C(0x2a2e2c), 1); PF.box('bulb', lx, 0.76, 0.44, 0.22, 0.1, 0.22, C(0xffffff), 1); } }
   occRect((x0 + x1) / 2, zc, len + 10, 16, 0, 1);
 }
@@ -279,7 +279,7 @@ function barricade(x, z, ang, w = 2.6, lamp = true) {
   const y = groundHeight(x, z), F = new Frame(x, y, z, ang);
   for (const sx of [-w / 2 + 0.2, w / 2 - 0.2]) for (const sz of [-1, 1]) F.box('wood', sx, 0.52, sz * 0.22, 0.07, 1.1, 0.07, C(0xe8e4da), 1, 0, -sz * 0.38, 0);
   for (const [hy, hz, tilt] of [[0.62, 0.243, -0.38], [0.98, 0, 0]]) { const n = 8; for (let k = 0; k < n; k++) F.box('paintedMetal', -w / 2 + (k + 0.5) * w / n, hy, hz, w / n, 0.22, 0.05, C(k % 2 ? 0xf0f0ea : 0xe0601a), 1, 0, tilt); }
-  if (lamp) { const lm = blinkMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.12, 12).rotateX(Math.PI / 2), 0xffb030, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(w / 2 - 0.25, 1.24, 0)));
+  if (lamp) { F.box('paintedMetal', w / 2 - 0.25, 1.13, 0, 0.13, 0.12, 0.09, C(0xc8881c), 1); const lm = blinkMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.12, 12).rotateX(Math.PI / 2), 0xffb030, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(w / 2 - 0.25, 1.24, 0)));
     const a = addAnchor({ pos: F.P(w / 2 - 0.25, 1.3, 0.35), color: new THREE.Color(1.0, 0.68, 0.18), power: 4, distance: 6, glow: 0.05, kind: 'flash', group: 'blink' });
     CHECK.amber.push({ mat: lm.material, a, ph: CHECK.amber.length * 0.37 }); }
   const ex = Math.abs(Math.cos(ang)) * w / 2 + 0.25, ez = Math.abs(Math.sin(ang)) * w / 2 + 0.25;
@@ -318,7 +318,7 @@ function fallenTree(x, z, ang, len = 24) { // a fir across the road, roots torn 
 function edgeBlock(road, i, dirSign) { // where the slice ends: a fallen fir and a barricade, the road closed past it
   const q = road.S[clamp(i, 0, road.S.length - 1)], ang = Math.atan2(q.tx, q.tz);
   fallenTree(q.x + q.tx * 6 * dirSign, q.z + q.tz * 6 * dirSign, ang + Math.PI / 2 + 0.28, 26);
-  const F = barricade(q.x - q.tx * 3 * dirSign, q.z - q.tz * 3 * dirSign, dirSign > 0 ? ang + Math.PI : ang, 3.2); F.sign(0, 1.58, 0.04, 2.6, 0.55, signUV('ROAD CLOSED', 'block', 4.6, '#f4f2ec', '#1a1a1a', 'SLIDE AHEAD · NO ACCESS')); for (const sx of [-1.0, 1.0]) F.box('wood', sx, 1.45, -0.02, 0.06, 0.6, 0.05, C(0xe8e4da), 1);
+  const F = barricade(q.x - q.tx * 3 * dirSign, q.z - q.tz * 3 * dirSign, dirSign > 0 ? ang + Math.PI : ang, 3.2); F.sign(0, 1.58, 0.04, 2.6, 0.55, signUV('ROAD CLOSED', 'block', 4.6, '#f4f2ec', '#1a1a1a', 'SLIDE AHEAD · NO ACCESS')); for (const sx of [-1.0, 1.0]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.64, 0.59, 0.034, C(0xd8d4c8), 1);
 }
 function buildNorth() {
   buildDiner(); buildBridge(); buildCheckpoint(); buildFerryDock(); buildHighway9();

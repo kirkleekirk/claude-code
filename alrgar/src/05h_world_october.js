@@ -87,10 +87,10 @@ function posterAtlas() {
   return toTex(c, { srgb: true, repeat: false });
 }
 function posterUV(i) { const x0 = (i % 4) * 256, y0 = Math.floor(i / 4) * 340; return [x0 / 1024, 1 - (y0 + 340) / 1024, (x0 + 256) / 1024, 1 - y0 / 1024]; }
-function addPoster(pos, normal, i, w = 0.36, tilt = 0) {
+function addPoster(pos, normal, i, w = 0.36, tilt = 0, pole = 0) {   // pole: the radius of an eight-sided pole to fold it round (pos is then the pole's middle)
   const uv = posterUV(i), g = quadGeo(w, w * 340 / 256, 1, uv[0], uv[1], uv[2], uv[3]);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tilt));
-  g.applyMatrix4(new THREE.Matrix4().compose(pos, q, ONE)); OCT.posters.push(g);
+  if (pole) { const e = 2 * pole * Math.sin(Math.PI / 8), hw = w / 2, hh = w * 340 / 512, xs = [-hw, -e, 0, e, hw], P = [], N = [], U = [], I = [], c = Math.cos(tilt), s = Math.sin(tilt); xs.forEach((x, k) => { for (const y of [-hh, hh]) { const a = x * c - y * s, b = x * s + y * c, j = Math.min(Math.floor(Math.abs(a) / e), 2), t = Math.abs(a) / e - j, A = j * Math.PI / 4, B = A + Math.PI / 4, m = Math.sign(a) || 1, n = m * Math.abs(a) / e * Math.PI / 4; P.push(m * pole * lerp(Math.sin(A), Math.sin(B), t), b, pole * lerp(Math.cos(A), Math.cos(B), t)); N.push(Math.sin(n), 0, Math.cos(n)); U.push(lerp(uv[0], uv[2], (x + hw) / w), y < 0 ? uv[1] : uv[3]); } if (k) { const i0 = k * 2 - 2; I.push(i0, i0 + 2, i0 + 3, i0, i0 + 3, i0 + 1); } }); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); G.setIndex(I); G.applyMatrix4(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal), ONE)); OCT.posters.push(G); return; } g.applyMatrix4(new THREE.Matrix4().compose(pos, q, ONE)); OCT.posters.push(g);
 }
 // ---------- decorating ----------
 function buildOctober() {
@@ -117,7 +117,7 @@ function buildOctober() {
   for (const rd of ROADS) if (['res', 'lane'].includes(rd.spec.style)) for (let i = 0; i < rd.S.length; i += 3) { if (r() > 0.18) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half - 0.35; OCT.leaves.push({ x: q.x - q.tz * sd * off, z: q.z + q.tx * sd * off, s: 0.8 + r() * 0.8, ry: r() * 6.28 }); }
   // posters on the poles, facing the street; a bulletin board by the memorial
   POLES.forEach((p, i) => { if (r() > 0.42) return; const F = new Frame(p.x, p.y, p.z, p.ang); const k = r(), idx = k < 0.34 ? (r() < 0.5 ? 0 : 9) : k < 0.44 ? 4 : k < 0.52 ? 2 : k < 0.6 ? 3 : k < 0.66 ? 5 : k < 0.72 ? 1 : k < 0.78 ? 7 : k < 0.84 ? 8 : k < 0.9 ? 6 : k < 0.95 ? 10 : 11;
-    addPoster(F.P(-0.2, 1.75 + r() * 0.15, 0), F.D(-1, 0, 0), idx, 0.36, (r() - 0.5) * 0.08); if (r() < 0.3) addPoster(F.P(-0.205, 1.25, 0.02), F.D(-1, 0, 0), r() < 0.5 ? 0 : 2, 0.33, (r() - 0.5) * 0.1); });
+    addPoster(F.P(0, 1.75 + r() * 0.15, 0), F.D(-1, 0, 0), idx, 0.36, (r() - 0.5) * 0.08, 0.169); if (r() < 0.3) addPoster(F.P(0, 1.25, 0), F.D(-1, 0, 0), r() < 0.5 ? 0 : 2, 0.33, (r() - 0.5) * 0.1, 0.171); });
   if (PARK.memorial) { const m = PARK.memorial, sx = Math.sign(m.x), F = new Frame(sx * 9.55, 0.15, m.z + 4.3, sx > 0 ? -Math.PI / 2 : Math.PI / 2); noticeBoard(F);
     [0, 2, 4, 5, 6, 10, 11, 9].forEach((idx, k) => addPoster(F.P(-0.7 + (k % 4) * 0.47, 1.72 - Math.floor(k / 4) * 0.5, 0.012), F.D(0, 0, 1), idx, 0.34, (r() - 0.5) * 0.1)); }
   // the festival banner and pennants over Main Street

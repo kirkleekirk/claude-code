@@ -208,6 +208,7 @@ function nearestRoad(x, z) {
   }
   return best;
 }
+const roadUnder = (r) => { if (r.under === undefined) { r.under = 0; for (const o of ROADS) { if (o === r) break; if (roadRank(o) !== roadRank(r) || !o.S || !o.S.some((a) => r.S.some((b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) < 8))) continue; r.under = Math.max(r.under, roadUnder(o) + 1); } } return r.under; };   // two streets of one kind meeting: how many lie over this one, so that their surfaces are never exactly level
 const roadRank = (r) => ({ hwy: 4, front: 3, rural: 3, res: 2, lane: 1, gravel: 0 })[r.spec.style] ?? 1;
 function otherRoad(x, z, road, above = false) {   // metres to the edge of the nearest road that is not this one (negative: inside it); above: only roads that lie on top of it
   const list = ROAD_HASH.get(rkey(Math.floor(x / RH), Math.floor(z / RH))); let best = 99; if (!list) return best;
@@ -482,7 +483,7 @@ function buildRoadNetwork() {
   for (const r of ROADS) {
     const st = r.spec.style, half = r.spec.half;
     const mat = st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
-    if (st === 'gravel') addStatic(ribbonGeo(r.S, half + 0.35, 0.03, 2.5, 0, 0, 0.55), mat); else { addStatic(ribbonGeo(r.S, half, 0.042 + 0.004 * roadRank(r), 4, 0, 0, 0, r), mat); }
+    if (st === 'gravel') addStatic(ribbonGeo(r.S, half + 0.35, 0.03, 2.5, 0, 0, 0.55), mat); else { addStatic(ribbonGeo(r.S, half, 0.042 + 0.004 * roadRank(r) - 0.0015 * Math.min(2, roadUnder(r)), 4, 0, 0, 0, r), mat); }
     if (r.spec.bulb) { const e = r.S[r.S.length - 1], y = (x, z) => e.y; patchGeo(mat, [e.x, e.z, r.spec.bulb, r.spec.bulb], 1.0, (x, z) => Math.hypot(x - e.x, z - e.z) - r.spec.bulb, (x, z) => e.y + 0.05, { road: half, along: -50 }); patchGeo(MATS.shoulder, [e.x, e.z, r.spec.bulb + 1.6, r.spec.bulb + 1.6], 1.0, (x, z) => Math.hypot(x - e.x, z - e.z) - r.spec.bulb - 1.55, (x, z) => e.y + 0.02 - 0.19 * smooth(r.spec.bulb - 0.2, r.spec.bulb + 1.5, Math.hypot(x - e.x, z - e.z)), { edge: true, tile: 2.5 }); }
   }
 }

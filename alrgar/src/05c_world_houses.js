@@ -171,7 +171,7 @@ function buildStreetSigns() {
   const stop = stopSignUV();
   const blade = (F, name, rot, y) => { const uv = signUV(name.toUpperCase(), 'block', 6.5, '#1f5a3a', '#f0f0ea');
     const m = new THREE.Matrix4().compose(new THREE.Vector3(0, y, 0), new THREE.Quaternion().setFromAxisAngle(UP, rot), ONE);
-    for (const fl of [0, Math.PI]) TOWN.b.signs.addMatrix(quadGeo(0.95, 0.16, 1, uv[0], uv[1], uv[2], uv[3]), F.m.clone().multiply(m).multiply(new THREE.Matrix4().makeRotationY(fl)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.013)), _white);
+    for (const fl of [0, Math.PI]) TOWN.b.signs.addMatrix(quadGeo(0.95, 0.16, 1, uv[0], uv[1], uv[2], uv[3]), F.m.clone().multiply(m).multiply(new THREE.Matrix4().makeRotationY(fl)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.019)), _white);
     F.box('metal', 0, y, 0, 0.95, 0.16, 0.024, C(0x1f5a3a), 1, rot); F.box('metal', 0, y, 0, 0.05, 0.18, 0.034, C(0x8a8e90), 1, rot); };
   for (const r of ROADS) {
     if (!['res', 'front', 'lane', 'rural', 'gravel'].includes(r.spec.style)) continue;

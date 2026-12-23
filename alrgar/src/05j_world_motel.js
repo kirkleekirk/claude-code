@@ -149,7 +149,7 @@ function roomFront(RF, n, o = {}) {
   // skirt board, door frame and leaf, a peephole, the handle and a kick plate
   RF.box('trim', 0, 0.12, 0.03, MOTEL.RW - 0.06, 0.24, 0.08, C(0x4a4a44), 1);
   if (!o.noDoor) {
-    RF.box('trim', dx, 1.12, 0.035, 1.16, 2.26, 0.07, trim, 1); RF.box('dark', dx, 1.06, -0.02, 0.98, 2.1, 0.1, C(0x1b1a18), 1);
+    RF.box('trim', dx, 1.12, 0.028, 1.15, 2.25, 0.056, trim, 1); new MeshBits().ring(dx - 0.58, dx + 0.58, 0.0, 2.25, [0.1, 0.1, 0, 0.1], 0.04, 0.09).put(RF, 'trim', trim); RF.box('dark', dx, 1.06, -0.02, 0.98, 2.1, 0.1, C(0x1b1a18), 1);
     RF.box('paintedMetal', dx, 1.06, 0.045, 0.94, 2.06, 0.05, doorC, 1); RF.box('trim', dx, 1.5, 0.075, 0.74, 0.04, 0.02, C(0x000000).lerp(doorC, 0.7), 1); RF.box('trim', dx, 0.62, 0.075, 0.74, 0.04, 0.02, C(0x000000).lerp(doorC, 0.7), 1);
     RF.box('metal', dx - sx * 0.34, 1.02, 0.1, 0.05, 0.14, 0.05, C(0xb8b8b0), 1); RF.add('metal', cylGeo(0.012, 0.012, 0.04, 6), dx, 1.5, 0.09, C(0x222222), 0, Math.PI / 2); RF.box('metal', dx, 0.1, 0.075, 0.9, 0.18, 0.02, C(0x8a8a80), 1);
   }
@@ -188,10 +188,10 @@ function buildMotel() {
   const roofCol = () => C(0x2f342f).lerp(C(0x4a4a40), mrand());
   // ---------- foundations and the covered walkways
   const ox0 = -27.2; M.ox0 = ox0;
-  F.box('concreteV', (ox0 - 0.2 + XB1 + 0.2) / 2, (FL - 0.3) / 2, FZ - WD / 2, XB1 - ox0 + 0.4, FL + 0.3, WD + 0.4, C(0x9a968c), 2);
+  F.box('concreteV', (ox0 - 0.2 + XB1 + 0.2) / 2, (FL - 0.3) / 2 - 0.008, FZ - WD / 2, XB1 - ox0 + 0.4, FL + 0.284, WD + 0.4, C(0x9a968c), 2);
   F.box('concreteV', (XB0 + XB1) / 2, (FL - 0.3) / 2, FZ + NB * RW / 2, WD + 0.4, FL + 0.3, NB * RW, C(0x9a968c), 2);
   F.box('concreteV', (XA0 + XB0 + 0.2) / 2, (FL - 0.3) / 2, FZ + 1.05, XB0 - XA0 + 0.2, FL + 0.3, 2.1, C(0xa9a59b), 2); platO(F, XA0, XB0 + 0.2, FZ, FZ + 2.1, y0 + FL);
-  F.box('concreteV', XB0 - 1.05, (FL - 0.3) / 2, FZ + 1.05 + (NB * RW + 0.6) / 2 - 1.05, 2.1, FL + 0.3, NB * RW + 0.6, C(0xa9a59b), 2); platO(F, XB0 - 2.1, XB0, FZ, FZ + NB * RW + 0.6, y0 + FL);
+  F.box('concreteV', XB0 - 1.05, (FL - 0.3) / 2 - 0.002, FZ + 1.05 + (NB * RW + 0.6) / 2 - 1.05, 2.1, FL + 0.292, NB * RW + 0.6, C(0xa9a59b), 2); platO(F, XB0 - 2.1, XB0, FZ, FZ + NB * RW + 0.6, y0 + FL);
   // ---------- the long wing and the short wing: weathered bodies, the rooms' fronts laid on them (Room 9 is hollowed out of the short wing in 05k)
   F.box('siding', (XA0 + XB1) / 2, FL + WH / 2, FZ - WD / 2, XB1 - XA0, WH, WD, bodyC, 2.4);
   F.box('siding', (XB0 + XB1) / 2, FL + WH / 2, FZ + (NB - 1) * RW / 2 + RW, WD, WH, (NB - 1) * RW, bodyC, 2.4);  // rooms 10 to 12
@@ -232,8 +232,8 @@ function buildMotel() {
 }
 function finishMotel() {
   const M = MOTEL; M.sheetTex = toTex(M.sc, { srgb: true, repeat: false });
-  M.signMat = wetMat({ tex: { map: M.sheetTex }, roughness: 0.7, wetScale: 0.4 });
-  M.tubeMat = new THREE.MeshStandardMaterial({ map: M.sheetTex, roughness: 0.4, alphaTest: 0.5, envMapIntensity: 0.9 });
+  M.signMat = decal(wetMat({ tex: { map: M.sheetTex }, roughness: 0.7, wetScale: 0.4 }));
+  M.tubeMat = letterMat({ map: M.sheetTex, roughness: 0.4, envMapIntensity: 0.9 });
   M.bSign.build(M.signMat, { shadow: false }); M.bTube.build(M.tubeMat, { shadow: false });
   finishRoom9();
 }
@@ -270,7 +270,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
   for (const sg of [-1, 1]) F.box('roof', xcO + sg * halfO / 2, eaveO + riseO / 2 + 0.07, zB + (D + 1.6) / 2 - 0.6, halfO / Math.cos(pitchO), 0.14, D + 1.6, roofCol(), 3, 0, 0, -sg * pitchO);
   F.box('metal', xcO, eaveO + riseO + 0.16, zB + (D + 1.6) / 2 - 0.6, 0.22, 0.1, D + 1.6, C(0x2f342f), 1);
   for (const sg of [-1, 1]) F.box('trim', xcO + sg * halfO, eaveO + 0.07, zB + (D + 1.6) / 2 - 0.6, 0.1, 0.22, D + 1.6, C(MC.fascia), 1);
-  for (const zz of [zF - 0.0, zB + 0.1]) F.add('siding', triPrism(2 * halfO, riseO + 0.02, 0.2, 2.4), xcO, eaveO, zz, cedar);
+  for (const zz of [zF - 0.0, zB + 0.1]) F.add('siding', triPrism(2 * halfO, riseO, 0.2, 2.4), xcO, eaveO + 0.02, zz, cedar);
   mq(F, xcO, eaveO + riseO * 0.42, zF + 0.12, 4.6, 1.15, M.uv.poleMotor); F.box('trim', xcO, eaveO + riseO * 0.42, zF + 0.07, 4.9, 1.4, 0.06, C(0x3a2a20), 1);
   {   // a river-rock chimney up the west wall: a broad hearth, shoulders, two clay pots under a rain hood, lead where the roof meets it
     const cx = ox0 - 0.52, zc = zB + D * 0.55, hx = 0.58, wide = 1.02, thin = 0.56, ya = FL + 2.0, yb = FL + 2.72, top = FL + 5.35, q = mulberry32(1955), hz = (y) => lerp(wide, thin, smooth(ya, yb, y) * 0.35 + clamp((y - ya) / (yb - ya), 0, 1) * 0.65), gy = Math.min(...[-1.2, 0, 1.2].map((d) => { const p = F.P(cx - hx, 0, zc + d); return drawnHeight(p.x, p.z) - F.m.elements[13]; })) - 0.12, roofY = (x) => eaveO + (x - (xcO - halfO)) * Math.tan(pitchO) + 0.07 + 0.07 / Math.cos(pitchO);
@@ -295,7 +295,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
     for (const px of [-26.6, -21.2, -15.6]) { F.add('wood', cylGeo(0.11, 0.14, 2.7, 8, 1), px, FL + 1.35, zc1 - 0.4, C(MC.post)); colO(F, px - 0.2, px + 0.2, zc1 - 0.6, zc1 - 0.2); }
     for (const px of [-24.6, -17.6]) { F.box('fluor', px, FL + 2.96, zF + 2.6, 1.5, 0.05, 0.3, C(0xffffff)); F.box('paintedMetal', px, FL + 3.01, zF + 2.6, 1.56, 0.07, 0.36, C(0xb8b8b0)); addAnchor({ pos: F.P(px, FL + 2.9, zF + 2.6), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.8, 0.95, 1.0), power: 115, angle: 1.2, penumbra: 0.85, distance: 14, glow: 0.07, kind: 'fluor', group: 'street' }); }
     F.box('trim', -19.2, FL + 2.56, zF + 0.5, 2.2, 0.5, 0.06, C(0x1a2c2c), 1); for (const s of [-0.85, 0.85]) F.box('metal', -19.2 + s, FL + 2.94, zF + 0.5, 0.02, 0.3, 0.02, C(0x2a2c2c)); F.neon(-19.2, FL + 2.56, zF + 0.55, 2.0, 0.48, neonUV('OFFICE', '#ff5a4a', 'block', 4.2, '#ffe0d8'), 4.2, [16.4, 31.6], 0xff5a4a, 0, 0);
-    mq(F, -18.45, FL + 1.52, zF + 0.1, 0.46, 0.2, M.uv.bell, 0, 'bSign'); } // (the bell card by the door)
+    mq(F, -18.45, FL + 1.52, zF + 0.054, 0.46, 0.2, M.uv.bell, 0, 'bSign'); } // (the bell card by the door)
   // machines under the canopy, front faces lit from within
   [[-26.5, M.uv.ice, 0xd8dee0, 1.7, 'ice'], [-25.5, M.uv.soda, 0x9a1c1c, 1.85, 'soda'], [-24.45, M.uv.vend, 0x26323a, 1.9, 'jerky']].forEach(([x, uv, col, h, id]) => {
     const z = zF + 0.46; F.box('paintedMetal', x, FL + h / 2, z, 0.92, h, 0.8, C(col), 1); F.box('metal', x, FL + h + 0.02, z, 0.96, 0.05, 0.84, C(0x8a8e90), 1);
@@ -372,10 +372,10 @@ function NA() { return MOTEL.NA; }
 function buildMotelBack(F, y0) {
   const M = MOTEL, { WD, FZ, XA0, XB1 } = M, B = TOWN.b, zb = FZ - WD, gy = y0 + 0.05;
   // laundry door and a caged bulb on the back wall, a dumpster, pallets, a propane cage, a rusting ice chest
-  F.box('dark', -2.0, 1.1, zb - 0.04, 1.0, 2.1, 0.06, C(0x3a3a38), 1); F.box('bulb', -2.0, 2.55, zb - 0.16, 0.12, 0.16, 0.12, C(0xffffff), 1); F.box('metal', -2.0, 2.7, zb - 0.16, 0.2, 0.05, 0.2, C(0x3a3a38), 1);
+  F.box('dark', -2.0, 1.1, zb - 0.04, 1.0, 2.1, 0.06, C(0x3a3a38), 1); F.box('bulb', -2.0, 2.55, zb - 0.16, 0.12, 0.16, 0.12, C(0xffffff), 1); F.box('metal', -2.0, 2.7, zb - 0.13, 0.2, 0.05, 0.28, C(0x3a3a38), 1); F.box('metal', -2.0, 2.65, zb - 0.16, 0.06, 0.07, 0.06, C(0x3a3a38), 1);
   addAnchor({ pos: F.P(-2.0, 2.4, zb - 0.7), color: new THREE.Color(1.0, 0.75, 0.45), power: 14, distance: 10, glow: 0.03, kind: 'porch', group: 'always' });
   F.box('paintedMetal', 9.0, 0.6, zb - 2.0, 2.4, 1.2, 1.3, C(0x2f4a36), 1); F.box('paintedMetal', 9.0, 1.27, zb - 2.0, 2.5, 0.08, 1.4, C(0x1e3024), 1, 0, -0.1); colO(F, 7.7, 10.3, zb - 2.8, zb - 1.2);
-  for (let k = 0; k < 3; k++) F.box('wood', 14.0, 0.07 + k * 0.15, zb - 2.0, 1.2, 0.1, 1.0, C(0x6a5a46), 1, 0.1 * k); colO(F, 13.3, 14.8, zb - 2.6, zb - 1.4);
+  for (let k = 0; k < 3; k++) pallet(F, 14.0 + [0, 0.02, -0.015][k], k * 0.13, zb - 2.0, 0.06 * k); colO(F, 13.3, 14.8, zb - 2.6, zb - 1.4);
   { const t = cylGeo(0.3, 0.3, 1.2, 12, 1); F.add('paintedMetal', t, 18.5, 0.7, zb - 1.0, C(0xd8d8d0)); F.box('metal', 18.5, 0.7, zb - 1.0, 0.9, 1.4, 0.9, C(0x4a4a48), 1, 0, 0, 0); colO(F, 18.0, 19.0, zb - 1.5, zb - 0.5); }
   // Gus's 1978 pickup: faded green, nose to the south, tailgate toward the corner where somebody walking round the building would find it
   const tl = F.P(-4.0, 0, zb - 7.2), yaw = F.ry - Math.PI / 2 + 0.06, ty = y0 + 0.07;

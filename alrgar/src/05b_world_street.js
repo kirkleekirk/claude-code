@@ -204,7 +204,7 @@ function buildMainStreet() {
     const rd = ROADS.find((r) => r.spec.id === id); if (!rd) continue; const half = rd.spec.half;
     for (let i = 0; i < rd.S.length - 1; i++) { const a = rd.S[i], b = rd.S[i + 1]; const ax = Math.abs((a.x + b.x) / 2); if (ax < ms.walkOuter + 0.3 || ax > 30) continue;
       const len = Math.hypot(b.x - a.x, b.z - a.z) + 0.06, tx = (b.x - a.x) / len, tz = (b.z - a.z) / len, ry = Math.atan2(tx, tz);
-      for (const sd of [-1, 1]) { const ox = -tz * sd * (half + 1.4), oz = tx * sd * (half + 1.4); conc.add(boxGeo(2.8, ms.curb, len, 2), (a.x + b.x) / 2 + ox, ms.curb / 2, (a.z + b.z) / 2 + oz, ry, curbC); } }
+      for (const sd of [-1, 1]) { const ox = -tz * sd * (half + 1.4), oz = tx * sd * (half + 1.4); conc.add(boxGeo(2.8, ms.curb, len, 2), (a.x + b.x) / 2 + ox, ms.curb / 2 + 0.006 + (i % 2) * 0.005, (a.z + b.z) / 2 + oz, ry, curbC); } }
   }
   conc.build(MATS.concrete, { shadow: false, layer: LAYER_GROUND, chunk: 1500, span: 150 });
 }
@@ -242,7 +242,7 @@ function finishTown() {
   const bulbEveMat = new THREE.MeshStandardMaterial({ color: 0xcfcabd, roughness: 0.25, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbEveMat = bulbEveMat;
   const fluorMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.35, emissive: 0xd0f0ff, emissiveIntensity: 0, vertexColors: true }); TOWN.fluorMat = fluorMat;
   const emissiveEveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true }); TOWN.emissiveEveMat = emissiveEveMat;
-  const signMat = wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 });
+  const signMat = decal(wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 }));
   const map = { siding: MATS.siding, shingle: MATS.shingle, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, deck: MATS.deck, iron: MATS.iron, rust: MATS.rust, steel: MATS.steel, rock: MATS.rock, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
     slab: wetMat({ tex: TEX.concrete, vcol: true, wetScale: 0 }), pblock: wetMat({ tex: { normalMap: TEX.cement.normalMap, roughnessMap: TEX.cement.roughnessMap }, vcol: true, grime: true, roughness: 0.8, wetScale: 0 }),   // indoors: a dry floor, painted block
     ground: wetMat({ tex: TEX.ground, norm: 0.8, neutral: 0.55, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, norm: 0.75, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
