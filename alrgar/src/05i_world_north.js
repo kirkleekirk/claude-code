@@ -109,19 +109,19 @@ function buildDiner() {
   F.box('metal', 9.5, 8.7, -9, 0.5, 2.2, 0.5, C(0x8a8a86), 1); F.box('metal', 9.5, 9.85, -9, 0.7, 0.1, 0.7, C(0x6a6a66), 1); SMOKE_SOURCES.push(F.P(9.5, 10.0, -9));
   F.box('metal', 4.6, 9.35, -7, 0.05, 3.5, 0.05, C(0x6a6a66), 1); for (const [hy, w] of [[10.8, 1.6], [10.35, 1.15], [9.95, 0.8]]) F.box('metal', 4.6, hy, -7, 0.04, 0.04, w, C(0x6a6a66), 1);
   // June's stair up the north side, her landing, door and bulb
-  { const bot = F.P(11.9, 0.0, -9.6), top = F.P(11.9, 3.49, -2.9); segBox('wood', bot, top, 1.0, 0.12, C(0x6a5a4a));
-    for (let k = 0; k < 13; k++) { const t = (k + 0.5) / 13; F.box('wood', 11.9, lerp(0, 3.49, t) + 0.09, lerp(-9.6, -2.9, t), 0.95, 0.05, 0.3, C(0x7a6a58), 1); }
-    F.box('wood', 11.9, 3.49, -2.05, 1.3, 0.12, 1.7, C(0x7a6a58), 1); for (const z of [-1.25, -2.85]) F.box('wood', 12.5, 1.72, z, 0.14, 3.44, 0.14, C(0x6a5a4a), 1);
+  { const bot = F.P(11.9, -0.27, -10.12), top = F.P(11.9, 3.49, -2.9); segBox('wood', bot, top, 1.0, 0.12, C(0x6a5a4a)); for (const [z, y0, y1] of [[-9.55, -0.25, 1.02], [-6.25, 1.6, 2.72], [-3.0, 3.3, 4.42]]) F.box('wood', 12.4, (y0 + y1) / 2, z, 0.08, y1 - y0, 0.08, C(0x5a4a3a), 1);
+    for (let k = -1; k < 13; k++) { const t = (k + 0.5) / 13; F.box('wood', 11.9, lerp(0, 3.49, t) + 0.09, lerp(-9.6, -2.9, t), 0.95, 0.05, 0.3, C(0x7a6a58), 1); }
+    F.box('wood', 11.9, 3.49, -2.05, 1.3, 0.12, 1.7, C(0x7a6a58), 1); for (const z of [-1.25, -2.85]) F.box('wood', 12.5, 1.59, z, 0.14, 3.7, 0.14, C(0x6a5a4a), 1);
     segBox('wood', F.P(12.4, 0.95, -9.6), F.P(12.4, 4.45, -2.9), 0.06, 0.06, C(0x5a4a3a)); F.box('wood', 12.5, 4.4, -2.05, 0.06, 0.06, 1.7, C(0x5a4a3a), 1); F.box('wood', 11.9, 4.4, -1.22, 1.3, 0.06, 0.06, C(0x5a4a3a), 1);
     F.box('dark', 11.13, 4.6, -2.05, 0.06, 2.1, 0.95, C(0x3a2a1e), 1); F.box('trim', 11.15, 5.7, -2.05, 0.08, 0.1, 1.15, trim, 1);
-    F.box('bulb', 11.2, 5.95, -2.8, 0.12, 0.16, 0.12, C(0xffffff), 1); addAnchor({ pos: F.P(11.7, 5.8, -2.5), color: new THREE.Color(1.0, 0.72, 0.42), power: 10, distance: 8, glow: 0.02, kind: 'porch', group: 'porch', onRange: [18, 30.5] });
+    F.box('bulb', 11.2, 5.95, -2.8, 0.12, 0.16, 0.12, C(0xffffff), 1); F.box('dark', 11.12, 5.97, -2.8, 0.06, 0.12, 0.1, C(0x24221f), 1); addAnchor({ pos: F.P(11.7, 5.8, -2.5), color: new THREE.Color(1.0, 0.72, 0.42), power: 10, distance: 8, glow: 0.02, kind: 'porch', group: 'porch', onRange: [18, 30.5] });
     colL(F, 11.1, 12.65, -9.9, -1.15); }
   // back: kitchen door and its bulb, the dumpster, the propane tank, milk crates
-  F.box('dark', -1.5, 1.05, -12.13, 1.0, 2.1, 0.06, C(0x5a4a3a), 1); F.box('bulb', -1.5, 2.4, -12.2, 0.12, 0.16, 0.12, C(0xffffff), 1);
+  F.box('dark', -1.5, 1.05, -12.13, 1.0, 2.1, 0.06, C(0x5a4a3a), 1); F.box('bulb', -1.5, 2.4, -12.2, 0.12, 0.16, 0.12, C(0xffffff), 1); F.box('dark', -1.5, 2.42, -12.12, 0.1, 0.12, 0.06, C(0x24221f), 1);
   addAnchor({ pos: F.P(-1.5, 2.3, -12.6), color: new THREE.Color(1.0, 0.75, 0.45), power: 12, distance: 9, glow: 0.02, kind: 'porch', group: 'always' });
-  F.box('paintedMetal', 5, 0.7, -14.2, 2.0, 1.4, 1.3, C(0x2f4a36), 1); F.box('paintedMetal', 5, 1.45, -14.2, 2.1, 0.08, 1.4, C(0x1e3024), 1, 0, -0.15); colL(F, 3.9, 6.1, -15.0, -13.4);
-  { const t = cylGeo(0.55, 0.55, 2.4, 14, 1); t.rotateZ(Math.PI / 2); F.add('paintedMetal', t, -7, 0.8, -14.2, C(0xe8e8e2)); for (const sx of [-0.7, 0.7]) F.box('concreteV', -7 + sx, 0.15, -14.2, 0.2, 0.3, 0.6, slab, 1); colL(F, -8.3, -5.7, -14.8, -13.6); }
-  for (let k = 0; k < 4; k++) F.box('paintedMetal', 1 + (k % 2) * 0.48, 0.17 + Math.floor(k / 2) * 0.34, -13.0, 0.42, 0.32, 0.42, C(k % 3 ? 0x2a4a8a : 0x8a2a22), 1);
+  F.box('paintedMetal', 5, 0.47, -14.2, 2.0, 1.4, 1.3, C(0x2f4a36), 1); F.box('paintedMetal', 5, 1.22, -14.2, 2.1, 0.08, 1.4, C(0x1e3024), 1, 0, -0.15); colL(F, 3.9, 6.1, -15.0, -13.4);
+  { const t = cylGeo(0.55, 0.55, 2.4, 14, 1); t.rotateZ(Math.PI / 2); F.add('paintedMetal', t, -7, 0.6, -14.2, C(0xe8e8e2)); for (const sx of [-0.7, 0.7]) F.box('concreteV', -7 + sx, -0.06, -14.2, 0.2, 0.4, 0.6, slab, 1); colL(F, -8.3, -5.7, -14.8, -13.6); }
+  for (let k = 0; k < 4; k++) F.box('paintedMetal', 1 + (k % 2) * 0.48, -0.045 + Math.floor(k / 2) * 0.32, -13.0, 0.42, 0.32, 0.42, C(k % 3 ? 0x2a4a8a : 0x8a2a22), 1);
   dinerInside(F);   // see 05w_diner.js
   // glass you can see through: the booth windows, the side windows, the door
   { const gm = new THREE.MeshPhysicalMaterial({ color: 0x9ab0b0, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.14, envMapIntensity: 1.6, depthWrite: false, emissive: 0xffc890, emissiveIntensity: 0 }); DINER.glassMat = gm;
@@ -137,8 +137,8 @@ function buildDiner() {
   colL(F, -11.3, -4.6, -0.22, 0.02); colL(F, -3.5, 3.3, -0.22, 0.02); colL(F, -11.25, -10.95, -12.2, -0.2); colL(F, -11.25, 3.3, -12.2, -11.9); colL(F, 2.95, 11.15, -12.2, -0.95);
   dryBox(F, -11.3, 3.1, -12.2, 0.55, 3.9); platL(F, -11.0, 3.0, -12.0, -0.15, gy + 0.27); { const a = F.P(-11, 0, -12), b = F.P(3, 0, 0); DINER.inside = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; }
   // ---- out front: newspaper box and a bench by the door
-  F.box('paintedMetal', -6.1, 0.5, 0.75, 0.5, 1.0, 0.45, C(0x2a4a8a), 1); F.sign(-6.1, 0.82, 0.98, 0.42, 0.16, signUV('HERALD', 'block', 2.6, '#2a4a8a', '#ffffff')); colL(F, -6.4, -5.8, 0.5, 1.0);
-  F.box('wood', -1.9, 0.45, 0.85, 1.8, 0.06, 0.45, C(0x6a4a32), 1); F.box('wood', -1.9, 0.75, 1.05, 1.8, 0.35, 0.05, C(0x6a4a32), 1); for (const sx of [-0.75, 0.75]) F.box('metal', -1.9 + sx, 0.22, 0.85, 0.06, 0.44, 0.4, C(0x1a1c1c), 1);
+  F.box('paintedMetal', -6.1, 0.35, 0.75, 0.5, 1.1, 0.45, C(0x2a4a8a), 1); F.sign(-6.1, 0.72, 0.977, 0.42, 0.16, signUV('HERALD', 'block', 2.6, '#2a4a8a', '#ffffff')); colL(F, -6.4, -5.8, 0.5, 1.0);
+  F.box('wood', -1.9, 0.25, 0.85, 1.8, 0.06, 0.45, C(0x6a4a32), 1); F.box('wood', -1.9, 0.58, 0.64, 1.8, 0.35, 0.05, C(0x6a4a32), 1); for (const sx of [-0.75, 0.75]) { F.box('metal', -1.9 + sx, 0.005, 0.85, 0.06, 0.45, 0.4, C(0x1a1c1c), 1); F.box('metal', -1.9 + sx, 0.47, 0.6, 0.05, 0.5, 0.04, C(0x1a1c1c), 1); }
   // ---- the lot: the payphone at the far corner by the road (forty paces from the door), two mercury lamps, the roadside sign
   { const px = -8.2, pz = -303.4, py = drawnHeight(px, pz), PF = new Frame(px, py, pz, -Math.PI / 2);
     gusPhone(PF); addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
@@ -166,7 +166,7 @@ function buildDiner() {
 // ---------------------------------------------------------------- Highway 9: the coast road out to the bridge
 function signPost(x, z, ang, w, h, uv, opts = {}) { // a road sign on one or two posts, facing local +z
   const y = drawnHeight(x, z), F = new Frame(x, y, z, ang), ph = opts.ph ?? 2.1, wood = !!opts.wood;
-  for (const sx of (w > 1.4 ? [-w * 0.3, w * 0.3] : [0])) F.box(wood ? 'wood' : 'metal', sx, (ph + h / 2) / 2, -0.06, wood ? 0.16 : 0.07, ph + h / 2, wood ? 0.16 : 0.07, C(wood ? 0x5a4030 : 0x8a8e90), 1);
+  for (const sx of (w > 1.4 ? [-w * 0.3, w * 0.3] : [0])) F.box(wood ? 'wood' : 'metal', sx, (opts.roof ? ph + h + 0.27 : ph + h / 2) / 2 - 0.15, -0.06, wood ? 0.16 : 0.07, (opts.roof ? ph + h + 0.27 : ph + h / 2) + 0.3, wood ? 0.16 : 0.07, C(wood ? 0x5a4030 : 0x8a8e90), 1);
   if (opts.diamond) { const g = quadGeo(w, w, 1, uv[0], uv[1], uv[2], uv[3]); g.rotateZ(Math.PI / 4); TOWN.b.signs.addMatrix(g, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, ph + w * 0.35, 0.02)), _white); F.box('paintedMetal', 0, ph + w * 0.35, -0.01, w * 0.72, w * 0.72, 0.02, C(0x8a8e90), 1, 0, 0, Math.PI / 4); }
   else { F.sign(0, ph + h / 2, 0.02, w, h, uv); F.box(wood ? 'wood' : 'paintedMetal', 0, ph + h / 2, -0.02, w + (wood ? 0.24 : 0.04), h + (wood ? 0.24 : 0.04), wood ? 0.1 : 0.02, C(wood ? 0x4a3020 : 0x8a8e90), 1); }
   if (opts.roof) { F.box('roof', 0, ph + h + 0.3, -0.06, w + 0.8, 0.08, 0.75, C(0x3a3028), 2, 0, 0.28); }
@@ -198,7 +198,7 @@ function roadsideDress(R, s0, s1, seed) { // mossy guardrails, white delineators
       run.push({ x: px + nx * 0.235, y: py + 0.66, z: pz + nz * 0.235, nx, nz, old: run.length ? r() < 0.4 : false });
     } flush(); }
   for (let s = s0; s < s1; s += 44) for (const sd of [-1, 1]) { const q = at(s), px = q.x - q.tz * sd * (half + 2.0), pz = q.z + q.tx * sd * (half + 2.0); if (otherRoad(px, pz) || occGet(px, pz) === 2) continue; const py = drawnHeight(px, pz), ang = Math.atan2(q.tx, q.tz);
-    B.paintedMetal.add(boxGeo(0.1, 1.15, 0.06, 1), px, py + 0.57, pz, ang, C(0xe8e8e2)); B.paintedMetal.add(boxGeo(0.08, 0.16, 0.07, 1), px, py + 1.0, pz, ang, C(sd > 0 ? 0xd89020 : 0xe8e8e2)); }
+    B.paintedMetal.add(boxGeo(0.1, 1.5, 0.06, 1), px, py + 0.395, pz, ang, C(0xe8e8e2)); B.paintedMetal.add(boxGeo(0.08, 0.16, 0.07, 1), px, py + 1.0, pz, ang, C(sd > 0 ? 0xd89020 : 0xe8e8e2)); }
   for (let s = s0; s < s1; s += 7 + r() * 5) for (const sd of [-1, 1]) {
     if (r() < 0.16) continue; const q = at(s), off = half + 4.6 + r() * 2.4, px = q.x - q.tz * sd * off, pz = q.z + q.tx * sd * off;
     if (otherRoad(px, pz, 9) || !occDiskFree(px, pz, 1.4) || terrainHeight(px, pz) < WORLD.waterLevel + 1.5) continue;
@@ -270,15 +270,15 @@ function buildBridge() {
   // name plates over the portals facing each approach
   for (const [si, face] of [[0, -1], [2, 1]]) { const [sa, sb] = spans[si], dx = (sb - sa) / 10, px = face < 0 ? sa + dx : sb - dx, y = yAt(px) - 0.15 + Ht - 1.1;
     const PF = new Frame(px + face * 0.17, y, zAt(px), face < 0 ? -Math.PI / 2 : Math.PI / 2); PF.sign(0, 0, 0, 7.6, 1.5, signUV("WIDOW'S SPAN", 'serif', 7.6 / 1.5, '#1c2a24', '#f4eed4', 'HOLLOW SOUND  ·  1931'));
-    PF.box('metal', 0, 0.86, 0.12, 7.9, 0.08, 0.1, C(0x2a2e2c), 1); for (const lx of [-2.6, 2.6]) { PF.box('metal', lx, 0.84, 0.28, 0.06, 0.06, 0.3, C(0x2a2e2c), 1); PF.box('bulb', lx, 0.76, 0.44, 0.22, 0.1, 0.22, C(0xffffff), 1); } }
+    PF.box('metal', 0, 0.86, 0.12, 7.9, 0.08, 0.1, C(0x2a2e2c), 1); for (const lx of [-3.6, 0, 3.6]) PF.box('metal', lx, 0.9, 0.0, 0.08, 0.05, 0.34, C(0x2a2e2c), 1); for (const lx of [-2.6, 2.6]) { PF.box('metal', lx, 0.84, 0.28, 0.06, 0.06, 0.3, C(0x2a2e2c), 1); PF.box('bulb', lx, 0.76, 0.44, 0.22, 0.1, 0.22, C(0xffffff), 1); } }
   occRect((x0 + x1) / 2, zc, len + 10, 16, 0, 1);
 }
 // ---------------------------------------------------------------- the storm checkpoint on the mainland end
 function blinkMesh(geo, color, m4) { const mat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: 0 }); const m = new THREE.Mesh(geo, mat); m.applyMatrix4(m4); scene.add(m); return m; }
 function barricade(x, z, ang, w = 2.6, lamp = true) {
   const y = groundHeight(x, z), F = new Frame(x, y, z, ang);
-  for (const sx of [-w / 2 + 0.2, w / 2 - 0.2]) for (const sz of [-1, 1]) F.box('wood', sx, 0.52, sz * 0.22, 0.07, 1.1, 0.07, C(0xe8e4da), 1, 0, sz * 0.38, 0);
-  for (const hy of [0.62, 0.98]) { const n = 8; for (let k = 0; k < n; k++) F.box('paintedMetal', -w / 2 + (k + 0.5) * w / n, hy, 0, w / n, 0.22, 0.05, C(k % 2 ? 0xf0f0ea : 0xe0601a), 1); }
+  for (const sx of [-w / 2 + 0.2, w / 2 - 0.2]) for (const sz of [-1, 1]) F.box('wood', sx, 0.52, sz * 0.22, 0.07, 1.1, 0.07, C(0xe8e4da), 1, 0, -sz * 0.38, 0);
+  for (const [hy, hz, tilt] of [[0.62, 0.243, -0.38], [0.98, 0, 0]]) { const n = 8; for (let k = 0; k < n; k++) F.box('paintedMetal', -w / 2 + (k + 0.5) * w / n, hy, hz, w / n, 0.22, 0.05, C(k % 2 ? 0xf0f0ea : 0xe0601a), 1, 0, tilt); }
   if (lamp) { const lm = blinkMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.12, 12).rotateX(Math.PI / 2), 0xffb030, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(w / 2 - 0.25, 1.24, 0)));
     const a = addAnchor({ pos: F.P(w / 2 - 0.25, 1.3, 0.35), color: new THREE.Color(1.0, 0.68, 0.18), power: 4, distance: 6, glow: 0.05, kind: 'flash', group: 'blink' });
     CHECK.amber.push({ mat: lm.material, a, ph: CHECK.amber.length * 0.37 }); }
@@ -290,8 +290,8 @@ function buildCheckpoint() {
   const M = northRoad('hwyMain'), q = M.S[Math.min(9, M.S.length - 1)], ang = Math.atan2(q.tx, q.tz), r = mulberry32(512);
   // sawhorses across both lanes, flares down the centre line toward the bridge, the cruiser angled across the eastbound lane
   for (const off of [-2.5, 0.25, 3.0]) barricade(q.x - q.tz * off, q.z + q.tx * off, ang + (r() - 0.5) * 0.12);
-  { const F = barricade(q.x - q.tz * 5.6 + q.tx * 1.2, q.z + q.tx * 5.6 + q.tz * 1.2, ang - 0.15, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('ROAD CLOSED', 'block', 3.8, '#f4f2ec', '#1a1a1a', 'BY ORDER OF THE SHERIFF')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.45, -0.02, 0.06, 0.6, 0.05, C(0xe8e4da), 1); }
-  { const F = barricade(q.x + q.tz * 5.4 + q.tx * 1.5, q.z - q.tx * 5.4 + q.tz * 1.5, ang + 0.12, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('BRIDGE CLOSED', 'block', 3.8, '#e07a20', '#1a1a1a', 'STORM · NO CROSSING')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.45, -0.02, 0.06, 0.6, 0.05, C(0xe8e4da), 1); }
+  { const F = barricade(q.x - q.tz * 5.6 + q.tx * 1.2, q.z + q.tx * 5.6 + q.tz * 1.2, ang - 0.15, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('ROAD CLOSED', 'block', 3.8, '#f4f2ec', '#1a1a1a', 'BY ORDER OF THE SHERIFF')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
+  { const F = barricade(q.x + q.tz * 5.4 + q.tx * 1.5, q.z - q.tx * 5.4 + q.tz * 1.5, ang + 0.12, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('BRIDGE CLOSED', 'block', 3.8, '#e07a20', '#1a1a1a', 'STORM · NO CROSSING')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
   const fg = []; for (let k = 0; k < 5; k++) { const d = -4 - k * 4.4, x = q.x + q.tx * d + q.tz * (k % 2 ? 0.35 : -0.35), z = q.z + q.tz * d - q.tx * (k % 2 ? 0.35 : -0.35), y = groundHeight(x, z);
     const g = new THREE.CylinderGeometry(0.025, 0.025, 0.24, 6); g.rotateZ(Math.PI / 2); g.rotateY(r() * 3); g.translate(x, y + 0.03, z); fg.push(g);
     if (k % 2 === 0) addAnchor({ pos: new THREE.Vector3(x, y + 0.3, z), color: new THREE.Color(1.0, 0.16, 0.05), power: 7, distance: 9, glow: 0.07, kind: 'flare', group: 'always', flicker: 0.55 }); }

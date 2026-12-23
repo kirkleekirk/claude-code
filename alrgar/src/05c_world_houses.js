@@ -123,7 +123,7 @@ const WALKS = []; const HDBG = { skip: 0, occ: 0, low: 0, slope: 0, ok: 0 };
 // ---------- poles and wires along residential streets ----------
 function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang }); perch('crow', 'pole', { x, y: y + h, z });
-  F.add('wood', cylGeo(0.12, 0.17, h, 8, 1.2), 0, h / 2, 0, pc);
+  F.add('wood', cylGeo(0.12, 0.175, h + 0.6, 8, 1.2), 0, h / 2 - 0.3, 0, pc);
   F.box('wood', 0, 9.8, 0, 2.3, 0.11, 0.11, pc, 1);
   for (const dx of [-0.95, 0.95]) F.add('paintedMetal', cylGeo(0.05, 0.06, 0.2, 6), dx, 9.96, 0, C(0x6a8a7a));
   if (lamp) {
@@ -172,7 +172,7 @@ function buildStreetSigns() {
   const blade = (F, name, rot, y) => { const uv = signUV(name.toUpperCase(), 'block', 6.5, '#1f5a3a', '#f0f0ea');
     const m = new THREE.Matrix4().compose(new THREE.Vector3(0, y, 0), new THREE.Quaternion().setFromAxisAngle(UP, rot), ONE);
     for (const fl of [0, Math.PI]) TOWN.b.signs.addMatrix(quadGeo(0.95, 0.16, 1, uv[0], uv[1], uv[2], uv[3]), F.m.clone().multiply(m).multiply(new THREE.Matrix4().makeRotationY(fl)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.013)), _white);
-    F.box('metal', 0, y, 0, 0.012, 0.18, 0.012, C(0x8a8e90), 1, rot); };
+    F.box('metal', 0, y, 0, 0.95, 0.16, 0.024, C(0x1f5a3a), 1, rot); F.box('metal', 0, y, 0, 0.05, 0.18, 0.034, C(0x8a8e90), 1, rot); };
   for (const r of ROADS) {
     if (!['res', 'front', 'lane', 'rural', 'gravel'].includes(r.spec.style)) continue;
     for (const end of [false, true]) {

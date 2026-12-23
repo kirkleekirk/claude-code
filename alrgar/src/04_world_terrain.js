@@ -303,11 +303,18 @@ function lawnAttrs(g, M = null, worn = 0.3) {
 }
 function lawnPatch(cx, y, cz, w, d, ry = 0, worn = 0.3) { const g = new THREE.PlaneGeometry(w, d, Math.max(1, Math.round(w / 1.5)), Math.max(1, Math.round(d / 1.5))); g.rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(cx, y, cz); planeUV(g); addStatic(lawnAttrs(g, null, worn), lawnMat()); const s = Math.abs(Math.sin(ry)) > 0.7, hx = (s ? d : w) / 2, hz = (s ? w : d) / 2; LAWNS.push({ x0: cx - hx + 0.15, x1: cx + hx - 0.15, z0: cz - hz + 0.15, z1: cz + hz - 0.15, y: () => y }); }
 function edgeStrip(g, half) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = half - Math.abs(p.getX(i)); g.setAttribute('aEdge', new THREE.BufferAttribute(a, 1)); return g; }   // a strip along local z, for frayed materials
-const TERRA = { mix: null, grid: null };
+const TERRA = { mix: null, grid: null, land: null, base: { x0: -2100, z0: -1920, cs: 12.5, n: 288, p: null } };
 // the ground as it is drawn: the height on the detailed terrain mesh (its cells are 3 m, 4.5 m on phones), which is what verges, plants and litter have to lie on
-function drawnHeight(x, z) {
-  const G = TERRA.grid || (TERRA.grid = { x0: -750, z0: -700, cs: P().tex >= 1024 ? 3 : 4.5, n: P().tex >= 1024 ? 420 : 280, p: null }), fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return terrainHeight(x, z);
+function gridHeight(G, x, z) {   // the height of one ground mesh at a point, exactly as its triangles run; null outside it
+  const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return null;
   const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
+}
+function drawnHeight(x, z) {   // the town grid, then the mainland patch, then the coarse grid around both; where two overlap, the one on top
+  const G = TERRA.grid || (TERRA.grid = { x0: -750, z0: -700, cs: P().tex >= 1024 ? 3 : 4.5, n: P().tex >= 1024 ? 420 : 280, p: null }); let h = gridHeight(G, x, z);
+  if (h !== null && (!TERRA.base.p || (x > G.x0 + 22 && z > G.z0 + 22 && x < G.x0 + G.n * G.cs - 22 && z < G.z0 + G.n * G.cs - 22))) return h;
+  if (!TERRA.land) { const n = P().tex >= 1024 ? 100 : 72; TERRA.land = { x0: 512, z0: -650, cs: 300 / n, n, p: null }; }
+  for (const L of [TERRA.land, TERRA.base]) { const g = gridHeight(L, x, z); if (g === null) continue; if (h === null || g > h) h = g; if (!TERRA.base.p) break; }
+  return h === null ? terrainHeight(x, z) : h;
 }
 // gravel shoulders: from under the asphalt out onto the verge, lying on the ground as drawn, with a loose outer edge
 function buildShoulders() {
@@ -359,11 +366,11 @@ function buildTerrain() {
   { const g = terrainGrid(dS, dSeg, dcx, dcz, null, colorFn); TERRA.grid = { x0: dcx - dS / 2, z0: dcz - dS / 2, cs: dS / dSeg, n: dSeg, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 315, { name: 'terrain' }); buildShoulders(); }
   // the mainland landing across the Widow's Span gets its own fine patch
   const mS = 300, mcx = 662, mcz = -500, inM = (x, z) => Math.abs(x - mcx) < mS / 2 - 8 && Math.abs(z - mcz) < mS / 2 - 8;
-  chunkIndexed(terrainGrid(mS, P().tex >= 1024 ? 100 : 72, mcx, mcz, null, colorFn), mat, 400, { name: 'terrain' });
+  { const n = P().tex >= 1024 ? 100 : 72, g = terrainGrid(mS, n, mcx, mcz, null, colorFn); TERRA.land = { x0: mcx - mS / 2, z0: mcz - mS / 2, cs: mS / n, n, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 400, { name: 'terrain' }); }
   const bS = 3600, bcx = -300, bcz = -120;
   const inB = (x, z) => Math.abs(x - bcx) < bS / 2 - 30 && Math.abs(z - bcz) < bS / 2 - 30;
   const sunk = (x, z) => inD(x, z) || inM(x, z);
-  chunkIndexed(terrainGrid(bS, 288, bcx, bcz, sunk, colorFn), mat, 900, { name: 'terrain', skip: sunk });
+  { const g = terrainGrid(bS, 288, bcx, bcz, sunk, colorFn); TERRA.base = { x0: bcx - bS / 2, z0: bcz - bS / 2, cs: bS / 288, n: 288, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 900, { name: 'terrain', skip: sunk }); }
   chunkIndexed(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat, 4700, { name: 'terrain', skip: inB, receive: false });
   buildKettle();
 }

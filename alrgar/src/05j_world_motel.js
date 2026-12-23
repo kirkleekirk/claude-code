@@ -293,8 +293,8 @@ function buildMotelOffice(F, y0, B, roofCol) {
     F.box('roof', (x0 + x1) / 2, FL + 3.1, (zc0 + zc1) / 2, x1 - x0 + 0.4, 0.14, zc1 - zc0 + 0.4, C(0x3c3f3a), 3, 0, 0.03); F.box('trim', (x0 + x1) / 2, FL + 3.0, zc1 + 0.2, x1 - x0 + 0.4, 0.4, 0.12, C(MC.fascia), 1);
     F.box('wood', (x0 + x1) / 2, FL + 2.76, zc1 - 0.4, x1 - x0, 0.26, 0.26, C(0x4a3a2e), 1);
     for (const px of [-26.6, -21.2, -15.6]) { F.add('wood', cylGeo(0.11, 0.14, 2.7, 8, 1), px, FL + 1.35, zc1 - 0.4, C(MC.post)); colO(F, px - 0.2, px + 0.2, zc1 - 0.6, zc1 - 0.2); }
-    for (const px of [-24.6, -17.6]) { F.box('fluor', px, FL + 2.96, zF + 2.6, 1.5, 0.05, 0.3, C(0xffffff)); addAnchor({ pos: F.P(px, FL + 2.9, zF + 2.6), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.8, 0.95, 1.0), power: 115, angle: 1.2, penumbra: 0.85, distance: 14, glow: 0.07, kind: 'fluor', group: 'street' }); }
-    F.box('trim', -19.2, FL + 2.56, zF + 0.5, 2.2, 0.5, 0.06, C(0x1a2c2c), 1); F.neon(-19.2, FL + 2.56, zF + 0.55, 2.0, 0.48, neonUV('OFFICE', '#ff5a4a', 'block', 4.2, '#ffe0d8'), 4.2, [16.4, 31.6], 0xff5a4a, 0, 0);
+    for (const px of [-24.6, -17.6]) { F.box('fluor', px, FL + 2.96, zF + 2.6, 1.5, 0.05, 0.3, C(0xffffff)); F.box('paintedMetal', px, FL + 3.01, zF + 2.6, 1.56, 0.07, 0.36, C(0xb8b8b0)); addAnchor({ pos: F.P(px, FL + 2.9, zF + 2.6), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.8, 0.95, 1.0), power: 115, angle: 1.2, penumbra: 0.85, distance: 14, glow: 0.07, kind: 'fluor', group: 'street' }); }
+    F.box('trim', -19.2, FL + 2.56, zF + 0.5, 2.2, 0.5, 0.06, C(0x1a2c2c), 1); for (const s of [-0.85, 0.85]) F.box('metal', -19.2 + s, FL + 2.94, zF + 0.5, 0.02, 0.3, 0.02, C(0x2a2c2c)); F.neon(-19.2, FL + 2.56, zF + 0.55, 2.0, 0.48, neonUV('OFFICE', '#ff5a4a', 'block', 4.2, '#ffe0d8'), 4.2, [16.4, 31.6], 0xff5a4a, 0, 0);
     mq(F, -18.45, FL + 1.52, zF + 0.1, 0.46, 0.2, M.uv.bell, 0, 'bSign'); } // (the bell card by the door)
   // machines under the canopy, front faces lit from within
   [[-26.5, M.uv.ice, 0xd8dee0, 1.7, 'ice'], [-25.5, M.uv.soda, 0x9a1c1c, 1.85, 'soda'], [-24.45, M.uv.vend, 0x26323a, 1.9, 'jerky']].forEach(([x, uv, col, h, id]) => {

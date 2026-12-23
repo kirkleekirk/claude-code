@@ -102,10 +102,10 @@ function buildBillboard(side, z, kind, at = 14) {
   const F = new Frame(sx * at, 0, z, ry);
   for (const x of [-3.2, 0, 3.2]) F.box('wood', x, 3.2, -0.2, 0.22, 6.4, 0.22, C(0x8a7a66), 1);
   F.box('wood', 0, 5.0, -0.05, 9.0, 3.6, 0.12, C(0x5a4a3a), 1);
-  F.box('wood', 0, 3.05, 0.4, 9.0, 0.08, 0.6, C(0x6a5a4a), 1);
+  F.box('wood', 0, 3.05, 0.4, 9.0, 0.08, 0.6, C(0x6a5a4a), 1); for (const x of [-3.2, 0, 3.2]) F.box('wood', x + 0.14, 2.96, 0.2, 0.07, 0.12, 1.0, C(0x6a5a4a), 1);
   const mat = wetMat({ tex: { map: billboardTexture(kind) }, roughness: 0.75, wetScale: 0.5 });
   const mesh = new THREE.Mesh(quadGeo(8.6, 3.25, 1, 0, 0, 1, 1), mat); mesh.applyMatrix4(F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 5.0, 0.02))); mesh.receiveShadow = true; scene.add(mesh);
-  for (const x of [-2.6, 2.6]) { F.box('metal', x, 7.1, 0.7, 0.08, 0.08, 1.4, C(0x2a2a2a), 1); F.box('metal', x, 7.0, 1.35, 0.5, 0.14, 0.24, C(0x2a2a2a), 1);
+  for (const x of [-2.6, 2.6]) { F.box('metal', x, 7.1, 0.67, 0.08, 0.08, 1.46, C(0x2a2a2a), 1); F.box('metal', x, 6.9, -0.05, 0.08, 0.48, 0.07, C(0x2a2a2a), 1); F.box('metal', x, 7.0, 1.35, 0.5, 0.14, 0.24, C(0x2a2a2a), 1);
     addAnchor({ pos: F.P(x, 6.9, 1.35), dir: F.D(0, -0.35, -1).normalize(), color: new THREE.Color(1, 0.86, 0.66), power: 140, angle: 0.8, penumbra: 0.7, distance: 12, glow: 0.15, kind: 'flood', group: 'shop' }); }
 }
 
@@ -146,8 +146,8 @@ function buildPole(x, z, opts = {}) {
   B.wood.add(cylGeo(0.12, 0.17, h, 8, 1.2), x, h / 2, z, 0, pc);
   B.wood.add(boxGeo(2.5, 0.11, 0.11, 1), x, 10.3, z, 0, pc);
   B.wood.add(boxGeo(1.6, 0.1, 0.1, 1), x, 9.1, z, 0, pc);
-  for (const dx of [-1.05, 0, 1.05]) B.paintedMetal.add(cylGeo(0.05, 0.06, 0.2, 6), x + dx, 10.47, z, 0, C(0x6a8a7a));
-  if (opts.transformer) { B.paintedMetal.add(cylGeo(0.32, 0.32, 1.0, 10), x - 0.45, 8.0, z, 0, C(0x8a8e88)); B.metal.add(boxGeo(0.08, 0.5, 0.08), x - 0.2, 8.0, z, 0, C(0x555555)); }
+  for (const dx of [-1.05, 0, 1.05]) B.paintedMetal.add(cylGeo(0.05, 0.06, 0.2, 6), x + dx, 10.452, z, 0, C(0x6a8a7a));
+  if (opts.transformer) { B.paintedMetal.add(cylGeo(0.32, 0.32, 1.0, 10), x - 0.5, 8.0, z, 0, C(0x8a8e88)); for (const dy of [-0.32, 0.32]) B.metal.add(boxGeo(0.16, 0.07, 0.12), x - 0.17, 8.0 + dy, z, 0, C(0x555555)); }
   if (opts.lamp) {
     const dir = opts.lamp; // +1 arm points east, -1 west
     B.metal.add(cylGeo(0.035, 0.035, 2.6, 6), x + dir * 1.25, 8.35, z, 0, C(0x7a7d80), 0, Math.PI / 2 - dir * 0.08);
