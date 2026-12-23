@@ -269,6 +269,7 @@ function buildTextures() {   // scanned surfaces when they are packed in this fi
   TEX.concrete = SCAN.concrete || makeConcrete(S);
   TEX.cement = SCAN.cement || TEX.concrete;
   TEX.siding = SCAN.siding || makeSiding(S);
+  TEX.shingle = SCAN.shingle || TEX.siding;
   TEX.brick = SCAN.brick || makeBrick(S);
   TEX.wood = SCAN.wood || makeWood(S / 2);
   TEX.bark = SCAN.bark || makeBark(S / 2);

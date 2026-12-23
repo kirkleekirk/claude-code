@@ -6,7 +6,29 @@ const HOUSES = [];          // {x,z,ang,w,d,eave:Vector3,chimney:Vector3|null}
 const YARD_TREES = [];      // {x,z,s,kind}
 const SHRUBS = [];          // {x,z,s}
 const SMOKE_SOURCES = [];   // Vector3
-const DRIVEWAYS = [];       // sample lists
+const PAVED = new Set(), pavedKey = (x, z) => Math.floor(x * 2) * 65536 + Math.floor(z * 2), paved = (x, z) => PAVED.has(pavedKey(x, z));   // half-metre cells under garden walks and the like: no grass grows there
+const pave = (a, b, half) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l; for (let s = -0.1; s <= l + 0.1; s += 0.22) for (let u = -half; u <= half; u += 0.22) PAVED.add(pavedKey(a.x + tx * s - tz * u, a.z + tz * s + tx * u)); };
+const DRIVEWAYS = [];       // sample lists, from the road edge to beside the house
+// A driveway lies on the ground as drawn, but where it leaves the road it rides over the ditch on a low bank (there is a culvert under it) and widens towards the asphalt.
+function layDrive(a, b, wide) {
+  const dl = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(3, Math.ceil(dl / 0.8)), tx = (b.x - a.x) / dl, tz = (b.z - a.z) / dl, nr = nearestRoad(a.x, a.z), y0 = (nr ? nr.y : drawnHeight(a.x, a.z)) + 0.012, DS = [];
+  for (let k = 0; k <= n; k++) { const t = k / n, s = t * dl, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t); let g = -1e9; for (const l of [-1.3, 0, 1.3]) g = Math.max(g, drawnHeight(x - tz * l, z + tx * l)); DS.push({ x, z, s, tx, tz, y: Math.max(g + 0.045, y0 - 0.1 * Math.max(0, s - 0.3)), w: 1.5 + (wide ? 0.9 * smooth(3.2, 0.2, s) : 0) }); }
+  for (let k = n - 1; k > 0; k--) DS[k].y = Math.max(DS[k].y, (DS[k - 1].y + DS[k + 1].y) / 2 - 0.02);
+  const f = (x, z) => { const s = (x - a.x) * tx + (z - a.z) * tz, l = Math.abs((x - a.x) * -tz + (z - a.z) * tx); if (s < 0 || s > dl) return -1e9; const q = s / dl * n, i = Math.min(n - 1, Math.floor(q)); return l > lerp(DS[i].w, DS[i + 1].w, q - i) + 0.1 ? -1e9 : lerp(DS[i].y, DS[i + 1].y, q - i); };
+  RAMPS.push({ x0: Math.min(a.x, b.x) - 2.5, x1: Math.max(a.x, b.x) + 2.5, z0: Math.min(a.z, b.z) - 2.5, z1: Math.max(a.z, b.z) + 2.5, f, drive: true }); return DS;
+}
+function driveMesh(DS) { // gravel with loose edges and banks; on about half of them grass has come up between the wheel tracks
+  const q = houseRand(DS[0].x, DS[0].z), strip = q() < 0.55, U = strip ? [-1, -0.66, -0.42, -0.17, 0.17, 0.42, 0.66, 1] : [-1, -0.6, 0, 0.6, 1], E = strip ? [0, 0.6, 0.5, -0.25, -0.25, 0.5, 0.6, 0] : [0, 0.7, 1.4, 0.7, 0], m = U.length, pos = [], uv = [], ed = [], idx = [];
+  DS.forEach((p, i) => { const W = p.w + 0.55; U.forEach((u, k) => { const l = u * W, x = p.x - p.tz * l, z = p.z + p.tx * l, g = drawnHeight(x, z), rim = Math.abs(u) === 1, y = rim ? Math.max(g + 0.02, Math.min(p.y, p.y - 0.45)) : Math.max(p.y - Math.abs(u) * 0.03, g + 0.035); pos.push(x, y, z); uv.push(x / 2.5, z / 2.5); let e = E[k]; if (strip && Math.abs(u) < 0.2) e = lerp(0.5, e, smooth(2.6, 5, p.s)); if (i === DS.length - 1) e = Math.min(e, 0); ed.push(i === 0 && !rim ? 1 : e); });
+    if (i) for (let k = 0; k < m - 1; k++) { const b = i * m + k, c = b - m; idx.push(c, b, c + 1, c + 1, b, b + 1); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.attributes.normal.getY(m) < 0) { g.setIndex(idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v))); g.computeVertexNormals(); } addStatic(g, MATS.gravelRoad);
+}
+function walkMesh([a, b]) { // a front walk of old concrete slabs, each settled a little differently
+  const dl = Math.hypot(b.x - a.x, b.z - a.z); if (dl < 1.4) return; pave(a, b, 0.6); const n = Math.max(1, Math.round(dl / 1.22)), L = dl / n, tx = (b.x - a.x) / dl, tz = (b.z - a.z) / dl, q = houseRand(a.x + 3, a.z), geo = boxGeo(1.12, 0.12, L - 0.022, 3), tone = 0.86 + q() * 0.2, X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) { const s = (i + 0.5) * L, x = a.x + tx * s, z = a.z + tz * s, h = (u, v) => drawnHeight(x - tz * u + tx * v, z + tx * u + tz * v), f = L / 2, hs = [h(-0.56, -f), h(0.56, -f), h(-0.56, f), h(0.56, f)], mid = (hs[0] + hs[1] + hs[2] + hs[3]) / 4, gu = (hs[1] + hs[3] - hs[0] - hs[2]) / 2 / 1.12 + (q() - 0.5) * 0.018, gv = (hs[2] + hs[3] - hs[0] - hs[1]) / 2 / L + (q() - 0.5) * 0.024; let up = 0; hs.forEach((v, k) => { up = Math.max(up, v - (mid + gu * (k % 2 ? 0.56 : -0.56) + gv * (k > 1 ? f : -f))); });
+    X.set(-tz, gu, tx).normalize(); Z.set(tx, gv, tz).normalize(); Y.crossVectors(Z, X).normalize(); if (Y.y < 0) { X.negate(); Y.negate(); } Z.crossVectors(X, Y); M.makeBasis(X, Y, Z).setPosition(x, mid + Math.min(up, 0.12) + 0.035 - 0.06, z); const k = tone * (0.93 + q() * 0.14); TOWN.b.concreteV.addMatrix(geo, M, new THREE.Color(0.66 * k, 0.645 * k, 0.6 * k)); }
+}
 const HOUSE_PAINTS = [0xe8e4da, 0xdcd3b8, 0xd8c98e, 0x8fa1ad, 0x8e9a7a, 0x8a4033, 0x7a6450, 0xa8bfa8, 0xc9a9a2, 0x6f7f88, 0xb9b2a4, 0x5d6b55];
 const ROOF_COLS = [0x3a3c3e, 0x44423e, 0x353a36, 0x4c4440, 0x3e4642, 0x5a4a3e];
 
@@ -45,143 +67,6 @@ function gableRoof(F, w, d, wallH, pitch, ridgeAlongZ, rc, zc, over = 0.45) {
     return rise;
   }
 }
-function planHouse(r) {
-  const styles = ['bungalow', 'bungalow', 'farmhouse', 'cottage', 'ranch'];
-  const style = styles[Math.floor(r() * styles.length)];
-  let w, d, H, pitch, ridgeZ, porch;
-  if (style === 'bungalow') { w = 9 + r() * 2.5; d = 10 + r() * 2.5; H = 2.9; pitch = 0.5 + r() * 0.12; ridgeZ = r() < 0.6; porch = 'full'; }
-  else if (style === 'farmhouse') { w = 7.6 + r() * 1.6; d = 9 + r() * 2.5; H = 5.7; pitch = 0.72 + r() * 0.1; ridgeZ = false; porch = r() < 0.7 ? 'half' : 'full'; }
-  else if (style === 'cottage') { w = 6.6 + r() * 1.4; d = 8 + r() * 2; H = 3.0; pitch = 0.82 + r() * 0.1; ridgeZ = true; porch = 'stoop'; }
-  else { w = 13 + r() * 3; d = 8 + r() * 1.2; H = 2.75; pitch = 0.36 + r() * 0.08; ridgeZ = false; porch = r() < 0.5 ? 'half' : 'stoop'; }
-  return { style, w, d, H, pitch, ridgeZ, porch, abandoned: r() < 0.06 };
-}
-function buildHouse(x, z, ang, r, plan = planHouse(r)) {
-  const { style, w, d, H, pitch, ridgeZ, porch } = plan;
-  // floor level from the ground under the footprint
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  let gMin = 1e9, gMax = -1e9;
-  for (const [u, t] of [[-w / 2, 2.5], [w / 2, 2.5], [-w / 2, -d], [w / 2, -d], [0, -d / 2]]) { const gx = x + u * ca + t * sa, gz = z - u * sa + t * ca, h = terrainHeight(gx, gz); gMin = Math.min(gMin, h); gMax = Math.max(gMax, h); }
-  if (gMax - gMin > 3.2) return null;
-  const floorY = gMax + 0.5 + r() * 0.3, found = floorY - gMin + 0.4;
-  const F = new Frame(x, floorY, z, ang);
-  const AB = plan.abandoned, wallC0 = C(HOUSE_PAINTS[Math.floor(r() * HOUSE_PAINTS.length)]), wallC = AB ? wallC0.clone().lerp(C(0x8a8478), 0.6).multiplyScalar(0.8) : wallC0, trimC = r() < 0.8 ? C(0xece8de) : C(pick([0x3f5a46, 0x5a4636, 0x8a3a30])), rc = C(ROOF_COLS[Math.floor(r() * ROOF_COLS.length)]);
-  // foundation and walls
-  F.box('concreteV', 0, -found / 2 + 0.05, -d / 2, w + 0.1, found, d + 0.1, C(0xa9a59b), 2);
-  F.box('siding', 0, H / 2, -d / 2, w, H, d, wallC, 2.4);
-  if (found > 2.0) { // a daylight basement where the lot falls away
-    const gAt = (u, t) => { const p = F.P(u, 0, t); return terrainHeight(p.x, p.z) - floorY; };
-    for (let u = -w / 2 + 1.3; u <= w / 2 - 1.3; u += 2.6) if (gAt(u, 0.3) < -2.0) TOWN.glass.add(F.P(u, -1.05, 0.06), F.n, 0.9, 0.55, 2, 5, 5);
-    for (const sg of [-1, 1]) for (let t = -1.3; t >= -d + 1.3; t -= 2.8) if (gAt(sg * (w / 2 + 0.3), t) < -2.0) TOWN.glass.add(F.P(sg * (w / 2 + 0.06), -1.05, t), F.D(sg, 0, 0), 0.9, 0.55, 2, 5, 5);
-  }
-  const rise = gableRoof(F, w, d, H, pitch, ridgeZ, rc, -d / 2);
-  if (ridgeZ) { for (const zz of [-0.05, -d + 0.05]) F.add('siding', triPrism(w, rise, 0.1, 2.4), 0, H, zz, wallC); }
-  else { for (const sg of [-1, 1]) F.add('siding', triPrism(d, rise, 0.1, 2.4), sg * (w / 2 - 0.05), H, -d / 2, wallC, Math.PI / 2); }
-  // fascia and corner boards
-  for (const sg of [-1, 1]) F.box('trim', sg * (w / 2 + 0.02), H / 2, 0.02, 0.16, H, 0.16, trimC, 1);
-  F.box('trim', 0, H - 0.08, 0.05, w + 0.1, 0.16, 0.08, trimC, 1);
-  // gutters
-  if (!ridgeZ) F.box('metal', 0, H + 0.02, 0.5, w + 0.9, 0.1, 0.12, C(0x9a9c98), 1);
-  // door
-  const doorX = style === 'ranch' ? -w * 0.18 : (r() < 0.5 ? 0 : (r() < 0.5 ? -1 : 1) * w * 0.2);
-  const INS = plan.insomniac, doorC = C(pick([0x3a2a1e, 0x6a2a24, 0x2a3a4a, 0x2f4a36, 0x5a5048]));
-  if (INS) { const a = 1.25; F.box('dark', doorX - 0.475 + Math.cos(a) * 0.475, 1.05, -Math.sin(a) * 0.475, 0.95, 2.1, 0.05, doorC, 1, a); TOWN.glass.add(F.P(doorX, 1.05, 0.01), F.n, 0.95, 2.1, 3.0, 5, 4); }
-  else F.box('dark', doorX, 1.05, 0.03, 0.95, 2.1, 0.06, doorC, 1);
-  F.box('trim', doorX, 2.18, 0.06, 1.25, 0.12, 0.1, trimC, 1); for (const sg of [-1, 1]) F.box('trim', doorX + sg * 0.55, 1.05, 0.05, 0.1, 2.15, 0.08, trimC, 1);
-  // front windows
-  const lit = AB ? 0 : INS ? 4 : r() < 0.86 ? 5 : 0, v = r() < 0.5 ? 5 : 3;
-  const board = (bx, by, bz, bw, bh, side = 0) => side ? F.box('wood', side * (w / 2 + 0.035), by, bz, 0.04, bh + 0.12, bw + 0.12, C(0x8e7e5e), 1) : F.box('wood', bx, by, bz + 0.035, bw + 0.12, bh + 0.12, 0.04, C(0x8e7e5e), 1);
-  const fws = []; if (w > 8.5) { fws.push(doorX - 2.3, doorX + 2.3); if (w > 12) fws.push(doorX + 4.6); } else fws.push(doorX < 0 ? 1.9 : -1.9);
-  for (const fx of fws) if (Math.abs(fx) < w / 2 - 0.8) { if (AB) board(fx, 1.55, 0.0, 1.15, 1.35); else F.win(fx, 1.55, 0.012, 1.15, 1.35, 3.4, v, lit); frameWin(F, fx, 1.55, 0.0, 1.15, 1.35, trimC); }
-  if (style === 'farmhouse') for (const fx of [-w * 0.25, w * 0.25]) { if (AB) board(fx, 4.4, 0.0, 0.95, 1.3); else F.win(fx, 4.4, 0.012, 0.95, 1.3, 3.2, 5, r() < 0.5 ? 5 : 0); frameWin(F, fx, 4.4, 0.0, 0.95, 1.3, trimC); }
-  if (ridgeZ && rise > 1.6) { F.win(0, H + rise * 0.38, 0.06, 0.7, 0.85, 2.2, 5, r() < 0.4 ? 5 : 0); frameWin(F, 0, H + rise * 0.38, 0.05, 0.7, 0.85, trimC); }
-  // side windows
-  for (const side of [-1, 1]) for (let k = 0; k < (d > 10 ? 2 : 1); k++) {
-    const zz = -2.2 - k * (d - 4.4); const hgt = style === 'farmhouse' && k === 0 ? 4.4 : 1.55;
-    if (AB) board(0, hgt, zz, 1.0, 1.3, side); else sideWin(F, side * w / 2, hgt, zz, side, 1.0, 1.3, 5, INS ? 4 : r() < 0.55 ? 5 : 0); frameWin(F, side * w / 2, hgt, zz, 1.0, 1.3, trimC, side);
-  }
-  // porch
-  const porchC = C(pick([0x8a7a66, 0x6a5a4a, 0x9a8f80])), postC = trimC;
-  if (porch === 'full' || porch === 'half') {
-    const pw = porch === 'full' ? w : Math.max(3.6, w * 0.5), px = porch === 'full' ? 0 : doorX, pd = 2.3;
-    F.box('wood', px, -0.12, pd / 2, pw, 0.16, pd, porchC, 1);
-    F.box('concreteV', px, (-found + 0.3) / 2 - 0.1, pd / 2, pw - 0.1, found - 0.5, pd - 0.1, C(0xa9a59b), 2);   // stone-faced porch base, like the house foundation (it used to be a dark wood box that read as a black hole)
-    const nposts = Math.max(2, Math.round(pw / 2.6) + 1);
-    for (let i = 0; i < nposts; i++) { const xx = px - pw / 2 + 0.15 + (pw - 0.3) * i / (nposts - 1); F.box('trim', xx, 1.25, pd - 0.15, 0.18, 2.5, 0.18, postC, 1); }
-    F.box('trim', px, 2.55, pd - 0.15, pw, 0.16, 0.2, postC, 1);
-    F.box('roof', px, 2.78, pd / 2 - 0.05, pw + 0.3, 0.1, pd + 0.5, rc, 3, 0, 0.16);
-    for (let i = 0; i < nposts - 1; i++) { const xa = px - pw / 2 + 0.15 + (pw - 0.3) * (i + 0.5) / (nposts - 1); if (Math.abs(xa - doorX) > 0.9) F.box('trim', xa, 0.75, pd - 0.15, (pw - 0.3) / (nposts - 1) - 0.2, 0.06, 0.06, postC, 1); }
-    stepsDown(F, doorX, pd, -0.04, floorY, 'wood', porchC, 1.5);
-  } else {
-    const sp = F.P(doorX, 0, 0.7), sg = terrainHeight(sp.x, sp.z) - floorY;
-    F.box('concreteV', doorX, (sg - 0.02) / 2 - 0.1, 0.65, 1.6, -0.02 - sg + 0.2, 1.3, C(0xa9a59b), 2);
-    stepsDown(F, doorX, 1.3, -0.02, floorY, 'concreteV', C(0xa9a59b), 1.3);
-    F.box('roof', doorX, 2.55, 0.5, 1.6, 0.08, 1.1, rc, 3, 0, 0.3);
-  }
-  // porch light
-  const lp = F.P(doorX + 0.75, 2.0, 0.12);
-  F.box('metal', doorX + 0.75, 2.0, 0.08, 0.16, 0.24, 0.06, C(0x2a2a28));
-  const late = r() < 0.55, on = late ? [17.3 + r() * 1.3, 30.5] : [17.3 + r() * 1.3, 23.6];
-  if (!AB && r() < 0.85) { F.box(late ? 'bulb' : 'bulbEve', doorX + 0.75, 2.0, 0.12, 0.12, 0.18, 0.1, C(0xffffff)); addAnchor({ pos: lp.clone().add(F.D(0, -0.1, 0.35)), color: new THREE.Color(1.0, 0.72, 0.42), power: 13, distance: 9, glow: 0.028, kind: 'porch', group: INS ? 'always' : 'porch', flicker: INS ? 0.85 : 0, onRange: on }); }
-  // chimney
-  let chim = null;
-  if (r() < 0.75) {
-    const cx = (r() < 0.5 ? -1 : 1) * (w / 2 - 0.9), cz = -d * (0.3 + r() * 0.4), top = H + rise + 0.9;
-    F.box('brick', cx, top / 2, cz, 0.7, top, 0.6, C(pick([0xffffff, 0xb0a89a])), 1);
-    F.box('concreteV', cx, top + 0.05, cz, 0.8, 0.1, 0.7, C(0x8a8680), 1);
-    chim = F.P(cx, top + 0.2, cz); if (lit && !AB && r() < 0.7) SMOKE_SOURCES.push(chim);
-  }
-  if (AB) { // nobody has lived here for years: a realtor's sign gone grey, the lawn left to the blackberries
-    const sp = F.P(w / 2 - 1.0, 0, 6.5), sg = terrainHeight(sp.x, sp.z) - floorY; F.box('wood', w / 2 - 1.0, sg + 0.65, 6.5, 0.08, 1.3, 0.08, C(0x6a5a4a), 1, 0, 0, 0.12);
-    F.sign(w / 2 - 0.92, sg + 1.15, 6.55, 0.9, 0.6, signUV('FOR SALE', 'block', 1.5, '#cfc8b8', '#7a2a22', 'HOLLOW SOUND REALTY'));
-    for (let i = 0; i < 9; i++) { const p = F.P((r() - 0.5) * (w + 6), 0, 1 + r() * 6), nr = nearestRoad(p.x, p.z); if (!nr || nr.d > nr.half + 1.5) SHRUBS.push({ x: p.x, z: p.z, s: 0.9 + r() * 0.8 }); }
-  }
-  // shrubs along the foundation
-  for (let i = 0; i < 2 + Math.floor(r() * 4); i++) { const xx = (r() - 0.5) * (w - 1), pz = (porch === 'stoop' ? 0.9 : 2.8) + r() * 0.6; const p = F.P(xx, 0, pz); if (Math.abs(xx - doorX) > 1.2) SHRUBS.push({ x: p.x, z: p.z, s: 0.7 + r() * 0.6 }); }
-  const eave = F.P(-w / 2 + 0.3, H - 0.2, -0.3);
-  HOUSES.push({ x, z, ang, w, d, eave, chimney: chim, floorY, abandoned: AB, doorX, porch, H, style, insomniac: INS });
-  const a1 = F.P(-w / 2, 0, 2.6), a2 = F.P(w / 2, 0, -d);
-  COLLIDERS.push({ x0: Math.min(a1.x, a2.x), x1: Math.max(a1.x, a2.x), z0: Math.min(a1.z, a2.z), z1: Math.max(a1.z, a2.z) });
-  return { F, w, d, doorX, floorY, style, abandoned: AB };
-}
-function buildGarage(x, z, ang, r, gy) {
-  const w = 3.8 + r() * 2.2, d = 5.8 + r() * 1.5, H = 2.6;
-  const F = new Frame(x, gy, z, ang), c = C(pick(HOUSE_PAINTS)), rc = C(pick(ROOF_COLS));
-  F.box('concreteV', 0, -0.2, -d / 2, w + 0.1, 0.5, d + 0.1, C(0xa9a59b), 2);
-  F.box('siding', 0, H / 2, -d / 2, w, H, d, c, 2.4);
-  const rise = gableRoof(F, w, d, H, 0.5, true, rc, -d / 2, 0.3);
-  for (const zz of [-0.05, -d + 0.05]) F.add('siding', triPrism(w, rise, 0.1, 2.4), 0, H, zz, c);
-  F.box('wood', 0, 1.05, 0.04, w - 0.8, 2.1, 0.06, C(pick([0xd8d0c0, 0x8a7a66, 0x6a3a2a])), 1);
-  for (let i = 1; i < 4; i++) F.box('trim', 0, i * 0.52, 0.08, w - 0.8, 0.03, 0.02, C(0x3a3530), 1);
-  const a1 = F.P(-w / 2, 0, 0.3), a2 = F.P(w / 2, 0, -d);
-  COLLIDERS.push({ x0: Math.min(a1.x, a2.x), x1: Math.max(a1.x, a2.x), z0: Math.min(a1.z, a2.z), z1: Math.max(a1.z, a2.z) });
-}
-// steps from a porch or stoop (local y topY) down to the ground, marching out along local +z from zStart
-function stepsDown(F, x, zStart, topY, floorY, bucket, color, width) {
-  const gp = F.P(x, 0, zStart + 0.6), gy = terrainHeight(gp.x, gp.z) - floorY, rise = topY - gy;
-  if (rise < 0.24) return;
-  const n = Math.min(16, Math.round(rise / 0.19)), dr = rise / n;
-  for (let i = 0; i < n - 1; i++) { const top = topY - (i + 1) * dr, z = zStart + 0.15 + i * 0.28; const gz = F.P(x, 0, z); const g2 = terrainHeight(gz.x, gz.z) - floorY - 0.1;
-    F.box(bucket, x, (top + g2) / 2, z, width, Math.max(0.06, top - g2), 0.3, color, 1); }
-}
-// fence that follows the ground: posts every ~2.4 m, rails between them, pickets
-function fenceRun(F, floorY, x0, x1, z, color, picket = true) {
-  const len = x1 - x0; if (len < 0.8) return;
-  const gy = (lx) => { const p = F.P(lx, 0, z); return terrainHeight(p.x, p.z) - floorY; };
-  const nseg = Math.max(1, Math.round(len / 2.4)), sl = len / nseg;
-  for (let k = 0; k <= nseg; k++) { const lx = x0 + k * sl; F.box('wood', lx, gy(lx) + 0.5, z, 0.09, 1.1, 0.09, color, 1); }
-  for (let k = 0; k < nseg; k++) {
-    const xa = x0 + k * sl, xb = xa + sl, ya = gy(xa), yb = gy(xb), ang = Math.atan2(yb - ya, sl);
-    for (const hy of [0.32, 0.78]) F.box('wood', (xa + xb) / 2, (ya + yb) / 2 + hy, z - 0.04, Math.hypot(sl, yb - ya), 0.07, 0.04, color, 1, 0, 0, ang);
-    if (picket) for (let x = xa + 0.1; x < xb - 0.05; x += 0.16) { const t = (x - xa) / sl; F.box('wood', x, lerp(ya, yb, t) + 0.5, z + 0.0, 0.08, 1.0, 0.025, color, 1); }
-  }
-}
-function mailbox(x, z, ang) {
-  const y = terrainHeight(x, z), F = new Frame(x, y, z, ang);
-  F.box('wood', 0, 0.55, 0, 0.09, 1.2, 0.09, C(0x6a5a4a), 1);
-  F.box('wood', 0, 1.1, 0, 0.28, 0.04, 0.5, C(0x6a5a4a), 1);
-  F.box('paintedMetal', 0, 1.24, 0, 0.22, 0.24, 0.5, C(pick([0x2a2a2a, 0x8a8a86, 0x3a4a6a, 0x8a2a22, 0x2f4a36])), 1);
-  F.box('paintedMetal', 0.12, 1.3, -0.1, 0.02, 0.2, 0.05, C(0xb02020), 1);
-}
 // lay lots along a road: side = +1 (right normal) or -1
 function placeHousesAlong(road, side, opts = {}) {
   const r = mulberry32(opts.seed || 1), S = road.S, half = road.spec.half;
@@ -200,43 +85,37 @@ function placeHousesAlong(road, side, opts = {}) {
     if (occRectMax(tc.x, tc.z, plan.w + 2.4, plan.d + 4.8, ang) > 0) { HDBG.occ++; continue; }   // house, porch and steps on free ground
     if (baseHeight(tc.x, tc.z) < 0.2 && tc.x > 100) { HDBG.low++; continue; }
     if (opts.insomniacAt === nPlaced) { plan.insomniac = true; plan.abandoned = false; }
+    plan.num = 101 + 2 * Math.round(q.s / 4.2) + (side > 0 ? 0 : 1);   // odd numbers on one side of the street, even on the other
     const h = buildHouse(hx, hz, ang, r, plan); if (!h) { HDBG.slope++; continue; } HDBG.ok++; nPlaced++;
     const F = h.F, dside = h.doorX > 0 ? -1 : 1, dxl = dside * (h.w / 2 + 2.2);  // driveway beside the house (local x)
-    const gl = (lx, lz) => { const p = F.P(lx, 0, lz); return terrainHeight(p.x, p.z) - h.floorY; };
+    const gl = (lx, lz) => { const p = F.P(lx, 0, lz); return drawnHeight(p.x, p.z) - h.floorY; };
     const dz0 = setback - half - 0.3, dz1 = -h.d * 0.55, dcen = F.P(dxl, 0, (dz0 + 3 + dz1) / 2);
     const drive = occRectMax(dcen.x, dcen.z, 3.0, dz0 - 3 - dz1, ang) < 2;
     const gc = F.P(dxl, 0, -h.d - 3 - 3.6), gFree = drive && r() < 0.6 && occRectMax(gc.x, gc.z, 6.4, 7.4, ang) === 0;
     const hc = F.P(0, 0, (2.6 - h.d) / 2); occRect(hc.x, hc.z, h.w + 2.4, h.d + 4.8, ang, 2);
     if (drive) {
-      const a = F.P(dxl, 0, dz0), b = F.P(dxl, 0, dz1);
-      const dl = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(2, Math.ceil(dl / 2)), DS = [];
-      for (let k = 0; k <= n; k++) { const t = k / n, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t); DS.push({ x, z, y: terrainHeight(x, z) + 0.02, s: t * dl, tx: -nx, tz: -nz }); }
-      DRIVEWAYS.push(DS); occRect(dcen.x, dcen.z, 3.0, dz0 - 3 - dz1, ang, 4);
+      const a = F.P(dxl, 0, dz0 + 0.65), b = F.P(dxl, 0, dz1); DRIVEWAYS.push(layDrive(a, b, true)); occRect(dcen.x, dcen.z, 3.0, dz0 - 3 - dz1, ang, 4);
       if (!h.abandoned && r() < 0.55) { const cp = F.P(dxl, 0, -h.d * 0.15); placeCar(r() < 0.3 ? 'truck' : 'sedan', cp.x, cp.z, ang + (r() < 0.5 ? 0 : Math.PI), CAR_PAINTS[(r() * CAR_PAINTS.length) | 0], { slope: true }); }
-      if (gFree) { const gp = F.P(dxl, 0, -h.d - 3); buildGarage(gp.x, gp.z, ang, r, terrainHeight(gp.x, gp.z) + 0.15); occRect(gc.x, gc.z, 6.6, 7.6, ang, 2); }
+      if (gFree) { const gp = F.P(dxl, 0, -h.d - 3); buildGarage(gp.x, gp.z, ang, r, drawnHeight(gp.x, gp.z) + 0.15); occRect(gc.x, gc.z, 6.6, 7.6, ang, 2); }
     }
     // mailbox at the road edge, on the far side of the driveway
-    { const mp = F.P(dxl + dside * 2.2, 0, setback - half - 1.0); mailbox(mp.x, mp.z, ang); }
+    { const mp = F.P(dxl + dside * 2.2, 0, setback - half - 1.0); mailbox(mp.x, mp.z, ang, plan.num); }
     // picket fence or low rail along the front for some houses, with a gate gap at the walk and none across the driveway
     if (r() < 0.42) { const fz = setback - half - 2.2, fc = C(pick([0xece8de, 0xd8d2c4, 0x9a8a76, 0x6a5a4a])), pk = r() < 0.7;
       const xl = dside < 0 ? dxl + 1.9 : -h.w / 2 - 2.5, xr = dside > 0 ? dxl - 1.9 : h.w / 2 + 2.5;
       fenceRun(F, h.floorY, xl, h.doorX - 0.75, fz, fc, pk); fenceRun(F, h.floorY, h.doorX + 0.75, xr, fz, fc, pk);
       // front walk from the gate to the steps
-      const w0 = F.P(h.doorX, 0, fz), w1 = F.P(h.doorX, 0, 2.4); const wl = Math.hypot(w1.x - w0.x, w1.z - w0.z), wn = Math.max(2, Math.ceil(wl / 1.5)), WS = [];
-      for (let k = 0; k <= wn; k++) { const t = k / wn, x = lerp(w0.x, w1.x, t), z = lerp(w0.z, w1.z, t); WS.push({ x, z, y: terrainHeight(x, z) + 0.03, s: t * wl, tx: -nx, tz: -nz }); }
-      WALKS.push(WS); }
-    else { const w0 = F.P(h.doorX, 0, setback - half - 1.6), w1 = F.P(h.doorX, 0, 2.4); const wl = Math.hypot(w1.x - w0.x, w1.z - w0.z), wn = Math.max(2, Math.ceil(wl / 1.5)), WS = [];
-      for (let k = 0; k <= wn; k++) { const t = k / wn, x = lerp(w0.x, w1.x, t), z = lerp(w0.z, w1.z, t); WS.push({ x, z, y: terrainHeight(x, z) + 0.03, s: t * wl, tx: -nx, tz: -nz }); }
-      if (r() < 0.6) WALKS.push(WS); }
+      WALKS.push([F.P(h.doorX, 0, fz), F.P(h.doorX, 0, 2.2)]); }
+    else { const w = [F.P(h.doorX, 0, setback - half - 1.5), F.P(h.doorX, 0, 2.2)]; if (r() < 0.6) WALKS.push(w); }
     // yard tree: front corner opposite the driveway, clear of the road, the roof and the neighbours
     if (r() < 0.75) { const tp = F.P(-dside * (h.w / 2 + 4.2 + r() * 1.5), 0, (setback - half) * 0.45);
       if (occDiskFree(tp.x, tp.z, 2.0)) { YARD_TREES.push({ x: tp.x, z: tp.z, s: 0.7 + r() * 0.45, kind: r() < 0.6 ? 0 : 1 }); occDisk(tp.x, tp.z, 1.2, 2); } }
     // backyard tree
     if (r() < 0.5) { const tp = F.P((r() - 0.5) * h.w, 0, -h.d - 6 - r() * 4); if (occDiskFree(tp.x, tp.z, 2.4)) { YARD_TREES.push({ x: tp.x, z: tp.z, s: 0.8 + r() * 0.4, kind: r() < 0.5 ? 0 : 1 }); occDisk(tp.x, tp.z, 1.2, 2); } }
     // clutter: woodpile under a tarp, trash can, a swing set or a boat on a trailer out back
-    if (r() < 0.35) { const lx = -dside * (h.w / 2 + 0.7), lz = -h.d * 0.6, g = gl(lx, lz); F.box('wood', lx, g + 0.5, lz, 0.9, 1.1, 2.4, C(0x9a7a58), 1); F.box('awning', lx, g + 1.08, lz, 1.0, 0.04, 1.6, C(pick([0x2a4a7a, 0x3a5a3a, 0x6a6a6a])), 1); }
+    if (r() < 0.35) { const lx = -dside * (h.w / 2 + 1.0), lz = -h.d * 0.6, g = gl(lx, lz); woodPile(F, lx, g, lz, C(pick([0x2a4a7a, 0x3a5a3a, 0x6a6a6a]))); }
     if (r() < 0.4) { const lx = dxl + dside * 1.9, lz = -0.6, g = gl(lx, lz); const k = pick([0, 1, 2]); for (let i = 0; i < 1 + (k === 0 ? 1 : 0); i++) { const p = F.P(lx, 0, lz - i * 0.62); propCan(new Frame(p.x, gl(lx, lz - i * 0.62) + F.m.elements[13], p.z, F.ry + i), k); } }
-    if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4, g = gl(lx, lz); for (const sx of [-1.6, 1.6]) for (const sz of [-0.6, 0.6]) F.box('metal', lx + sx, g + 1.0, lz + sz * 1.6, 0.05, 2.1, 0.05, C(0x8a8a86), 1, 0, sz * 0.5, 0); F.box('metal', lx, g + 2.05, lz, 3.4, 0.06, 0.06, C(0x8a8a86), 1); }
+    if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4; swingSet(F, lx, gl(lx, lz), lz); }
     HOUSES[HOUSES.length - 1].road = road; HOUSES[HOUSES.length - 1].side = side;
   }
 }
@@ -267,7 +146,7 @@ function polesAlong(road, side, every = 40, lampEvery = 2) {
     const nr = nearestRoad(px, pz); if (nr && nr.road !== road && nr.d < nr.half + 1.0) continue; // not in a crossing road
     last = q.s;
     const ang = Math.atan2(-nz, nx); // local x points away from the road
-    const pole = buildPoleAt(px, terrainHeight(px, pz), pz, ang, k % lampEvery === 0, -1);
+    const pole = buildPoleAt(px, drawnHeight(px, pz), pz, ang, k % lampEvery === 0, -1);
     if (prev && prev.s > q.s - every * gap) { addWire(prev.p.top[0], pole.top[0], 0.6, 0.011); addWire(prev.p.top[1], pole.top[1], 0.6, 0.011); addWire(prev.p.phone, pole.phone, 0.5, 0.02); }
     for (const hs of HOUSES) { if (hs.drop) continue; const dd = Math.hypot(hs.eave.x - px, hs.eave.z - pz); if (dd < 30) { hs.drop = true; addWire(pole.drop, hs.eave, 0.35, 0.009); } }
     prev = { p: pole, s: q.s }; k++; gap = 1.8;
@@ -302,7 +181,7 @@ function buildStreetSigns() {
       const tx = end ? -q0.tx : q0.tx, tz = end ? -q0.tz : q0.tz;                // pointing away from the junction
       const sx = q0.x + tz * (r.spec.half + 1.7), sz = q0.z - tx * (r.spec.half + 1.7);
       if (occGet(sx, sz) >= 3) continue;
-      const F = new Frame(sx, terrainHeight(sx, sz), sz, Math.atan2(tx, tz)); SIGNPOSTS.push({ x: sx, z: sz });
+      const F = new Frame(sx, drawnHeight(sx, sz), sz, Math.atan2(tx, tz)); SIGNPOSTS.push({ x: sx, z: sz });
       F.box('metal', 0, 1.5, 0, 0.06, 3.0, 0.06, C(0x8a8e90), 1);
       blade(F, cr.road.spec.name, 0, 3.02); blade(F, r.spec.name, Math.PI / 2, 2.82);
       const minor = !(['main', 'hwy', 'front'].includes(r.spec.style)) && (['main', 'hwy', 'front', 'rural'].includes(cr.road.spec.style) || r.spec.style === 'lane' || r.spec.style === 'gravel');
@@ -350,8 +229,7 @@ function buildNeighbourhoods() {
   placeHousesAlong(R('loop'), 1, { seed: 81, start: 60, spacing: 70, skip: 0.35 }); placeHousesAlong(R('loop'), -1, { seed: 82, start: 90, spacing: 85, skip: 0.4 });
   placeHousesAlong(R('hwyS'), 1, { seed: 94, start: 90, spacing: 60, skip: 0.4 }); placeHousesAlong(R('hwyN'), -1, { seed: 92, start: 60, spacing: 55, skip: 0.4 });
   // driveways and front walks
-  for (const DS of DRIVEWAYS) addStatic(ribbonGeo(DS, 1.45, 0.05), MATS.gravelRoad);
-  for (const WS of WALKS) addStatic(ribbonGeo(WS, 0.55, 0.04, 2), MATS.concrete);
+  DRIVEWAYS.forEach(driveMesh); WALKS.forEach(walkMesh);
   // poles and wires
   for (const [id, sd] of [['hemlock', 1], ['cedar', -1], ['water', 1], ['front', -1], ['west1', 1], ['west2', -1], ['west3', 1], ['west4', -1], ['west5', 1], ['east1', 1], ['east2', -1], ['east3', -1], ['east4', 1], ['east5', 1], ['harbor', 1], ['spruce', 1], ['hwyN', -1], ['hwyMain', -1], ['hwyS', 1], ['loop', 1], ['ridge', 1], ['sandpiper', -1], ['alder', 1]]) polesAlong(R(id), sd);
   buildStreetSigns();
@@ -359,5 +237,5 @@ function buildNeighbourhoods() {
   for (const hs of HOUSES) openMark(hs.x, hs.z, 30, 1);
   for (const rd of ROADS) if (['res', 'front', 'lane'].includes(rd.spec.style)) for (let i = 0; i < rd.S.length; i += 4) openMark(rd.S[i].x, rd.S[i].z, 18, 0.75);
   // vacant downtown lots get a maple, not a fir
-  for (const l of LOTS) if (l.w >= 10 && occDiskFree(l.x, l.z, 2)) YARD_TREES.push({ x: l.x, z: l.z, s: 0.9, kind: 0 });
+  for (const l of LOTS) if (l.w >= 10 && !l.used && occDiskFree(l.x, l.z, 2)) YARD_TREES.push({ x: l.x, z: l.z, s: 0.9, kind: 0 });
 }

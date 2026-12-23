@@ -7,7 +7,7 @@ const SHOPS = [];
 const HOURS = { none: 0, day: 1, eve: 2, late: 3, always: 4, home: 5 };
 
 // ---------- sign atlas (painted boards) and neon atlas ----------
-const SIGNA = { c: null, g: null, n: 0, W: 4096, H: 3328, k: 1, shelves: [], used: 0, tex: null, cache: new Map() };   // boards get as many pixels as their shape needs; phones use the same sheet at 0.62 size
+const SIGNA = { c: null, g: null, n: 0, W: 4096, H: 4096, k: 1, shelves: [], used: 0, tex: null, cache: new Map() };   // boards get as many pixels as their shape needs; phones use the same sheet at 0.62 size
 const NEONA = { c: null, g: null, n: 0, W: 2048, H: 1024, cw: 512, ch: 128, tex: null };
 function initAtlases() {
   SIGNA.k = P().tex < 1024 ? 0.62 : 1; SIGNA.c = mkCanvas(Math.round(SIGNA.W * SIGNA.k), Math.round(SIGNA.H * SIGNA.k)); SIGNA.g = SIGNA.c.getContext('2d'); SIGNA.g.scale(SIGNA.k, SIGNA.k);
@@ -62,7 +62,7 @@ function signUVDraw(text, style, aspect, bg, fg, sub) {
   if (sub) { fitFont(g, sub, FONT_SERIF, '600', maxW * 0.9, ch * 0.2, 0.1); g.fillStyle = fg; g.globalAlpha = 0.85; drawSpaced(sub, ch * 0.3, false); g.globalAlpha = 1; }
   g.restore();
   // weathering
-  g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.15; for (let x = x0 - r() * 400, y = y0 - r() * 300; x < x0 + cw; x += 512) g.drawImage(NZ.mid, x, y, 512, 512); g.globalAlpha = 0.24; for (let x = x0 - r() * 100; x < x0 + cw; x += 256) g.drawImage(NZ.fine, x, y0 - 20, 256, 256); g.globalAlpha = 0.2; for (let x = x0 - r() * 300; x < x0 + cw; x += 512) g.drawImage(NZ.streak, x, y0, 512, ch * 2); g.restore();
+  g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'multiply'; const wk = new THREE.Color(bg).getHSL({}).l > 0.6 ? 0.4 : 1; g.globalAlpha = 0.15 * wk; for (let x = x0 - r() * 400, y = y0 - r() * 300; x < x0 + cw; x += 512) g.drawImage(NZ.mid, x, y, 512, 512); g.globalAlpha = 0.24 * wk; for (let x = x0 - r() * 100; x < x0 + cw; x += 256) g.drawImage(NZ.fine, x, y0 - 20, 256, 256); g.globalAlpha = 0.2; for (let x = x0 - r() * 300; x < x0 + cw; x += 512) g.drawImage(NZ.streak, x, y0, 512, ch * 2); g.restore();
   return uv;
 }
 function neonUV(text, color = '#ff3b8d', font = 'script', aspect = 4, core = '#ffe6f0') {
@@ -126,7 +126,7 @@ class Frame {
 }
 const TOWN = { b: {}, glass: null, lamps: [] };
 function initTown() {
-  for (const k of ['siding', 'brick', 'trim', 'wood', 'roof', 'metal', 'paintedMetal', 'dark', 'awning', 'concreteV', 'signs', 'concrete', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve']) TOWN.b[k] = new Bucket(k);
+  for (const k of ['siding', 'shingle', 'brick', 'trim', 'wood', 'roof', 'metal', 'paintedMetal', 'dark', 'awning', 'concreteV', 'signs', 'concrete', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve', 'slab', 'pblock']) TOWN.b[k] = new Bucket(k);
   TOWN.glass = new GlassBuilder();
 }
 const C = (hex) => new THREE.Color(hex);

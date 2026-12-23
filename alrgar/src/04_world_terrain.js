@@ -161,7 +161,7 @@ function sampleRoad(spec) {
   return { spec, S, len };
 }
 function syncJunctions() { // roads meet at one height: minor roads bend their profiles to the road they join or cross
-  const rank = (r) => ({ hwy: 4, front: 3, rural: 3, res: 2, lane: 1, gravel: 0 })[r.spec.style] ?? 1;
+  const rank = roadRank;
   const order = ROADS.map((r, i) => [r, i]).sort((a, b) => rank(b[0]) - rank(a[0]) || a[1] - b[1]).map((a) => a[0]);
   const heightOn = (o, x, z) => { let best = 1e9, y = 0; for (let j = 0; j < o.S.length - 1; j++) { const a = o.S[j], b = o.S[j + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1; const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1); const d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z); if (d < best) { best = d; y = lerp(a.y, b.y, t); } } return { d: best, y }; };
   for (let oi = 1; oi < order.length; oi++) {
@@ -208,6 +208,12 @@ function nearestRoad(x, z) {
   }
   return best;
 }
+const roadRank = (r) => ({ hwy: 4, front: 3, rural: 3, res: 2, lane: 1, gravel: 0 })[r.spec.style] ?? 1;
+function otherRoad(x, z, road, above = false) {   // metres to the edge of the nearest road that is not this one (negative: inside it); above: only roads that lie on top of it
+  const list = ROAD_HASH.get(rkey(Math.floor(x / RH), Math.floor(z / RH))); let best = 99; if (!list) return best;
+  for (let k = 0; k < list.length; k += 2) { const r = ROADS[list[k]], i = list[k + 1]; if (r === road || (above && (roadRank(r) < roadRank(road) || (roadRank(r) === roadRank(road) && ROADS.indexOf(r) > ROADS.indexOf(road))))) continue; const a = r.S[i], b = r.S[i + 1], vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); best = Math.min(best, Math.hypot(x - a.x - vx * t, z - a.z - vz * t) - r.spec.half); }
+  return best;
+}
 function terrainHeight(x, z) {
   let h = baseHeight(x, z);
   if (h < -3.5) return h;
@@ -231,7 +237,7 @@ function inObb(o, x, z, r = 0) { const dx = x - o.cx, dz = z - o.cz, c = Math.co
 const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,hx,hz,ry an oriented box whose bounds are x0..z1), optionally {on: () => bool}
 const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(x, z) -> y} (bridge deck, ferry apron)
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
-  let h = terrainHeight(x, z);
+  let h = drawnHeight(x, z);
   const n = nearestRoad(x, z); if (n && n.d < n.half + 0.2) h = Math.max(h, n.y + 0.05);
   for (const p of PLATFORMS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
   for (const p of RAMPS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
@@ -284,6 +290,32 @@ function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
   g.setAttribute('color', new THREE.BufferAttribute(colArr, 3)); if (mix) g.setAttribute('aMix', new THREE.BufferAttribute(mix, 4, true));
   return g;
 }
+// Lawns laid over a graded lot: the same grass, moss and bare earth as the terrain. g is in world coordinates (or give the matrix that takes it there); worn: 0 kept .. 1 trodden out
+let _lawnMat = null;
+function lawnMat() { return _lawnMat || (_lawnMat = wetMat({ tex: TEX.ground, vcol: true, splat: true, puddles: 0.1, wetDark: 0.72, wetRough: 0.86, wetReflect: 0.04, normalScale: SCAN.grass ? 1.1 : 0.8, envI: 0.55, polygonOffset: true })); }
+function lawnAttrs(g, M = null, worn = 0.3) {
+  const p = g.attributes.position, n = p.count, c = new Float32Array(n * 3), w = new Float32Array(n * 4), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i); if (M) v.applyMatrix4(M); const q = fbm(v.x * 0.11, v.z * 0.11, 3, 22), k = (SCAN.grass ? 1 : 0.35) * (0.82 + 0.4 * fbm(v.x * 0.13 + 3, v.z * 0.13, 2, 25)), dry = smooth(0.5, 0.8, fbm(v.x * 0.08 + 11, v.z * 0.08, 2, 26)); w[i * 4] = worn * smooth(0.42, 0.7, q); c[i * 3] = k * (1 + 0.2 * dry); c[i * 3 + 1] = k * (1 + 0.08 * dry); c[i * 3 + 2] = k * (1 - 0.1 * dry); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aMix', new THREE.BufferAttribute(w, 4)); return g;
+}
+function lawnPatch(cx, y, cz, w, d, ry = 0, worn = 0.3) { const g = new THREE.PlaneGeometry(w, d, Math.max(1, Math.round(w / 1.5)), Math.max(1, Math.round(d / 1.5))); g.rotateX(-Math.PI / 2); g.rotateY(ry); g.translate(cx, y, cz); planeUV(g); addStatic(lawnAttrs(g, null, worn), lawnMat()); const s = Math.abs(Math.sin(ry)) > 0.7, hx = (s ? d : w) / 2, hz = (s ? w : d) / 2; LAWNS.push({ x0: cx - hx + 0.15, x1: cx + hx - 0.15, z0: cz - hz + 0.15, z1: cz + hz - 0.15, y: () => y }); }
+function edgeStrip(g, half) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = half - Math.abs(p.getX(i)); g.setAttribute('aEdge', new THREE.BufferAttribute(a, 1)); return g; }   // a strip along local z, for frayed materials
+const TERRA = { mix: null, grid: null };
+// the ground as it is drawn: the height on the detailed terrain mesh (its cells are 3 m, 4.5 m on phones), which is what verges, plants and litter have to lie on
+function drawnHeight(x, z) {
+  const G = TERRA.grid || (TERRA.grid = { x0: -750, z0: -700, cs: P().tex >= 1024 ? 3 : 4.5, n: P().tex >= 1024 ? 420 : 280, p: null }), fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return terrainHeight(x, z);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
+}
+// gravel shoulders: from under the asphalt out onto the verge, lying on the ground as drawn, with a loose outer edge
+function buildShoulders() {
+  for (const r of ROADS) { if (r.spec.style === 'gravel') continue; const half = r.spec.half, S = r.S, L = [half - 0.4, half + 0.15, half + 0.8, half + 1.65];
+    for (const sd of [-1, 1]) { const pos = [], nor = [], uv = [], ed = [], idx = [], hid = [], ruv = [];
+      S.forEach((p, i) => { let under = true; L.forEach((l, k) => { const x = p.x - p.tz * sd * l, z = p.z + p.tx * sd * l, gap = otherRoad(x, z, r), g = drawnHeight(x, z) + 0.035, y = k === 0 ? p.y + 0.015 : Math.min(p.y + 0.015, k === 1 ? Math.max(g, p.y - 0.07) : Math.max(g, p.y - 0.75)); if (gap > -0.3) under = false; pos.push(x, y, z); nor.push(0, 1, 0); uv.push(x / 2.5, z / 2.5); ruv.push(l, p.s, 1); ed.push(half + 1.65 - l); }); hid.push(under); });
+      for (let i = 0; i < S.length - 1; i++) if (!(hid[i] && hid[i + 1])) for (let k = 0; k < 3; k++) { const b = i * 4 + k; sd > 0 ? idx.push(b, b + 4, b + 1, b + 1, b + 4, b + 5) : idx.push(b, b + 1, b + 4, b + 1, b + 5, b + 4); }
+      const g = new THREE.BufferGeometry(); for (const [n, a, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['roadUV', ruv, 3], ['aEdge', ed, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, m)); g.setIndex(idx); if (!idx.length) continue;
+      const A = new THREE.Vector3(...pos.slice(idx[0] * 3, idx[0] * 3 + 3)), B = new THREE.Vector3(...pos.slice(idx[1] * 3, idx[1] * 3 + 3)), D = new THREE.Vector3(...pos.slice(idx[2] * 3, idx[2] * 3 + 3)); if (B.sub(A).cross(D.sub(A)).y < 0) g.setIndex(idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v))); g.computeVertexNormals(); addStatic(g, MATS.shoulder); } }
+}
+const LAWNS = [];   // mix(x, h, z, slope, colour, weights): the ground's make-up at a spot; LAWNS: { x0, x1, z0, z1, y(x, z) } grass laid over a graded lot
 function buildTerrain() {
   const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a), cDry = linCol(0x8e8450);
   // with the scans: what the ground is made of here (forest floor, gravel, beach, rock; the rest is grass) and a light tint
@@ -296,6 +328,7 @@ function buildTerrain() {
     c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); c.multiplyScalar(1 - 0.46 * canopy);   // it is dark under the firs
   };
+  TERRA.mix = mixFn;
   const colorFn = (x, h, z, slope, c, w) => {
     if (SCAN.grass) return mixFn(x, h, z, slope, c, w);
     const t = fbm(x * 0.02, z * 0.02, 3, 21);
@@ -312,7 +345,7 @@ function buildTerrain() {
   // detailed town grid (3 m), base grid (12.5 m), horizon ring (80 m); each sinks where a finer one exists
   const dS = P().tex >= 1024 ? 1260 : 1260, dSeg = P().tex >= 1024 ? 420 : 280, dcx = -120, dcz = -70;
   const inD = (x, z) => Math.abs(x - dcx) < dS / 2 - 8 && Math.abs(z - dcz) < dS / 2 - 8;
-  chunkIndexed(terrainGrid(dS, dSeg, dcx, dcz, null, colorFn), mat, 315, { name: 'terrain' });
+  { const g = terrainGrid(dS, dSeg, dcx, dcz, null, colorFn); TERRA.grid = { x0: dcx - dS / 2, z0: dcz - dS / 2, cs: dS / dSeg, n: dSeg, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 315, { name: 'terrain' }); buildShoulders(); }
   // the mainland landing across the Widow's Span gets its own fine patch
   const mS = 300, mcx = 662, mcz = -500, inM = (x, z) => Math.abs(x - mcx) < mS / 2 - 8 && Math.abs(z - mcz) < mS / 2 - 8;
   chunkIndexed(terrainGrid(mS, P().tex >= 1024 ? 100 : 72, mcx, mcz, null, colorFn), mat, 400, { name: 'terrain' });
@@ -385,13 +418,13 @@ function roadGeo(pts, half, { y = 0.02, follow = false, tile = 4, step = 2 } = {
     for (const side of [-1, 1]) {
       const x = p.x + nx * half * side, z = p.z + nz * half * side;
       const yy = follow ? terrainHeight(p.x, p.z) + y : y;
-      pos.push(x, yy, z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(half * side, p.s);
+      pos.push(x, yy, z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(half * side, p.s, 1);
     }
     if (i < P2.length - 1) { const b = i * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 2)); g.setIndex(idx);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 3)); g.setIndex(idx);
   // fix winding so faces point up
   g.computeVertexNormals(); const nn = g.attributes.normal; if (nn.getY(0) < 0) { g.setIndex(idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v))); }
   for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
@@ -399,28 +432,40 @@ function roadGeo(pts, half, { y = 0.02, follow = false, tile = 4, step = 2 } = {
 }
 
 // ribbon along road samples, following their heights; lateral/along metres in roadUV
-function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half
-  const pos = [], nor = [], uv = [], ruv = [], idx = [], LAT = inner ? [-half, -inner, inner, half] : [-half, half], n = LAT.length;
+function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0, loose = 0, road = null) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half; loose > 0: a frayed edge that wide (see wetMat fray)
+  // road: a paved surface; the third road coordinate says how clear a spot is of other roads (no paint, gutters or worn edges inside a junction), and what lies wholly under a bigger road is left out
+  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length;
   for (let i = 0; i < S.length; i++) {
-    const p = S[i], nx = -p.tz, nz = p.tx;
-    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s); }
-    if (i < S.length - 1) for (let k = 0; k < n - 1; k++) { const b = i * n + k; idx.push(b, b + 1, b + n, b + 1, b + n + 1, b + n); }
+    const p = S[i], nx = -p.tz, nz = p.tx; let under = !!road;
+    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, otherRoad(x, z, road)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * (1 - ruv[ruv.length - 1]) : 9); }
+    hid.push(under);
   }
+  for (let i = 0; i < S.length - 1; i++) if (!(hid[i] && hid[i + 1])) for (let k = 0; k < n - 1; k++) { const b = i * n + k; idx.push(b, b + 1, b + n, b + 1, b + n + 1, b + n); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 2));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 3)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1));
   // winding: make the faces point up
   const a = new THREE.Vector3(pos[0], pos[1], pos[2]), b = new THREE.Vector3(pos[3], pos[4], pos[5]), c = new THREE.Vector3(pos[n * 3], pos[n * 3 + 1], pos[n * 3 + 2]);
   const up = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
   g.setIndex(up.y > 0 ? idx : idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v)));
   return g;
 }
+// A patch of ground of any shape: sdf(x, z) is negative inside. Corners of the cells on the rim are pulled onto the outline, and every vertex carries its distance to the edge for the frayed materials.
+function patchGeo(mat, [cx, cz, hx, hz], cell, sdf, Y, o = {}) {
+  const nx = Math.ceil(hx * 2 / cell) + 2, nz = Math.ceil(hz * 2 / cell) + 2, x0 = cx - nx * cell / 2, z0 = cz - nz * cell / 2, tile = o.tile || 4, pos = [], uv = [], ed = [], ruv = [], col = [], V = new Map(), e = 0.05;
+  const vert = (i, j) => { const k = i * 4096 + j; let v = V.get(k); if (v) return v; let x = x0 + i * cell, z = z0 + j * cell, d = sdf(x, z); const d0 = d;
+    if (!o.edge && Math.abs(d) < cell * 0.75) { const gx = (sdf(x + e, z) - sdf(x - e, z)) / (2 * e), gz = (sdf(x, z + e) - sdf(x, z - e)) / (2 * e), l = Math.hypot(gx, gz) || 1; if (Math.abs(d) < cell * 0.5) { x -= gx / l * d; z -= gz / l * d; d = 0; } }
+    V.set(k, v = { x, z, d, d0, y: Y(x, z) }); return v; };
+  const put = (a, b, c) => { for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); uv.push(v.x / tile, v.z / tile); if (o.edge || o.road) ed.push(-v.d); if (o.road) { const l = Math.max(0, o.road + v.d); ruv.push(l, (o.along || 0) + Math.atan2(v.z - cz, v.x - cx) * hx, 1); } if (o.color) { const q = o.color(v.x, v.z); col.push(q.r, q.g, q.b); } } };
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1), m = o.edge ? 0.0 : 0.001; if (o.edge ? Math.min(a.d, b.d, c.d, d.d) > 0 : (a.d + b.d + c.d + d.d) / 4 > -0.02 * cell && Math.min(a.d, b.d, c.d, d.d) > -cell * 0.3) continue; if (o.edge || Math.max(a.d, c.d) <= Math.max(b.d, d.d) + m) { if (o.edge || (a.d <= m && c.d <= m && b.d <= m)) put(a, c, b); if (o.edge || (a.d <= m && d.d <= m && c.d <= m)) put(a, d, c); } else { if (a.d <= m && d.d <= m && b.d <= m) put(a, d, b); if (b.d <= m && d.d <= m && c.d <= m) put(b, d, c); } }
+  if (!pos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (o.edge || o.road) g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); if (o.road) g.setAttribute('roadUV', new THREE.Float32BufferAttribute(ruv, 3)); if (o.color) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); addStatic(g, mat);
+}
 function buildRoadNetwork() {
   for (const r of ROADS) {
     const st = r.spec.style, half = r.spec.half;
     const mat = st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
-    addStatic(ribbonGeo(r.S, half, st === 'gravel' ? 0.03 : 0.05), mat);
-    if (st !== 'gravel') addStatic(ribbonGeo(r.S, half + 1.35, 0.02, 2.5, half - 0.25, -0.17), MATS.shoulder);
-    if (r.spec.bulb) { const e = r.S[r.S.length - 1]; for (const [rad, yo, mt] of [[r.spec.bulb, 0.05, mat], [r.spec.bulb + 1.1, 0.02, MATS.shoulder]]) { const g = new THREE.CircleGeometry(rad, 40); g.rotateX(-Math.PI / 2); const ruv = new Float32Array(g.attributes.position.count * 2).fill(0); const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) { uv.setXY(k, (p.getX(k) + e.x) / 4, (p.getZ(k) + e.z) / 4); ruv[k * 2] = 0; ruv[k * 2 + 1] = -50; } g.setAttribute('roadUV', new THREE.BufferAttribute(ruv, 2)); g.translate(e.x, e.y + yo, e.z); addStatic(g, mt); } }
+    if (st === 'gravel') addStatic(ribbonGeo(r.S, half + 0.35, 0.03, 2.5, 0, 0, 0.55), mat); else { addStatic(ribbonGeo(r.S, half, 0.042 + 0.004 * roadRank(r), 4, 0, 0, 0, r), mat); }
+    if (r.spec.bulb) { const e = r.S[r.S.length - 1], y = (x, z) => e.y; patchGeo(mat, [e.x, e.z, r.spec.bulb, r.spec.bulb], 1.0, (x, z) => Math.hypot(x - e.x, z - e.z) - r.spec.bulb, (x, z) => e.y + 0.05, { road: half, along: -50 }); patchGeo(MATS.shoulder, [e.x, e.z, r.spec.bulb + 1.6, r.spec.bulb + 1.6], 1.0, (x, z) => Math.hypot(x - e.x, z - e.z) - r.spec.bulb - 1.55, (x, z) => e.y + 0.02 - 0.19 * smooth(r.spec.bulb - 0.2, r.spec.bulb + 1.5, Math.hypot(x - e.x, z - e.z)), { edge: true, tile: 2.5 }); }
   }
 }
 
@@ -429,20 +474,21 @@ function buildMaterials() {
   const refl = true;
   MATS.roadMain = wetMat({ tex: TEX.asphalt, markings: true, centerLine: true, parkLines: true, roadHalf: WORLD.mainStreet.roadHalf, puddles: 0.9, reflect: refl, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
   MATS.roadPlain = wetMat({ tex: TEX.asphalt, markings: true, roadHalf: 5, puddles: 0.9, reflect: refl, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
-  MATS.roadHwy = wetMat({ tex: TEX.asphalt, markings: true, centerLine: true, edgeLines: true, roadHalf: 3.7, puddles: 0.8, reflect: refl, wetDark: 0.5, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.9, polygonOffset: true });
-  MATS.roadRes = wetMat({ tex: TEX.asphalt, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
-  MATS.roadRural = wetMat({ tex: TEX.asphalt, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
-  MATS.roadFront = wetMat({ tex: TEX.asphalt, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.52, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
-  MATS.gravelRoad = wetMat({ color: 0x9a948a, tex: TEX.gravel, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, polygonOffset: true });
-  MATS.shoulder = wetMat({ tex: TEX.gravel, puddles: 0.35, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.2, normalScale: 1.2, polygonOffset: true, color: 0xcfc8bc });
+  MATS.roadHwy = wetMat({ tex: TEX.asphalt, fray: 0.15, markings: true, centerLine: true, edgeLines: true, roadHalf: 3.7, puddles: 0.8, reflect: refl, wetDark: 0.5, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.9, polygonOffset: true });
+  MATS.roadRes = wetMat({ tex: TEX.asphalt, fray: 0.24, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
+  MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
+  MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.52, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
+  MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, polygonOffset: true });
+  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.68, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
   MATS.siding = wetMat({ grime: true, tex: TEX.siding, vcol: true, wetDark: 0.85, wetRough: 0.75, wetScale: 0.45, normalScale: 0.9 });
+  MATS.shingle = wetMat({ grime: true, tex: TEX.shingle, vcol: true, wetDark: 0.8, wetRough: 0.75, wetScale: 0.6, normalScale: 1.0 });
   MATS.brick = wetMat({ grime: true, tex: TEX.brick, vcol: true, wetDark: 0.78, wetRough: 0.7, wetScale: 0.5 });
   MATS.trim = wetMat({ grime: true, tex: { normalMap: TEX.wood.normalMap }, vcol: true, roughness: 0.62, wetDark: 0.9, wetRough: 0.6, wetScale: 0.4, normalScale: 0.3 });
   MATS.wood = wetMat({ grime: true, tex: TEX.wood, vcol: true, wetDark: 0.72, wetRough: 0.6, wetScale: 0.7 });
-  MATS.roof = wetMat({ tex: TEX.roof, vcol: true, roughness: 0.92, wetDark: 0.72, wetRough: 0.66, wetReflect: 0.08, wetScale: 1.0 });
+  MATS.roof = wetMat({ moss: true, tex: TEX.roof, vcol: true, roughness: 0.92, wetDark: 0.72, wetRough: 0.66, wetReflect: 0.08, wetScale: 1.0 });
   MATS.metal = wetMat({ vcol: true, roughness: 0.45, metalness: 0.85, wetRough: 0.6, wetScale: 0.6 });
   MATS.paintedMetal = wetMat({ vcol: true, roughness: 0.5, metalness: 0.2, wetRough: 0.6, wetScale: 0.6 });
   MATS.dark = wetMat({ vcol: true, roughness: 0.8, wetScale: 0.5 });

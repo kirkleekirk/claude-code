@@ -129,18 +129,13 @@ function tileUV(uv, du, dv) { return [uv[0], uv[1], uv[0] + (uv[2] - uv[0]) * du
 
 // an irregular paved apron in the frame's local coordinates (a grid clipped to a rounded rectangle with a noisy edge)
 function motelApron(F, x0, x1, z0, z1, rad, mat, yOff, noise = 1.3, seed = 5, notches = []) {
-  const cell = 1.0, w = x1 - x0, d = z1 - z0, cxl = (x0 + x1) / 2, czl = (z0 + z1) / 2, nx = Math.ceil(w / cell) + 4, nz = Math.ceil(d / cell) + 4, lx0 = cxl - (nx * cell) / 2, lz0 = czl - (nz * cell) / 2, pos = [];
+  const cell = 1.0, w = x1 - x0, d = z1 - z0, cxl = (x0 + x1) / 2, czl = (z0 + z1) / 2, nx = Math.ceil(w / cell) + 4, nz = Math.ceil(d / cell) + 4, lx0 = cxl - (nx * cell) / 2, lz0 = czl - (nz * cell) / 2;
   const sdf = (x, z) => { const qx = Math.abs(x - cxl) - (w / 2 - rad), qz = Math.abs(z - czl) - (d / 2 - rad); let v = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rad + (fbm(x * 0.21 + seed, z * 0.21 + seed * 3, 2, 77) - 0.5) * noise * 2;
     for (const [a, b, c, e] of notches) if (x > a && x < b && z > c && z < e) v = Math.min(v, -0.5); return v; };
-  const Y = (x, z) => { const p = F.P(x, 0, z); return [p.x, terrainHeight(p.x, p.z) + yOff, p.z]; };
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    const ax = lx0 + i * cell, az = lz0 + j * cell; if (sdf(ax + cell / 2, az + cell / 2) > 0) continue;
-    const p = [[ax, az], [ax + cell, az], [ax + cell, az + cell], [ax, az + cell]].map(([x, z]) => Y(x, z));
-    pos.push(...p[0], ...p[2], ...p[1], ...p[0], ...p[3], ...p[2]);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 4, pos[i + 2] / 4); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-  addStatic(g, mat);
+  // the grid runs along the lot, so its straight edges stay straight
+  const pos = [], uv = [], ed = [], V = (i, j) => { const lx = lx0 + i * cell, lz = lz0 + j * cell, p = F.P(lx, 0, lz); return [p.x, drawnHeight(p.x, p.z) + yOff, p.z, -sdf(lx, lz) + 0.3]; };
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const p = [V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1)]; if (Math.max(p[0][3], p[1][3], p[2][3], p[3][3]) < 0) continue; for (const k of [0, 2, 1, 0, 3, 2]) { const v = p[k]; pos.push(v[0], v[1], v[2]); uv.push(v[0] / 4, v[2] / 4); ed.push(v[3]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); g.computeVertexNormals(); addStatic(g, mat);
 }
 const mrand = mulberry32(1996);
 const MC = { siding: 0x7d8b85, sidingB: 0x7a8780, trim: 0xe4ddc8, post: 0x5a4636, roof: 0x363c37, rust: 0x9a4628, teal: 0x2f6866, door2: 0x6a3a28, fascia: 0xd9d0b4 };
@@ -177,8 +172,8 @@ function buildMotel() {
   occRect(site.cx, site.cz, 70, 48.5, ry, 2); openMark(site.cx, site.cz, 44, 1);
   const lotY = 0.05;
   // ---------- the paved lot with its entry and exit, the gravel behind, the painted stalls
-  M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, puddles: 1.0, reflect: true, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
-  M.backMat = wetMat({ color: 0x8e887e, tex: TEX.gravel, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.4, normalScale: 1.2, polygonOffset: true });
+  M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, fray: 0.35, puddles: 1.0, reflect: true, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
+  M.backMat = wetMat({ color: 0xccc4b8, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.4, normalScale: 1.2, polygonOffset: true });
   motelApron(F, -35, 20.4, -30.4, -6.8, 3.5, M.lotMat, lotY, 1.2, 7, [[-21.5, -13, -8, -4.0], [7.0, 14.6, -8, -4.0]]);
   motelApron(F, -21.5, -12.8, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 9); motelApron(F, 7.2, 14.4, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 11);
   motelApron(F, -28, 30, -49, -33.2, 5, M.backMat, 0.045, 1.8, 13);
@@ -198,6 +193,7 @@ function buildMotel() {
   // ---------- the long wing and the short wing: weathered bodies, the rooms' fronts laid on them (Room 9 is hollowed out of the short wing in 05k)
   F.box('siding', (XA0 + XB1) / 2, FL + WH / 2, FZ - WD / 2, XB1 - XA0, WH, WD, bodyC, 2.4);
   F.box('siding', (XB0 + XB1) / 2, FL + WH / 2, FZ + (NB - 1) * RW / 2 + RW, WD, WH, (NB - 1) * RW, bodyC, 2.4);  // rooms 10 to 12
+  dryBox(F, XA0, XB1, FZ - WD, FZ, FL + WH); dryBox(F, XA0, XB0 + 0.2, FZ, FZ + 2.3, FL + WH - 0.5); dryBox(F, XB0 - 2.3, XB1, FZ, FZ + NB * RW, FL + WH - 0.5);
   // ---------- roofs: a low gable over each wing (the short wing's valley runs into the long one), a lean-to over each walkway, fascia and ridge caps
   const pitch = 0.38, half = WD / 2 + 0.55, rise = half * Math.tan(pitch), eaveY = FL + WH - 0.02, fasc = C(MC.fascia), capC = C(0x2f342f);
   for (const sg of [-1, 1]) F.box('roof', (XA0 + XB1 + 0.4) / 2, eaveY + rise / 2 + 0.07, FZ - WD / 2 + sg * half / 2, XB1 - XA0 + 0.6, 0.14, half / Math.cos(pitch), roofCol(), 3, 0, sg * pitch);
@@ -296,7 +292,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
     F.box('concreteV', cx, FL + 5.35, zB + D * 0.55, 1.4, 0.2, 2.0, C(0x5a564e), 1); SMOKE_SOURCES.push(F.P(cx, FL + 5.7, zB + D * 0.55)); colO(F, cx - 0.65, cx + 0.65, zB + D * 0.55 - 0.95, zB + D * 0.55 + 0.95); }
   // the porte-cochère: a flat roof on peeled posts, fluorescent tubes under it, the machines against the wall
   { const zc0 = zF, zc1 = zF + 5.5, x0 = ox0 - 0.2, x1 = XA0 - 0.1;
-    F.box('concreteV', (x0 + x1) / 2, (FL - 0.3) / 2, (zc0 + zc1) / 2, x1 - x0, FL + 0.3, zc1 - zc0, C(0xa9a59b), 2); platO(F, x0, x1, zc0, zc1, y0 + FL);
+    F.box('concreteV', (x0 + x1) / 2, (FL - 0.3) / 2, (zc0 + zc1) / 2, x1 - x0, FL + 0.3, zc1 - zc0, C(0xa9a59b), 2); platO(F, x0, x1, zc0, zc1, y0 + FL); dryBox(F, x0, x1, zc0, zc1, FL + 3.0);
     F.box('roof', (x0 + x1) / 2, FL + 3.1, (zc0 + zc1) / 2, x1 - x0 + 0.4, 0.14, zc1 - zc0 + 0.4, C(0x3c3f3a), 3, 0, 0.03); F.box('trim', (x0 + x1) / 2, FL + 3.0, zc1 + 0.2, x1 - x0 + 0.4, 0.4, 0.12, C(MC.fascia), 1);
     F.box('wood', (x0 + x1) / 2, FL + 2.76, zc1 - 0.4, x1 - x0, 0.26, 0.26, C(0x4a3a2e), 1);
     for (const px of [-26.6, -21.2, -15.6]) { F.add('wood', cylGeo(0.11, 0.14, 2.7, 8, 1), px, FL + 1.35, zc1 - 0.4, C(MC.post)); colO(F, px - 0.2, px + 0.2, zc1 - 0.6, zc1 - 0.2); }
@@ -355,13 +351,13 @@ function buildMotelOffice(F, y0, B, roofCol) {
     colO(F, -19.75, -18.65, zF - 0.2, zF, () => !M.open); }
   colO(F, ox0, lx0, zB, zF); colO(F, lx0, -23.0, zF - 0.22, zF + 0.02); colO(F, -20.4, -19.75, zF - 0.22, zF + 0.02); colO(F, -18.65, -17.8, zF - 0.22, zF + 0.02); colO(F, -15.2, XA0, zF - 0.22, zF + 0.02);
   colO(F, -23.0, -20.4, zF - 0.22, zF - 0.1); colO(F, -17.8, -15.2, zF - 0.22, zF - 0.1); colO(F, lx0 - 0.2, lx0, zB, zF); colO(F, lx1, XA0, zB, zF - 0.1); colO(F, lx0, lx1, zB, zB + 0.25);
-  platO(F, lx0, lx1, zB, zF, y0 + FL); M.inside = { lx0, lx1, zL0, zB, floor: y0 + FL };
+  dryBox(F, lx0, lx1, zB, zF, FL + 3.0); platO(F, lx0, lx1, zB, zF, y0 + FL); M.inside = { lx0, lx1, zL0, zB, floor: y0 + FL };
   M.pos.door = F.P(-19.2, 0, zF + 1.2); M.officeFront = F.P(-19.2, 0, zF);
 }
 
 // ---------------------------------------------------------------- the pole sign: Driftwood in aqua neon, and below it VACANCY with one dead letter
 function buildMotelSign(F, y0) {
-  const M = MOTEL, sp = F.P(3.5, 0, -6.4), sy = terrainHeight(sp.x, sp.z), SN = new Frame(sp.x, sy, sp.z, F.ry + Math.PI / 2), SS = new Frame(sp.x, sy, sp.z, F.ry - Math.PI / 2);
+  const M = MOTEL, sp = F.P(3.5, 0, -6.4), sy = drawnHeight(sp.x, sp.z), SN = new Frame(sp.x, sy, sp.z, F.ry + Math.PI / 2), SS = new Frame(sp.x, sy, sp.z, F.ry - Math.PI / 2);
   const steel = C(0x4a4d4d), cab = C(0x1b3d3b), cream = C(0xe6dfc8);
   SN.add('concreteV', cylGeo(0.42, 0.46, 0.5, 12), 0, 0.2, 0, C(0x8a867c)); for (const sx of [-1.45, 1.45]) { SN.add('metal', cylGeo(0.12, 0.14, 8.9, 10), sx, 4.45, 0, steel); const p = SN.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.3, x1: p.x + 0.3, z0: p.z - 0.3, z1: p.z + 0.3 }); }
   SN.box('paintedMetal', 0, 8.0, 0, 4.7, 1.75, 0.5, cab, 1); SN.box('metal', 0, 8.92, 0, 4.8, 0.1, 0.58, C(0xc9cdd1), 1); SN.box('metal', 0, 7.1, 0, 4.8, 0.1, 0.58, C(0xc9cdd1), 1);
@@ -397,7 +393,7 @@ function buildMotelLot(F, y0) {
   carAt(XB0 - 2.3 - 2.9, FZ + 2.5 * RW, nose2 + 0.03, 'truck', 0x4a5a3a);
   carAt(-24.0, -17.2, F.ry + Math.PI / 2 + 0.3, 'sedan', 0x5a5048);
   // two lamps on wooden poles, mercury-vapour, one at the front of the lot and one in the crook of the L
-  for (const [lx, lz, ar] of [[-5.5, -13.5, 0.6], [11.5, -21.0, -2.2]]) { const p = F.P(lx, 0, lz), y = terrainHeight(p.x, p.z), B = TOWN.b, d = F.D(1, 0, 0).applyAxisAngle(UP, ar);
+  for (const [lx, lz, ar] of [[-5.5, -13.5, 0.6], [11.5, -21.0, -2.2]]) { const p = F.P(lx, 0, lz), y = drawnHeight(p.x, p.z), B = TOWN.b, d = F.D(1, 0, 0).applyAxisAngle(UP, ar);
     B.wood.add(cylGeo(0.12, 0.17, 8.6, 8), p.x, y + 4.3, p.z, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), p.x + d.x * 0.6, y + 8.55, p.z + d.z * 0.6, Math.atan2(-d.z, d.x), C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), p.x + d.x * 1.1, y + 8.5, p.z + d.z * 1.1, Math.atan2(-d.z, d.x), C(0x8d9094));
     if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);

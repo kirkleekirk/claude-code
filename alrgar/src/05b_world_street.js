@@ -80,38 +80,6 @@ function layoutSide(list, side) {
 }
 const LOTS = [];
 function buildLot(side, z0, w) { const sx = side === 'E' ? 1 : -1; LOTS.push({ x: sx * 19, z: z0 + w / 2, w }); }
-// ---------- church ----------
-function buildChurch(side, z0) {
-  const sx = side === 'E' ? 1 : -1, ry = side === 'E' ? -Math.PI / 2 : Math.PI / 2;
-  const F = new Frame(sx * 21, 0.0, z0 + 13, ry);
-  const wc = PAINTS.white, tc = C(0xf0ece4);
-  const w = 11, d = 22, H = 6.2, rise = 5.2;
-  F.box('siding', 0, H / 2, -d / 2, w, H, d, wc, 2.4);
-  const half = w / 2 + 0.35, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
-  for (const sg of [-1, 1]) F.box('roof', sg * half / 2, H + rise / 2, -d / 2, len, 0.14, d + 0.6, C(0x3a3d40), 3, 0, 0, sg * -ang);
-  for (let i = 0; i < 8; i++) { const t = (i + 0.5) / 8; F.box('siding', 0, H + t * rise, -0.1, (1 - t) * w, rise / 8, 0.2, wc, 2.4); F.box('siding', 0, H + t * rise, -d + 0.1, (1 - t) * w, rise / 8, 0.2, wc, 2.4); }
-  // steeple
-  F.box('siding', 0, 5.5, 1.6, 3.6, 11, 3.2, wc, 2.4);
-  F.box('trim', 0, 11.2, 1.6, 4.0, 0.3, 3.6, tc, 1);
-  F.box('siding', 0, 13.2, 1.6, 2.6, 4.0, 2.6, wc, 2.4);
-  F.add('roof', new THREE.ConeGeometry(1.9, 8.5, 4, 1), 0, 19.4, 1.6, C(0x34373a), Math.PI / 4);
-  F.box('metal', 0, 24.2, 1.6, 0.08, 1.4, 0.08, C(0x8a8a80), 1); F.box('metal', 0, 24.5, 1.6, 0.7, 0.08, 0.08, C(0x8a8a80), 1);
-  // belfry openings (dark)
-  F.box('dark', 0, 13.6, 2.92, 1.2, 1.9, 0.06, C(0x0e0e0e), 1);
-  // door and windows
-  F.box('dark', 0, 1.4, 3.22, 1.6, 2.8, 0.08, C(0x3a2016), 1); F.box('trim', 0, 3.0, 3.25, 2.1, 0.25, 0.14, tc, 1);
-  F.win(0, 7.2, 3.22, 1.2, 1.6, 0.5, 8, 4);
-  for (let k = 0; k < 4; k++) for (const sg of [-1, 1]) { const zz = -3.5 - k * 4.6; const p = F.P(sg * (w / 2 + 0.01), 3.4, zz); TOWN.glass.add(p, F.D(sg, 0, 0), 1.1, 2.9, 0.6, 8, 4); }
-  F.box('concreteV', 0, 0.25, 5.4, 3, 0.5, 4, C(0xa8a69e), 2);
-  const sg = F.P(0, 0, 9.5); buildChurchSign(F);
-  const a = F.P(-w / 2 - 1, 0, 3.4), b = F.P(w / 2 + 1, 0, -d);
-  COLLIDERS.push({ x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) });
-}
-function buildChurchSign(F) { // lawn letter-board: "ST. BRENDAN'S / ALL ARE WELCOME / BINGO THURS 7PM"
-  F.box('wood', -1.1, 0.7, 10.5, 0.12, 1.4, 0.12, C(0xd8d4ca), 1); F.box('wood', 1.1, 0.7, 10.5, 0.12, 1.4, 0.12, C(0xd8d4ca), 1);
-  F.box('wood', 0, 1.25, 10.5, 2.5, 1.1, 0.12, C(0xe8e4da), 1);
-  F.sign(0, 1.25, 10.57, 2.3, 0.95, signUV("ST. BRENDAN'S", 'serif', 2.3 / 0.95, '#1a1a1a', '#f0ece0', 'BINGO THURSDAY 7 PM'));
-}
 // ---------- billboards (Rockstar-style satire) ----------
 function billboardTexture(kind) {
   const c = mkCanvas(1024, 384), g = c.getContext('2d');
@@ -275,9 +243,10 @@ function finishTown() {
   const fluorMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.35, emissive: 0xd0f0ff, emissiveIntensity: 0, vertexColors: true }); TOWN.fluorMat = fluorMat;
   const emissiveEveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true }); TOWN.emissiveEveMat = emissiveEveMat;
   const signMat = wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 });
-  const map = { siding: MATS.siding, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
-    ground: wetMat({ tex: TEX.ground, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
-  B.wood.boost(1.5); solidBucket(B).build(MATS.solid);
+  const map = { siding: MATS.siding, shingle: MATS.shingle, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
+    slab: wetMat({ tex: TEX.concrete, vcol: true, wetScale: 0 }), pblock: wetMat({ tex: { normalMap: TEX.cement.normalMap, roughnessMap: TEX.cement.roughnessMap }, vcol: true, grime: true, roughness: 0.8, wetScale: 0 }),   // indoors: a dry floor, painted block
+    ground: wetMat({ tex: TEX.ground, norm: 0.8, neutral: 0.55, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, norm: 0.75, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
+  solidBucket(B).build(MATS.solid);
   for (const k of Object.keys(map)) B[k].build(map[k], { shadow: !['signs', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve'].includes(k) });
   TOWN.glass.build(glassMat()); finishStorefronts();
   buildWireMesh();

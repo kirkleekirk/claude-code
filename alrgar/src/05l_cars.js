@@ -344,15 +344,15 @@ function carRecord(type, paintHex, seed, opts = {}) {
 }
 let _carSeed = 1;
 function placeCar(type, x, z, ry, paintHex, opts = {}) {
-  if (type === 'sedan') rr(4.9, 5.5);                    // the old generator drew its length here; the draw stays so that everything placed after it stays put
+  if (type === 'sedan' && !opts.prop) rr(4.9, 5.5);                    // the old generator drew its length here; the draw stays so that everything placed after it stays put
   let y = opts.y ?? 0.02; const q = new THREE.Quaternion().setFromAxisAngle(UP, ry);
   if (opts.slope) { // sit the wheels on the ground and tilt with it
     const fx = Math.sin(ry), fz = Math.cos(ry), lx = Math.cos(ry), lz = -Math.sin(ry), g = (a, b) => groundHeight(x + fx * a + lx * b, z + fz * a + lz * b);
     const hf = g(1.45, 0), hb = g(-1.45, 0), hp = g(0, 0.75), hn = g(0, -0.75);
     y = (hf + hb + hp + hn) / 4 + 0.02; opts.sa = (hf - hb) / 2.9; opts.sb = (hp - hn) / 1.5; q.setFromEuler(new THREE.Euler(-Math.atan2(hf - hb, 2.9), ry, Math.atan2(hp - hn, 1.5), 'YXZ'));
   }
-  PARKED.push({ x, z, ry, type, y, sa: opts.sa || 0, sb: opts.sb || 0 });
-  const rec = carRecord(type, paintHex, _carSeed++ * 7 + 3, opts); rec.m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, ONE); rec.x = x; rec.y = y; rec.z = z; rec.on = opts.on || null; CARSYS.list.push(rec);
+  if (!opts.prop) PARKED.push({ x, z, ry, type, y, sa: opts.sa || 0, sb: opts.sb || 0 });   // prop: up on a hoist, under a tarp: not in the street's books
+  const rec = carRecord(type, paintHex, opts.prop ? 9001 + PARKED.length : _carSeed++ * 7 + 3, opts); rec.m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, ONE); rec.x = x; rec.y = y; rec.z = z; rec.on = opts.on || null; CARSYS.list.push(rec); if (opts.prop) return rec;
   const hw = 1.1, hl = 2.8, s = Math.abs(Math.sin(ry)) > 0.5; COLLIDERS.push({ x0: x - (s ? hl : hw), x1: x + (s ? hl : hw), z0: z - (s ? hw : hl), z1: z + (s ? hw : hl) }); return rec;
 }
 function carMover(type, paintHex, i) { // a car that drives: an empty holder that the traffic code moves

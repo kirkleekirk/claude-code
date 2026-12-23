@@ -32,7 +32,7 @@ const VARIANT_ROOM = { 0: 'mercantile', 1: 'hardware', 2: 'bar', 3: null, 4: 'gr
 const COVER = { none: 0, drapes: 1, shade: 2, blinds: 3, closed: 4, cafe: 5, stained: 6, net: 7, paper: 8 };
 
 // ---------- lettering painted on the glass ----------
-const DECA = { c: null, g: null, n: 0, W: 2048, H: 1536, cw: 340, ch: 212 };
+const DECA = { c: null, g: null, n: 0, W: 2048, H: 1792, cw: 340, ch: 212 };
 function letterUV(lines, style = 'gold') {   // lines: [text, relative size, font]; returns an atlas rect
   if (!DECA.c) { DECA.k = P().tex < 1024 ? 0.5 : 1; DECA.c = mkCanvas(DECA.W * DECA.k, DECA.H * DECA.k); DECA.g = DECA.c.getContext('2d'); DECA.g.scale(DECA.k, DECA.k); }
   const cols = Math.floor(DECA.W / DECA.cw), i = DECA.n++, g = DECA.g, x0 = (i % cols) * DECA.cw, y0 = Math.floor(i / cols) * DECA.ch; if (y0 + DECA.ch > DECA.H) { console.warn('lettering sheet full'); return null; }
@@ -47,7 +47,7 @@ class GlassBuilder {
   constructor() { this.a = { position: [], normal: [], winUV: [], aRP: [], aRoom: [], aCell: [], aWin: [], aCov: [], aDec: [], aDecP: [], aAvg: [] }; this.idx = []; this.n = 0; }
   // c centre, n outward normal, opt: { room, at: [x, y, z] of the centre inside the room, ax: axis into the room, cover: [kind, amount], decal: rect, decalAt: [u, v, width, height] in the pane, seed }
   add(c, n, w, h, depth, variant, lit, opt = {}) {
-    const A = this.a, R = new THREE.Vector3().crossVectors(UP, n).normalize(), hs = (k) => { const q = Math.sin(c.x * 12.9898 + c.y * 78.233 + c.z * 37.719 + k * 11.31) * 43758.5453; return q - Math.floor(q); }, seed = opt.seed ?? hs(0);
+    const A = this.a, R = new THREE.Vector3().crossVectors(UP, n).normalize(), hs = (k) => { const q = Math.sin((opt.seed !== undefined ? opt.seed * 917.31 : c.x * 12.9898 + c.y * 78.233 + c.z * 37.719) + k * 11.31) * 43758.5453; return q - Math.floor(q); }, seed = opt.seed ?? hs(0);   // both sashes of a window share its seed, so they share its curtain and its bedtime
     let name = opt.room ?? VARIANT_ROOM[variant], home = false; if (!name || !ROOMS[name]) { const L = opt.up ? UP_ROOMS : HOME_ROOMS; name = L[Math.floor(hs(1) * L.length)]; home = true; }
     const [u0, v0, du, dv, W, H, D, C, , , ar, ag, ab] = ROOMS[name], ax = opt.ax || new THREE.Vector3(-n.x, 0, -n.z), X = new THREE.Vector3(-ax.z, 0, ax.x), at = opt.at || [clamp(W * (0.5 + (hs(2) - 0.5) * 0.3), w / 2 + 0.05, Math.max(w / 2 + 0.05, W - w / 2 - 0.05)), Math.min(H - h / 2 - 0.05, h > 1.7 ? h / 2 + 0.05 : 0.9 + h / 2), 0];
     let cv = opt.cover; if (!cv) { const q = hs(3), a = hs(4); cv = !home ? [0, 0] : q < 0.44 ? [1, 0.22 + a * 0.14] : q < 0.62 ? [2, 0.2 + a * 0.45] : q < 0.74 ? [3, 0.55 + a * 0.45] : q < 0.83 ? [4, 1] : q < 0.92 ? [7, 1] : [5, 0.5]; }

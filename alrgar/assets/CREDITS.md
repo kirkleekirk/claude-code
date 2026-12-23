@@ -15,7 +15,7 @@ Built from photo scans by `tools/make_textures.py` (materials) and `tools/make_f
 | asphalt | ambientCG `Concrete034`, recoloured | CC0 1.0 |
 | concrete (sidewalks) | Poly Haven `concrete_floor_01`, `aerial_grass_rock` | CC0 1.0 |
 | cement | Poly Haven `plaster_grey_04`, ambientCG `Concrete028` | CC0 1.0 |
-| siding, wood | Poly Haven `brown_planks_04` | CC0 1.0 |
+| siding, shingle, wood | Poly Haven `brown_planks_04` | CC0 1.0 |
 | brick | ambientCG `Bricks051` | CC0 1.0 |
 | roof | drawn in code, grain from Poly Haven `concrete_floor_01`, moss from `aerial_grass_rock` | CC0 1.0 |
 | bark, barkmoss | Poly Haven `bark_brown_02`, `aerial_grass_rock` | CC0 1.0 |

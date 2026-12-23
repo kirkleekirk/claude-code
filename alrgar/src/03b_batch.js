@@ -16,9 +16,9 @@ function rangeSphere(p, from, to, index = null) {   // bounding sphere of a run 
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = from; i < to; i++) { const k = (index ? index[i] : i) * 3, x = p[k], y = p[k + 1], z = p[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
   return new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2);
 }
-function piece(geo, mat, sphere, { shadow = false, receive = true, layer = 0, name = '', far = 0 } = {}) {
+function piece(geo, mat, sphere, { shadow = false, receive = true, layer = 0, name = '', far = 0, cls = -1 } = {}) {   // cls: size class; its distance is stretched or cut with the height of the picture in pixels
   geo.boundingSphere = sphere; const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = receive; m.matrixAutoUpdate = false; if (layer) m.layers.set(layer); scene.add(m);
-  CHUNKS.push({ m, x: sphere.center.x, y: sphere.center.y, z: sphere.center.z, r: sphere.radius, far }); return m;
+  CHUNKS.push({ m, x: sphere.center.x, y: sphere.center.y, z: sphere.center.z, r: sphere.radius, far, cls, shadow }); return m;
 }
 const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
 // roughness, metalness, wood grain, how much the rain darkens it
@@ -34,7 +34,7 @@ function buildBucket(bucket, material, { shadow = true, receive = true, layer = 
     const a = g.attributes.position.array; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 3) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1]; if (a[i + 2] < z0) z0 = a[i + 2]; if (a[i + 2] > z1) z1 = a[i + 2]; }
     const e = [x1 - x0, y1 - y0, z1 - z0].sort((p, q) => p - q); cls[layer ? 3 : g.userData.cls ?? sizeClass(e[1])].push({ g, n: a.length / 9, x: (x0 + x1) / 2, z: (z0 + z1) / 2 }); }
   const parts = cls.flatMap((L, k) => splitByPlace(L, chunk, k ? span : 40, SPAN_OF[k]).map((q) => [q, k])), g = BGU.mergeGeometries(parts.flatMap(([L]) => L.map((q) => q.g)), false), p = g.attributes.position.array; let at = 0; bucket.geos = [];
-  for (const [L, k] of parts) { const n = L.reduce((s, q) => s + q.n * 3, 0), s = shareGeo(g); s.setDrawRange(at, n); piece(s, material, rangeSphere(p, at, at + n), { shadow: shadow && k > 0, receive, layer: layer || (k < 2 ? LAYER_FINE : 0), far: far || FAR_OF[k], name: bucket.name }); at += n; }
+  for (const [L, k] of parts) { const n = L.reduce((s, q) => s + q.n * 3, 0), s = shareGeo(g); s.setDrawRange(at, n); piece(s, material, rangeSphere(p, at, at + n), { shadow: shadow && k > 0, receive, layer: layer || (k < 2 ? LAYER_FINE : 0), far: far || FAR_OF[k], cls: far ? -1 : k, name: bucket.name }); at += n; }
 }
 function chunkIndexed(g, mat, cell, opt = {}) {   // an indexed surface (terrain, roads, windows) cut along a square grid; opt.skip(x, z): drop triangles that lie wholly where this is true
   const p = g.attributes.position.array, ix = g.index.array, T = ix.length / 3, key = new Int32Array(T), cells = new Map(), sk = opt.skip;
@@ -67,8 +67,8 @@ const CULL = { x: 1e9, z: 1e9, t: 0, fog: 0 };
 function updateChunks(dt) {
   const p = camera.position; CULL.t -= dt; if (CULL.t > 0 && Math.hypot(p.x - CULL.x, p.z - CULL.z) < 5) return; CULL.t = 0.7; CULL.x = p.x; CULL.z = p.z;
   // how far the air lets you see: what is left of a thing's contrast falls to 1 % there
-  const h = FOGU.uHFog.value, dens = scene.fog.density + h.x * Math.exp(-h.y * Math.max(0, p.y - 4)) * 0.8, see = clamp(4.6 / Math.max(dens, 1e-5), 260, 9000);
-  for (const c of CHUNKS) { const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) - c.r, f = c.far ? Math.min(c.far, see) : see, vis = d < f; if (c.own) { if (c.off !== !vis) { if (!vis) { c.was = c.m.visible; c.m.visible = false; } else if (c.off) c.m.visible = c.was ?? true; c.off = !vis; } } else if (c.m2) { const nr = d < c.lodAt; c.m.visible = vis && nr; c.m2.visible = vis && !nr; } else c.m.visible = vis; }
+  const h = FOGU.uHFog.value, dens = scene.fog.density + h.x * Math.exp(-h.y * Math.max(0, p.y - 4)) * 0.8, see = clamp(4.6 / Math.max(dens, 1e-5), 260, 9000), K = clamp(renderer.domElement.height / 860, 0.5, 1.25), thin = P().shadow >= 2048 ? 0 : 1;   // thin: parts too slim for the shadow map throw no shadow
+  for (const c of CHUNKS) { const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) - c.r, f = c.far ? Math.min(c.cls >= 0 ? c.far * K : c.far, see) : see, vis = d < f; if (c.cls >= 0) c.m.castShadow = c.shadow && c.cls > thin; if (c.own) { if (c.off !== !vis) { if (!vis) { c.was = c.m.visible; c.m.visible = false; } else if (c.off) c.m.visible = c.was ?? true; c.off = !vis; } } else if (c.m2) { const nr = d < c.lodAt; c.m.visible = vis && nr; c.m2.visible = vis && !nr; } else c.m.visible = vis; }
 }
 // in the mirror of a wet road the trees close by are pictures too: the ripples hide the difference
 function mirrorTrees(on) { for (const T of [FOREST, DECID]) if (T.imp && T.all) { T.imp.count = on ? T.all : T.far; for (const H of T.hi) H.visible = !on; } }

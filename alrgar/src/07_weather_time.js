@@ -6,18 +6,18 @@ const STATE = { expMul: 1, indoor: false, hour: 17.6, rain: 0.6, fogExtra: 0.0, 
 // fog/skyZ/cloud: colours of the air, zenith and clouds. fogH/fogB: ground fog and even haze per metre. sunI: the overcast "key" from high up (soft shadows under cars, awnings and trees).
 // gam: mid-tone weight of the grade (below 1 = deeper), con/sat: contrast and saturation, hem: moonlit/sky fill, amb: daylight inside windows.
 const TOD = [
-  { h: 0.0, fog: '#142021', fogH: 0.0075, fogB: 0.0011, skyZ: '#050809', cloud: '#0b1112', sunI: 0.05, sunCol: '#8aa0bf', elev: 58, envI: 0.22, exp: 1.55, lamps: 1, win: 0.7, night: 1, sat: 0.9, con: 1.08, gam: 0.97, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.03, 1.06], hi: [1.06, 1.0, 0.9], vig: 0.45, hem: 14, amb: 0.0 },
-  { h: 2.5, fog: '#121c1d', fogH: 0.013, fogB: 0.0018, skyZ: '#040607', cloud: '#090d0e', sunI: 0.04, sunCol: '#8aa0bf', elev: 58, envI: 0.18, exp: 1.45, lamps: 1, win: 0.3, night: 1, sat: 0.8, con: 1.1, gam: 0.95, lift: [0.002, 0.005, 0.008], gain: [1, 1, 1], sh: [0.9, 1.02, 1.06], hi: [1.04, 1.0, 0.92], vig: 0.5, hem: 12, amb: 0.0 },
-  { h: 3.5, fog: '#111819', fogH: 0.025, fogB: 0.0026, skyZ: '#030505', cloud: '#080b0c', sunI: 0.03, sunCol: '#8aa0bf', elev: 58, envI: 0.15, exp: 1.4, lamps: 1, win: 0.2, night: 1, sat: 0.7, con: 1.12, gam: 0.95, lift: [0.002, 0.006, 0.008], gain: [1, 1, 1], sh: [0.9, 1.02, 1.05], hi: [1.02, 1.0, 0.95], vig: 0.55, hem: 11, amb: 0.0 },
-  { h: 5.3, fog: '#1a2426', fogH: 0.011, fogB: 0.0014, skyZ: '#0b1012', cloud: '#141b1d', sunI: 0.08, sunCol: '#9aaac0', elev: 58, envI: 0.25, exp: 1.5, lamps: 1, win: 0.25, night: 0.95, sat: 0.82, con: 1.08, gam: 0.96, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.92, 1.02, 1.06], hi: [1.03, 1.0, 0.95], vig: 0.45, hem: 12, amb: 0.02 },
-  { h: 6.6, fog: '#48545b', fogH: 0.006, fogB: 0.0009, skyZ: '#36424c', cloud: '#46525a', sunI: 0.5, sunCol: '#b9c3d0', elev: 62, envI: 0.6, exp: 1.45, lamps: 0.6, win: 0.5, night: 0.4, sat: 0.94, con: 1.16, gam: 0.9, lift: [0.002, 0.004, 0.006], gain: [1, 1, 1], sh: [0.94, 1.0, 1.05], hi: [1.0, 1.0, 0.98], vig: 0.38, hem: 6, amb: 0.1 },
-  { h: 8.0, fog: '#7f898a', fogH: 0.0012, fogB: 0.00026, skyZ: '#99a3a5', cloud: '#7d8789', sunI: 1.15, sunCol: '#dfe6ea', elev: 64, envI: 1.08, exp: 2.0, lamps: 0, win: 0.45, night: 0, sat: 1.12, con: 1.36, gam: 0.87, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.02, 1.0, 0.97], vig: 0.3, hem: 0.8, amb: 0.16 },
-  { h: 12.0, fog: '#8f9899', fogH: 0.0007, fogB: 0.00018, skyZ: '#b3bbbc', cloud: '#929b9c', sunI: 1.5, sunCol: '#eaeff1', elev: 68, envI: 1.12, exp: 2.1, lamps: 0, win: 0.35, night: 0, sat: 1.14, con: 1.38, gam: 0.86, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.02, 1.0, 0.97], vig: 0.28, hem: 0.3, amb: 0.18 },
-  { h: 15.8, fog: '#808988', fogH: 0.0009, fogB: 0.00022, skyZ: '#9aa2a2', cloud: '#7e8787', sunI: 1.15, sunCol: '#e6e6e0', elev: 64, envI: 1.08, exp: 2.1, lamps: 0, win: 0.5, night: 0, sat: 1.12, con: 1.38, gam: 0.87, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.03, 1.0, 0.96], vig: 0.3, hem: 0.4, amb: 0.16 },
-  { h: 16.7, fog: '#69747a', fogH: 0.0013, fogB: 0.0003, skyZ: '#76818a', cloud: '#687279', sunI: 0.9, sunCol: '#dcd8cf', elev: 63, envI: 0.94, exp: 1.92, lamps: 0.3, win: 0.7, night: 0.1, sat: 1.06, con: 1.33, gam: 0.87, lift: [0.0, 0.002, 0.004], gain: [1, 1, 1], sh: [0.93, 1.0, 1.06], hi: [1.04, 1.0, 0.94], vig: 0.33, hem: 0.9, amb: 0.14 },
-  { h: 17.2, fog: '#4c585f', fogH: 0.0021, fogB: 0.00045, skyZ: '#3a4652', cloud: '#48545d', sunI: 0.55, sunCol: '#cdc3b6', elev: 62, envI: 0.72, exp: 1.95, lamps: 1, win: 0.9, night: 0.35, sat: 1.0, con: 1.3, gam: 0.88, lift: [0.001, 0.003, 0.005], gain: [1, 1, 1], sh: [0.92, 1.0, 1.07], hi: [1.06, 1.0, 0.9], vig: 0.38, hem: 2.2, amb: 0.1 },
-  { h: 18.6, fog: '#212d34', fogH: 0.0046, fogB: 0.0008, skyZ: '#121a21', cloud: '#1c252c', sunI: 0.14, sunCol: '#8fa0b8', elev: 58, envI: 0.32, exp: 1.6, lamps: 1, win: 0.95, night: 0.8, sat: 0.94, con: 1.16, gam: 0.95, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.02, 1.07], hi: [1.07, 1.0, 0.9], vig: 0.42, hem: 12, amb: 0.03 },
-  { h: 21.0, fog: '#152021', fogH: 0.0075, fogB: 0.0011, skyZ: '#060909', cloud: '#0c1213', sunI: 0.06, sunCol: '#8aa0bf', elev: 58, envI: 0.24, exp: 1.55, lamps: 1, win: 0.85, night: 1, sat: 0.9, con: 1.08, gam: 0.97, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.03, 1.06], hi: [1.06, 1.0, 0.9], vig: 0.45, hem: 14, amb: 0.0 },
+  { h: 0.0, ev: -5.85, fog: '#142021', fogH: 0.0075, fogB: 0.0011, skyZ: '#050809', cloud: '#0b1112', sunI: 0.05, sunCol: '#8aa0bf', elev: 58, envI: 0.22, exp: 1.55, lamps: 1, win: 0.7, night: 1, sat: 0.9, con: 1.08, gam: 0.97, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.03, 1.06], hi: [1.06, 1.0, 0.9], vig: 0.45, hem: 14, amb: 0.0 },
+  { h: 2.5, ev: -6.15, fog: '#121c1d', fogH: 0.013, fogB: 0.0018, skyZ: '#040607', cloud: '#090d0e', sunI: 0.04, sunCol: '#8aa0bf', elev: 58, envI: 0.18, exp: 1.45, lamps: 1, win: 0.3, night: 1, sat: 0.8, con: 1.1, gam: 0.95, lift: [0.002, 0.005, 0.008], gain: [1, 1, 1], sh: [0.9, 1.02, 1.06], hi: [1.04, 1.0, 0.92], vig: 0.5, hem: 12, amb: 0.0 },
+  { h: 3.5, ev: -6.3, fog: '#111819', fogH: 0.025, fogB: 0.0026, skyZ: '#030505', cloud: '#080b0c', sunI: 0.03, sunCol: '#8aa0bf', elev: 58, envI: 0.15, exp: 1.4, lamps: 1, win: 0.2, night: 1, sat: 0.7, con: 1.12, gam: 0.95, lift: [0.002, 0.006, 0.008], gain: [1, 1, 1], sh: [0.9, 1.02, 1.05], hi: [1.02, 1.0, 0.95], vig: 0.55, hem: 11, amb: 0.0 },
+  { h: 5.3, ev: -5.75, fog: '#1a2426', fogH: 0.011, fogB: 0.0014, skyZ: '#0b1012', cloud: '#141b1d', sunI: 0.08, sunCol: '#9aaac0', elev: 58, envI: 0.25, exp: 1.5, lamps: 1, win: 0.25, night: 0.95, sat: 0.82, con: 1.08, gam: 0.96, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.92, 1.02, 1.06], hi: [1.03, 1.0, 0.95], vig: 0.45, hem: 12, amb: 0.02 },
+  { h: 6.6, ev: -4.95, fog: '#48545b', fogH: 0.006, fogB: 0.0009, skyZ: '#36424c', cloud: '#46525a', sunI: 0.5, sunCol: '#b9c3d0', elev: 62, envI: 0.6, exp: 1.45, lamps: 0.6, win: 0.5, night: 0.4, sat: 0.94, con: 1.16, gam: 0.9, lift: [0.002, 0.004, 0.006], gain: [1, 1, 1], sh: [0.94, 1.0, 1.05], hi: [1.0, 1.0, 0.98], vig: 0.38, hem: 6, amb: 0.1 },
+  { h: 8.0, ev: -3.5, fog: '#7f898a', fogH: 0.0012, fogB: 0.00026, skyZ: '#99a3a5', cloud: '#7d8789', sunI: 1.15, sunCol: '#dfe6ea', elev: 64, envI: 1.08, exp: 1.62, lamps: 0, win: 0.45, night: 0, sat: 1.08, con: 1.28, gam: 0.9, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.02, 1.0, 0.97], vig: 0.3, hem: 0.8, amb: 0.16 },
+  { h: 12.0, ev: -3.3, fog: '#8f9899', fogH: 0.0007, fogB: 0.00018, skyZ: '#b3bbbc', cloud: '#929b9c', sunI: 1.5, sunCol: '#eaeff1', elev: 68, envI: 1.12, exp: 1.55, lamps: 0, win: 0.35, night: 0, sat: 1.08, con: 1.3, gam: 0.89, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.02, 1.0, 0.97], vig: 0.28, hem: 0.3, amb: 0.18 },
+  { h: 15.8, ev: -3.55, fog: '#808988', fogH: 0.0009, fogB: 0.00022, skyZ: '#9aa2a2', cloud: '#7e8787', sunI: 1.15, sunCol: '#e6e6e0', elev: 64, envI: 1.08, exp: 1.68, lamps: 0, win: 0.5, night: 0, sat: 1.07, con: 1.3, gam: 0.89, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.03, 1.0, 0.96], vig: 0.3, hem: 0.4, amb: 0.16 },
+  { h: 16.7, ev: -4.15, fog: '#69747a', fogH: 0.0013, fogB: 0.0003, skyZ: '#76818a', cloud: '#687279', sunI: 0.9, sunCol: '#dcd8cf', elev: 63, envI: 0.94, exp: 1.72, lamps: 0.3, win: 0.7, night: 0.1, sat: 1.06, con: 1.28, gam: 0.89, lift: [0.0, 0.002, 0.004], gain: [1, 1, 1], sh: [0.93, 1.0, 1.06], hi: [1.04, 1.0, 0.94], vig: 0.33, hem: 0.9, amb: 0.14 },
+  { h: 17.2, ev: -4.65, fog: '#4c585f', fogH: 0.0021, fogB: 0.00045, skyZ: '#3a4652', cloud: '#48545d', sunI: 0.55, sunCol: '#cdc3b6', elev: 62, envI: 0.72, exp: 1.9, lamps: 1, win: 0.9, night: 0.35, sat: 1.0, con: 1.27, gam: 0.89, lift: [0.001, 0.003, 0.005], gain: [1, 1, 1], sh: [0.92, 1.0, 1.07], hi: [1.06, 1.0, 0.9], vig: 0.38, hem: 2.2, amb: 0.1 },
+  { h: 18.6, ev: -5.35, fog: '#212d34', fogH: 0.0046, fogB: 0.0008, skyZ: '#121a21', cloud: '#1c252c', sunI: 0.14, sunCol: '#8fa0b8', elev: 58, envI: 0.32, exp: 1.6, lamps: 1, win: 0.95, night: 0.8, sat: 0.94, con: 1.16, gam: 0.95, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.02, 1.07], hi: [1.07, 1.0, 0.9], vig: 0.42, hem: 12, amb: 0.03 },
+  { h: 21.0, ev: -5.8, fog: '#152021', fogH: 0.0075, fogB: 0.0011, skyZ: '#060909', cloud: '#0c1213', sunI: 0.06, sunCol: '#8aa0bf', elev: 58, envI: 0.24, exp: 1.55, lamps: 1, win: 0.85, night: 1, sat: 0.9, con: 1.08, gam: 0.97, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.03, 1.06], hi: [1.06, 1.0, 0.9], vig: 0.45, hem: 14, amb: 0.0 },
 ];
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function sampleTOD(h) {
@@ -64,7 +64,7 @@ function applyTimeAndWeather(dt) {
   if (sun.shadow) sun.shadow.intensity = 0.74;
   scene.environmentIntensity = k.envI * (STATE.indoor ? 0.4 : 1);
   STATE.expMul = lerp(STATE.expMul, STATE.indoor ? 0.66 : 1.0, 1 - Math.exp(-dt * 1.6));   // the eye adapts: a lit room is not judged by the dusk outside
-  renderer.toneMappingExposure = k.exp * STATE.expMul;
+  renderer.toneMappingExposure = k.exp * STATE.expMul; EYE.target = k.ev - (STATE.indoor ? 0.5 : 0);
   // local light adaptation: the more lamp and neon light around you, the less of the moonlit shade you notice (a dark road stays readable, a lit street does not wash out)
   ADAPT.t -= dt;
   if (ADAPT.t <= 0) { ADAPT.t = 0.25; let A = 0; const cp = camera.position;
@@ -128,6 +128,14 @@ function applyTimeAndWeather(dt) {
 
 // ---------- rain streaks ----------
 const RAIN = { mesh: null, mat: null, box: new THREE.Vector3(36, 24, 36), splash: null };
+// ---------- roofs the rain stops at: porches, awnings, canopies, rooms you can walk into ----------
+const DRY = { list: [], near: [], at: new THREE.Vector3(1e9, 0, 0), a: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, b: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, n: { value: 0 } };
+function dryBox(F, x0, x1, z0, z1, y) { const c = F.P((x0 + x1) / 2, y, (z0 + z1) / 2); DRY.list.push({ cx: c.x, cz: c.z, y: c.y, hx: Math.abs(x1 - x0) / 2, hz: Math.abs(z1 - z0) / 2, c: Math.cos(F.ry), s: Math.sin(F.ry) }); }   // y: underside of the roof, in the frame's own height
+function updateDry(p) {   // the eight nearest go to the rain shader
+  if (p.distanceToSquared(DRY.at) < 0.4) return; DRY.at.copy(p); const far = (o) => { const r = Math.max(o.hx, o.hz); return Math.hypot(Math.max(0, Math.abs(o.cx - p.x) - r), Math.max(0, Math.abs(o.cz - p.z) - r)); };
+  DRY.near = DRY.list.map((o) => [o, far(o)]).filter((q) => q[1] < 20).sort((u, v) => u[1] - v[1]).slice(0, 8).map((q) => q[0]); DRY.near.forEach((o, i) => { DRY.a.value[i].set(o.cx, o.cz, o.hx, o.hz); DRY.b.value[i].set(o.c, o.s, o.y, 0); }); DRY.n.value = DRY.near.length;
+}
+const isDry = (x, y, z) => DRY.near.some((o) => { const dx = x - o.cx, dz = z - o.cz; return y < o.y && Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz; });
 function buildRain() {
   if (RAIN.mesh) { scene.remove(RAIN.mesh); RAIN.mesh.geometry.dispose(); }
   const N = P().rain, base = new THREE.PlaneGeometry(1, 1);
@@ -136,10 +144,10 @@ function buildRain() {
   g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = N;
   const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uBox: { value: RAIN.box }, uCam: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3(1.2, -9.5, 0.4) }, uLen: { value: 0.55 }, uWidth: { value: 0.0038 },
     uCount: { value: 0.5 }, uAmb: { value: new THREE.Vector3(0.1, 0.1, 0.1) }, uLP: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uLC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uLN: { value: 0 }, uPix: { value: 800 }, uAlpha: { value: 0.5 } }]);
-  Object.assign(u, FOGU);
+  Object.assign(u, FOGU, { uDryA: DRY.a, uDryB: DRY.b, uDryN: DRY.n });
   RAIN.mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
     vertexShader: `attribute vec4 aOff; uniform float uTime; uniform vec3 uBox; uniform vec3 uCam; uniform vec3 uVel; uniform float uLen; uniform float uWidth; uniform float uCount; uniform vec3 uAmb;
-      uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform int uLN; uniform float uPix;
+      uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform int uLN; uniform float uPix; uniform vec4 uDryA[8], uDryB[8]; uniform int uDryN;
       varying vec2 vUv; varying vec3 vCol; varying float vA;
       
 ${THREE.ShaderChunk.fog_pars_vertex}
@@ -149,6 +157,7 @@ ${THREE.ShaderChunk.fog_pars_vertex}
         vec3 v = uVel * ( 0.85 + aOff.w * 0.3 );
         vec3 origin = uCam - uBox * 0.5;
         vec3 p = mod( aOff.xyz * uBox + v * uTime - origin, uBox ) + origin;
+        for ( int i = 0; i < 8; i ++ ) { if ( i >= uDryN ) break; vec2 d = p.xz - uDryA[ i ].xy; vec4 b = uDryB[ i ]; if ( p.y < b.z && abs( d.x * b.x - d.y * b.y ) < uDryA[ i ].z && abs( d.x * b.y + d.y * b.x ) < uDryA[ i ].w ) on = 0.0; }
         vec3 dir = normalize( v );
         vec3 toCam = normalize( cameraPosition - p );
         vec3 side = normalize( cross( dir, toCam ) );
@@ -187,7 +196,7 @@ ${THREE.ShaderChunk.fog_pars_fragment}
 }
 function updateRain(dt) {
   const u = RAIN.mat.uniforms, k = LOOK;
-  u.uTime.value = U.time.value; u.uCam.value.copy(camera.position);
+  updateDry(camera.position); u.uTime.value = U.time.value; u.uCam.value.copy(camera.position);
   u.uCount.value = clamp(STATE.rain * 1.15, 0, 1);
   u.uVel.value.set(U.wind.value.x * (0.6 + STATE.rain), -9.5, U.wind.value.y * (0.6 + STATE.rain));
   const fl = STATE.flash * 2.5;
@@ -236,7 +245,7 @@ function updateSplashes(dt) {
   S.acc += dt * STATE.rain * S.N * 2.6; const n = Math.min(S.N, Math.floor(S.acc)); S.acc -= n;
   const a = S.attr.array, c = camera.position;
   for (let i = 0; i < n; i++) { const ang = rand() * 6.283, rad = Math.sqrt(rand()) * 15 + 0.6; const x = c.x + Math.cos(ang) * rad, z = c.z + Math.sin(ang) * rad;
-    const k = S.head; S.head = (S.head + 1) % S.N; a[k * 4] = x; a[k * 4 + 1] = groundHeight(x, z) + 0.02; a[k * 4 + 2] = z; a[k * 4 + 3] = U.time.value - rand() * 0.05; }
+    const gy = groundHeight(x, z), k = S.head; if (isDry(x, gy, z)) continue; S.head = (S.head + 1) % S.N; a[k * 4] = x; a[k * 4 + 1] = gy + 0.02; a[k * 4 + 2] = z; a[k * 4 + 3] = U.time.value - rand() * 0.05; }
   if (n) S.attr.needsUpdate = true;
   S.mesh.visible = STATE.rain > 0.02;
 }

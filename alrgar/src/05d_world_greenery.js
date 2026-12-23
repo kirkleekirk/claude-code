@@ -80,7 +80,7 @@ function makeDecidGeo(seed, kind) { // kind 0 yard maple (broad, half its leaves
 const DECID = { hi: [], imp: null, list: [], last: new THREE.Vector3(1e9, 0, 0) }, DECIDIMP = { key: 'dec', tile: [176, 224], W: 11.5, H: 11, cy: 9.2, rows: [0, 0.62, 1.2], cut: [0.16, 0.42], color: 0xffffff, looks: [0, 1, 2, 3, 4, 5, 6].map((k) => [k, 0]) };
 function buildDecid() {
   const tex = mapleTex(), geos = [makeDecidGeo(101, 0), makeDecidGeo(202, 0), makeDecidGeo(303, 1), makeDecidGeo(404, 1), makeDecidGeo(505, 2), makeDecidGeo(616, 2), makeDecidGeo(727, 2)], low = P().tex < 1024;
-  const moss = windify(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xb4b8a8, wetDark: 0.62, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 1.3 }), 0.3), pale = windify(wetMat({ tex: TEX.bark, vcol: true, color: 0xfff4e6, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 0.7 }), 0.3);
+  const moss = windify(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xe6ecdc, wetDark: 0.62, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 1.3 }), 0.3), pale = windify(wetMat({ tex: TEX.bark, vcol: true, norm: 0.27, neutral: 0.6, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 0.7 }), 0.3);
   const leaf = windify(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.4, rough: 0.6, cut: 0.4, bias: 0.8, thin: 0.16, spread: 0.46, env: 1 }), 0.5), cap = low ? 26 : 60;
   DECID.tris = geos.map((g) => g.attributes.position.count / 3); DECID.maxD = low ? 62 : 115;
   DECID.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [k === 2 || k === 3 ? pale : moss, leaf], cap); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
@@ -89,7 +89,7 @@ function buildDecid() {
   DECID.imp = new THREE.InstancedMesh(quad, impostorMat(it, DECIDIMP), YARD_TREES.length); DECID.imp.frustumCulled = false; DECID.imp.count = 0; scene.add(DECID.imp); DECID.impTex = it;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   YARD_TREES.forEach((t, i) => {
-    const y = terrainHeight(t.x, t.z), v = t.kind === 0 ? i % 2 : t.kind === 2 ? 4 + (i % 3) : 2 + (i % 2); q.setFromAxisAngle(UP, t.kind === 2 ? Math.atan2(-t.lz, t.lx) + Math.sin(t.x * 3.7 + t.z) * 0.22 : (t.x * 7.3 + t.z) % 6.28);
+    const y = drawnHeight(t.x, t.z), v = t.kind === 0 ? i % 2 : t.kind === 2 ? 4 + (i % 3) : 2 + (i % 2); q.setFromAxisAngle(UP, t.kind === 2 ? Math.atan2(-t.lz, t.lx) + Math.sin(t.x * 3.7 + t.z) * 0.22 : (t.x * 7.3 + t.z) % 6.28);
     if (t.lean && t.kind !== 2) q.premultiply(q2.setFromAxisAngle(new THREE.Vector3(t.lz, 0, -t.lx).normalize(), t.lean));
     m.compose(new THREE.Vector3(t.x, y - 0.1, t.z), q, new THREE.Vector3(t.s, t.s, t.s)); DECID.list.push({ x: t.x, z: t.z, v, lx: t.kind === 2 ? t.lx : 0, lz: t.kind === 2 ? t.lz : 0, f: i % 2 ? 1 : -1, m: Float32Array.from(m.elements) });
     COLLIDERS.push({ x0: t.x - 0.4, x1: t.x + 0.4, z0: t.z - 0.4, z1: t.z + 0.4 });
@@ -105,12 +105,17 @@ function updateDecid(force) {
   DECID.far = ni; for (const [, t, dx, dz] of hiL) far(t, dx, dz); DECID.all = ni; ni = DECID.far;   // the near ones too, for the mirror pass only
   DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
 }
-function makeShrubGeo(seed = 99, n = 9) { // a dome of leafy sprigs: an upright heart, the outer ones leaning out to the ground
-  const b = meshBuf(), r = mulberry32(seed);
-  for (let k = 0; k < n; k++) { const a = k * 2.4 + r(), out = k < 3 ? 0.12 : 0.42 + r() * 0.2, lean = k < 3 ? 0.12 : 0.55 + r() * 0.35, w = 0.62 + r() * 0.2, h = 0.95 + r() * 0.35, ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3;
-    for (const [s, v] of [[-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [-1, 1], [1, 1]]) { const rr2 = out * 0.5 + Math.sin(lean) * h * v + 0.1 * v * v, y = Math.cos(lean) * h * v - 0.05 - 0.12 * v * v * lean, sg = s * w * (0.8 + 0.2 * v), x = ca * rr2 - sa * sg, z = sa * rr2 + ca * sg, sh = lerp(0.42, 1.05, v); b.pos.push(x, y, z); const nl = Math.hypot(x, 0.8, z); b.nor.push(x / nl, 0.8 / nl, z / nl); b.uv.push(0.25 + (s * 0.5 + 0.5) * 0.5, 0.502 + v * 0.496); b.col.push(sh, sh, sh); }
-    b.idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3, base + 2, base + 3, base + 4, base + 4, base + 3, base + 5); }
+function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: an upright heart, the rest leaning out to the ground; kind: which quarter of the garden sheet
+  const b = meshBuf(), r = mulberry32(seed), u0 = (kind % 2) * 0.5 + 0.006, v0 = kind < 2 ? 0.506 : 0.006, tall = kind === 3 ? 0.8 : 1;
+  for (let k = 0; k < n; k++) { const heart = k < 3, a = k * 2.4 + r() * 0.8, out = heart ? 0.05 : 0.26 + r() * 0.16, lean = heart ? 0.08 : 0.42 + r() * 0.36, w = 0.5 + r() * 0.1, h = (heart ? 1.04 : 0.86) * tall + r() * 0.16, ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3, fl = r() < 0.5 ? 1 : 0;
+    for (const v of [0, 0.5, 1]) for (const s of [-1, 0, 1]) { const rr2 = out + Math.sin(lean) * h * v + 0.1 * v * v - 0.09 * s * s, y = Math.cos(lean) * h * v - 0.06 - 0.1 * v * v * lean, sg = s * w * (0.86 + 0.14 * v), x = ca * rr2 - sa * sg, z = sa * rr2 + ca * sg, sh = lerp(0.42, 1.06, v) * (heart ? 0.9 : 1), nl = Math.hypot(x, y + 0.25, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.25) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + v * 0.488); b.col.push(sh, sh, sh); }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
   return bufGeo(b);
+}
+function bushTex() { // assets/tex/bush, or four drawn stand-ins
+  if (SCAN.bush) return SCAN.bush; const c = mkCanvas(512), g = c.getContext('2d'), im = makeShrubTex().image; g.clearRect(0, 0, 512, 512);
+  [null, 'rgba(90,96,50,0.35)', 'rgba(150,30,20,0.6)', 'rgba(130,96,60,0.5)'].forEach((q, i) => { const x = (i % 2) * 256, y = (i >> 1) * 256; g.drawImage(im, x, y); if (q) { g.save(); g.beginPath(); g.rect(x, y, 256, 256); g.clip(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = q; g.fillRect(x, y, 256, 256); g.restore(); } });
+  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 function underTex() { // assets/tex/under: fern frond (left quarter), salal sprig, dead weeds, two grass tufts
   if (SCAN.under) return SCAN.under;
@@ -126,12 +131,28 @@ function makeShrubTex() {
     const k = 0.6 + r() * 0.6; g.fillStyle = `rgb(${28 * k | 0},${52 * k | 0},${30 * k | 0})`; g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, w, w * 0.42, 0, 0, 7); g.fill(); g.restore(); }
   const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
-function makeRockGeo(seed, detail = 2) {
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = vnoise(v.x * 1.7 + seed, v.y * 1.7 + seed * 2, seed) * 0.5 + vnoise(v.x * 4 + seed, v.z * 4, seed + 5) * 0.18; v.multiplyScalar(0.72 + n); v.y *= 0.62; p.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals(); const col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const up = g.attributes.normal.getY(i), m = smooth(0.35, 0.85, up); col[i * 3] = lerp(0.62, 0.42, m); col[i * 3 + 1] = lerp(0.6, 0.52, m); col[i * 3 + 2] = lerp(0.56, 0.36, m); }
+// Photographs on loose shapes: every triangle takes its picture from the side it faces, in metres, so nothing is stretched. n: 0 round .. 1 faceted
+function boxMapped(g0, tile = 1.2, facet = 0) {
+  const g1 = BGU.mergeVertices(new THREE.BufferGeometry().setAttribute('position', g0.attributes.position.clone()), 1e-3); if (g0.index && !g1.index) g1.setIndex(g0.index); g1.computeVertexNormals(); const g = g1.toNonIndexed(), p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < p.count; t += 3) { a.fromBufferAttribute(p, t); b.fromBufferAttribute(p, t + 1); c.fromBufferAttribute(p, t + 2); b.sub(a); c.sub(a); b.cross(c).normalize(); const ax = Math.abs(b.x), ay = Math.abs(b.y), az = Math.abs(b.z), k = ay > ax * 0.9 && ay > az * 0.9 ? 1 : ax > az ? 0 : 2;
+    for (let i = t; i < t + 3; i++) { uv[i * 2] = (k === 0 ? p.getZ(i) : p.getX(i)) / tile; uv[i * 2 + 1] = (k === 1 ? p.getZ(i) : p.getY(i)) / tile; if (facet) { c.fromBufferAttribute(n, i).lerp(b, facet).normalize(); n.setXYZ(i, c.x, c.y, c.z); } } }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
+function makeRockGeo(seed, detail = 2) {   // a boulder: a few flat breaks, worn round between them, half sunk in the beach
+  const g0 = new THREE.IcosahedronGeometry(1, detail), p = g0.attributes.position, v = new THREE.Vector3(), r = mulberry32(Math.round(seed * 97)), cuts = Array.from({ length: 7 }, () => { const a = r() * 6.28, y = r() * 1.5 - 0.6, d = new THREE.Vector3(Math.cos(a), y, Math.sin(a)).normalize(); return [d, 0.66 + r() * 0.24]; });
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const n = vnoise(v.x * 1.7 + seed, v.y * 1.7 + v.z * 1.3 + seed * 2, seed) * 0.34 + vnoise(v.x * 4 + seed, v.z * 4 + v.y * 3, seed + 5) * 0.12, q = v.clone(); let l = 0.86 + n * 0.9; for (const [d, h] of cuts) { const e = q.dot(d) * l; if (e > h) l *= lerp(1, h / e, 0.86); } v.multiplyScalar(l); v.y *= 0.68; p.setXYZ(i, v.x, v.y, v.z); }
+  const g = boxMapped(g0, 1.15, 0.3), n = g.attributes.normal, q = g.attributes.position, col = new Float32Array(q.count * 3);
+  for (let i = 0; i < q.count; i++) { const up = smooth(0.45, 0.9, n.getY(i)) * smooth(0.35, 0.6, vnoise(q.getX(i) * 2.3 + seed, q.getZ(i) * 2.3, seed)), lo = smooth(-0.3, 0.25, q.getY(i)); col[i * 3] = lerp(0.95, 0.72, up) * lerp(0.55, 1, lo); col[i * 3 + 1] = lerp(0.94, 0.86, up) * lerp(0.56, 1, lo); col[i * 3 + 2] = lerp(0.91, 0.5, up) * lerp(0.54, 1, lo); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+}
+// A log lying along x, one unit long and one thick, for stretching to size: out of round, a little bent, ends sawn, snapped or worn round by the sea
+function makeLogGeo(seed, { sides = 14, rings = 7, worn = 0, taper = 0.24, bend = 0.5, rep = [3, 5], end = [1.5, 1.2, 0.9], moss = 0 } = {}) {
+  const b = meshBuf(), r = mulberry32(seed), ph = r() * 6, ax = (t) => [Math.sin(t * 3.1 + ph) * bend * 0.5, Math.cos(t * 2.3 + ph) * bend * 0.35], row = (t, k, q) => { const a = k / sides * 6.28318, [oy, oz] = ax(t), m = q * (1 + 0.06 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 5 + t * 7 + ph * 2) + 0.04 * Math.sin(a * 2 - t * 11)); return [t - 0.5, oy + Math.cos(a) * m, oz + Math.sin(a) * m]; };
+  for (let i = 0; i <= rings; i++) { const t = i / rings, e = worn ? Math.min(1, 0.55 + 0.45 * Math.sqrt(Math.min(1, Math.min(t, 1 - t) / 0.06))) : 1, q = (1 - taper * t) * e; for (let k = 0; k <= sides; k++) { const v = row(t, k === sides ? 0 : k, q); b.pos.push(...v); const a = k / sides * 6.28318; b.nor.push(0, Math.cos(a), Math.sin(a)); b.uv.push(k / sides * rep[0], t * rep[1]); const up = Math.max(0, Math.cos(a)), s = 0.62 + 0.42 * up; b.col.push(s * lerp(1, 0.8, moss * up), s * lerp(1, 1.12, moss * up), s * lerp(0.96, 0.6, moss * up)); }
+    if (i) for (let k = 0; k < sides; k++) { const p = (i - 1) * (sides + 1) + k, d = p + sides + 1; b.idx.push(p, p + 1, d, p + 1, d + 1, d); } }
+  for (const s of [0, 1]) { const e = worn ? 0.55 : 1, q = (1 - taper * s) * e, c0 = b.pos.length / 3, [oy, oz] = ax(s), nx = s ? 1 : -1; b.pos.push(s - 0.5 + nx * 0.004, oy, oz); b.nor.push(nx, 0, 0); b.uv.push(0.5, 0.5); b.col.push(end[0] * 0.62, end[1] * 0.62, end[2] * 0.62);
+    for (let k = 0; k <= sides; k++) { const v = row(s, k === sides ? 0 : k, q), a = k / sides * 6.28318, j = worn ? 0 : 0.003 * Math.sin(k * 5.1 + ph); b.pos.push(v[0] + j, v[1], v[2]); b.nor.push(nx, 0, 0); b.uv.push(0.5 + Math.cos(a) * 0.16, 0.5 + Math.sin(a) * 0.16); const w = 0.9; b.col.push(end[0] * w, end[1] * w, end[2] * w); if (k) s ? b.idx.push(c0, c0 + k, c0 + k + 1) : b.idx.push(c0, c0 + k + 1, c0 + k); } }
+  return bufGeo(b);
 }
 function buildGreenery() {
   // deciduous trees: yard trees plus alders along the water and road edges
@@ -139,10 +160,10 @@ function buildGreenery() {
   for (let z = -480; z < 420; z += 9) { if (r() < 0.45) continue; const x = shoreX(z) - 14 - r() * 18; if (occDiskFree(x, z, 3)) { YARD_TREES.push({ x, z, s: 0.7 + r() * 0.5, kind: 1 }); occDisk(x, z, 3, 5); } }
   for (const rd of ROADS) { if (!['hwy', 'rural'].includes(rd.spec.style)) continue; for (let i = 0; i < rd.S.length; i += 6) { if (r() < 0.55) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half + 5.5 + r() * 4; const x = q.x - q.tz * sd * off, z = q.z + q.tx * sd * off; if (occDiskFree(x, z, 3) && coreMask(x, z) < 0.3) { YARD_TREES.push({ x, z, s: 0.75 + r() * 0.5, kind: r() < 0.7 ? 1 : 0 }); occDisk(x, z, 3, 5); } } }
   buildDecid();
-  // shrubs: evergreen salal and laurel mostly, a burning bush gone red here and there, one left to go brown
-  const shrubMat = windify(foliageMat({ map: underTex(), vcol: true, fold: 2, sheen: 0.7, rough: 0.5, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.3), tints = [0xb8c4a8, 0x9cae90, 0xcfd0a8, 0xe0683c, 0xb89468], sg = [makeShrubGeo(99, 9), makeShrubGeo(41, 12)];
-  sg.forEach((g, gi) => instanced(g, shrubMat, SHRUBS.filter((_, i) => i % 2 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) - 0.05, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.x * 3.1 % 6.28), new THREE.Vector3(t.s, t.s * (0.85 + 0.3 * Math.abs(Math.sin(t.z * 5.1))), t.s)),
-    { tint: (t) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); return new THREE.Color(tints[h > 0.93 ? 3 : h > 0.86 ? 4 : Math.floor(h * 3.4)]); }, far: 420, shadow: true }));
+  // garden shrubs: rhododendrons and box mostly, a burning bush gone red here and there, hydrangeas dried on the stem
+  const shrubMat = windify(foliageMat({ map: bushTex(), vcol: true, fold: 2, sheen: 0.7, rough: 0.5, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.3), kindOf = (t) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); return h > 0.9 ? 2 : h > 0.76 ? 3 : h > 0.4 ? 0 : 1; }, near = P().tex < 1024 ? 170 : 320;
+  for (let kd = 0; kd < 4; kd++) [0, 1].forEach((gi) => { const L = SHRUBS.filter((t, i) => i % 2 === gi && kindOf(t) === kd); if (L.length) instanced(makeShrubGeo(kd, 41 + kd * 7 + gi, 11 + gi * 2), shrubMat, L, (t, m) => m.compose(new THREE.Vector3(t.x, drawnHeight(t.x, t.z) - 0.05, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.x * 3.1 % 6.28), new THREE.Vector3(t.s, t.s * (0.85 + 0.3 * Math.abs(Math.sin(t.z * 5.1))), t.s)),
+    { tint: (t) => { const h = Math.abs(Math.sin(t.x * 7.3 + t.z * 9.1)); return new THREE.Color().setRGB(1.25 + 0.3 * h, 1.3 + 0.2 * Math.abs(Math.sin(t.z * 3.3)), 1.15 + 0.2 * h); }, far: near, shadow: true }); });
   // shoreline rocks: boulders at the bluff toe, riprap at the cannery point and the breakwater
   const rocks = [];
   for (let z = -900; z < 700; z += 2.4) {
@@ -151,13 +172,15 @@ function buildGreenery() {
     for (let k = 0; k < n; k++) { const s = -4 + rr2() * 9; const x = sx + s; const sc = 0.4 + rr2() * 1.3 + (z > -70 && z < 30 ? 0.6 : 0); rocks.push({ x, z: z + rr2() * 2, s: sc, rot: rr2() * 6.28 }); }
   }
   for (let t = 0; t < 1; t += 0.012) { const z = lerp(150, 190, t), x = lerp(shoreX(150) + 4, 250, t) + Math.sin(t * 9) * 2; for (let k = 0; k < 3; k++) rocks.push({ x: x + (r() - 0.5) * 5, z: z + (r() - 0.5) * 4, s: 0.9 + r() * 1.2, rot: r() * 6 }); }
-  const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xb0aea8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.3, wetScale: 1.0, normalScale: 1.6 });
+  const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xe6e2d8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.3, wetScale: 1.0, normalScale: 1.6 });
   const rockGeos = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, P().tex < 1024 ? 2 : 4)), rockLow = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, 1));
-  rockGeos.forEach((g, gi) => instanced(g, rockMat, rocks.filter((_, i) => i % 3 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) - t.s * 0.25, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s * 1.3, t.s, t.s)), { shadow: true, far: 700, lod: rockLow[gi], lodAt: 45, chunk: 14000 }));
+  rockGeos.forEach((g, gi) => instanced(g, rockMat, rocks.filter((_, i) => i % 3 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, drawnHeight(t.x, t.z) - t.s * 0.25, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s * 1.3, t.s, t.s)), { shadow: true, far: 700, lod: rockLow[gi], lodAt: 45, chunk: 14000 }));
   // driftwood on the beaches
   const logs = []; const rl = mulberry32(8642);
   for (let z = -600; z < 500; z += 5) { if (rl() < 0.55) continue; const s = 1 + rl() * 9, x = shoreX(z) + s; if (z > -70 && z < 30) continue; logs.push({ x, z, len: 3 + rl() * 9, r: 0.15 + rl() * 0.35, rot: rl() * 6.28, tilt: (rl() - 0.5) * 0.2 }); }
-  const logGeo = cylGeo(1, 1, 1, 8, 1.2); logGeo.rotateZ(Math.PI / 2);
-  const logMat = wetMat({ tex: TEX.wood, vcol: false, color: 0xb8b0a4, wetDark: 0.6, wetRough: 0.5, wetScale: 1.0 });
-  instanced(logGeo, logMat, logs, (t, m) => m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) + t.r * 0.6, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, t.tilt)), new THREE.Vector3(t.len, t.r, t.r)), { shadow: true });
+  const low = P().tex < 1024, logMat = wetMat({ tex: TEX.wood, vcol: true, color: 0xb4ac9e, neutral: 0.9, wetDark: 0.6, wetRough: 0.5, wetScale: 1.0, normalScale: 1.4 }), v0 = new THREE.Vector3(), v1 = new THREE.Vector3();
+  const lay = (x, z, len, rot, r) => { // on the beach as it lies: the line through the ground at both ends, sunk until nothing hangs in the air
+    const c = Math.cos(rot), s = -Math.sin(rot), n = 8, h = []; for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * len; h.push([u, drawnHeight(x + c * u, z + s * u)]); } const a = (h[n][1] - h[0][1]) / len; let gap = -1e9, up = -1e9; const m = (h[n][1] + h[0][1]) / 2; for (const [u, y] of h) { gap = Math.max(gap, m + a * u - y); up = Math.max(up, y - m - a * u); } return { y: m - gap * 0.7 + r * 0.55, a, ok: gap + up < r * 1.5 }; };
+  const laid = logs.map((t) => ({ ...t, L: lay(t.x, t.z, t.len, t.rot, t.r) })).filter((t) => t.L.ok);
+  [21, 22, 23].forEach((sd, gi) => instanced(makeLogGeo(sd, { worn: gi !== 1 ? 1 : 0, sides: low ? 10 : 14, rings: low ? 6 : 9, taper: [0.3, 0.18, 0.42][gi], bend: 0.7, rep: [2, 6], end: [1.05, 0.98, 0.86] }), logMat, laid.filter((_, i) => i % 3 === gi), (t, m) => m.compose(new THREE.Vector3(t.x, t.L.y, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(t.rot * 3, t.rot, Math.atan(t.L.a), 'YZX')), new THREE.Vector3(t.len, t.r, t.r)), { shadow: true, far: 420 }));
 }

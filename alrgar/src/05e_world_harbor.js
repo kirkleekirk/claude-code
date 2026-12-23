@@ -42,7 +42,7 @@ function buildCannery() {
     addAnchor({ pos: new THREE.Vector3(xc + dx + 0.6, deckY + 7.8, zc + dz), dir: new THREE.Vector3(0.15, -1, 0).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 420, angle: 1.0, penumbra: 0.6, distance: 34, glow: 0.5, kind: 'sodium', group: 'street' });
   }
   // gravel apron from Front Street, and a ramp down onto the pier
-  const ga = new THREE.Vector3(x0 - 15, 0, zc), gb = new THREE.Vector3(x0 - 1, deckY + 0.18, zc); ga.y = terrainHeight(ga.x, ga.z) + 0.05;
+  const ga = new THREE.Vector3(x0 - 15, 0, zc), gb = new THREE.Vector3(x0 - 1, deckY + 0.18, zc); ga.y = drawnHeight(ga.x, ga.z) + 0.05;
   segBox('wood', ga, gb, 6, 0.25, C(0x6a5e50));
   for (const sg of [-1, 1]) { const o = new THREE.Vector3(0, 1.0, sg * 3); segBox('wood', ga.clone().add(o), gb.clone().add(o), 0.08, 0.08, C(0x5a4a3a)); }
   occRect(xc + 4, zc, L + 16, W + 14, 0, 2); occRect((ga.x + gb.x) / 2, zc, 16, 8, 0, 2);
@@ -66,7 +66,7 @@ function buildMarina() {
   for (let x = xa + 2; x <= xb; x += 4) for (const dz of [-1.5, 1.5]) if (terrainHeight(x, zc + dz) < deckY - 0.3) pilings(B, x, zc + dz, deckY - 0.1, 0.18);
   for (const dz of [-1.55, 1.55]) { segBox('wood', new THREE.Vector3(xa, deckY + 1.0, zc + dz), new THREE.Vector3(xb, deckY + 1.0, zc + dz), 0.08, 0.1, C(0x5a4a3a)); for (let x = xa; x <= xb; x += 2.4) B.wood.add(boxGeo(0.09, 1.0, 0.09), x, deckY + 0.5, zc + dz, 0, C(0x5a4a3a)); }
   PLATFORMS.push({ x0: xa, x1: xb, z0: zc - 1.6, z1: zc + 1.6, y: deckY + 0.15 });
-  { const top = new THREE.Vector3(xa - 9, 0, zc); top.y = terrainHeight(top.x, top.z) + 0.1; if (top.y > deckY + 0.4) { const bot = new THREE.Vector3(xa + 0.2, deckY + 0.15, zc); segBox('wood', top, bot, 2.2, 0.2, C(0xa89c88)); for (const sg of [-1.1, 1.1]) segBox('wood', top.clone().add(new THREE.Vector3(0, 0.95, sg)), bot.clone().add(new THREE.Vector3(0, 0.95, sg)), 0.08, 0.08, C(0x5a4a3a)); } }
+  { const top = new THREE.Vector3(xa - 9, 0, zc); top.y = drawnHeight(top.x, top.z) + 0.1; if (top.y > deckY + 0.4) { const bot = new THREE.Vector3(xa + 0.2, deckY + 0.15, zc); segBox('wood', top, bot, 2.2, 0.2, C(0xa89c88)); for (const sg of [-1.1, 1.1]) segBox('wood', top.clone().add(new THREE.Vector3(0, 0.95, sg)), bot.clone().add(new THREE.Vector3(0, 0.95, sg)), 0.08, 0.08, C(0x5a4a3a)); } }
   // harbor master's shack on a widened pier head
   B.wood.add(boxGeo(8, 0.3, 8, 2), xb - 2, deckY, zc + 5.6, 0, C(0xa89c88));
   for (let x = xb - 5.5; x <= xb + 1.5; x += 3.5) for (const dz of [2.5, 5.6, 9]) pilings(B, x, zc + dz, deckY - 0.1, 0.18);
@@ -102,7 +102,7 @@ function buildMarina() {
   }
   // a couple of boats on moorings out in the cove, and a skiff pulled up on the beach
   for (const [mx, mz, l, rot] of [[sx + 120, zc - 40, 13, 0.6], [sx + 150, zc + 30, 10, 2.1], [sx + 95, zc + 70, 8, 4.0]]) addBoat(B, new THREE.Matrix4().compose(new THREE.Vector3(mx, WORLD.waterLevel + 0.45, mz), new THREE.Quaternion().setFromAxisAngle(UP, rot), ONE), l, l > 9 ? 3.6 : 2.6, l > 9, C(pick([0xe8e4da, 0x2a4a6a, 0x8a2a22])), r);
-  { const bx = sx + 3, bz = zc - 30, m = new THREE.Matrix4().compose(new THREE.Vector3(bx, terrainHeight(bx, bz) + 0.35, bz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 1.2, 0.18)), new THREE.Vector3(0.45, 0.5, 0.55)); B.paintedMetal.addMatrix(boatGeo(9, 3), m, C(0x3a5a4a)); }
+  { const bx = sx + 3, bz = zc - 30, m = new THREE.Matrix4().compose(new THREE.Vector3(bx, drawnHeight(bx, bz) + 0.35, bz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 1.2, 0.18)), new THREE.Vector3(0.45, 0.5, 0.55)); B.paintedMetal.addMatrix(boatGeo(9, 3), m, C(0x3a5a4a)); }
   occRect((xa + x1) / 2, zc, x1 - xa + 6, 30, 0, 3);
   MARINA.x0 = x0; MARINA.x1 = x1; MARINA.z = zc;
 }
@@ -127,7 +127,7 @@ function buildCemetery() {
   const ang = Math.atan2(e.tx, e.tz), cx = e.x + e.tx * 26, cz = e.z + e.tz * 26; // beyond the end of the lane
   const W = 52, D = 40, B = TOWN.b, r = mulberry32(1885);
   const F = new Frame(cx, 0, cz, ang + Math.PI);
-  const yAt = (lx, lz) => { const p = F.P(lx, 0, lz); return terrainHeight(p.x, p.z); };
+  const yAt = (lx, lz) => { const p = F.P(lx, 0, lz); return drawnHeight(p.x, p.z); };
   // wrought-iron fence with a gate facing the lane
   const fenceC = C(0x1a1c1c);
   const run = (ax, az, bx, bz, gate) => { const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 0.2);
@@ -151,12 +151,12 @@ function buildCemetery() {
       const w = F.P(lx, 0, lz), t = fbm(w.x * 0.06, w.z * 0.06, 3, 31), t2 = fbm(w.x * 0.17 + 9, w.z * 0.17, 2, 32);
       cc.setHex(0x5c7634).lerp(c2.setHex(0x7e7c48), smooth(0.42, 0.72, t)).lerp(c3.setHex(0x44582c), smooth(0.5, 0.8, t2) * 0.7);
       ca[i * 3] = cc.r; ca[i * 3 + 1] = cc.g; ca[i * 3 + 2] = cc.b; }
-    gp.setAttribute('color', new THREE.BufferAttribute(ca, 3)); gp.computeVertexNormals(); gp.applyMatrix4(F.m);
-    const lawn = new THREE.Mesh(gp, wetMat({ tex: TEX.ground, vcol: true, puddles: 0.1, wetDark: 0.7, wetRough: 0.86, wetReflect: 0.04, normalScale: 0.8, envI: 0.55, polygonOffset: true })); lawn.receiveShadow = true; lawn.layers.set(LAYER_GROUND); scene.add(lawn); CEMETERY.lawn = lawn;
+    gp.setAttribute('color', new THREE.BufferAttribute(ca, 3)); gp.computeVertexNormals(); gp.applyMatrix4(F.m); lawnAttrs(gp, null, 0.7);
+    const lawn = new THREE.Mesh(gp, lawnMat()); lawn.receiveShadow = true; lawn.layers.set(LAYER_GROUND); scene.add(lawn); CEMETERY.lawn = lawn;
     // the gravel path from the gate to the crypt, pale and worn, with a darker wheel-rut edge
-    const pa = new THREE.PlaneGeometry(2.2, D - 2, 1, 16); pa.rotateX(-Math.PI / 2); const p2 = pa.attributes.position, u2 = pa.attributes.uv; for (let i = 0; i < p2.count; i++) { p2.setY(i, yAt(p2.getX(i), p2.getZ(i)) + 0.08); u2.setXY(i, p2.getX(i) / 2.5, p2.getZ(i) / 2.5); } pa.computeVertexNormals(); pa.applyMatrix4(F.m);
-    const path = new THREE.Mesh(pa, wetMat({ tex: TEX.gravel, color: 0xb4ac9e, puddles: 0.6, wetDark: 0.6, wetRough: 0.5, wetReflect: 0.2, normalScale: 1.2, polygonOffset: true })); path.receiveShadow = true; path.layers.set(LAYER_GROUND); scene.add(path); }
-  { const lp = F.P(3.4, 0, D / 2 + 1.2), ly = terrainHeight(lp.x, lp.z); B.metal.add(cylGeo(0.07, 0.1, 3.6, 8), lp.x, ly + 1.8, lp.z, 0, C(0x1a1c1c)); B.metal.add(boxGeo(0.42, 0.55, 0.42), lp.x, ly + 3.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(boxGeo(0.3, 0.38, 0.3), lp.x, ly + 3.85, lp.z, 0, C(0xffd8a0));
+    const pa = edgeStrip(new THREE.PlaneGeometry(2.7, D - 2, 4, 24), 1.35); pa.rotateX(-Math.PI / 2); const p2 = pa.attributes.position, u2 = pa.attributes.uv; for (let i = 0; i < p2.count; i++) { p2.setY(i, yAt(p2.getX(i), p2.getZ(i)) + 0.08); u2.setXY(i, p2.getX(i) / 2.5, p2.getZ(i) / 2.5); } pa.computeVertexNormals(); pa.applyMatrix4(F.m);
+    const path = new THREE.Mesh(pa, wetMat({ tex: TEX.gravel, color: 0xd0c8ba, fray: 0.5, puddles: 0.6, wetDark: 0.6, wetRough: 0.5, wetReflect: 0.2, normalScale: 1.2, polygonOffset: true })); path.receiveShadow = true; path.layers.set(LAYER_GROUND); scene.add(path); }
+  { const lp = F.P(3.4, 0, D / 2 + 1.2), ly = drawnHeight(lp.x, lp.z); B.metal.add(cylGeo(0.07, 0.1, 3.6, 8), lp.x, ly + 1.8, lp.z, 0, C(0x1a1c1c)); B.metal.add(boxGeo(0.42, 0.55, 0.42), lp.x, ly + 3.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(boxGeo(0.3, 0.38, 0.3), lp.x, ly + 3.85, lp.z, 0, C(0xffd8a0));
     addAnchor({ pos: new THREE.Vector3(lp.x, ly + 3.8, lp.z), color: new THREE.Color(1.0, 0.7, 0.4), power: 70, distance: 20, glow: 0.35, kind: 'lantern', group: 'street', flicker: 0.25 }); }
   // headstones in uneven rows, leaning, mossy
   const stoneC = [0x8a8a84, 0x9a968c, 0x6e6e68, 0xb0aca2, 0x5a5e58];

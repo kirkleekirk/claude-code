@@ -61,11 +61,16 @@ function makeFir(K, dense = 1) {
     }
   }
   // trunk: tapered, slightly bent, with a root flare; dead stubs below the crown
-  const parts = [], rings = 9, segs = 9, tp = [], tn = [], tu = [], ti = [], tc = [], Ht = K.id === 'snag' ? K.H : K.H - 0.4, bx = (r() - 0.5) * 0.5, bz = (r() - 0.5) * 0.5;
-  for (let i = 0; i <= rings; i++) { const t = i / rings, tt = t * t * 0.4 + t * 0.6, y = -0.8 + tt * (Ht + 0.8), rad = K.id === 'snag' ? lerp(K.trunk, 0.2, tt) : Math.max(0.03, lerp(K.trunk, 0.05, Math.pow(tt, 0.85))) + (i === 0 ? 0.42 : i === 1 ? 0.12 : 0);
-    for (let k = 0; k <= segs; k++) { const a = k / segs * Math.PI * 2, rr2 = rad * (1 + (i < 2 ? 0.22 * Math.sin(a * 4 + 1) : 0.04 * Math.sin(a * 3 + i))), jag = K.id === 'snag' && i === rings ? (Math.sin(k * 2.4) * 0.5 + 0.5) * 1.5 : 0; tp.push(Math.cos(a) * rr2 + bx * Math.sin(tt * 3) + nod(y), y + jag, Math.sin(a) * rr2 + bz * Math.sin(tt * 3)); tn.push(Math.cos(a), 0.1, Math.sin(a)); tu.push(k / segs * Math.max(1, Math.round(K.trunk * 6.28 / 1.1)), y / 1.25); const c = K.id === 'snag' ? 1.5 : lerp(0.92, 0.6, smooth(K.base - 3, K.base + 5, y)); tc.push(c, c * (K.id === 'snag' ? 0.98 : 1), c * (K.id === 'snag' ? 0.94 : 1)); }
-    if (i) for (let k = 0; k < segs; k++) { const a = (i - 1) * (segs + 1) + k, b = a + segs + 1; ti.push(a, b, a + 1, a + 1, b, b + 1); } }
-  const trunk = new THREE.BufferGeometry(); trunk.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); trunk.setAttribute('normal', new THREE.Float32BufferAttribute(tn, 3)); trunk.setAttribute('uv', new THREE.Float32BufferAttribute(tu, 2)); trunk.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); trunk.setIndex(ti); parts.push(trunk.toNonIndexed());
+  const parts = [], segs = dense < 1 ? 11 : 16, tp = [], tu = [], ti = [], tc = [], Ht = K.id === 'snag' ? K.H : K.H - 0.4, bx = (r() - 0.5) * 0.5, bz = (r() - 0.5) * 0.5;
+  const YS = [-0.9, 0.05, 0.3, 0.55, 0.9, 1.5, 3.2, 7, 12, 18, 25, 99].filter((y) => y < Ht - 2 || y === 99).map((y) => Math.min(y, Ht)), roots = 4 + (K.id.length % 3), ph = K.id.length * 1.7;
+  YS.forEach((y, i) => { const tt = (y + 0.9) / (Ht + 0.9), body = K.id === 'snag' ? lerp(K.trunk, 0.2, tt) : Math.max(0.03, lerp(K.trunk, 0.05, Math.pow(tt, 0.85))), fl = 0.5 * Math.exp(-Math.max(0, y - 0.05) / 0.42) + 0.1 * Math.exp(-Math.max(0, y) / 1.6);
+    for (let k = 0; k <= segs; k++) { const a = k / segs * Math.PI * 2, w = a + 0.32 * Math.sin(a * 2 + ph), lob = Math.pow(0.5 + 0.5 * Math.cos(w * roots + ph), 1.5), rr2 = body * (1 + 0.035 * Math.sin(a * 3 + i)) + fl * K.trunk * (0.25 + 1.5 * lob), jag = K.id === 'snag' && y === Ht ? (Math.sin(k * 2.4) * 0.5 + 0.5) * 1.5 : 0;
+      tp.push(Math.cos(a) * rr2 + bx * Math.sin(tt * 3) + nod(y), y + jag, Math.sin(a) * rr2 + bz * Math.sin(tt * 3)); tu.push(k / segs * Math.max(1, Math.round(K.trunk * 6.28 / 1.1)), y / 1.25);
+      const c = K.id === 'snag' ? 1.5 : lerp(0.92, 0.6, smooth(K.base - 3, K.base + 5, y)), ms = K.id === 'snag' ? 0 : (1 - smooth(0.3, 1.7, y + 0.5 * Math.sin(a * 2 + ph))) * (0.45 + 0.55 * lob), dk = lerp(0.72, 1, smooth(0.0, 0.9, y)); tc.push(c * dk * lerp(1, 0.82, ms), c * dk * lerp(K.id === 'snag' ? 0.98 : 1, 1.12, ms), c * dk * lerp(K.id === 'snag' ? 0.94 : 1, 0.6, ms)); }
+    if (i) for (let k = 0; k < segs; k++) { const a = (i - 1) * (segs + 1) + k, b = a + segs + 1; ti.push(a, b, a + 1, a + 1, b, b + 1); } });
+  const trunk = new THREE.BufferGeometry(); trunk.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); trunk.setAttribute('uv', new THREE.Float32BufferAttribute(tu, 2)); trunk.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); trunk.setIndex(ti); trunk.computeVertexNormals();
+  { const n = trunk.attributes.normal; for (let i = 0; i < YS.length; i++) { const p = i * (segs + 1), q = p + segs, x = n.getX(p) + n.getX(q), y = n.getY(p) + n.getY(q), z = n.getZ(p) + n.getZ(q), l = Math.hypot(x, y, z) || 1; for (const e of [p, q]) n.setXYZ(e, x / l, y / l, z / l); } }   // no seam where the bark meets itself
+  { const g = trunk.toNonIndexed(); parts.push(new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setAttribute('normal', g.attributes.normal).setAttribute('uv', g.attributes.uv).setAttribute('color', g.attributes.color)); }
   const stubs = K.id === 'snag' ? 16 : K.id === 'stand' ? 15 : 5;
   for (let i = 0; i < stubs; i++) { const a = r() * 6.28, y = K.id === 'snag' ? 3 + r() * (K.H - 4) : 1.8 + r() * (Math.max(K.base, 5) - 2.2), l = (0.4 + r() * 1.3) * (K.id === 'snag' ? 1.3 : 1), d = new THREE.Vector3(Math.cos(a), -0.1 - r() * 0.4, Math.sin(a)).normalize();
     const st = setColor(cylGeo(0.008, 0.035, l, 3, 0.5, true), new THREE.Color(0.8, 0.76, 0.7)); st.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(d.x * (K.trunk * 0.7 + l / 2), y + d.y * l / 2, d.z * (K.trunk * 0.7 + l / 2)), new THREE.Quaternion().setFromUnitVectors(UP, d), new THREE.Vector3(1, 1, 1))); parts.push(st.toNonIndexed()); }
@@ -91,7 +96,7 @@ function bakeImpostors(IMPO, geos, matsOf) {
   rt.viewport.set(0, 0, rt.width, rt.height); rt.scissor.set(0, 0, rt.width, rt.height); rt.scissorTest = false; renderer.setRenderTarget(old); renderer.autoClear = ac; return rt.texture;
 }
 function impostorMat(tex, IMPO) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, roughness: 1, envMapIntensity: FIRLOOK.env, side: THREE.DoubleSide, color: IMPO.color || FIRLOOK.color });
+  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.42, alphaToCoverage: MSAA(), roughness: 1, envMapIntensity: FIRLOOK.env, side: THREE.DoubleSide, color: IMPO.color || FIRLOOK.color });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLook; uniform float uTime, uWindS; vec3 impN; vec3 impP;')
@@ -111,24 +116,24 @@ function impostorMat(tex, IMPO) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
       vec2 tsz = vec2( textureSize( map, 0 ) ), ddx = dFdx( vMapUv * tsz ), ddy = dFdy( vMapUv * tsz ); float mipL = max( 0.0, 0.5 * log2( max( dot( ddx, ddx ), dot( ddy, ddy ) ) ) );
       vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 3.2 ) ); sampledDiffuseColor.a *= 1.0 + min( mipL, 5.0 ) * 0.16;
-      ${IMPO.cut[1] ? `{ vec2 tc = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float th = fract( 52.9829189 * fract( dot( tc, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( sampledDiffuseColor.a < ${IMPO.cut[0].toFixed(2)} + ${IMPO.cut[1].toFixed(2)} * th ) discard; sampledDiffuseColor.a = 1.0; }` : ''} diffuseColor *= sampledDiffuseColor;`)
+      ${IMPO.cut[1] ? `{ vec2 tc = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float th = fract( 52.9829189 * fract( dot( tc, vec2( 0.06711056, 0.00583715 ) ) ) ); sampledDiffuseColor.a = clamp( ( sampledDiffuseColor.a - ${IMPO.cut[0].toFixed(2)} - ${IMPO.cut[1].toFixed(2)} * th ) / max( fwidth( sampledDiffuseColor.a ), 0.06 ) + 0.5, 0.0, 1.0 ); }` : `sampledDiffuseColor.a = clamp( ( sampledDiffuseColor.a - 0.42 ) / max( fwidth( sampledDiffuseColor.a ), 0.06 ) + 0.5, 0.0, 1.0 );`} if ( sampledDiffuseColor.a < 0.04 ) discard; diffuseColor *= sampledDiffuseColor;`).replace('#include <alphatest_fragment>', '')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal ); nonPerturbedNormal = normal;');
   };
-  m.customProgramCacheKey = () => 'imp3' + IMPO.key; return m;
+  m.customProgramCacheKey = () => 'imp4' + IMPO.key; return m;
 }
-const FIRLOOK = { color: 0xe6efe0, env: 0.8 };
+const FIRLOOK = { color: new THREE.Color(1.32, 1.45, 1.3), env: 0.95 };
 // Leaf cards. Small on screen, the gaps between twigs blur away in the mipmaps and a cut-out turns into a solid plate, so the cut-off is dithered per texel there (foliage stays feathery
 // and the average cover stays right). o.sheen: how much of the wet specular to keep; o.under: brightness seen from below; o.fold: uv.y under which a card is lit alike from both sides.
 function foliageMat(o) {
-  const m = new THREE.MeshStandardMaterial({ map: o.map, alphaTest: o.cut || 0.36, side: THREE.DoubleSide, vertexColors: !!o.vcol, roughness: o.rough || 0.85, color: o.color === undefined ? 0xffffff : o.color, envMapIntensity: o.env === undefined ? 0.9 : o.env });
+  const m = new THREE.MeshStandardMaterial({ map: o.map, alphaTest: o.cut || 0.36, alphaToCoverage: MSAA(), side: THREE.DoubleSide, vertexColors: !!o.vcol, roughness: o.rough || 0.85, color: o.color === undefined ? 0xffffff : o.color, envMapIntensity: o.env === undefined ? 0.9 : o.env });
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader
     .replace('#include <map_fragment>', `
       vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz );
       float mipL = max( 0.0, 0.25 * ( log2( max( dot( tdx, tdx ), 1e-4 ) ) + log2( max( dot( tdy, tdy ), 1e-4 ) ) ) - ${(o.bias === undefined ? 0.6 : o.bias).toFixed(2)} );
       vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 4.5 ) );
       vec2 tcell = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float thash = fract( 52.9829189 * fract( dot( tcell, vec2( 0.06711056, 0.00583715 ) ) ) );
-      if ( sampledDiffuseColor.a < mix( ${(o.cut || 0.36).toFixed(2)}, ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash, smoothstep( 0.6, 2.4, mipL ) ) ) discard;
-      sampledDiffuseColor.a = 1.0; diffuseColor *= sampledDiffuseColor;`)
+      float cov = clamp( ( sampledDiffuseColor.a - mix( ${(o.cut || 0.36).toFixed(2)}, ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash, smoothstep( 0.6, 2.4, mipL ) ) ) / max( fwidth( sampledDiffuseColor.a ), 0.05 ) + 0.5, 0.0, 1.0 ); if ( cov < 0.04 ) discard;
+      sampledDiffuseColor.a = cov; diffuseColor *= sampledDiffuseColor;`)
     .replace('#include <alphatest_fragment>', '')
     .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       { vec3 topN = normal * faceDirection, vd = normalize( vViewPosition ); if ( vMapUv.y < ${(o.fold || 0).toFixed(3)} ) normal = topN; else if ( ! gl_FrontFacing ) { normal = normalize( topN * 0.3 + vd * 0.9 ); diffuseColor.rgb *= ${(o.under || 0.6).toFixed(2)}; } nonPerturbedNormal = normal; }`)
@@ -170,9 +175,9 @@ function scatterForest() {
     if (r() > dens) continue;
     const s = (0.62 + r() * 0.62 + (1 - town) * 0.18) * lerp(1, 0.72, Math.max(open, town));
     if (!occDiskFree(px, pz, 1.6 + 2.0 * s)) continue;              // never on a road, a house, a yard tree or the beach
-    pts.push({ x: px, y: h - 0.4, z: pz, s, ry: r() * 6.28 });
+    pts.push({ x: px, y: drawnHeight(px, pz) - 0.12, z: pz, s, ry: r() * 6.28 });
   }
-  for (const f of FIR_SPOTS) pts.push({ x: f.x, y: terrainHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
+  for (const f of FIR_SPOTS) pts.push({ x: f.x, y: drawnHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
@@ -196,7 +201,7 @@ function buildForest() {
   for (const im of [...FOREST.hi, FOREST.imp]) { im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
   updateForest(true);
 }
-function updateForest(force) { updateDecid(force); updateUnder(force);
+function updateForest(force) { updateDecid(force); updateUnder(force); updateTurf(force);
   const c = camera.position;
   if (!force && c.distanceToSquared(FOREST.last) < 36) return;
   FOREST.last.copy(c);

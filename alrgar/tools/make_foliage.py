@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Composes the game's foliage cards (assets/tex/{fir,maple,under}.webp) from scanned twigs and leaves.
+"""Composes the game's foliage cards (assets/tex/{fir,maple,under,bush}.webp) from scanned twigs and leaves.
 
 usage: make_foliage.py PACKS_DIR [name ...]        PACKS_DIR as in make_textures.py (needs wtrees/ = webgpu-trees)
 Sources (all CC0): Poly Haven "fir_tree_01" twig cards, ambientCG LeafSet010 (maple) and LeafSet003 (elliptic shrub leaves).
@@ -7,6 +7,7 @@ Sources (all CC0): Poly Haven "fir_tree_01" twig cards, ambientCG LeafSet010 (ma
                          bottom half: the same bough from the side, twigs hanging from the stem
   maple.webp  1024x1024  three bigleaf maple twigs in late October + a sheet of nine loose leaves (bottom right)
   under.webp  1024x1024  sword fern frond (left quarter), two grass tufts, a salal sprig, dead verge weeds
+  bush.webp   1024x1024  garden shrubs: rhododendron, box, burning bush, dried hydrangea
 """
 import sys, os
 import numpy as np
@@ -133,3 +134,58 @@ if want('under'):
                 aa = a + (r.random() - 0.5) * 2.0; l2 = H * (0.03 + 0.05 * r.random()); px, py = pts[j]; ex, ey = px + np.cos(aa) * l2, py + np.sin(aa) * l2; d.line([(px, py), (ex, ey)], fill=g8(c * 0.75), width=int(1.4 * SS))
                 for u in range(7): ox, oy = r.standard_normal(2) * 4.4 * SS; w = (1.2 + 1.8 * r.random()) * SS; d.ellipse([ex + ox - w, ey + oy - w, ex + ox + w, ey + oy + w], fill=g8(c * (0.7 + 0.8 * r.random())))
     sheet.paste(im.resize((256, 512), Image.LANCZOS), (768, 0)); save(sheet, 'under', 80)
+
+if want('bush'):     # garden shrubs, 512 x 512 each, growing up from the bottom edge; a card is about 0.95 m across: rhododendron, box, burning bush, hydrangea gone brown
+    SS = 2; C = 512 * SS; lv = pieces(Image.open(L + 'elliptic.albedo.avif').convert('RGBA'), 3000); lv = [k.resize((max(2, k.width * 200 // k.height), 200), Image.LANCZOS) for k in lv]; sheet = Image.new('RGBA', (1024, 1024)); g8 = lambda c: tuple(int(max(0, min(255, v))) for v in c) + (255,)
+    grey = [tint(k, (1, 1, 1), 0.0) for k in lv]
+    def paint(k, col, g): return tint(grey[k], (col[0] * g, col[1] * g, col[2] * g), 1.0)
+    def dome(q, n, rx, top):        # spots spread over a ragged round-topped mass, from the back (0) to the front (1), and how near the rim they are
+        out = []
+        while len(out) < n:
+            x, y = q.random() * 2 - 1, q.random(); lim = (1 - abs(x) ** 2.4) ** 0.55 * (0.86 + 0.14 * np.sin(x * 7 + rx)); w = 0.62 + 0.38 * np.sin(min(1, y * 1.6) * 1.57)
+            if y < lim and abs(x) < w: out.append((C * (0.5 + x * 0.44), C * (0.985 - y * top), max(abs(x) / w, y / max(lim, 0.05))))
+        return out
+    def stems(d, q, n, col, hi):
+        for _ in range(n):
+            x, a, y = C * (0.5 + (q.random() - 0.5) * 0.16), -np.pi / 2 + (q.random() - 0.5) * 1.5, C; pts = [(x, y)]; ln = C * hi * (0.5 + 0.5 * q.random())
+            for _ in range(8): a += (q.random() - 0.5) * 0.3; x += np.cos(a) * ln / 8; y += np.sin(a) * ln / 8; pts.append((x, y))
+            d.line(pts, fill=g8(np.array(col) * (0.7 + 0.5 * q.random())), width=int(3.2 * SS), joint='curve')
+    # rhododendron: whorls of long dark leaves that hang a little, a fat bud in the middle
+    q = np.random.default_rng(31); im = Image.new('RGBA', (C, C)); stems(ImageDraw.Draw(im), q, 12, (64, 50, 38), 0.6)
+    for i, (x, y, e) in enumerate(sorted(dome(q, 120, 0.4, 0.93), key=lambda p: p[2] + q.random() * 0.8)):
+        f = i / 119; n = int(q.integers(6, 10)); a0 = q.random() * 6.28
+        for j in sorted(range(n), key=lambda j: np.sin(a0 + j * 6.28 / n)):
+            a = a0 + j * 6.28 / n + (q.random() - 0.5) * 0.4; sq = 0.45 + 0.55 * abs(np.cos(a)); ln = (74 + 26 * q.random()) * SS * 0.62 * (0.62 + 0.38 * sq); g = (0.3 + 0.75 * f) * (0.72 + 0.5 * q.random()) * (0.8 + 0.25 * -np.sin(a)); col = (0.33, 0.5, 0.22) if q.random() > 0.05 else (0.66, 0.5, 0.16)
+            place(im, paint(int(q.integers(0, len(lv))), col, g), (x, y), a + 0.25 * np.cos(a), ln, 0.62)
+        ImageDraw.Draw(im).ellipse([x - 3 * SS, y - 5 * SS, x + 3 * SS, y + 2 * SS], fill=g8(np.array([132, 140, 84]) * (0.5 + 0.5 * f)))
+    sheet.paste(im.resize((512, 512), Image.LANCZOS), (0, 0))
+    # box / privet: a dense mass of small leaves on fine twigs
+    def fine(seed, cols, n, size, gap):
+        q = np.random.default_rng(seed); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); stems(d, q, 16, (70, 58, 46), 0.75)
+        for i, (x, y, e) in enumerate(sorted(dome(q, n, seed * 0.7, 0.94), key=lambda p: p[2] * 0.6 + q.random())):
+            f = i / (n - 1); a = np.arctan2(y - C * 1.05, x - C * 0.5) + (q.random() - 0.5) * 1.3; ln = (34 + 26 * q.random()) * SS; ex, ey = x + np.cos(a) * ln, y + np.sin(a) * ln; d.line([(x, y), (ex, ey)], fill=g8(np.array([74, 60, 46]) * (0.4 + 0.6 * f)), width=max(1, int(1.1 * SS)))
+            m = int(ln / (gap * SS))
+            for j in range(m + 1):
+                if q.random() < 0.06: continue
+                t = j / m; g = (0.26 + 0.8 * f) * (0.7 + 0.55 * q.random()); c = cols[int(q.integers(0, len(cols)))]; place(im, paint(int(q.integers(0, len(lv))), c, g), (x + (ex - x) * t, y + (ey - y) * t), a + (1 if j % 2 else -1) * (0.7 + 0.35 * q.random()), size * SS * (0.75 + 0.5 * q.random()), 0.85)
+        return im.resize((512, 512), Image.LANCZOS)
+    sheet.paste(fine(5, [(0.36, 0.5, 0.2), (0.42, 0.54, 0.22), (0.3, 0.44, 0.2), (0.5, 0.5, 0.2)], 620, 15, 7), (512, 0))
+    sheet.paste(fine(9, [(0.72, 0.12, 0.09), (0.86, 0.17, 0.1), (0.55, 0.08, 0.08), (0.8, 0.3, 0.12), (0.45, 0.3, 0.12)], 380, 21, 10), (0, 512))
+    # hydrangea in late October: bare-looking canes, a few yellowed leaves, round heads dried to brown and dusty mauve
+    q = np.random.default_rng(14); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); heads = []
+    for b in range(26):
+        x, y, a = C * (0.5 + (q.random() - 0.5) * 0.2), C, -np.pi / 2 + (b / 25 - 0.5) * 2.0 + (q.random() - 0.5) * 0.2; ln = C * (0.62 + 0.3 * q.random()) * (1 - 0.18 * abs(b / 25 - 0.5)); pts = [(x, y)]
+        for _ in range(10): a += (q.random() - 0.5) * 0.12; x += np.cos(a) * ln / 10; y += np.sin(a) * ln / 10; pts.append((x, y))
+        d.line(pts, fill=g8(np.array([112, 88, 62]) * (0.6 + 0.5 * q.random())), width=int(3 * SS), joint='curve')
+        for j in range(2, 10):
+            for sd in (-1, 1):
+                if q.random() < 0.42: continue
+                c = [(0.6, 0.55, 0.16), (0.42, 0.5, 0.2), (0.44, 0.27, 0.12), (0.34, 0.42, 0.2)][int(q.integers(0, 4))]; place(im, paint(int(q.integers(0, len(lv))), c, (0.4 + 0.5 * j / 10) * (0.7 + 0.5 * q.random())), pts[j], a + sd * (0.8 + 0.5 * q.random()), (44 + 26 * q.random()) * SS, 0.95)
+        heads.append((x, y))
+    for (x, y) in sorted(heads, key=lambda p: p[1]):
+        if q.random() < 0.3: continue
+        R = (20 + 12 * q.random()) * SS; c0 = np.array([[136, 98, 70], [150, 112, 104], [122, 92, 80]][int(q.integers(0, 3))])
+        for _ in range(150):
+            a, rr = q.random() * 6.28, R * np.sqrt(q.random()); px, py = x + np.cos(a) * rr, y + np.sin(a) * rr * 0.86; w = (2.2 + 1.6 * q.random()) * SS; k = (0.62 + 0.5 * (1 - (py - y + R) / (2 * R))) * (0.75 + 0.45 * q.random())
+            for z in range(4): b2 = a + z * 1.57; d.ellipse([px + np.cos(b2) * w * 0.6 - w * 0.62, py + np.sin(b2) * w * 0.6 - w * 0.62, px + np.cos(b2) * w * 0.6 + w * 0.62, py + np.sin(b2) * w * 0.6 + w * 0.62], fill=g8(c0 * k))
+    sheet.paste(im.resize((512, 512), Image.LANCZOS), (512, 512)); save(sheet, 'bush', 76)

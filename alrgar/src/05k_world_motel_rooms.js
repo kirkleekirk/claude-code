@@ -235,5 +235,5 @@ function updateMotel(dt) {
   }
   { const o = M.officeO || (M.officeO = obbOf(M.F, M.office.lx0, M.office.lx1, M.inside.zB, M.inside.zL0));
     M.inOffice = cam.y > M.inside.floor - 0.1 && cam.y < M.inside.floor + 3.6 && inObb(o, cam.x, cam.z); }
-  if (M.in9 || M.inOffice) { STATE.indoor = true; if (RAIN.mesh) RAIN.mesh.visible = false; }
+  if (M.in9 || M.inOffice) STATE.indoor = true;
 }

@@ -29,17 +29,25 @@ function panelTex(bm) {
   for (let i = 0; i < k; i += 4) { o[i] = d[i + 2 * k]; o[i + 1] = d[i + k]; o[i + 2] = d[i]; o[i + 3] = 255; }
   const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, MAX_ANISO); t.needsUpdate = true; t.userData.packedN = true; if (bm.close) bm.close(); return t;
 }
-const SCAN = {};   // name -> { map, normalMap } once loaded
+const SCAN = {};   // name -> { map, normalMap, gain } once loaded
+// Calibration. A scan is a photograph and most are darker than the thing itself, while a colour in this code means "this is how bright the surface is". So every scan carries its measured average (linear light)
+// and the brightness it should have under a white tint. neutral: how much of the scan's own hue is taken out, for surfaces whose tint names the finished colour (wood, roofing, paint).
+const SCAN_CAL = { asphalt: [0.051, 0.051, 0.048, 0.11, 0], concrete: [0.195, 0.185, 0.159, 0.3, 0], cement: [0.182, 0.171, 0.147, 0.27, 0], gravel: [0.106, 0.096, 0.078, 0.2, 0], grass: [0.097, 0.107, 0.034, 0.12, 0.22], duff: [0.084, 0.065, 0.027, 0.09, 0],
+  sand: [0.181, 0.163, 0.122, 0.25, 0], rock: [0.106, 0.107, 0.085, 0.2, 0], brick: [0.125, 0.046, 0.031, 0.125, 0.2], bark: [0.071, 0.049, 0.033, 0.13, 0], barkmoss: [0.08, 0.076, 0.037, 0.11, 0],
+  wood: [0.132, 0.105, 0.072, 0.95, 0.75], roof: [0.065, 0.065, 0.054, 0.95, 0.7], siding: [0.455, 0.444, 0.434, 0.8, 0], shingle: [0.452, 0.445, 0.432, 0.8, 0] };
+function scanGain(name, target, neutral) {   // -> [r, g, b] multipliers
+  const c = SCAN_CAL[name]; if (!c) return null; const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], t = target ?? c[3], n = neutral ?? c[4]; return [0, 1, 2].map((k) => t / L * (1 + (L / c[k] - 1) * n));
+}
 async function loadScans(onProgress) {
-  const small = P().tex < 1024, half = { siding: 0, brick: 0, bark: 512, barkmoss: 512, roof: 0 };
-  const names = ['asphalt', 'concrete', 'cement', 'siding', 'brick', 'wood', 'roof', 'gravel', 'grass', 'duff', 'sand', 'bark', 'barkmoss', 'rock']; let done = 0;
+  const small = P().tex < 1024, half = { siding: 0, shingle: 0, brick: 0, bark: 512, barkmoss: 512, roof: 0 };
+  const names = ['asphalt', 'concrete', 'cement', 'siding', 'shingle', 'brick', 'wood', 'roof', 'gravel', 'grass', 'duff', 'sand', 'bark', 'barkmoss', 'rock']; let done = 0;
   await Promise.all(names.map(async (k) => {
     try {
-      const [a, b] = await Promise.all([packImage('tex/' + k, { width: small ? half[k] || 0 : 0 }), packImage('tex/' + k + '_n', { width: small && (k === 'siding' || k === 'brick') ? 512 : 0 })]);
-      if (a && b) SCAN[k] = { map: bitmapTex(a), normalMap: panelTex(b), scan: true };
+      const [a, b] = await Promise.all([packImage('tex/' + k, { width: small ? half[k] || 0 : 0 }), packImage('tex/' + k + '_n', { width: small && (k === 'siding' || k === 'shingle' || k === 'brick') ? 512 : 0 })]);
+      if (a && b) SCAN[k] = { map: bitmapTex(a), normalMap: panelTex(b), scan: k };
     } catch (e) { console.warn('scan ' + k, e.message); }
     if (onProgress) onProgress(++done / names.length);
   }));
-  for (const k of ['fir', 'maple', 'under']) try { const b = await packImage('tex/' + k); if (b) { SCAN[k] = bitmapTex(b, { repeat: false }); SCAN[k].wrapS = SCAN[k].wrapT = THREE.ClampToEdgeWrapping; } } catch (e) { console.warn('scan ' + k, e.message); }
+  for (const k of ['fir', 'maple', 'under', 'bush']) try { const b = await packImage('tex/' + k); if (b) { SCAN[k] = bitmapTex(b, { repeat: false }); SCAN[k].wrapS = SCAN[k].wrapT = THREE.ClampToEdgeWrapping; } } catch (e) { console.warn('scan ' + k, e.message); }
   try { const w = await packImage('tex/wear_n'); if (w) SCAN.wear = panelTex(w); } catch (e) { console.warn('scan wear', e.message); }
 }

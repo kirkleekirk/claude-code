@@ -148,7 +148,7 @@ if want('brick'):    # 2 m of soot-stained common brick (ambientCG Bricks051), e
             if a and b: par[find(a)] = find(b)
     ids = np.array([find(i) for i in range(m + 1)])[lab]; r = np.random.default_rng(5); br_soft = ss(0.12, 0.24, mask); v = 0.72 + 0.5 * r.random(m + 1); t = r.random(m + 1); v = np.where(t < 0.1, v * 0.5, v); hue = r.random((m + 1, 1)); tint = np.array([1.0, 1.0, 1.0]) + (hue - 0.5) * np.array([[-0.14, 0.24, 0.2]])
     ids = ndi.maximum_filter(ids, 3, mode='wrap'); det = lum(c); det = det / np.maximum(blur(det, 9), 1e-3); body = lin(np.array([122, 62, 47]) / 255) * tint[ids] * (v[ids] * (0.55 + 0.45 * det))[..., None]; mort = lin(np.array([108, 101, 90]) / 255) * (0.75 + 0.5 * noise(S, 30, 400, 6, 0.3))[..., None]
-    c = mix(mort, body, br_soft); soot = noise((S, S), 2, 60, 7, 0.9, (1, 3)); c *= (1 - 0.42 * ss(0.5, 0.95, soot))[..., None]; salt = ss(0.7, 1.0, noise((S, S), 2, 300, 9, 0.7, (1, 2))); c = mix(c, np.ones_like(c) * 0.36, salt * 0.1)
+    c = mix(mort, body, br_soft); soot = noise((S, S), 7, 90, 7, 0.9, (1, 3)); c *= (1 - 0.17 * ss(0.5, 0.95, soot))[..., None]; salt = ss(0.7, 1.0, noise((S, S), 2, 300, 9, 0.7, (1, 2))); c = mix(c, np.ones_like(c) * 0.36, salt * 0.1)
     save('brick', mean_to(c, (99, 61, 50)), n * 1.25, 0.86 + 0.08 * (1 - br_soft), nsize=768)
 if want('wood'):     # one weathered timber, grain upright, 0.6 x 1 m (faces of the same boards, blended so no seam shows)
     d = E + 'brown_planks_04_2k_jpg/brown_planks_04'; C = colour(d + '_diff_2k.jpg'); N = nrm(d + '_nor_2k.jpg'); w, h = 512, 1024; out = np.zeros((w, h, 3)); nn = np.zeros((w, h, 2)); ww = np.zeros((w, 1, 1)); r = np.random.default_rng(9)
@@ -158,6 +158,20 @@ if want('wood'):     # one weathered timber, grain upright, 0.6 x 1 m (faces of 
         wt = np.sin(np.linspace(0, np.pi, 176))[:, None, None] ** 1.2 + 1e-3; rows = (np.arange(176) + i * 128 - 24) % w; out[rows] += st[..., :3] / st[..., :3].mean((0, 1)) * wt; nn[rows] += st[..., 3:] * wt; ww[rows] += wt
     out /= ww; nn /= ww; nn -= nn.mean((0, 1)); c = np.rot90(out); n = np.rot90(nn); n = np.stack([-n[..., 1], n[..., 0]], -1); l = lum(c); c = c * (0.7 + 0.3 * l / blur(l, 5))[..., None]
     save('wood', mean_to(c, (102, 91, 76)), n * 1.1, 0.84 * np.ones(l.shape), nsize=(256, 512))
+if want('shingle'):  # split cedar shingles, 16 uneven courses in 2.4 m. Alpha = paint or stain left on the wood, as on the clapboard
+    S = 1024; H = S // 16; d = E + 'brown_planks_04_2k_jpg/brown_planks_04'; C = colour(d + '_diff_2k.jpg'); N = nrm(d + '_nor_2k.jpg'); r = np.random.default_rng(23); L = lum(C); L = L / np.maximum(blur(L, 60), 1e-3); src = np.rot90(np.dstack([np.clip(L, 0.35, 1.9), N[..., 1], N[..., 0]])).copy()
+    ok = [(ROWS[k] + 30, ROWS[k + 1] - 34) for k in range(5)]; g = np.ones((S, S)); nx = np.zeros((S, S)); tone = np.ones((S, S)); hue = np.zeros((S, S)); gap = np.zeros((S, S)); butt = np.zeros((S, S)); yy = np.mgrid[0:S, 0:S][0] % H
+    for b in range(16):
+        ws = []; left = S
+        while left > 0: w = int(np.clip(r.normal(74, 26), 34, 122)); w = left if left - w < 34 else w; ws.append(w); left -= w
+        x = int(r.integers(0, S)); y0 = b * H
+        for w in ws:
+            a, z = ok[int(r.integers(0, 5))]; sw = min(int(w * 2.3), z - a); sx = int(r.integers(a, max(a + 1, z - sw))); sy = int(r.integers(0, 2048 - 150)); patch = src[sy:sy + 150, 2047 - sx - sw:2047 - sx]; im = np.stack([np.asarray(Image.fromarray(patch[..., i].astype(np.float32)).resize((w, H), Image.LANCZOS)) for i in range(3)], -1); ix = (x + np.arange(w)) % S; sl = np.ix_(range(y0, y0 + H), ix)
+            g[sl] = im[..., 0]; nx[sl] = im[..., 1] * 0.7; tone[sl] = np.clip(r.normal(1, 0.15), 0.62, 1.4); hue[sl] = r.normal(0, 1); e = np.minimum(np.arange(w), w - 1 - np.arange(w)); gap[sl] = ss(2.4, 0.6, e)[None]; butt[sl] = r.normal(0, 1.6) + (np.arange(w) / w - 0.5) * r.normal(0, 2.2); x += w
+    fy = (yy + 0.5 - np.roll(butt, 0, 0) * ss(H * 0.6, H, yy)) / H; edge = ss(0.93, 0.985, fy); shade = ss(0.17, 0.0, yy / H); under = ss(0.985, 1.0, fy)
+    v = tone * (0.45 + 0.55 * g); v *= 1 + 0.10 * edge; v *= 1 - 0.6 * shade; v *= 1 - 0.72 * gap; v *= 1 - 0.7 * under; v *= 1 - 0.22 * noise((S, S), 2, 200, 91, 0.7, (1, 8)); v *= 0.9 + 0.2 * noise(S, 1, 8, 92, 1.0)
+    worn = np.clip(ss(0.70, 0.86, noise((S, S), 4, 300, 93, 0.8, (1, 0.35)) * 0.72 + 0.16 * ss(0.5, 1.0, yy / H) + 0.14 * np.clip(hue, -1, 1) * 0.5 + 0.07) + 0.5 * gap, 0, 1); c = v[..., None] * (np.array([1, 0.985, 0.96]) + hue[..., None] * np.array([0.022, 0.0, -0.028]))
+    h = fy * 2.2 - gap * 1.5 - under * 1.5 + 0.35 * np.minimum(g, 1.6); c = c * (lin(np.array(178 / 255)) / lum(c).mean()); save('shingle', c, np.stack([nx, np.zeros_like(nx)], -1) + slope(blur(h, 0.8), 0.7), 0.86 * np.ones((S, S)), alpha=0.25 + 0.75 * (1 - worn), nsize=768)
 if want('roof'):     # three-tab asphalt shingles, 3 m tile: 24 courses, moss creeping along the laps
     S = 1024; r = np.random.default_rng(12); g = lum(colour(K + 'concrete_floor_01/concrete_floor_01_diff_1k.jpg', 512)); g = np.tile(g / g.mean(), (2, 2)); yy, xx = np.mgrid[0:S, 0:S].astype(float); wob = (noise(S, 4, 60, 81) - 0.5) * 3.0; co = S / 24; row = np.floor((yy + wob * 0.5) / co); fy = ((yy + wob * 0.5) / co) % 1
     tw = S / 10; off = (row % 2) * tw / 2 + np.array([r.random() * 6 for _ in range(25)])[row.astype(int) % 24]; tx = (xx + off) / tw; ft = tx % 1; tid = (np.floor(tx).astype(int) % 10) + (row.astype(int) % 24) * 10; tone = (0.72 + 0.5 * r.random(240))[tid]; slot = ss(3.2, 1.2, np.minimum(ft, 1 - ft) * tw) * ss(0.12, 0.2, fy)

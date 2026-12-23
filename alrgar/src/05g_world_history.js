@@ -89,7 +89,7 @@ function markerTex() {
   return toTex(c, { srgb: true, repeat: false });
 }
 function buildMarker() {
-  const x = 10.6, z = -214, y = terrainHeight(x, z), F = new Frame(x, y, z, -Math.PI / 2 + 0.5);
+  const x = 10.6, z = -214, y = drawnHeight(x, z), F = new Frame(x, y, z, -Math.PI / 2 + 0.5);
   for (const sx of [-1.5, 1.5]) F.box('wood', sx, 1.2, 0, 0.18, 2.4, 0.18, C(0x5a3a22), 1);
   F.box('wood', 0, 1.62, -0.06, 3.35, 2.12, 0.12, C(0x4a2e1a), 1);
   F.box('roof', 0, 2.82, -0.05, 3.7, 0.08, 0.7, C(0x3a2a1e), 2, 0, 0.32);
@@ -103,8 +103,8 @@ function buildMemorialPark() {
   const lots = LOTS.filter((l) => l.w >= 10).sort((a, b) => b.w - a.w);
   if (!lots.length) return;
   const B = TOWN.b, l = lots[0], sx = Math.sign(l.x), cx = l.x, cz = l.z, ry = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-  const F = new Frame(cx, 0.15, cz, ry);
-  { const g = new THREE.PlaneGeometry(l.w - 1.2, 18); g.rotateX(-Math.PI / 2); planeUV(g); B.ground.add(g, cx, 0.17, cz, Math.PI / 2, C(0x5e7a3a)); }
+  const F = new Frame(cx, 0.15, cz, ry); l.used = true;
+  lawnPatch(cx, 0.17, cz, l.w - 1.2, 18, Math.PI / 2, 0.35);
   // granite obelisk on a stepped base
   F.box('concreteV', 0, 0.2, -6, 3.2, 0.4, 3.2, C(0x8e8a84), 2); F.box('concreteV', 0, 0.6, -6, 2.2, 0.4, 2.2, C(0x86827c), 2);
   const ob = cylGeo(0.34, 0.62, 6.4, 4, 1.5); ob.rotateY(Math.PI / 4); F.add('concreteV', ob, 0, 4.0, -6, C(0x9a968e));
@@ -124,8 +124,9 @@ function buildMemorialPark() {
   if (lots[1]) buildBandstand(lots[1]);
 }
 function buildBandstand(l) {
-  const B = TOWN.b, cx = l.x, cz = l.z, R = 3.6, H = 2.7, F = new Frame(cx, 0.15, cz, Math.PI / 2);
-  { const g = new THREE.PlaneGeometry(l.w - 1.2, 18); g.rotateX(-Math.PI / 2); planeUV(g); B.ground.add(g, cx, 0.17, cz, Math.PI / 2, C(0x5e7a3a)); }
+  const B = TOWN.b, cx = l.x, cz = l.z, R = 3.6, H = 2.7, F = new Frame(cx, 0.15, cz, Math.PI / 2); l.used = true;
+  lawnPatch(cx, 0.17, cz, l.w - 1.2, 18, Math.PI / 2, 0.35);
+  dryBox(F, -R * 0.85, R * 0.85, -R * 0.85, R * 0.85, 0.85 + H);
   const oct = cylGeo(R + 0.3, R + 0.3, 0.8, 8, 2); F.add('concreteV', oct, 0, 0.4, 0, C(0xe8e4da));
   const floor = cylGeo(R + 0.25, R + 0.25, 0.1, 8, 2); F.add('wood', floor, 0, 0.85, 0, C(0x8a7a66));
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8, px = Math.cos(a) * R, pz = Math.sin(a) * R; F.box('trim', px, 0.85 + H / 2, pz, 0.16, H, 0.16, C(0xf0ece4), 1);
@@ -173,7 +174,7 @@ function buildMill() {
   for (let k = 0; k < 4; k++) F.box('dark', -W / 2 - 0.08, 2.6, -L / 2 + 8 + k * 16, 0.04, 5, 4.5, C(0x080808), 1);
   const sF = new Frame(x0 - 0.12, deckY, zc, -Math.PI / 2); sF.sign(0, 9.6, 0.02, 20, 1.6, signUV('ASHGROVE TIMBER CO.', 'block', 12.5, '#5a5048', '#cfc6b0', 'MILL No. 1'));
   // the wigwam burner: rusted steel cone with a wire-mesh cap, on a brick ring
-  const bx = x0 + W / 2, bz = zc + L / 2 + 26, by = terrainHeight(bx, bz);
+  const bx = x0 + W / 2, bz = zc + L / 2 + 26, by = drawnHeight(bx, bz);
   addFlat(bx, bz, 22, 22, 6);
   B.brick.add(cylGeo(9.6, 9.8, 1.4, 28, 2), bx, by + 0.5, bz, 0, C(0x9a6a5a));
   const cone = cylGeo(2.2, 9.2, 22, 28, 2); B.paintedMetal.add(cone, bx, by + 1.2 + 11, bz, 0, C(0x7a3e22));
@@ -182,14 +183,14 @@ function buildMill() {
   B.dark.add(boxGeo(2.4, 2.6, 0.3), bx - 9.1, by + 2.4, bz, 0, C(0x0a0a0a));
   // conveyor from the mill to the burner
   segBox('metal', F.P(0, 9, L / 2), new THREE.Vector3(bx, by + 17, bz - 6), 1.4, 1.0, C(0x5a4a3e));
-  for (const t of [0.3, 0.65]) { const p = new THREE.Vector3().lerpVectors(F.P(0, 9, L / 2), new THREE.Vector3(bx, by + 17, bz - 6), t); B.metal.add(boxGeo(0.4, p.y - terrainHeight(p.x, p.z), 0.4), p.x, (p.y + terrainHeight(p.x, p.z)) / 2, p.z, 0, C(0x5a4a3e)); }
+  for (const t of [0.3, 0.65]) { const p = new THREE.Vector3().lerpVectors(F.P(0, 9, L / 2), new THREE.Vector3(bx, by + 17, bz - 6), t); B.metal.add(boxGeo(0.4, p.y - drawnHeight(p.x, p.z), 0.4), p.x, (p.y + drawnHeight(p.x, p.z)) / 2, p.z, 0, C(0x5a4a3e)); }
   // log-pond pilings marching out into the water
   for (let k = 0; k < 70; k++) { const z = zc - L / 2 + r() * (L + 60), x = sx + 12 + r() * 70; if (terrainHeight(x, z) > -5) continue; const h = 0.5 + r() * 2.5; B.wood.add(cylGeo(0.2, 0.26, h + 3, 6), x, WORLD.waterLevel + h / 2 - 1.5, z, 0, C(0x3a3028), (r() - 0.5) * 0.15, (r() - 0.5) * 0.15); }
   // chain-link fence along Front Street with the sign everyone ignores
   const f0 = new THREE.Vector3(x0 - 9, 0, zc - L / 2 - 6), f1 = new THREE.Vector3(x0 - 9, 0, bz + 14);
-  for (let z = f0.z; z < f1.z; z += 3) { const y0 = terrainHeight(f0.x, z), y1 = terrainHeight(f0.x, z + 3); B.metal.add(cylGeo(0.04, 0.04, 2.1, 6), f0.x, y0 + 1.0, z, 0, C(0x8a8a86));
+  for (let z = f0.z; z < f1.z; z += 3) { const y0 = drawnHeight(f0.x, z), y1 = drawnHeight(f0.x, z + 3); B.metal.add(cylGeo(0.04, 0.04, 2.1, 6), f0.x, y0 + 1.0, z, 0, C(0x8a8a86));
     if (Math.abs(z - zc) > 4) addChain(new THREE.Vector3(f0.x, y0, z), new THREE.Vector3(f0.x, y1, z + 3), 2.0); B.metal.add(cylGeo(0.025, 0.025, 3.0, 5), f0.x, (y0 + y1) / 2 + 2.0, z + 1.5, 0, C(0x8a8a86), Math.PI / 2); }
-  { const sp = new THREE.Vector3(f0.x - 0.05, terrainHeight(f0.x, zc - 8), zc - 8); const SF2 = new Frame(sp.x, sp.y, sp.z, -Math.PI / 2); SF2.sign(0, 1.4, 0.03, 1.4, 0.9, signUV('NO TRESPASSING', 'block', 1.55, '#e8e4da', '#9a2a22', 'ASHGROVE TIMBER CO.')); }
+  { const sp = new THREE.Vector3(f0.x - 0.05, drawnHeight(f0.x, zc - 8), zc - 8); const SF2 = new Frame(sp.x, sp.y, sp.z, -Math.PI / 2); SF2.sign(0, 1.4, 0.03, 1.4, 0.9, signUV('NO TRESPASSING', 'block', 1.55, '#e8e4da', '#9a2a22', 'ASHGROVE TIMBER CO.')); }
   // a log truck nobody came back for
   placeCar('truck', x0 - 4, zc + 12, 0.3, 0x6a4a32, { slope: true });
   occRect(xc + 4, zc + 14, W + 30, L + 70, 0, 2); openMark(xc, zc, 60, 1);

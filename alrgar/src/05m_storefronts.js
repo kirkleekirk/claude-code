@@ -9,9 +9,21 @@ class MeshBits {   // small hand-built meshes: only the faces you can see
     const uv = (q) => Math.abs(ny) > 0.7 ? [q[0] / s, -q[2] / s] : Math.abs(nx) > 0.7 ? [-q[2] * Math.sign(nx) / s, q[1] / s] : [q[0] / s, q[1] / s];
     for (const q of [a, b, c, a, c, d]) { this.p.push(...q); this.n.push(nx, ny, nz); this.t.push(...uv(q)); } return this;
   }
-  bar(x0, x1, y0, y1, z0, z1, f = 'flrtb') {   // a box without the faces nobody sees (never a back)
-    if (f.includes('f')) this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); if (f.includes('l')) this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); if (f.includes('r')) this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
-    if (f.includes('t')) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]); if (f.includes('b')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); return this;
+  bar(x0, x1, y0, y1, z0, z1, f = 'flrtb', s = 1) {   // a box without the faces nobody sees: front, left, right, top, bottom, and k for the back
+    if (f.includes('f')) this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], s); if (f.includes('l')) this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], s); if (f.includes('r')) this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], s);
+    if (f.includes('t')) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], s); if (f.includes('b')) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], s); if (f.includes('k')) this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], s); return this;
+  }
+  face(a, b, c, d, n, uv = null, s = 1) {   // a quad whichever way round it is given, turned to look along n (which becomes its normal), with its own uvs if wanted
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2], flip = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0; if (!uv) return flip ? this.quad(d, c, b, a, s) : this.quad(a, b, c, d, s);
+    const P = flip ? [d, c, b, a] : [a, b, c, d], T = flip ? [uv[3], uv[2], uv[1], uv[0]] : uv; for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...P[i]); this.n.push(...n); this.t.push(...T[i]); } return this;
+  }
+  strut(a, b, w, h, ends = false) {   // a squared timber from a to b: w across, h deep
+    const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...e) || 1; for (let i = 0; i < 3; i++) e[i] /= l; let c = Math.abs(e[1]) > 0.99 ? [1, 0, 0] : [-e[2], 0, e[0]]; const cl = Math.hypot(...c); c = c.map((v) => v / cl); const u = [c[1] * e[2] - c[2] * e[1], c[2] * e[0] - c[0] * e[2], c[0] * e[1] - c[1] * e[0]], P = (p, i, j) => [0, 1, 2].map((k) => p[k] + c[k] * w / 2 * i + u[k] * h / 2 * j), neg = (v) => v.map((q) => -q);
+    this.face(P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1), c); this.face(P(a, -1, -1), P(b, -1, -1), P(b, -1, 1), P(a, -1, 1), neg(c)); this.face(P(a, -1, 1), P(b, -1, 1), P(b, 1, 1), P(a, 1, 1), u); this.face(P(a, -1, -1), P(b, -1, -1), P(b, 1, -1), P(a, 1, -1), neg(u));
+    if (ends) { this.face(P(a, -1, -1), P(a, 1, -1), P(a, 1, 1), P(a, -1, 1), neg(e)); this.face(P(b, -1, -1), P(b, 1, -1), P(b, 1, 1), P(b, -1, 1), e); } return this;
+  }
+  taper(x, z, y0, y1, r0, r1, s = 1) {   // a square post, half-width r0 at the foot and r1 at the top
+    for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const p = (r, y, t) => [x + a * r - b * r * t, y, z + b * r + a * r * t]; this.face(p(r0, y0, -1), p(r0, y0, 1), p(r1, y1, 1), p(r1, y1, -1), [a, 0, b], null, s); } return this;
   }
   ring(x0, x1, y0, y1, t, z0, z1, outer = true) {   // a frame: t = [left, right, bottom, top] widths
     const [l, r, b, u] = Array.isArray(t) ? t : [t, t, t, t], a0 = x0 + l, a1 = x1 - r, b0 = y0 + b, b1 = y1 - u; const Z = (x, y) => [x, y, z1], Y = (x, y) => [x, y, z0];
@@ -20,9 +32,9 @@ class MeshBits {   // small hand-built meshes: only the faces you can see
     if (outer) { this.quad(Y(x0, y0), Z(x0, y0), Z(x0, y1), Y(x0, y1)); this.quad(Z(x1, y0), Y(x1, y0), Y(x1, y1), Z(x1, y1)); this.quad(Z(x0, y1), Z(x1, y1), Y(x1, y1), Y(x0, y1)); this.quad(Y(x0, y0), Y(x1, y0), Z(x1, y0), Z(x0, y0)); } return this;
   }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2)); return g; }
-  put(F, bucket, color) {   // thin faces go in separately, so they can be dropped where they would be thinner than a pixel
+  put(F, bucket, color, least = 0) {   // thin faces go in separately, so they can be dropped where they would be thinner than a pixel
     const P3 = this.p, K = [[], [], [], []], d = (i, j) => Math.hypot(P3[i * 3] - P3[j * 3], P3[i * 3 + 1] - P3[j * 3 + 1], P3[i * 3 + 2] - P3[j * 3 + 2]);
-    for (let v = 0; v < P3.length / 3; v += 6) K[sizeClass(Math.min(Math.max(d(v, v + 1), d(v + 2, v + 5)), Math.max(d(v, v + 5), d(v + 1, v + 2))))].push(v);
+    for (let v = 0; v < P3.length / 3; v += 6) K[Math.max(least, sizeClass(Math.min(Math.max(d(v, v + 1), d(v + 2, v + 5)), Math.max(d(v, v + 5), d(v + 1, v + 2)))))].push(v);
     K.forEach((L, k) => { if (!L.length) return; const m = new MeshBits(); for (const v of L) { for (let i = v * 3; i < v * 3 + 18; i++) { m.p.push(P3[i]); m.n.push(this.n[i]); } for (let i = v * 2; i < v * 2 + 12; i++) m.t.push(this.t[i]); } TOWN.b[bucket].addMatrix(m.geo(), F.m, color).userData = { cls: k }; }); return this; }
 }
 const subFrame = (F, x, y, z, turn) => { const p = F.P(x, y, z); return new Frame(p.x, p.y, p.z, F.ry + turn); };   // a frame of its own on another wall: local +z faces out of that wall
@@ -81,7 +93,7 @@ function displayBay(F, ax, az, bx, bz, o) {   // o: { room, W, lit, trim, frame,
 }
 // ---------- cloth awning with sag, ribs and a scalloped valance ----------
 function clothAwning(F, x0, x1, y, col, stripe, depth = 1.55, drop = 0.75, seed = 1) {
-  const n = Math.max(4, Math.round((x1 - x0) / 0.3)), r = mulberry32(seed), sets = [new MeshBits(), new MeshBits()], rib = 4, z0 = 0.05; const P = (i, k) => { const u = i / n, t = k / 3, sag = 0.045 * Math.abs(Math.sin(Math.PI * u * n / rib)) * Math.sin(Math.PI * t); return [x0 + (x1 - x0) * u, y - drop * t - sag, z0 + depth * t]; };
+  dryBox(F, x0, x1, 0, depth, y - drop); const n = Math.max(4, Math.round((x1 - x0) / 0.3)), r = mulberry32(seed), sets = [new MeshBits(), new MeshBits()], rib = 4, z0 = 0.05; const P = (i, k) => { const u = i / n, t = k / 3, sag = 0.045 * Math.abs(Math.sin(Math.PI * u * n / rib)) * Math.sin(Math.PI * t); return [x0 + (x1 - x0) * u, y - drop * t - sag, z0 + depth * t]; };
   for (let i = 0; i < n; i++) { const m = sets[stripe ? i % 2 : 0]; for (let k = 0; k < 3; k++) { const a = P(i, k + 1), b = P(i + 1, k + 1), c = P(i + 1, k), d = P(i, k); m.quad(a, b, c, d); m.quad(d.map((v, q) => q === 1 ? v - 0.012 : v), c.map((v, q) => q === 1 ? v - 0.012 : v), b.map((v, q) => q === 1 ? v - 0.012 : v), a.map((v, q) => q === 1 ? v - 0.012 : v)); }
     const a = P(i, 3), b = P(i + 1, 3), h = 0.24 + 0.012 * r(), z = z0 + depth, xm = (a[0] + b[0]) / 2; for (const s of [0, 1]) { const q = [[a[0], a[1] - h + 0.05, z], [xm, a[1] - h, z], [xm, a[1] - 0, z], [a[0], a[1], z]], w = [[xm, a[1] - h, z], [b[0], b[1] - h + 0.05, z], [b[0], b[1], z], [xm, b[1], z]]; for (const e of [q, w]) if (s) m.quad([e[1][0], e[1][1], z - 0.008], [e[0][0], e[0][1], z - 0.008], [e[3][0], e[3][1], z - 0.008], [e[2][0], e[2][1], z - 0.008]); else m.quad(...e); } }
   for (const [x, s] of [[x0, -1], [x1, 1]]) { const m = sets[0], a = [x, y, z0], b = [x, y - drop, z0 + depth], c = [x, y - drop, z0]; if (s < 0) { m.quad(c, b, a, a); } else m.quad(b, c, a, a); const M = new MeshBits(); M.bar(x - 0.012, x + 0.012, y - drop - 0.012, y - drop + 0.012, z0, z0 + depth, 'lrtb'); M.put(F, 'metal', C(0x8a8c8a)); }
@@ -199,7 +211,7 @@ function rialto(F, w, a, b, Hp, RW, trimC, q, cols, d) {
   [a + 0.95, a + 2.35, b - 2.35, b - 0.95].forEach((x, i) => { const c = new MeshBits(); c.ring(x - 0.55, x + 0.55, 0.84, 2.46, 0.06, -D, -D + 0.08); c.put(F, 'trim', gold); F.sign(x, 1.65, -D + 0.02, 0.99, 1.51, filmUV(i)); });
   for (let x = a + 0.5; x < b - 0.3; x += 0.7) for (const z of [-0.35, -0.95]) F.add('trim', new THREE.SphereGeometry(0.045, 8, 6), x, 3.18, z, C(0xb8b2a0));
   // marquee
-  const y0 = 3.32, y1 = 4.62, zf = 2.35, mw = w * 0.36, sg = [-1, 1], K = C(0xe4dcc6); F.box('trim', 0, (y0 + y1) / 2, zf / 2, mw * 2, y1 - y0 - 0.06, zf - 0.04, C(0x8a2620), 1); F.box('trim', 0, y1 + 0.03, zf / 2, mw * 2 + 0.16, 0.12, zf + 0.12, gold, 1); F.box('trim', 0, y0 - 0.02, zf / 2, mw * 2 + 0.16, 0.12, zf + 0.12, gold, 1); F.box('trim', 0, y0 - 0.085, zf / 2, mw * 2 - 0.1, 0.02, zf - 0.1, K, 1);
+  const y0 = 3.32, y1 = 4.62, zf = 2.35, mw = w * 0.36, sg = [-1, 1], K = C(0xe4dcc6); dryBox(F, -mw, mw, 0, zf, y0 - 0.1); F.box('trim', 0, (y0 + y1) / 2, zf / 2, mw * 2, y1 - y0 - 0.06, zf - 0.04, C(0x8a2620), 1); F.box('trim', 0, y1 + 0.03, zf / 2, mw * 2 + 0.16, 0.12, zf + 0.12, gold, 1); F.box('trim', 0, y0 - 0.02, zf / 2, mw * 2 + 0.16, 0.12, zf + 0.12, gold, 1); F.box('trim', 0, y0 - 0.085, zf / 2, mw * 2 - 0.1, 0.02, zf - 0.1, K, 1);
   const L1 = signUV('TH NKS FOR 68 YE RS', 'letters', mw * 2 / 0.52, '#e6e0cc', '#1a1816'), L2 = signUV('SEE YOU IN SPRING', 'letters', mw * 2 / 0.52, '#e6e0cc', '#8a1a16'), LS = signUV('RIALTO', 'block', zf / 1.1, '#6a1a16', '#e8c878'); F.sign(0, y1 - 0.33, zf + 0.0, mw * 2 - 0.12, 0.52, L1); F.sign(0, y0 + 0.36, zf + 0.0, mw * 2 - 0.12, 0.52, L2); for (const s2 of sg) { const SF = sideFrame(F, s2, s2 * (mw + 0.004)); SF.sign(s2 > 0 ? -zf / 2 : zf / 2, (y0 + y1) / 2, 0, zf - 0.1, 1.1, LS); }
   const bulbs = []; for (let x = -mw; x <= mw + 0.01; x += 0.24) for (const y of [y0 - 0.02, y1 + 0.03]) if (q() < 0.86) bulbs.push([x, y, zf + 0.075]); for (const s2 of sg) for (let z = 0.2; z < zf; z += 0.24) for (const y of [y0 - 0.02, y1 + 0.03]) if (q() < 0.86) bulbs.push([s2 * (mw + 0.095), y, z]); for (const p of bulbs) F.add('dark', new THREE.OctahedronGeometry(0.032, 0), p[0], p[1], p[2], C(0xb8b09a));
   for (const s2 of sg) { const p = F.P(s2 * (mw - 0.6), 7.4, 0.05), e = F.P(s2 * (mw - 0.6), y1 + 0.08, zf - 0.3); segBox('metal', p, e, 0.03, 0.03, C(0x2a2a2a)); }
