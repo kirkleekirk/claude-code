@@ -258,7 +258,7 @@ function buildCars() { // parked cars on Main Street (driveway cars are added by
 function finishTown() {
   const B = TOWN.b;
   SIGNA.tex = toTex(SIGNA.c, { srgb: true, repeat: false }); LETA.tex = toTex(LETA.c, { srgb: true, repeat: false }); NEONA.tex = toTex(NEONA.c, { srgb: true, repeat: false });
-  for (const m of NEON_MATS) m.uniforms.map.value = NEONA.tex;
+  for (const m of NEON_MATS) m.uniforms.map.value = NEONA.tex; WETGLOW.u.uGlTex.value = NEONA.tex;
   const emissiveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true });
   TOWN.emissiveMat = emissiveMat;
   const bulbMat = new THREE.MeshStandardMaterial({ color: 0xcfcabd, roughness: 0.25, emissive: 0xffc890, emissiveIntensity: 0, vertexColors: true }); TOWN.bulbMat = bulbMat;

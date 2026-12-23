@@ -27,13 +27,13 @@ function neonWords(F, words, cx, y, z, h, color, core, intensity, onHours, color
   const g = NEONA.g, S = NEONA.ch * 0.62; g.save(); g.font = `400 ${S}px ${FONT_SCRIPT}`;
   const W = words.map((w) => g.measureText(w.t).width), sp = g.measureText(' ').width * 1.8; g.restore();
   const k = h / NEONA.ch; let total = 0; words.forEach((w, i) => { total += W[i] * k + (w.gap ? sp * k : 0); });
-  let x = cx - total / 2; const out = [];
+  let x = cx - total / 2; const out = [], skip0 = WETGLOW.skip; WETGLOW.skip = true;
   words.forEach((w, i) => {
     const tw = W[i] * k, A = (W[i] / (0.84 * NEONA.ch)) * 1.04 + (w.flicker ? 0.42 : 0.14), qw = A * h, uv = neonUV(w.t, color, 'script', A, core), xc = x + tw / 2;
     F.neon(xc, y, z, qw, h, uv, intensity, onHours, colorHex, w.flicker || 0, 0); out.push(NEONS[NEONS.length - 1]);
     if (tubes) tubeSign(F, xc, y, z - 0.03, qw, h, w.t, A);
     x += tw + (w.gap ? sp * k : 0);
-  });
+  }); WETGLOW.skip = skip0; addGlint(F, cx, y, z, total * 1.1, h, new THREE.Color(colorHex).lerp(new THREE.Color(1, 0.9, 0.9), 0.12).multiplyScalar(intensity * 0.18), () => out[0].mat.uniforms.uOn.value, { uv: neonUV(words.map((w) => w.t + (w.gap ? ' ' : '')).join('').trim(), color, 'script', total * 1.1 / h, core), i: intensity });   // the words shine on the ground as one
   return out;
 }
 function paintScriptUV(text, aspect, fg, edge) { // the letters a sign painter would have laid down under the tubes: same layout as neonUV, clear background
@@ -72,7 +72,7 @@ function buildDiner() {
   const cream = C(0xe9e4d4), teal = C(0x2b7c79), chrome = C(0xc9cdd1), red = C(0xa4232a), dark = C(0x182426), slab = C(0x9a968e);
   DINER.tubeMat = letterMat({ color: 0xffffff, roughness: 0.55, envMapIntensity: 0.8 });
   DINER.lightMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffe0ae, emissiveIntensity: 2.4 });
-  DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
+  DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.8, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
   gravelApron(-23.8, cz, 41, 45, 5, DINER.lotMat, 0.05);
   // foundation and the front step
   F.box('concreteV', -4.05, -0.25, -6.05, 14.5, 0.5, 12.5, slab, 2); F.box('concreteV', 7.2, -0.25, -6.5, 8.2, 0.5, 11.4, slab, 2);
@@ -99,7 +99,8 @@ function buildDiner() {
   const panel = C(0x1d5452); F.box('paintedMetal', -4.05, 5.15, -0.05, 14.5, 2.1, 0.3, panel, 1); F.box('metal', -4.05, 6.24, -0.05, 14.6, 0.1, 0.36, chrome, 1); F.box('metal', -4.05, 4.08, 0.28, 14.7, 0.12, 0.62, chrome, 1);
   F.box('paintedMetal', -11.15, 5.15, -0.35, 0.2, 2.1, 0.4, panel, 1); F.box('paintedMetal', 3.05, 5.15, -0.35, 0.2, 2.1, 0.4, panel, 1);
   for (const x of [-9.2, -4.05, 1.1]) dinerMesh(cylGeo(0.13, 0.13, 0.03, 12), DINER.lightMat, F, x, 4.0, 0.42, 0, false);                 // canopy downlights under the eave
-  addAnchor({ pos: F.P(-4.05, 3.95, 0.5), dir: F.D(0, -1, 0.35).normalize(), color: new THREE.Color(1.0, 0.86, 0.66), power: 120, angle: 1.15, penumbra: 0.8, distance: 10, glow: 0.04, kind: 'diner', group: 'diner' });
+  const eave = addAnchor({ pos: F.P(-4.05, 3.95, 0.5), dir: F.D(0, -1, 0.35).normalize(), color: new THREE.Color(1.0, 0.86, 0.66), power: 120, angle: 1.15, penumbra: 0.8, distance: 10, glow: 0.04, kind: 'diner', group: 'diner' });
+  for (const [a, b] of wins) addGlint(F, (a + b) / 2, 1.85, 0, b - a, 1.5, new THREE.Color(0.85, 0.6, 0.34), () => eave.level, { panes: Math.round((b - a) / 1.45) });
   const pink = '#ff4fa8', pinkCore = '#ffe6f2';
   const main = neonWords(F, [{ t: 'Lantern', gap: true }, { t: 'H', flicker: 0.35 }, { t: 'ours' }], -4.05, 5.16, 0.17, 1.85, pink, pinkCore, 6.5, [16.4, 31.2], 0xff4fa8, true);
   main[0].anchor = addAnchor({ pos: F.P(-4.05, 6.4, 1.6), dir: F.D(0, -0.7, 1).normalize(), color: new THREE.Color(0xff62ae), power: 62, angle: 1.2, penumbra: 0.85, distance: 26, glow: 0.2, kind: 'neon', group: 'neon' });
@@ -172,7 +173,7 @@ function buildDiner() {
     DINER.phone.set(px, py, pz); }
   for (const [lx, lz] of [[-12.5, -334], [-14.5, -306.5]]) { const y = drawnHeight(lx, lz); B.wood.add(poleGeo(0.12, 0.17, 9, 8), lx, y + 4.5, lz, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), lx + 0.6, y + 8.95, lz, 0, C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.3, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }
-    addAnchor({ pos: new THREE.Vector3(lx + 1.1, y + 8.7, lz), dir: new THREE.Vector3(0.15, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 430, angle: 1.05, penumbra: 0.65, distance: 32, glow: 0.5, kind: 'mercury', group: 'street' });
+    addAnchor({ pos: new THREE.Vector3(lx + 1.1, y + 8.7, lz), dir: new THREE.Vector3(0.15, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 250, angle: 1.05, penumbra: 0.95, distance: 32, glow: 0.5, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: lx - 0.25, x1: lx + 0.25, z0: lz - 0.25, z1: lz + 0.25 }); }
   { const sx0 = -6.0, sz0 = -310.6, y = drawnHeight(sx0, sz0), ry = 0.25, SF = new Frame(sx0, y, sz0, ry), SB = new Frame(sx0, y, sz0, ry + Math.PI);
     for (const sx of [-1.4, 1.4]) { SF.add('steel', cylGeo(0.12, 0.14, 7.6, 14), sx, 3.8, 0, C(0x7c8580)); const p = SF.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.2, x1: p.x + 0.2, z0: p.z - 0.2, z1: p.z + 0.2 }); }

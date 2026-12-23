@@ -211,6 +211,39 @@ const SPLAT_GLSL = `
   pkS.xy = ( ( pkS.xy * 2.0 - 1.0 ) * gR ) * 0.5 + 0.5;
   gf *= 0.72 + 0.56 * nT;
   diffuseColor.rgb *= gf;`;
+// ---------- neon and lit windows on wet ground ----------
+// Every glowing rectangle that matters (a sign, a shop window) is known here. Wet ground mirrors the view ray into the few that count most and drags them out into long streaks,
+// the way rough wet asphalt does. No second picture of the world is needed, so phones get it too; in puddles the real mirror takes over where there is one.
+const WETGLOW = { list: [], on: [], skip: false, MAX: 6, u: { uGlN: { value: 0 }, uGlP: { value: [] }, uGlD: { value: [] }, uGlC: { value: [] }, uGlT: { value: [] }, uGlTex: { value: null } } };
+for (let i = 0; i < WETGLOW.MAX; i++) { WETGLOW.u.uGlP.value.push(new THREE.Vector4()); WETGLOW.u.uGlD.value.push(new THREE.Vector4(1, 0, 1, 0)); WETGLOW.u.uGlC.value.push(new THREE.Vector3()); WETGLOW.u.uGlT.value.push(new THREE.Vector4()); }
+// w, h, color: the rectangle and its average light; level: how far it is on; o.uv, o.i: its picture on the neon sheet and the strength of its tubes; o.panes: a window, and how many panes across
+function addGlint(F, x, y, z, w, h, color, level, o = {}) { if (!WETGLOW.skip) WETGLOW.list.push({ c: F.P(x, y, z), n: F.D(0, 0, 1), r: F.D(1, 0, 0), w: w / 2, h: h / 2, color, lum: color.r * 0.3 + color.g * 0.6 + color.b * 0.1 + 0.1, level, uv: o.uv || [-1, o.panes || 1, -2, 0], i: o.i || 0, s: 0, k: 0 }); }
+function updateGlints() {
+  const L = WETGLOW.on, u = WETGLOW.u, N = P().tex < 1024 ? 4 : WETGLOW.MAX, p = camera.position, e = camera.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / fl, fz = -e[10] / fl; L.length = 0;
+  if (U.wet.value > 0.05 && U.night.value > 0.03) for (const g of WETGLOW.list) {
+    const dx = g.c.x - p.x, dz = g.c.z - p.z, d = Math.hypot(dx, dz), front = -(dx * g.n.x + dz * g.n.z); if (d > 95 || front < 0.2) continue; const l = g.level(); if (l < 0.02) continue;
+    g.k = l * smooth(95, 60, d) * smooth(0.2, 1.6, front) * Math.max(smooth(-0.3, 0.3, (dx * fx + dz * fz) / (d || 1)), smooth(7, 4, d)); g.s = g.k * g.lum * Math.sqrt(g.w * g.h) / (d + 5); if (g.s > 0) L.push(g);
+  }
+  L.sort((a, b) => b.s - a.s); const cut = L.length > N ? L[N].s : 0, n = Math.min(N, L.length); u.uGlN.value = n;
+  for (let i = 0; i < n; i++) { const g = L[i], k = g.k * clamp((g.s - cut) / (g.s * 0.35), 0, 1); u.uGlP.value[i].set(g.c.x, g.c.y, g.c.z, g.w); u.uGlD.value[i].set(g.r.x, g.r.z, g.h, g.i * k); u.uGlT.value[i].set(...g.uv); u.uGlC.value[i].set(g.color.r * k, g.color.g * k, g.color.b * k); }   // the weakest fades out before another takes its place
+}
+const WETGLOW_GLSL = `
+  uniform int uGlN; uniform vec4 uGlP[ ${WETGLOW.MAX} ]; uniform vec4 uGlD[ ${WETGLOW.MAX} ]; uniform vec3 uGlC[ ${WETGLOW.MAX} ]; uniform vec4 uGlT[ ${WETGLOW.MAX} ]; uniform sampler2D uGlTex;
+  vec3 wetGlints( vec3 p, vec3 R, float nv, float sp ) {
+    vec3 s = vec3( 0.0 );
+    for ( int i = 0; i < ${WETGLOW.MAX}; i ++ ) {
+      if ( i >= uGlN ) break; vec4 a = uGlP[ i ], b = uGlD[ i ]; vec3 n = vec3( - b.y, 0.0, b.x ); float dn = dot( R, n ), dp = dot( a.xyz - p, n ); if ( dp > - 0.05 || dn > - 0.02 ) continue;
+      float t = dp / dn; vec3 h = p + R * t - a.xyz; float wv = 0.04 + t * sp, wu = 0.04 + t * sp * ( 0.1 + nv );   // a tilted facet moves the picture far up and down but little sideways
+      vec3 c = uGlC[ i ]; float sharp = clamp( 1.7 - 2.6 * wv / b.z, 0.0, 1.0 );
+      if ( sharp > 0.0 ) {   // smooth water shows the thing itself: the letters of the sign, the bars and the bright ceiling of a window
+        vec4 q = uGlT[ i ]; vec2 m = clamp( vec2( dot( h.xz, b.xy ) / a.w, h.y / b.z ) * 0.5 + 0.5, 0.0, 1.0 );
+        if ( q.z > q.x ) { vec3 tx = textureLod( uGlTex, mix( q.xy, q.zw, m ), clamp( log2( 60.0 * wv / b.z + 1.0 ) - 1.0, 0.0, 4.0 ) ).rgb; c = mix( c, tx * tx * b.w, sharp ); }
+        else { float f = abs( fract( m.x * q.y ) - 0.5 ) * 2.0, nz = textureLod( uNoise, vec2( m.x * a.w * 0.11 + a.x * 0.07, m.y * 0.16 + a.z * 0.07 ), 0.0 ).g; c *= mix( 1.0, ( 1.0 - 0.85 * smoothstep( 0.88, 0.95, f ) ) * ( 0.3 + 1.1 * smoothstep( 0.1, 1.0, m.y ) ) * ( 0.35 + 1.3 * smoothstep( 0.3, 0.7, nz ) ), sharp ); }
+      }
+      s += c * ( 1.0 - smoothstep( - wu, wu, abs( dot( h.xz, b.xy ) ) - a.w ) ) * ( 1.0 - smoothstep( - wv, wv, abs( h.y ) - b.z ) ) * ( a.w / ( a.w + wu ) ) * ( b.z / ( b.z + wv ) );
+    }
+    return s;
+  }`;
 function wetMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, roughness: o.roughness ?? 1, metalness: o.metalness ?? 0, vertexColors: !!o.vcol, envMapIntensity: o.envI ?? 1, side: o.side ?? THREE.FrontSide });
   if (o.tex) { if (o.tex.map) m.map = o.tex.map; if (o.tex.normalMap) m.normalMap = o.tex.normalMap; if (o.tex.roughnessMap) m.roughnessMap = o.tex.roughnessMap; }
@@ -220,14 +253,14 @@ function wetMat(o = {}) {
   if (o.normalScale !== undefined) m.normalScale.set(o.normalScale, o.normalScale);
   if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity ?? 1; }
   if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }
-  const pud = o.puddles || 0, refl = !!o.reflect, mark = !!o.markings;
+  const pud = o.puddles || 0, refl = !!o.reflect, mark = !!o.markings, glint = pud > 0 && !o.splat;
   const wetP = { value: new THREE.Vector4(o.wetRough ?? 0.45, o.wetReflect ?? 0.35, o.wetScale ?? 1.0, pud) };
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
+  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY });
+    Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u);
     sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
     if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1; if (oxide) sh.uniforms.tRust = { value: SCAN.rust.map };
     sh.vertexShader = sh.vertexShader
@@ -270,7 +303,7 @@ function wetMat(o = {}) {
         uniform sampler2D uNoise; uniform vec4 uWetP; uniform vec4 uRoadP;
         ${mark ? 'varying vec3 vRoadUV;' : ''}
         ${refl ? 'uniform sampler2D uReflTex; uniform float uReflOn; uniform float uReflY; varying vec4 vReflC;' : ''}
-        ${pud > 0 ? RIPPLE_GLSL : ''}`)
+        ${pud > 0 ? RIPPLE_GLSL : ''}${glint ? WETGLOW_GLSL : ''}`)
       .replace('#include <color_fragment_wet>', `float wetF = uWet * ${o.mixed ? 'vPbr.w' : 'uWetP.z'};
         ${o.fray ? `{ // a loose edge: the ground thins out stone by stone instead of ending on a ruled line
           float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = ${(+o.fray).toFixed(2)};
@@ -301,7 +334,8 @@ function wetMat(o = {}) {
         float puddle = 0.0;
         ${pud > 0 ? `
         float pn = texture2D( uNoise, vWP.xz * 0.052 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.19 ).b * 0.3 + texture2D( uNoise, vWP.xz * 0.011 ).r * 0.15;
-        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn ) * uWetP.w * smoothstep( 0.15, 0.6, uWet );` : ''}
+        ${o.tex && o.tex === TEX.gravel ? 'pn -= clamp( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) - 0.13, - 0.1, 0.2 ) * 0.7;   // water lies between the stones, their tops stay out of it\n' : ''}
+        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet );   // puddles above 1: ground that holds more water` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
         diffuseColor.rgb *= mix( 1.0, 0.68, puddle );
@@ -326,6 +360,12 @@ function wetMat(o = {}) {
           reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y ) ), max( puddle, wetF * 0.7 ) ); }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
+        ${glint ? `
+        if ( uGlN > 0 && wetF > 0.02 ) {
+          vec3 gV = normalize( cameraPosition - vWP ), gN = inverseTransformDirection( normalize( mix( normalize( vNormal ), normal, 0.5 ) ), viewMatrix ); float nv = max( dot( gN, gV ), 0.02 );
+          float film = max( puddle ${refl ? '* ( 1.0 - 0.75 * uReflOn )' : ''}, wetF * min( 1.0, uWetP.y * 1.7 ) );
+          outgoingLight += wetGlints( vWP, reflect( - gV, gN ), nv, mix( 0.05 + 0.3 * roughnessFactor, 0.007, puddle ) ) * film * ( 0.03 + 0.97 * pow( 1.0 - nv, 5.0 ) ) * 2.4;
+        }` : ''}
         ${refl ? `
         if ( uReflOn > 0.5 && abs( vWP.y - uReflY ) < 0.4 ) {
           vec3 nW = inverseTransformDirection( normal, viewMatrix );
@@ -455,6 +495,7 @@ function updateLightPool(dt) {
     l.color.copy(a.color); l.intensity = a.power * anchorLevel(a) * e; l.distance = a.distance; l.position.copy(a.pos);
     if (l.isSpotLight) { l.decay = a.kind === 'head' ? CAR_DECAY : 2; l.angle = a.angle; l.penumbra = a.penumbra; l.target.position.copy(a.pos).add(a.dir); l.target.updateMatrixWorld(); }
   }
+  updateGlints();
 }
 
 // ---------- volumetric light glow (analytic in-scattering through fog) ----------

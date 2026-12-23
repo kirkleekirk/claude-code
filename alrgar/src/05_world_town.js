@@ -126,6 +126,7 @@ class Frame {
     let anchor = null;
     if (light > 0) anchor = addAnchor({ pos: this.P(x, y, z + 0.6), color: new THREE.Color(color).lerp(new THREE.Color(1, 0.92, 0.88), 0.22), power: light * 0.7, distance: 13, glow: light * 0.0035, kind: 'neon', group: 'neon', flicker });
     if (anchor) anchor.gpos = this.P(x, y, z + 0.1);   // the glow halo sits on the tube, the pool light stands a little in front of it
+    addGlint(this, x, y, z, w, h, new THREE.Color(color).lerp(new THREE.Color(1, 0.9, 0.9), 0.12).multiplyScalar(intensity * 0.18), () => mat.uniforms.uOn.value, { uv, i: intensity });   // the letters cover less than a fifth of the sheet
     NEONS.push({ mesh, mat, anchor, on: onHours, flicker, phase: Math.random() * 10, onSm: 0 });
     return mesh;
   }

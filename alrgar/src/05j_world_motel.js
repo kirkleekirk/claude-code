@@ -206,7 +206,7 @@ function buildMotel() {
   occRect(site.cx, site.cz, 70, 48.5, ry, 2); openMark(site.cx, site.cz, 44, 1);
   const lotY = 0.05;
   // ---------- the paved lot with its entry and exit, the gravel behind, the painted stalls
-  M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, fray: 0.35, puddles: 1.0, reflect: true, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
+  M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, fray: 0.35, puddles: 1.5, reflect: true, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
   M.backMat = wetMat({ color: 0xccc4b8, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
   motelApron(F, -35, 20.4, -30.4, -6.8, 3.5, M.lotMat, lotY, 1.2, 7, [[-21.5, -13, -8, -4.0], [7.0, 14.6, -8, -4.0]]);
   motelApron(F, -21.5, -12.8, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 9); motelApron(F, 7.2, 14.4, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 11);
@@ -370,11 +370,12 @@ function buildMotelSign(F, y0) {
   // VACANCY: seven letters, each its own tube; the fourth (the second A) is dead. NO above it is dark as well.
   const letters = 'VACANCY', lx0 = -0.67, step = 0.4, uvs = {};
   for (const ch of new Set([...letters, 'N', 'O'])) uvs[ch] = neonUV(ch, red, 'block', 0.7, redCore);
-  M.vac = [];
+  M.vac = []; WETGLOW.skip = true;
   for (const S of [SN, SS]) {
     [...letters].forEach((ch, i) => { const x = lx0 + i * step, dead = i === 3; S.neon(x, 4.7, 0.2, 0.38, 0.54, uvs[ch], 5, hrs, 0xff3b28, 0, 0); const n = NEONS[NEONS.length - 1]; n.manual = true; n.mat.uniforms.uOn.value = 0; M.vac.push({ n, i, dead }); mq(S, x, 4.7, 0.19, 0.38, 0.54, M.uv.tubeAny[ch], 0, 'bTube'); });
     ['N', 'O'].forEach((ch, i) => { const x = -1.76 + i * 0.4; S.neon(x, 4.7, 0.2, 0.38, 0.54, uvs[ch], 5, hrs, 0xff3b28, 0, 0); const n = NEONS[NEONS.length - 1]; n.manual = true; n.mat.uniforms.uOn.value = 0; M.vac.push({ n, i: 9 + i, dead: true, no: true }); mq(S, x, 4.7, 0.19, 0.38, 0.54, ch === 'N' ? M.uv.tubeN : M.uv.tubeO, 0, 'bTube'); });
   }
+  WETGLOW.skip = false; for (const S of [SN, SS]) addGlint(S, 0.53, 4.7, 0.2, 2.7, 0.4, new THREE.Color(1.0, 0.07, 0.04).multiplyScalar(1.5), () => (M.vac[0].n.mat.uniforms.uOn.value + M.vac[2].n.mat.uniforms.uOn.value) / 2);
   M.vacLight = addAnchor({ pos: SN.P(0.6, 4.2, 1.4), dir: SN.D(0, -1, 0.6).normalize(), color: new THREE.Color(1.0, 0.2, 0.12), power: 70, angle: 1.25, penumbra: 0.85, distance: 18, glow: 0.04, kind: 'neon', group: 'blink' });
   M.driftLight = addAnchor({ pos: SN.P(0, 7.2, 1.8), dir: SN.D(0, -1, 0.55).normalize(), color: new THREE.Color(0.32, 0.94, 0.88), power: 60, angle: 1.3, penumbra: 0.9, distance: 24, glow: 0.03, kind: 'neon', group: 'blink' });
   // a log of driftwood at the foot of the sign, rope and all
@@ -394,7 +395,7 @@ function buildMotelLot(F, y0) {
     B.wood.add(poleGeo(0.12, 0.17, 8.6, 8), p.x, y + 4.3, p.z, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), p.x + d.x * 0.6, y + 8.55, p.z + d.z * 0.6, Math.atan2(-d.z, d.x), C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), p.x + d.x * 1.1, y + 8.5, p.z + d.z * 1.1, Math.atan2(-d.z, d.x), C(0x8d9094));
     if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ roughness: 0.3, color: 0xc4c8c6, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);
-    addAnchor({ pos: new THREE.Vector3(p.x + d.x * 1.1, y + 8.3, p.z + d.z * 1.1), dir: new THREE.Vector3(0.1, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 400, angle: 1.05, penumbra: 0.65, distance: 30, glow: 0.45, kind: 'mercury', group: 'street' });
+    addAnchor({ pos: new THREE.Vector3(p.x + d.x * 1.1, y + 8.3, p.z + d.z * 1.1), dir: new THREE.Vector3(0.1, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 270, angle: 1.05, penumbra: 0.95, distance: 30, glow: 0.45, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: p.x - 0.25, x1: p.x + 0.25, z0: p.z - 0.25, z1: p.z + 0.25 }); }
   // wheel stops, a puddle of old oil, the leaf litter that gathers against the curb
   for (let k = 0; k < NA(); k++) F.box('concreteV', XA0 + (k + 0.5) * RW, 0.12, FZ + 2.1 + 0.5, 1.2, 0.14, 0.2, C(0x8a867c), 1);
