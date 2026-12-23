@@ -183,6 +183,34 @@ function buildPolesAndWires() {
 }
 
 // ---------- sidewalks, streets ----------
+// One run of sidewalk. L: points along the curb { x, z, dx, dz (unit vector away from the road), y, ix, iz (the far edge), u (metres along) }: a curb stone, the joint behind it, the walk itself, and the sides
+function walkRun(bucket, L, wide, tile) {
+  const K = new MeshBits(), J = new MeshBits(), W = new MeshBits(), up = [0, 1, 0], c = 0.16, j = 0.18, bev = 0.022;
+  for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], on = (p, d, y = p.y) => [p.x + p.dx * d, y, p.z + p.dz * d], far = (p, y = p.y) => [p.ix ?? p.x + p.dx * wide, y, p.iz ?? p.z + p.dz * wide], out = [-a.dx, 0, -a.dz], uv = (p, v) => [v, p.u / 3 + 0.02];
+    K.face(on(a, bev), on(b, bev), on(b, c), on(a, c), up, [uv(a, 0.42), uv(b, 0.42), uv(b, 0.47), uv(a, 0.47)]); K.face(on(a, 0, a.y - bev), on(b, 0, b.y - bev), on(b, bev), on(a, bev), [out[0] * 0.7, 0.71, out[2] * 0.7], [uv(a, 0.41), uv(b, 0.41), uv(b, 0.42), uv(a, 0.42)]); K.face(on(a, 0, -0.16), on(b, 0, -0.16), on(b, 0, b.y - bev), on(a, 0, a.y - bev), out, [uv(a, 0.3), uv(b, 0.3), uv(b, 0.41), uv(a, 0.41)]);
+    J.face(on(a, c), on(b, c), on(b, j), on(a, j), up); const wu = (q) => tile ? [(Math.abs(q[0]) - 6.18) / 3, q[2] / 3] : null, A = on(a, j), B = on(b, j), D = far(b), E = far(a); W.face(A, B, D, E, up, tile ? [wu(A), wu(B), wu(D), wu(E)] : [[0.01, a.u / 2], [0.01, b.u / 2], [0.99, b.u / 2], [0.99, a.u / 2]]);
+    if (Math.hypot(D[0] - E[0], D[2] - E[2]) > 0.01) K.face(far(a, -0.16), far(b, -0.16), D, E, [a.dx, 0, a.dz]); }
+  for (const [p, q] of [[L[0], L[1]], [L[L.length - 1], L[L.length - 2]]]) if (p.cap) { const l = Math.hypot(p.x - q.x, p.z - q.z); K.face([p.x, -0.2, p.z], [p.x + p.dx * wide, -0.2, p.z + p.dz * wide], [p.x + p.dx * wide, p.y, p.z + p.dz * wide], [p.x, p.y, p.z], [(p.x - q.x) / l, 0, (p.z - q.z) / l]); }
+  bucket.add(K.geo(), 0, 0, 0, 0, C(0xd9d7cf)); bucket.add(J.geo(), 0, 0, 0, 0, C(0x55524c)); bucket.add(W.geo(), 0, 0, 0, 0, C(0xffffff));
+}
+function buildSidewalks(conc) {   // both sides of every block, round the corners and some way down the cross streets
+  const ms = WORLD.mainStreet, X0 = ms.roadHalf, X1 = ms.walkOuter, y = ms.curb, R = 1.7, wc = 2.8, ends = new Map();
+  for (const id of ['west1', 'west2', 'west3', 'west4', 'west5', 'east1', 'east2', 'east3', 'east4', 'east5']) {
+    const rd = ROADS.find((r) => r.spec.id === id); if (!rd) continue; const half = rd.spec.half, sx = Math.sign(rd.S[1].x), c = WORLD.crossStreets.reduce((m, v) => Math.abs(v - rd.S[0].z) < Math.abs(m - rd.S[0].z) ? v : m, 1e9);
+    const P = []; for (let i = 0; i < rd.S.length - 1; i++) { const a = rd.S[i], b = rd.S[i + 1], xa = Math.abs(a.x), xb = Math.abs(b.x); if (xb <= X1) continue; if (xa > 30) break; const l = Math.hypot(b.x - a.x, b.z - a.z), t = xa < X1 ? (X1 - xa) / (xb - xa) : 0; P.push({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), tx: (b.x - a.x) / l, tz: (b.z - a.z) / l }); }
+    for (const sd of [-1, 1]) {   // sd: which side of the cross street, along z
+      let u = 0; const L = P.map((p, i) => { if (i) u += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); const nx = -p.tz * sd * sx, nz = p.tx * sd * sx; return { x: p.x + nx * half, z: p.z + nz * half, dx: nx, dz: nz, y, u }; }), e = L[L.length - 1], f = L[L.length - 2], l = Math.hypot(e.x - f.x, e.z - f.z);
+      L[0].x = sx * X1; L[0].ix = sx * X1; L[0].iz = L[0].z + sd * wc; L.push({ ...e, x: e.x + (e.x - f.x) / l * 1.3, z: e.z + (e.z - f.z) / l * 1.3, y: -0.04, u: e.u + 1.3 }); walkRun(conc, L, wc, 0);
+      for (let i = 0; i < L.length - 2; i++) { const a = L[i], b = L[i + 1], m = Math.hypot(b.x - a.x, b.z - a.z), w = (m + 0.1) / 2, h = wc / 2, cx = (a.x + b.x) / 2 + a.dx * h, cz = (a.z + b.z) / 2 + a.dz * h, ry = Math.atan2(-(b.z - a.z), b.x - a.x), rx = Math.abs(Math.cos(ry)) * w + Math.abs(Math.sin(ry)) * h, rz = Math.abs(Math.sin(ry)) * w + Math.abs(Math.cos(ry)) * h; PLATFORMS.push({ x0: cx - rx, x1: cx + rx, z0: cz - rz, z1: cz + rz, y }); }
+      // the corner: straight, a quarter turn, straight, all of it fanned out from the inside corner
+      const ze = L[0].z, zi = L[0].iz, ix = sx * X1, C0 = [], cx = sx * (X0 + R), cz = ze + sd * R; C0.push([sx * X0, zi, sx, 0]); for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI / 2; C0.push([cx - sx * Math.cos(a) * R, cz - sd * Math.sin(a) * R, sx * Math.cos(a), sd * Math.sin(a)]); } C0.push([sx * X1, ze, 0, sd]);
+      let v = 0; walkRun(conc, C0.map(([x, z, dx, dz], i) => { if (i) v += Math.hypot(x - C0[i - 1][0], z - C0[i - 1][1]); return { x, z, dx, dz, y, u: v, ix, iz: zi }; }), 3, 1); ends.set(sx + '/' + c + '/' + sd, zi); }
+  }
+  for (const [z0, z1] of BLOCKS) for (const sx of [-1, 1]) {
+    const at = (z, sd) => { const c = WORLD.crossStreets.find((v) => Math.abs(v - z) < 6); return c === undefined ? null : ends.get(sx + '/' + c + '/' + sd) ?? null; }, a = at(z0, 1), b = at(z1, -1), L = [], pt = (z, h) => L.push({ x: sx * X0, z, dx: sx, dz: 0, y: h, u: z }); if (a === null) pt(z0 - 2.4, -0.04); pt(a ?? z0 - 1.4, y); pt(b ?? z1 + 1.4, y); if (b === null) pt(z1 + 2.4, -0.04); walkRun(conc, L, X1 - X0, 1);
+    PLATFORMS.push({ x0: Math.min(sx * X0, sx * X1), x1: Math.max(sx * X0, sx * X1), z0: z0 - 1.4, z1: z1 + 1.4, y });
+  }
+}
 function buildMainStreet() {
   const ms = WORLD.mainStreet, conc = new Bucket('sidewalk');
   // street ribbons between intersections (with markings) and plain intersections
@@ -192,20 +220,10 @@ function buildMainStreet() {
     addStatic(g, MATS.roadMain);
   }
   for (const c of WORLD.crossStreets) {
-    const gi = roadGeo([{ x: 0, z: c - 5 }, { x: 0, z: c + 5 }], ms.roadHalf, { y: 0.02 });
+    const gi = roadGeo([{ x: 0, z: c - 5 }, { x: 0, z: c + 5 }], ms.roadHalf + 1.1, { y: 0.02 });   // runs on under the mouths of the cross streets and the rounded corners
     addStatic(gi, MATS.roadPlain);
   }
-  // sidewalks per block (both sides) and along cross streets
-  const curbC = C(0xffffff);
-  for (const [z0, z1] of BLOCKS) for (const sx of [-1, 1]) {
-    const a = sx * ms.roadHalf, b = sx * ms.walkOuter; addSlab(conc, Math.min(a, b), Math.max(a, b), z0 - 1.4, z1 + 1.4, ms.curb, curbC);
-  }
-  for (const id of ['west1', 'west2', 'west3', 'west4', 'west5', 'east1', 'east2', 'east3', 'east4', 'east5']) {
-    const rd = ROADS.find((r) => r.spec.id === id); if (!rd) continue; const half = rd.spec.half;
-    for (let i = 0; i < rd.S.length - 1; i++) { const a = rd.S[i], b = rd.S[i + 1]; const ax = Math.abs((a.x + b.x) / 2); if (ax < ms.walkOuter + 0.3 || ax > 30) continue;
-      const len = Math.hypot(b.x - a.x, b.z - a.z) + 0.06, tx = (b.x - a.x) / len, tz = (b.z - a.z) / len, ry = Math.atan2(tx, tz);
-      for (const sd of [-1, 1]) { const ox = -tz * sd * (half + 1.4), oz = tx * sd * (half + 1.4); conc.add(boxGeo(2.8, ms.curb, len, 2), (a.x + b.x) / 2 + ox, ms.curb / 2 + 0.006 + (i % 2) * 0.005, (a.z + b.z) / 2 + oz, ry, curbC); } }
-  }
+  buildSidewalks(conc);
   conc.build(MATS.concrete, { shadow: false, layer: LAYER_GROUND, chunk: 1500, span: 150 });
 }
 

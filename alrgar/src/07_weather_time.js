@@ -170,7 +170,7 @@ ${THREE.ShaderChunk.fog_pars_vertex}
         vec3 c = uAmb;
         for ( int i = 0; i < 8; i ++ ) { if ( i >= uLN ) break; vec3 d = uLP[ i ] - p; c += uLC[ i ] / ( 1.0 + dot( d, d ) * 0.06 ); }
         vCol = c;
-        vA = on * aa * smoothstep( 0.35, 1.4, dist ) * ( 1.0 - smoothstep( uBox.x * 0.38, uBox.x * 0.5, length( ( p - uCam ).xz ) ) );
+        vA = ( on * aa * smoothstep( 0.35, 1.4, dist ) * ( 1.0 - smoothstep( uBox.x * 0.38, uBox.x * 0.5, length( ( p - uCam ).xz ) ) ) ) * smoothstep( 0.7, 3.2, length( cameraPosition - transformed ) );   // a drop right at the lens is a blur, not a white wire
         vec4 mvPosition = viewMatrix * vec4( transformed, 1.0 );
         gl_Position = projectionMatrix * mvPosition;
         

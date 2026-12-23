@@ -55,6 +55,16 @@ function gravelApron(cx, cz, w, d, rad, mat, yOff = 0.05) {
 }
 
 // ---------------------------------------------------------------- the Lantern Hours Diner
+function dinerSkin(F, teal, chrome) {   // what makes it a diner: fluted stainless below the windows, enamel sheets with their joints above, rounded steel corners
+  const S = sideFrame(F, -1, -11.2), steel = C(0xb2b7ba), joint = C(0xa8a698);
+  const flutes = (G, a, b, y0, y1, z) => { const M = new MeshBits(), n = Math.round((y1 - y0) / 0.072), h = (y1 - y0) / n; for (let i = 0; i < n; i++) { const y = y0 + i * h; M.face([a, y + h * 0.06, z + 0.004], [b, y + h * 0.06, z + 0.004], [b, y + h * 0.5, z + 0.026], [a, y + h * 0.5, z + 0.026], [0, -0.55, 0.84]); M.face([a, y + h * 0.5, z + 0.026], [b, y + h * 0.5, z + 0.026], [b, y + h * 0.94, z + 0.004], [a, y + h * 0.94, z + 0.004], [0, 0.55, 0.84]); } M.put(G, 'metal', steel); G.box('metal', (a + b) / 2, y0 - 0.02, z + 0.012, b - a, 0.04, 0.035, chrome, 1); };
+  for (const [a, b] of [[-11.12, -4.62], [-3.48, 2.96]]) flutes(F, a, b, 0.1, 0.92, 0); flutes(S, -12.02, -0.08, 0.1, 0.92, 0);
+  const J = new MeshBits(), K = new MeshBits(), T = new MeshBits(); for (let x = -10.0; x < 2.6; x += 1.22) J.bar(x - 0.014, x + 0.014, 2.67, 3.99, 0, 0.008, 'flr'); J.put(F, 'metal', joint); for (let z = -10.98; z < -0.4; z += 1.22) K.bar(z - 0.014, z + 0.014, 2.67, 3.99, 0, 0.008, 'flr'); for (const z of [-10.7, -6.0, -1.3]) K.bar(z - 0.014, z + 0.014, 1.07, 2.58, 0, 0.008, 'flr'); K.put(S, 'metal', joint);
+  F.box('paintedMetal', -4.05, 2.77, 0.005, 14.1, 0.05, 0.02, teal, 1); S.box('paintedMetal', -6.05, 2.77, 0.005, 12.0, 0.05, 0.02, teal, 1);
+  for (const [a, b] of [[-9.4, -7.0], [-5.0, -2.6]]) { const W = new MeshBits(), m = (a + b) / 2; W.ring(a - 0.05, b + 0.05, 1.0, 2.62, [0.07, 0.07, 0.07, 0.07], -0.16, 0.035); W.bar(m - 0.03, m + 0.03, 1.06, 2.56, -0.12, 0.02, 'flrk'); W.put(S, 'metal', chrome); S.box('metal', m, 1.075, 0.03, b - a + 0.16, 0.025, 0.13, chrome, 1); }
+  F.box('paintedMetal', -11.12, 1.0, 0.03, 0.24, 0.14, 0.1, teal, 1); S.box('paintedMetal', -0.1, 1.0, 0.03, 0.2, 0.14, 0.1, teal, 1); S.box('metal', -0.1, 2.62, 0.03, 0.2, 0.08, 0.1, chrome, 1); F.box('metal', -11.15, 2.62, 0.03, 0.2, 0.08, 0.1, chrome, 1);   // the bands meet at the corner post
+  for (const [x, z] of [[-11.17, -0.03], [-11.17, -12.07], [2.98, -0.03]]) { const pts = [[0.085, 0], [0.085, 3.98]]; F.add('metal', lathe(pts, 20), x, 0.02, z, steel); for (const y of [0.96, 1.08, 2.6, 2.7]) F.add('metal', lathe([[0.088, 0], [0.098, 0.012], [0.088, 0.024]], 20), x, y, z, chrome); }
+}
 function buildDiner() {
   const B = TOWN.b, cx = -26, cz = -322, r = mulberry32(1956);
   const gy = addFlat(-24.5, cz, 41, 46, 9), F = new Frame(cx, gy + 0.25, cz, Math.PI / 2); DINER.F = F; DINER.pos.copy(F.P(-4, 0, -6)); DINER.floorY = gy + 0.27;
@@ -76,6 +86,7 @@ function buildDiner() {
   const wins = [[-10.6, -4.85], [-3.25, 2.6]];
   for (const [a, b] of wins) { const n = Math.round((b - a) / 1.45); for (let k = 1; k < n; k++) F.box('metal', a + k * (b - a) / n, 1.8, -0.03, 0.07, 1.6, 0.1, chrome, 1); F.box('metal', (a + b) / 2, 1.04, 0.0, b - a, 0.05, 0.14, chrome, 1); }
   F.box('metal', -4.58, 1.13, 0.0, 0.07, 2.26, 0.12, chrome, 1); F.box('metal', -3.52, 1.13, 0.0, 0.07, 2.26, 0.12, chrome, 1); F.box('metal', -4.05, 2.24, 0.0, 1.13, 0.07, 0.12, chrome, 1);
+  dinerSkin(F, teal, chrome);
   // ---- south wall with two windows, the back wall, the partition with the kitchen pass-through
   F.box('paintedMetal', -11.1, 0.5, -6.15, 0.2, 1.0, 11.9, cream, 1); F.box('paintedMetal', -11.1, 3.3, -6.15, 0.2, 1.4, 11.9, cream, 1);
   for (const [a, b] of [[-12.1, -9.4], [-7.0, -5.0], [-2.6, -0.2]]) F.box('paintedMetal', -11.1, 1.8, (a + b) / 2, 0.2, 1.6, b - a, cream, 1);
@@ -103,9 +114,9 @@ function buildDiner() {
   { const rise = 2.6, half = 3.9, ang = Math.atan2(rise, half), ext = half + 0.6;
     for (const sg of [-1, 1]) { const xc = 7.2 + sg * ext / 2, yc = 7.0 + rise * (1 - (ext / 2) / half) + 0.08; F.box('roof', xc, yc, -6.5, ext / Math.cos(ang), 0.14, 11.8, C(0x3a3c3e), 3, 0, 0, -sg * ang); }
     for (const zz of [-1.06, -11.94]) F.add('siding', triPrism(7.8, rise, 0.12, 2.4), 7.2, 7.0, zz, sideC); }
-  for (const x of [5.2, 8.9]) { F.win(x, 5.2, -0.99, 1.1, 1.3, 3.2, 5, 5); frameWin(F, x, 5.2, -1.0, 1.1, 1.3, trim); }
-  F.win(7.3, 1.95, -0.99, 1.5, 1.0, 2.5, 5, 1); frameWin(F, 7.3, 1.95, -1.0, 1.5, 1.0, trim);
-  for (const z of [-4.4, -9.2]) { sideWin(F, 11.1, 5.2, z, 1, 1.0, 1.3, 5, 5); frameWin(F, 11.1, 5.2, z, 1.0, 1.3, trim, 1); }
+  { const A = subFrame(F, 0, 0, -1.0, 0), S = sideFrame(F, 1, 11.1), w = { trim, up: true, variant: 5, lit: 5 }, M = new MeshBits(), N = new MeshBits();   // June's rooms, and the kitchen's own window under them
+    for (const [x, room] of [[5.2, 'living3'], [8.9, 'living3']]) sashWin(A, x, 5.2, 1.05, 1.4, { ...w, room, cover: [1, 0.26], seed: 0.37 }); for (const [u, room] of [[4.4, 'kitchen2'], [9.2, 'bed1']]) sashWin(S, u, 5.2, 0.95, 1.4, { ...w, room }); sashWin(A, 7.3, 1.95, 1.5, 1.0, { trim, fixed: true, muntin: [4, 2], variant: 5, lit: 1, cover: [9, 1] });
+    for (const x of [3.42, 10.98]) M.bar(x - 0.12, x + 0.12, 0, 7.0, 0, 0.03, 'flr'); M.put(A, 'trim', trim); for (const u of [1.1, 11.9]) N.bar(u - 0.1, u + 0.1, 0, 7.0, 0, 0.03, 'flr'); N.bar(1.2, 11.8, 6.86, 7.0, 0, 0.03, 'fb'); N.put(S, 'trim', trim); }
   F.box('metal', 9.5, 8.7, -9, 0.5, 2.2, 0.5, C(0x8a8a86), 1); F.box('metal', 9.5, 9.85, -9, 0.7, 0.1, 0.7, C(0x6a6a66), 1); SMOKE_SOURCES.push(F.P(9.5, 10.0, -9));
   F.box('metal', 4.6, 9.35, -7, 0.05, 3.5, 0.05, C(0x6a6a66), 1); for (const [hy, w] of [[10.8, 1.6], [10.35, 1.15], [9.95, 0.8]]) F.box('metal', 4.6, hy, -7, 0.04, 0.04, w, C(0x6a6a66), 1);
   // June's stair up the north side, her landing, door and bulb

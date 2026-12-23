@@ -52,10 +52,10 @@ function buildRoom9(F, y0) {
   const W = (x0, x1, ya, yb, z0, z1) => RF.box('siding', (x0 + x1) / 2, (ya + yb) / 2, (z0 + z1) / 2, x1 - x0, yb - ya, z1 - z0, bodyC, 2.4);
   W(-hw, -1.53, 0, WH, -0.2, 0); W(-0.03, 0.6, 0, WH, -0.2, 0); W(1.7, hw, 0, WH, -0.2, 0); W(-1.53, -0.03, 0, 0.96, -0.2, 0); W(-1.53, -0.03, 2.08, WH, -0.2, 0); W(0.6, 1.7, 2.2, WH, -0.2, 0);
   W(-hw, hw, 0, WH, -D, -D + 0.2);
-  frameWin(RF, WX, 1.52, 0.0, 1.5, 1.12, trim); RF.box('trim', WX, 0.93, 0.1, 1.7, 0.06, 0.2, trim, 1);
+  sliderWin(RF, WX, 1.52, 1.5, 1.12, { trim, open: true });
   RF.box('trim', 0.57, 1.12, 0.05, 0.09, 2.26, 0.14, trim, 1); RF.box('trim', 1.73, 1.12, 0.05, 0.09, 2.26, 0.14, trim, 1); RF.box('trim', 1.15, 2.22, 0.05, 1.3, 0.1, 0.14, trim, 1);
   RF.box('metal', 1.15, 0.0, -0.1, 1.1, 0.04, 0.24, C(0x8a8a80), 1);       // the threshold
-  mq(RF, DX, 2.4, 0.075, 0.27, 0.19, M.uv.num[8]);                          // the number plate
+  roomPlate(RF, DX + 0.79, 9);                          // the number plate
   // the bug light over the door: its bulb is switched by code (the porch light on this room is the one that dies)
   RF.box('metal', DX, 2.62, 0.14, 0.2, 0.06, 0.2, C(0x3a3a38), 1);
   R.bulbMat = new THREE.MeshStandardMaterial({ roughness: 0.4, color: 0xcfcabd, emissive: 0xffd890, emissiveIntensity: 0 });
