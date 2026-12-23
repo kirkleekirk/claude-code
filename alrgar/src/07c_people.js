@@ -71,11 +71,12 @@ function buildCast() {
     addAnchor({ pos: e.pos.clone().add(new THREE.Vector3(0, 1.25, 0)).addScaledVector(f, 0.55), dir: f.clone().setY(-0.45).normalize(), color: new THREE.Color(1, 0.95, 0.85), power: 55, angle: 0.3, penumbra: 0.6, distance: 24, glow: 0.08, kind: 'flashlight', group: 'street' }); }
   // porch sitters at dusk
   let ps = 0; const chairs = [];
-  for (const h of HOUSES) { if (ps >= 7 || h.abandoned || h.porch === 'stoop' || r() > 0.08) continue; const F = new Frame(h.x, h.floorY, h.z, h.ang); st(F.P(h.doorX + 0.5, -0.04, 2.2), h.ang, ps % 2 ? [16, 21.5] : [7, 9.5], 'sit', { seatH: 0.44 });
+  for (const h of HOUSES) { if (ps >= 7 || h.abandoned || h.porch === 'stoop' || r() > 0.08) continue; const F = new Frame(h.x, h.floorY, h.z, h.ang); st(F.P(h.doorX + 1.35, -0.04, 1.02), h.ang, ps % 2 ? [16, 21.5] : [7, 9.5], 'sit', { seatH: 0.44 });
     // the porch chair under them: a seat, a back, four legs and two arms (a plain kitchen chair carried out)
-    const bx = (w, hh, d, x, y, z) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(x, y, z); g.applyMatrix4(F.m); chairs.push(g.toNonIndexed()); }, cx = h.doorX + 0.5, cz = 2.2 - 0.02;
+    const bx = (w, hh, d, x, y, z) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(x, y, z); g.applyMatrix4(F.m); chairs.push(g.toNonIndexed()); }, cx = h.doorX + 1.35, cz = 1.0;
     bx(0.5, 0.05, 0.48, cx, -0.04 + 0.42, cz); bx(0.5, 0.52, 0.04, cx, -0.04 + 0.7, cz - 0.24); for (const sx of [-0.22, 0.22]) { for (const sz of [-0.21, 0.21]) bx(0.04, 0.4, 0.04, cx + sx, -0.04 + 0.2, cz + sz); bx(0.04, 0.04, 0.44, cx + sx * 1.15, -0.04 + 0.62, cz); } ps++; }
   if (chairs.length) { const m = new THREE.Mesh(BGU.mergeGeometries(chairs.map((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); return g; }), false), new THREE.MeshStandardMaterial({ color: 0x6a5240, roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+  PEOPLE.sitters = ps;
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
   const spots = [];

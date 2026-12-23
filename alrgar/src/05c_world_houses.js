@@ -136,7 +136,8 @@ function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   return { top: [F.P(-0.95, 10.05, 0), F.P(0.95, 10.05, 0)], phone: F.P(0.15, 7.2, 0), drop: F.P(0, 9.0, 0) };
 }
 function polesAlong(road, side, every = 40, lampEvery = 2) {
-  const S = road.S, half = road.spec.half; let prev = null, k = 0, last = -1e9, gap = 1.8; // gap: how far apart two poles may be and still be wired (wider across a building site)
+  const S = road.S, half = road.spec.half, onWalk = (x, z) => WALKS.some(([a, b]) => { const vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); return Math.hypot(x - a.x - vx * t, z - a.z - vz * t) < 0.95; });
+  let prev = null, k = 0, last = -1e9, due = null, gap = 1.8; // gap: how far apart two poles may be and still be wired (wider across a building site)
   for (let i = 0; i < S.length; i++) {
     const q = S[i]; if (q.s - last < every) continue;
     if (Math.abs(q.x) < 14 && q.z > -214 && q.z < 214) continue;               // Main Street has its own poles
@@ -144,7 +145,8 @@ function polesAlong(road, side, every = 40, lampEvery = 2) {
     if (SITES.some((st) => inObb(st, px, pz, 1.2))) { gap = 3.4; continue; }      // not on the motel's lot
     const o = occGet(px, pz); if (o >= 2) continue;                              // not on a house, a driveway or in the water
     const nr = nearestRoad(px, pz); if (nr && nr.road !== road && nr.d < nr.half + 1.0) continue; // not in a crossing road
-    last = q.s;
+    if (onWalk(px, pz)) { due = due ?? q.s; continue; }                          // nor in the middle of somebody's front path
+    last = due ?? q.s; due = null;
     const ang = Math.atan2(-nz, nx); // local x points away from the road
     const pole = buildPoleAt(px, drawnHeight(px, pz), pz, ang, k % lampEvery === 0, -1);
     if (prev && prev.s > q.s - every * gap) { addWire(prev.p.top[0], pole.top[0], 0.6, 0.011); addWire(prev.p.top[1], pole.top[1], 0.6, 0.011); addWire(prev.p.phone, pole.phone, 0.5, 0.02); }

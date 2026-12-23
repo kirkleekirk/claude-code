@@ -52,7 +52,7 @@ function boatAt(x, z, ry, lively, build, lay = null) {   // lay(F): set it down 
 function finishBoats() {
   if (!BOAT.solid.length) return; const go = (L, m, o) => { if (!L.length) return; const b = new Bucket('boats'); b.geos = L; b.build(bobMat(m), o); };
   go(BOAT.solid, wetMat({ mixed: true, tex: { normalMap: TEX.wood.normalMap }, vcol: true, wetDark: 0.62, wetRough: 0.6 }), { chunk: 16000 }); go(BOAT.lamps, new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffe2b0, emissiveIntensity: 2.2, roughness: 0.3 }), { shadow: false });
-  if (BOAT.web.length) { const m = bobMat(alphaMipFix(new THREE.MeshStandardMaterial({ map: chainTex(), alphaTest: 0.35, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }), 2.0)), b = new Bucket('boats'); b.geos = BOAT.web; b.build(m, { shadow: false }); }
+  if (BOAT.web.length) { const m = bobMat(chainMat()), b = new Bucket('boats'); b.geos = BOAT.web; b.build(m, { shadow: false }); }
   go(BOAT.letters.map((g) => { setColor(g, _white); return g; }), letterMat({ map: LETA.tex }), { shadow: false });
 }
 // a hull drawn as stations from the stern (0) to the bow (1). o: L, B (beam), D (draft), a (freeboard aft), f (freeboard at the bow), tr (transom's share of the beam), rake, deck: height of the working deck, or null for a flush deck

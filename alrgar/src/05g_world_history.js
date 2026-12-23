@@ -68,7 +68,7 @@ function buildGhostSigns() {
 }
 function finishGhosts() {
   if (PARKS.sheet) PARKS.sheet.build(PARKS.mat, { shadow: false });
-  if (CHAIN.length) { const m = new THREE.Mesh(BGU.mergeGeometries(CHAIN, false), alphaMipFix(new THREE.MeshStandardMaterial({ map: chainTex(), alphaTest: 0.35, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }), 2.0)); scene.add(m); }
+  if (CHAIN.length) { const m = new THREE.Mesh(BGU.mergeGeometries(CHAIN, false), chainMat()); scene.add(m); }
   if (!GHOSTA.quads.length) return;
   const tex = toTex(GHOSTA.c, { srgb: true, repeat: false });
   const m = new THREE.Mesh(BGU.mergeGeometries(GHOSTA.quads, false), new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: 0.58 }));
@@ -110,5 +110,10 @@ function chainTex() {   // galvanised wire, woven: every strand goes over one an
   const S = 256, n = 5, c = mkCanvas(S), g = c.getContext('2d'), p = S / n, seg = (x0, y0, x1, y1) => { for (const [w, col, o] of [[4.4, '#4e5250', 0], [3.0, '#878c8a', -0.3], [1.1, '#c2c7c4', -0.8]]) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.beginPath(); g.moveTo(x0 + dx + o, y0 + dy + o); g.lineTo(x1 + dx + o, y1 + dy + o); g.stroke(); } } };
   g.clearRect(0, 0, S, S); for (const pass of [0, 1]) for (let i = 0; i < n * 2; i++) for (let j = 0; j < n * 2; j++) { if ((i + j) % 2) continue; const x = i * p / 2, y = j * p / 2, up = (i % 2) ^ pass; if (up) seg(x, y, x + p / 2, y + p / 2); else seg(x + p / 2, y, x, y + p / 2); }
   const t = toTex(c, { srgb: true, repeat: true }); return t;
+}
+function chainMat() {   // close up it is wire; further off the diamonds melt into a thin grey haze, as they do to the eye (cut-out wire breaks up into a tangle there)
+  const m = new THREE.MeshStandardMaterial({ map: chainTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, metalness: 0.45, roughness: 0.55 });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = min( diffuseColor.rgb / max( diffuseColor.a, 0.02 ), vec3( 0.42 ) ); if ( diffuseColor.a < 0.01 ) discard;'); };
+  m.customProgramCacheKey = () => 'chain'; return m;
 }
 function buildHistory() { buildGhostSigns(); buildMarker(); buildMemorialPark(); buildMill(); }
