@@ -175,7 +175,7 @@ function buildMotel() {
   const lotY = 0.05;
   // ---------- the paved lot with its entry and exit, the gravel behind, the painted stalls
   M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, fray: 0.35, puddles: 1.0, reflect: true, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
-  M.backMat = wetMat({ color: 0xccc4b8, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.4, normalScale: 1.2, polygonOffset: true });
+  M.backMat = wetMat({ color: 0xccc4b8, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
   motelApron(F, -35, 20.4, -30.4, -6.8, 3.5, M.lotMat, lotY, 1.2, 7, [[-21.5, -13, -8, -4.0], [7.0, 14.6, -8, -4.0]]);
   motelApron(F, -21.5, -12.8, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 9); motelApron(F, 7.2, 14.4, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 11);
   motelApron(F, -28, 30, -49, -33.2, 5, M.backMat, 0.045, 1.8, 13);

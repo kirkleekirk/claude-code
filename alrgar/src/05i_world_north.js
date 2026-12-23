@@ -62,7 +62,7 @@ function buildDiner() {
   const cream = C(0xe9e4d4), teal = C(0x2b7c79), chrome = C(0xc9cdd1), red = C(0xa4232a), dark = C(0x182426), slab = C(0x9a968e);
   DINER.tubeMat = letterMat({ color: 0xffffff, roughness: 0.55, envMapIntensity: 0.8 });
   DINER.lightMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffe0ae, emissiveIntensity: 2.4 });
-  DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.42, normalScale: 1.2, polygonOffset: true });
+  DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
   gravelApron(-23.8, cz, 41, 45, 5, DINER.lotMat, 0.05);
   // foundation and the front step
   F.box('concreteV', -4.05, -0.25, -6.05, 14.5, 0.5, 12.5, slab, 2); F.box('concreteV', 7.2, -0.25, -6.5, 8.2, 0.5, 11.4, slab, 2);

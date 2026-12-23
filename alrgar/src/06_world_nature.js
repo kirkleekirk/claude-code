@@ -129,6 +129,7 @@ function foliageMat(o) {
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader
     .replace('#include <map_fragment>', `
       vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz );
+      float nearF = smoothstep( 0.35, 1.2, length( vViewPosition ) ); if ( nearF < 1.0 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= nearF ) discard;   // leaves right against the camera dissolve instead of filling the picture
       float mipL = max( 0.0, 0.25 * ( log2( max( dot( tdx, tdx ), 1e-4 ) ) + log2( max( dot( tdy, tdy ), 1e-4 ) ) ) - ${(o.bias === undefined ? 0.6 : o.bias).toFixed(2)} );
       vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 4.5 ) );
       vec2 tcell = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float thash = fract( 52.9829189 * fract( dot( tcell, vec2( 0.06711056, 0.00583715 ) ) ) );

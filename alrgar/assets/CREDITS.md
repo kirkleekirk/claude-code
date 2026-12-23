@@ -26,6 +26,7 @@ Built from photo scans by `tools/make_textures.py` (materials) and `tools/make_f
 | fir | twig cards of Poly Haven `fir_tree_01` (Rob Tuytel, Rico Cilliers) | CC0 1.0 |
 | maple | ambientCG `LeafSet010`, recoloured for late October | CC0 1.0 |
 | under (fern, grass, salal, weeds) | salal leaves from ambientCG `LeafSet003`; the rest is drawn in code | CC0 1.0 / ours |
+| bush (garden shrubs) | leaves from ambientCG `LeafSet003`, recoloured; twigs and flower heads are drawn in code | CC0 1.0 / ours |
 
 Sources: <https://polyhaven.com> and <https://ambientcg.com>. Thank you.
 
@@ -39,6 +40,13 @@ The cloud workspace cannot reach polyhaven.com or ambientcg.com, so the same CC0
 | `mav/` | `com.mavrodiev.asset-library` 1.4.0 |
 | `kac/` | the package that carries `skill/assets/polyhaven` (only `concrete_floor_01` is used) |
 | `wtrees/` | `webgpu-trees` 0.5.4 (only its photo-scanned twigs and leaves, never the generated ones) |
+
+## Rooms behind the windows (`assets/rooms/`)
+
+Every shop and house interior is our own scene (`tools/rooms/`), rendered by `tools/make_rooms.py`. The furniture and finishes in them are **CC0 1.0**:
+
+- Furniture by Poly Haven's artists: James Ray Cock (`dining_chair_02`, `ceramic_vase_01`, `potted_plant_04`, `wooden_display_shelves_01`, `side_table_01`, `side_table_tall_01`), Kirill Sannikov (`ArmChair_01`, `sofa_02`), Ulan Cabanilla (`round_wooden_table_02`, `coffee_table_round_01`), Rico Cilliers (`brass_vase_01`, `potted_plant_01`), Patrik Pangerl (`modern_wooden_cabinet`), Kuutti Siitonen (`mid_century_lounge_chair`), Ethan Place (`SchoolChair_01`), John Malcolm (`book_encyclopedia_set_01`), Serhii Khromov (`throw_pillows_01`), Fran Calvente (`sofa_03`), Amin (`modern_coffee_table_01`). Taken from the npm package `fitout-assets`, which repackages the same CC0 files
+- Floors, walls and cloth: Poly Haven `rectangular_parquet`, `old_linoleum_flooring_01`, `floor_tiles_08`; ambientCG `Carpet011`, `PaintedPlaster004`, `Bricks060`, `OfficeCeiling001`, `Wood048`, `Fabric031`, `Concrete034`, `Marble012`, `Tiles132A`
 
 ## People (`assets/people/`)
 
