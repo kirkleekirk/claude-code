@@ -208,6 +208,10 @@ const SPLAT_GLSL = `
     vec3 rn = abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ) ); vec2 rU = ( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42, rx = dFdx( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42, ry = dFdy( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42; if ( rn.y > 0.8 ) { rU = gU; rx = gx; ry = gy; }
     vec3 lc = textureGrad( tRock, rU, rx, ry ).rgb, ln = textureGrad( tRockN, rU, rx, ry ).xyz; float lw = smoothstep( 0.3, 0.7, gm.w ); gf = mix( gf, lc * ${glv('rock')}, lw ); pkS = mix( pkS, ln, lw );
   }
+  { // a lawn nobody has fed in years: clover and moss in dark patches, straw where it is thin, each tuft its own shade
+    float gG = ( 1.0 - gm.x ) * ( 1.0 - gm.y ) * ( 1.0 - gm.z ) * ( 1.0 - gm.w ), n1 = texture2D( uNoise, gp * 1.31 + 0.2 ).g, n2 = texture2D( uNoise, gp * 0.143 + 0.63 ).b, n3 = texture2D( uNoise, gp * 0.061 + 0.17 ).g;
+    vec3 gk = mix( vec3( 0.7, 0.76, 0.72 ), vec3( 1.28, 1.22, 1.16 ), smoothstep( 0.25, 0.75, n1 * 0.65 + nS * 0.35 ) ); gk *= mix( vec3( 1.0 ), vec3( 0.66, 0.9, 0.7 ), smoothstep( 0.56, 0.66, n2 + ( nS - 0.5 ) * 0.25 ) ); gk *= mix( vec3( 1.0 ), vec3( 1.2, 1.09, 0.9 ), smoothstep( 0.56, 0.72, n3 + ( n1 - 0.5 ) * 0.2 ) );
+    gf *= mix( vec3( 1.0 ), gk, gG ); }
   pkS.xy = ( ( pkS.xy * 2.0 - 1.0 ) * gR ) * 0.5 + 0.5;
   gf *= 0.72 + 0.56 * nT;
   diffuseColor.rgb *= gf;`;
