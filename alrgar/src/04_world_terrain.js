@@ -223,13 +223,14 @@ function terrainHeight(x, z) {
     h = lerp(h, n.y - 0.12, w);
     if (n.style !== 'main' && coreMask(x, z) < 0.5) { const dd = n.d - n.half; h -= 0.45 * smooth(1.4, 2.4, dd) * (1 - smooth(2.8, 4.0, dd)) * (1 - coreMask(x, z)) * (1 - flatW(x, z)); }
   }
-  for (const f of FLATS) { const dx = Math.max(0, Math.abs(x - f.cx) - f.w / 2), dz = Math.max(0, Math.abs(z - f.cz) - f.d / 2), d = Math.hypot(dx, dz); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
+  for (const f of FLATS) { const d = flatD(f, x, z); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
   return h;
 }
 // graded building sites: the land is levelled under and around a lot, then eases back into the slope
-const FLATS = [];
+const FLATS = [];   // graded pads { cx, cz, w, d, m, y }, turned by an optional ry
+function flatD(f, x, z) { let u = x - f.cx, v = z - f.cz; if (f.ry) { const c = f.c ?? (f.c = Math.cos(f.ry)), s = f.s ?? (f.s = Math.sin(f.ry)), a = u; u = a * c - v * s; v = a * s + v * c; } return Math.hypot(Math.max(0, Math.abs(u) - f.w / 2), Math.max(0, Math.abs(v) - f.d / 2)); }
 function addFlat(cx, cz, w, d, m = 10) { let s = 0, n = 0; for (let u = -w / 2; u <= w / 2; u += 2) for (let t = -d / 2; t <= d / 2; t += 2) { s += terrainHeight(cx + u, cz + t); n++; } const f = { cx, cz, w, d, m, y: s / n }; FLATS.push(f); return f.y; }
-function flatW(x, z) { let w = 0; for (const f of FLATS) { const dx = Math.max(0, Math.abs(x - f.cx) - f.w / 2), dz = Math.max(0, Math.abs(z - f.cz) - f.d / 2); w = Math.max(w, 1 - smooth(0, f.m, Math.hypot(dx, dz))); } return w; }
+function flatW(x, z) { let w = 0; for (const f of FLATS) w = Math.max(w, 1 - smooth(0, f.m, flatD(f, x, z))); return w; }
 // platforms the walker can stand on (sidewalks, porches, decks): {x0,x1,z0,z1,y}
 const PLATFORMS = [];
 // oriented boxes: a collider or platform may carry {cx, cz, hx, hz, ry} (the box turned by ry like a Frame) next to its x0..z1 bounds, so buildings that follow a road at an angle can be solid
@@ -319,12 +320,14 @@ const UNDERS = [];   // the dark below decks and floors on piles: { x0, x1, z0, 
 function underShade(x, z, h) {   // how much of the sky is left there: 1 in the open, a quarter well in under a low deck
   let s = 0; for (const u of UNDERS) { const y = u.f ? u.f(x) : u.y; if (h > y - 0.05 || x < u.x0 - 9 || x > u.x1 + 9) continue; const d = Math.min(x - u.x0, u.x1 - x, z - u.z0, u.z1 - z), H = Math.max(0.6, y - h); s = Math.max(s, smooth(-0.5 * H, 1.4 * H, d)); } return 1 - 0.76 * s;
 }
+const MEADOWS = [];   // mown places that are not town: { x0, x1, z0, z1, f(x, z) -> 0..1 }
+const meadowAt = (x, z) => { let m = 0; for (const o of MEADOWS) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) m = Math.max(m, o.f(x, z)); return m; };
 const LAWNS = [];   // mix(x, h, z, slope, colour, weights): the ground's make-up at a spot; LAWNS: { x0, x1, z0, z1, y(x, z) } grass laid over a graded lot
 function buildTerrain() {
   const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a), cDry = linCol(0x8e8450);
   // with the scans: what the ground is made of here (forest floor, gravel, beach, rock; the rest is grass) and a light tint
   const mixFn = (x, h, z, slope, c, w) => {
-    const nr = nearestRoad(x, z), lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), s = Math.min(x - shoreX(z), mainlandX(z) - x), patch = fbm(x * 0.05, z * 0.05, 3, 22), big = fbm(x * 0.017, z * 0.017, 2, 21);
+    const nr = nearestRoad(x, z), lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9, meadowAt(x, z)), 0, 1), s = Math.min(x - shoreX(z), mainlandX(z) - x), patch = fbm(x * 0.05, z * 0.05, 3, 22), big = fbm(x * 0.017, z * 0.017, 2, 21);
     w[0] = clamp((1 - lawn) * (0.35 + 1.1 * smooth(0.3, 0.6, big)) + lawn * 0.55 * smooth(0.56, 0.74, patch), 0, 1);
     w[1] = nr ? (1 - smooth(nr.half + 0.9, nr.half + 2.6 + (patch - 0.5) * 2.4, nr.d)) : 0;
     w[2] = smooth(-5, 0.5, s); w[3] = smooth(0.2, 0.42, slope) * (1 - 0.6 * w[2]);
@@ -339,7 +342,7 @@ function buildTerrain() {
     const t = fbm(x * 0.02, z * 0.02, 3, 21);
     c.copy(cMoss).lerp(cDuff, smooth(0.35, 0.7, t));
     const nr = nearestRoad(x, z); const near = nr ? 1 - smooth(nr.half + 0.3, nr.half + 2.2, nr.d) : 0;
-    const lawn = Math.max(openAt(x, z), coreMask(x, z) * 0.5); c.lerp(cLawn, lawn * (0.55 + 0.45 * smooth(0.3, 0.6, fbm(x * 0.05, z * 0.05, 2, 22)))); c.lerp(cLawn2, lawn * smooth(0.55, 0.75, fbm(x * 0.09 + 4, z * 0.09, 2, 23)) * 0.6);
+    const lawn = Math.max(openAt(x, z), coreMask(x, z) * 0.5, meadowAt(x, z)); c.lerp(cLawn, lawn * (0.55 + 0.45 * smooth(0.3, 0.6, fbm(x * 0.05, z * 0.05, 2, 22)))); c.lerp(cLawn2, lawn * smooth(0.55, 0.75, fbm(x * 0.09 + 4, z * 0.09, 2, 23)) * 0.6);
     c.lerp(cVerge, coreMask(x, z) * 0.6);
     c.lerp(cGravel, near * 0.85);
     c.lerp(cRock, smooth(0.22, 0.5, slope));
@@ -487,7 +490,7 @@ function buildMaterials() {
   MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
   MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.68, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
-  MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });
+  MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
   MATS.siding = wetMat({ grime: true, tex: TEX.siding, vcol: true, wetDark: 0.85, wetRough: 0.75, wetScale: 0.45, normalScale: 0.9 });
   MATS.shingle = wetMat({ grime: true, tex: TEX.shingle, vcol: true, wetDark: 0.8, wetRough: 0.75, wetScale: 0.6, normalScale: 1.0 });

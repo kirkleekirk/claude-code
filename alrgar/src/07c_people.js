@@ -82,7 +82,7 @@ function buildCast() {
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
   const spots = [];
-  if (CEMETERY.crypt) spots.push(CEMETERY.crypt.clone());
+  if (CEMETERY.watch) spots.push(CEMETERY.watch.clone());
   { const a = ROADS.find((x) => x.spec.id === 'alder'), e = a.S[a.S.length - 1]; spots.push(new THREE.Vector3(e.x + e.tx * 34, 0, e.z + e.tz * 34)); }
   { const s = ROADS.find((x) => x.spec.id === 'spruce'), e = s.S[s.S.length - 1]; spots.push(new THREE.Vector3(e.x - e.tz * 16, 0, e.z + e.tx * 16)); }
   spots.push(MILL.burner.clone().add(new THREE.Vector3(-14, 0, 8)), new THREE.Vector3(84, 0, 132), new THREE.Vector3(-66, 0, -300));

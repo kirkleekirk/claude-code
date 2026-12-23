@@ -1671,13 +1671,14 @@ function terrainHeight(x, z) {
     h = lerp(h, n.y - 0.12, w);
     if (n.style !== 'main' && coreMask(x, z) < 0.5) { const dd = n.d - n.half; h -= 0.45 * smooth(1.4, 2.4, dd) * (1 - smooth(2.8, 4.0, dd)) * (1 - coreMask(x, z)) * (1 - flatW(x, z)); }
   }
-  for (const f of FLATS) { const dx = Math.max(0, Math.abs(x - f.cx) - f.w / 2), dz = Math.max(0, Math.abs(z - f.cz) - f.d / 2), d = Math.hypot(dx, dz); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
+  for (const f of FLATS) { const d = flatD(f, x, z); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
   return h;
 }
 // graded building sites: the land is levelled under and around a lot, then eases back into the slope
-const FLATS = [];
+const FLATS = [];   // graded pads { cx, cz, w, d, m, y }, turned by an optional ry
+function flatD(f, x, z) { let u = x - f.cx, v = z - f.cz; if (f.ry) { const c = f.c ?? (f.c = Math.cos(f.ry)), s = f.s ?? (f.s = Math.sin(f.ry)), a = u; u = a * c - v * s; v = a * s + v * c; } return Math.hypot(Math.max(0, Math.abs(u) - f.w / 2), Math.max(0, Math.abs(v) - f.d / 2)); }
 function addFlat(cx, cz, w, d, m = 10) { let s = 0, n = 0; for (let u = -w / 2; u <= w / 2; u += 2) for (let t = -d / 2; t <= d / 2; t += 2) { s += terrainHeight(cx + u, cz + t); n++; } const f = { cx, cz, w, d, m, y: s / n }; FLATS.push(f); return f.y; }
-function flatW(x, z) { let w = 0; for (const f of FLATS) { const dx = Math.max(0, Math.abs(x - f.cx) - f.w / 2), dz = Math.max(0, Math.abs(z - f.cz) - f.d / 2); w = Math.max(w, 1 - smooth(0, f.m, Math.hypot(dx, dz))); } return w; }
+function flatW(x, z) { let w = 0; for (const f of FLATS) w = Math.max(w, 1 - smooth(0, f.m, flatD(f, x, z))); return w; }
 // platforms the walker can stand on (sidewalks, porches, decks): {x0,x1,z0,z1,y}
 const PLATFORMS = [];
 // oriented boxes: a collider or platform may carry {cx, cz, hx, hz, ry} (the box turned by ry like a Frame) next to its x0..z1 bounds, so buildings that follow a road at an angle can be solid
@@ -1767,12 +1768,14 @@ const UNDERS = [];   // the dark below decks and floors on piles: { x0, x1, z0, 
 function underShade(x, z, h) {   // how much of the sky is left there: 1 in the open, a quarter well in under a low deck
   let s = 0; for (const u of UNDERS) { const y = u.f ? u.f(x) : u.y; if (h > y - 0.05 || x < u.x0 - 9 || x > u.x1 + 9) continue; const d = Math.min(x - u.x0, u.x1 - x, z - u.z0, u.z1 - z), H = Math.max(0.6, y - h); s = Math.max(s, smooth(-0.5 * H, 1.4 * H, d)); } return 1 - 0.76 * s;
 }
+const MEADOWS = [];   // mown places that are not town: { x0, x1, z0, z1, f(x, z) -> 0..1 }
+const meadowAt = (x, z) => { let m = 0; for (const o of MEADOWS) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) m = Math.max(m, o.f(x, z)); return m; };
 const LAWNS = [];   // mix(x, h, z, slope, colour, weights): the ground's make-up at a spot; LAWNS: { x0, x1, z0, z1, y(x, z) } grass laid over a graded lot
 function buildTerrain() {
   const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a), cDry = linCol(0x8e8450);
   // with the scans: what the ground is made of here (forest floor, gravel, beach, rock; the rest is grass) and a light tint
   const mixFn = (x, h, z, slope, c, w) => {
-    const nr = nearestRoad(x, z), lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), s = Math.min(x - shoreX(z), mainlandX(z) - x), patch = fbm(x * 0.05, z * 0.05, 3, 22), big = fbm(x * 0.017, z * 0.017, 2, 21);
+    const nr = nearestRoad(x, z), lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9, meadowAt(x, z)), 0, 1), s = Math.min(x - shoreX(z), mainlandX(z) - x), patch = fbm(x * 0.05, z * 0.05, 3, 22), big = fbm(x * 0.017, z * 0.017, 2, 21);
     w[0] = clamp((1 - lawn) * (0.35 + 1.1 * smooth(0.3, 0.6, big)) + lawn * 0.55 * smooth(0.56, 0.74, patch), 0, 1);
     w[1] = nr ? (1 - smooth(nr.half + 0.9, nr.half + 2.6 + (patch - 0.5) * 2.4, nr.d)) : 0;
     w[2] = smooth(-5, 0.5, s); w[3] = smooth(0.2, 0.42, slope) * (1 - 0.6 * w[2]);
@@ -1787,7 +1790,7 @@ function buildTerrain() {
     const t = fbm(x * 0.02, z * 0.02, 3, 21);
     c.copy(cMoss).lerp(cDuff, smooth(0.35, 0.7, t));
     const nr = nearestRoad(x, z); const near = nr ? 1 - smooth(nr.half + 0.3, nr.half + 2.2, nr.d) : 0;
-    const lawn = Math.max(openAt(x, z), coreMask(x, z) * 0.5); c.lerp(cLawn, lawn * (0.55 + 0.45 * smooth(0.3, 0.6, fbm(x * 0.05, z * 0.05, 2, 22)))); c.lerp(cLawn2, lawn * smooth(0.55, 0.75, fbm(x * 0.09 + 4, z * 0.09, 2, 23)) * 0.6);
+    const lawn = Math.max(openAt(x, z), coreMask(x, z) * 0.5, meadowAt(x, z)); c.lerp(cLawn, lawn * (0.55 + 0.45 * smooth(0.3, 0.6, fbm(x * 0.05, z * 0.05, 2, 22)))); c.lerp(cLawn2, lawn * smooth(0.55, 0.75, fbm(x * 0.09 + 4, z * 0.09, 2, 23)) * 0.6);
     c.lerp(cVerge, coreMask(x, z) * 0.6);
     c.lerp(cGravel, near * 0.85);
     c.lerp(cRock, smooth(0.22, 0.5, slope));
@@ -1935,7 +1938,7 @@ function buildMaterials() {
   MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
   MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.68, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
-  MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });
+  MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
   MATS.siding = wetMat({ grime: true, tex: TEX.siding, vcol: true, wetDark: 0.85, wetRough: 0.75, wetScale: 0.45, normalScale: 0.9 });
   MATS.shingle = wetMat({ grime: true, tex: TEX.shingle, vcol: true, wetDark: 0.8, wetRough: 0.75, wetScale: 0.6, normalScale: 1.0 });
@@ -4773,6 +4776,245 @@ function buildWaterTower() {
 }
 
 // =====================================================================================
+// WORLD — Pioneer Cemetery at the end of Spruce Lane: every stone carved with somebody, the Ashgrove tomb at the back.
+// Three dates keep coming up, thirty-seven years apart, always the last night of October.
+// =====================================================================================
+const CEMETERY = { center: new THREE.Vector3(), gate: new THREE.Vector3(), inside: new THREE.Vector3(), crypt: new THREE.Vector3(), watch: null, F: null, stones: [], sigils: [], A: null, H: null, plain: {}, mat: null };
+const STONE = { marble: [178, 176, 168], grey: [136, 137, 135], rose: [142, 108, 97], black: [44, 46, 48], sand: [146, 125, 99], conc: [140, 136, 126] };
+// shape stone width height ornament | lines: ! large, - small, ~ italic, = a rule across. Oldest first
+const GRAVES = `
+G marble .54 .92 star|!ABIGAIL CROWE|1868 – 1885|=|-TAKEN BY THE STORM|-OCT. 31, 1885
+G marble .54 .92 star|!ELIAS CROWE|1866 – 1885|=|-TAKEN BY THE STORM|-OCT. 31, 1885
+O marble .62 .5 -|!CROWE|EZRA 1841 – 1907|-A MAN WHO PAID HIS DEBTS
+D sand 1.05 .72 sigil|TO THE SETTLERS WHO|DID NOT COME IN|=|-OCTOBER 31, 1885|~the sea gave none of them back
+R marble .52 .86 willow|!SARAH|-WIFE OF|J. M. PRUITT|-DIED MAR. 4, 1891|-AGED 29 Y’RS 2 MO’S
+S marble .56 .9 axes|!THOS. O’ROURKE|-KILLED IN THE WOODS|-AUG. 12, 1898|-AE. 31 Y’RS|~a good man on the short end of a saw
+O grey .62 .5 -|!TALLMAN|JOSIAH 1838 – 1911|LAVINIA 1844 – 1920
+R sand .5 .74 cross|!WM. TURNER|-NATIVE OF CORNWALL|1861 – 1887|~fell from the mast
+S marble .56 .92 anchor|!CAPT. NILS|!HALVORSEN|1844 – 1902|=|~home from sea
+T marble .3 .36 axes|-WOODMAN|IVAR LINDQVIST|-1888 – 1926|-GONE ABOVE THE|-TIMBERLINE
+R marble .5 .8 bird|!MARTHA|!DUCKWORTH|1822 – 1894|~she hath done what she could
+X marble .56 .25 -|A. SOLBERG|-1871 – 1899
+G marble .54 .94 book|!REV. AMOS PIKE|1840 – 1913|=|-FIRST PASTOR OF|-ST. BRENDAN’S
+K marble .4 .5 -|OUR BABY|-INFANT SON OF|-E. & M. LINDQVIST|-1903
+R marble .52 .84 square|!HENRY TOLLIVER|-COOPER|1849 – 1901|~at rest
+S sand .54 .84 tree|!JOHN H.|!BERGSTROM|-BORN IN SWEDEN|1851 – 1909
+X grey .56 .25 -|K. MURPHY|-1880 – 1906
+P grey .8 .56 -|!SATHER|OLE 1855 – 1928|ANNA 1859 – 1931
+R marble .5 .78 rose|!ROSE McCREADY|1879 – 1918|-THE INFLUENZA
+R marble .5 .74 cross|!PATRICK|!McCREADY|1876 – 1918
+K marble .4 .5 -|JAMES|-OUR LITTLE ONE|-1914 – 1918
+D grey 1.15 .78 anchor|LOST OFF HESPER POINT|!OCTOBER 31, 1922|=|-A. PRUITT     S. LARSEN|-J. DUNNE     W. HASKETT|~they sailed, and did not return
+P grey .82 .56 fish|!NAKAMURA|KENJI 1871 – 1919|-CANNERY FOREMAN
+U conc .42 .5 -|UNKNOWN|-FROM THE SEA|-1912
+P rose .82 .56 rose|!LARSEN|PETER 1869 – 1938|GUNHILD 1874 – 1951
+X marble .56 .25 -|BR. ANSELM|-1890 – 1936
+P grey .78 .54 tree|!OLSEN|SVEN 1899 – 1971|-FULL SERVICE
+M marble .33 .62 -|JAMES R|HASKETT|-OREGON|-PFC US ARMY|-WORLD WAR II|-JAN 4 1922|-JUN 6 1944
+M marble .33 .62 -|CARL E|LARSEN|-OREGON|-S1 US NAVY|-WORLD WAR II|-MAY 2 1924|-NOV 9 1988
+P grey .82 .56 cross|!TALLMAN|EDNA 1899 – 1957|WALTER 1895 – 1966
+P rose .8 .55 -|!KOWALSKI|STEFAN 1904 – 1961|IRENE 1908 –
+D black 1.2 .86 anchor|!THE CONSTANCE|31 SOULS|=|OCTOBER 31, 1959|~the light was burning
+B grey .62 .34 cross|DOROTHY LARSEN|-1921 – OCT 31 1959
+B grey .62 .34 cross|ROBERT E. PIKE|-1933 – OCT 31 1959
+B rose .62 .34 cross|MR. & MRS. L. HOLLIS|-OCT 31 1959
+U conc .42 .5 -|UNKNOWN|-FOUND ON THE BEACH|-NOV. 1959
+M marble .33 .62 -|DONALD L|PRUITT|-OREGON|-CPL US|-MARINE CORPS|-KOREA|-1931 – 1950
+P grey .8 .56 rose|!DUNNE|FRANCIS 1902 – 1964|MARY 1905 – 1977
+F grey .6 .3 -|HARVEY C. BLOOM|-1915 – 1973
+M marble .33 .62 -|MICHAEL T|SATHER|-OREGON|-SP4 US ARMY|-VIETNAM|-MAR 9 1948|-FEB 2 1968
+P rose .84 .56 rose|!DUCKWORTH|EARL 1918 – 1979|OPAL 1921 – 1993|~together again
+F grey .6 .3 cross|LEONA M. BRANDT|-1909 – 1981
+P black .84 .56 axes|!TOLLIVER|GENE 1929 – 1987|-HEAD SAWYER, ASHGROVE MILL|~last man off the shift
+U conc .42 .5 -|JOHN DOE|-1978
+P black .72 .56 rose|!KELLY ANN|!BRANDT|1974 – 1991|~forever seventeen
+F rose .6 .3 -|VERNON PAGE|-1924 – 1984
+P grey .84 .56 tree|!OLSEN|MAE 1926 – 1990|DELBERT 1922 –
+B grey .62 .34 fish|WALT GRISWOLD|-1931 – 1994
+F grey .6 .3 -|RUTH A. PELKEY|-1906 – 1985
+P black .86 .56 fish|!FINCH|HAROLD 1910 – 1996|LOIS 1914 –|~gone fishing
+F grey .6 .3 -|T. J. HOLLOWAY|-1940 – 1992
+P grey .8 .56 cross|!BERGSTROM|ARNE 1920 – 1989|VERA 1923 – 1995`.trim().split('\n').map((l) => { const [head, ...lines] = l.split('|'), [k, s, w, h, o] = head.split(' '); return { k, s, w: +w, h: +h, o, lines }; });
+const MOLLY = { k: 'K', s: 'marble', w: 0.46, h: 0.5, o: '-', lines: ['!MOLLY', '-ASHGROVE', '-1950 – 1959', '~come home'] };
+const FAMILY = { k: 'D', s: 'marble', w: 0.62, h: 0.94, o: 'tree', lines: ['THADDEUS', '-1839 – 1922', 'CORNELIA', '-1846 – 1931', 'EDMUND', '-1878 – 1959', 'ROSALIND', '-1889 – 1964'] };
+// ornaments, drawn round the origin, about one unit across each way
+const CARVE = {
+  cross: (c) => { c.fillRect(-0.11, -0.95, 0.22, 1.9); c.fillRect(-0.55, -0.45, 1.1, 0.22); },
+  star: (c) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.571, r = i % 2 ? 0.36 : 0.9; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.fill(); },
+  anchor: (c) => { c.lineWidth = 0.15; c.lineCap = 'round'; c.beginPath(); c.arc(0, -0.78, 0.16, 0, 7); c.moveTo(0, -0.6); c.lineTo(0, 0.8); c.moveTo(-0.4, -0.38); c.lineTo(0.4, -0.38); c.stroke(); c.beginPath(); c.arc(0, 0.12, 0.7, 0.35, 2.79); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 0.9, 0.44); c.lineTo(s * 0.66, -0.02); c.lineTo(s * 0.42, 0.44); c.fill(); } },
+  axes: (c) => { for (const s of [-1, 1]) { c.save(); c.scale(s, 1); c.rotate(0.72); c.lineWidth = 0.11; c.beginPath(); c.moveTo(0, 1.0); c.lineTo(0, -0.85); c.stroke(); c.beginPath(); c.moveTo(-0.12, -0.8); c.quadraticCurveTo(-0.3, -0.75, -0.48, -0.95); c.quadraticCurveTo(-0.56, -0.62, -0.48, -0.28); c.quadraticCurveTo(-0.3, -0.48, -0.12, -0.45); c.lineTo(0.12, -0.45); c.quadraticCurveTo(0.3, -0.48, 0.48, -0.28); c.quadraticCurveTo(0.56, -0.62, 0.48, -0.95); c.quadraticCurveTo(0.3, -0.75, 0.12, -0.8); c.fill(); c.restore(); } },
+  willow: (c) => { c.lineCap = 'round'; c.lineWidth = 0.13; c.beginPath(); c.moveTo(0.05, 0.95); c.quadraticCurveTo(0.12, 0.2, -0.02, -0.4); c.stroke(); c.lineWidth = 0.05; for (let i = 0; i < 15; i++) { const u = (i / 14 - 0.5) * 2, x = u * 0.95; c.beginPath(); c.moveTo(-0.02, -0.4); c.quadraticCurveTo(x * 0.6, -1.15 + 0.35 * Math.abs(u), x, -0.25); c.lineTo(x * 1.02, 0.35 + 0.18 * Math.sin(i * 2.4)); c.stroke(); } c.beginPath(); c.moveTo(-0.55, 0.95); c.lineTo(-0.5, 0.75); c.quadraticCurveTo(-0.72, 0.5, -0.42, 0.42); c.quadraticCurveTo(-0.12, 0.5, -0.34, 0.75); c.lineTo(-0.29, 0.95); c.fill(); },
+  bird: (c) => { c.beginPath(); c.moveTo(-0.95, 0.28); c.quadraticCurveTo(-0.5, 0.05, -0.3, 0.02); c.quadraticCurveTo(-0.55, -0.55, -0.3, -0.95); c.quadraticCurveTo(-0.05, -0.55, 0.12, -0.08); c.quadraticCurveTo(0.3, -0.7, 0.62, -0.85); c.quadraticCurveTo(0.55, -0.35, 0.42, 0.0); c.quadraticCurveTo(0.7, -0.05, 0.78, 0.08); c.lineTo(0.98, 0.16); c.lineTo(0.76, 0.24); c.quadraticCurveTo(0.45, 0.62, -0.2, 0.4); c.quadraticCurveTo(-0.6, 0.36, -0.95, 0.5); c.fill(); },
+  book: (c) => { c.beginPath(); c.moveTo(0, -0.35); c.quadraticCurveTo(-0.45, -0.62, -0.95, -0.4); c.lineTo(-0.95, 0.42); c.quadraticCurveTo(-0.45, 0.2, 0, 0.5); c.quadraticCurveTo(0.45, 0.2, 0.95, 0.42); c.lineTo(0.95, -0.4); c.quadraticCurveTo(0.45, -0.62, 0, -0.35); c.lineWidth = 0.09; c.stroke(); c.beginPath(); c.moveTo(0, -0.35); c.lineTo(0, 0.5); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { c.moveTo(s * 0.18, -0.2 + i * 0.16); c.lineTo(s * 0.76, -0.24 + i * 0.16); } c.lineWidth = 0.05; c.stroke(); },
+  square: (c) => { c.lineWidth = 0.13; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(-0.72, 0.7); c.lineTo(0, -0.85); c.lineTo(0.72, 0.7); c.stroke(); c.beginPath(); c.moveTo(-0.85, 0.05); c.lineTo(0, 0.85); c.lineTo(0.85, 0.05); c.stroke(); },
+  tree: (c) => { c.fillRect(-0.07, 0.55, 0.14, 0.4); for (let i = 0; i < 5; i++) { const y = -0.95 + i * 0.32, w = 0.22 + i * 0.13; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + 0.44); c.lineTo(w * 0.4, y + 0.36); c.lineTo(-w * 0.4, y + 0.36); c.lineTo(-w, y + 0.44); c.fill(); } },
+  fish: (c) => { c.beginPath(); c.moveTo(-0.98, 0.0); c.quadraticCurveTo(-0.5, -0.42, 0.1, -0.3); c.lineTo(0.2, -0.48); c.lineTo(0.38, -0.2); c.quadraticCurveTo(0.6, -0.1, 0.7, -0.06); c.lineTo(1.0, -0.38); c.quadraticCurveTo(0.88, 0.0, 1.0, 0.38); c.lineTo(0.7, 0.08); c.quadraticCurveTo(0.1, 0.4, -0.4, 0.28); c.quadraticCurveTo(-0.8, 0.2, -0.98, 0.0); c.fill(); },
+  rose: (c) => { c.lineCap = 'round'; c.lineWidth = 0.08; c.beginPath(); c.moveTo(-0.08, -0.2); c.quadraticCurveTo(0.12, 0.4, -0.12, 0.98); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, 0.45 + s * 0.1); c.quadraticCurveTo(s * 0.4, 0.1 + s * 0.1, s * 0.6, 0.35 + s * 0.05); c.quadraticCurveTo(s * 0.35, 0.65, 0, 0.45 + s * 0.1); c.fill(); } for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; c.beginPath(); c.ellipse(-0.08 + Math.cos(a) * 0.24, -0.5 + Math.sin(a) * 0.22, 0.21, 0.15, a + 1.571, 0, 7); c.lineWidth = 0.055; c.stroke(); } c.beginPath(); c.arc(-0.08, -0.5, 0.13, 0, 7); c.fill(); },
+  sigil: (c) => { c.lineWidth = 0.1; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0.04, 0.66, 0.15, 6.13); c.stroke(); c.beginPath(); c.moveTo(0, -0.82); c.lineTo(0, 0.88); c.moveTo(-0.62, -0.2); c.lineTo(0.62, 0.36); c.moveTo(0.62, -0.2); c.lineTo(-0.62, 0.36); c.stroke(); },
+};
+CARVE.ringed = (c) => { c.lineWidth = 0.12; c.beginPath(); c.arc(0, 0, 0.9, 0, 7); c.stroke(); c.save(); c.scale(0.62, 0.62); CARVE.cross(c); c.restore(); };
+function graveSheet() {   // one sheet for every face: colour, and a height drawing that becomes the relief the flashlight rakes across
+  const A = CEMETERY.A = { c: null, g: null, W: 2048, H: 2048, k: P().tex < 1024 ? 0.75 : 1 }, T = CEMETERY.H = { k: A.k * 0.5 }; A.c = mkCanvas(A.W * A.k, A.H * A.k); A.g = A.c.getContext('2d'); A.g.scale(A.k, A.k); T.c = mkCanvas(A.W * T.k, A.H * T.k); T.g = T.c.getContext('2d'); T.g.scale(T.k, T.k); T.g.fillStyle = '#b4b4b4'; T.g.fillRect(0, 0, A.W, A.H);
+  const grain = {}; for (const [k, b] of Object.entries(STONE)) { const S = 224, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(b[0] * 7 + b[2]), speck = k === 'grey' || k === 'rose' || k === 'black', mul = speck ? (k === 'black' ? [0.7, 0.85, 1.35, 1.7] : k === 'rose' ? [0.66, 0.84, 1.1, 1.24] : [0.62, 0.84, 1.1, 1.2]) : [0.93, 0.97, 1.03, 1.06]; g.fillStyle = `rgb(${b})`; g.fillRect(0, 0, S, S); for (let i = 0; i < (speck ? 9000 : 6000); i++) { const m = mul[(r() * r() * 1.2 + r() * 0.8) * 2 | 0] || 1, q = speck ? 0.5 + r() * 1.05 : 0.5 + r() * 1.6; g.fillStyle = `rgba(${b.map((v) => Math.min(255, v * m) | 0)},${speck ? 0.45 + r() * 0.35 : 0.5})`; g.beginPath(); g.ellipse(r() * S, r() * S, q, q * (0.6 + r() * 0.5), r() * 3, 0, 7); g.fill(); } grain[k] = c; }
+  CEMETERY.grain = grain; const bare = Object.keys(STONE).map((k) => ({ s: k, w: 0.5, h: 0.5, lines: [], o: '-', k: 'plain' }));
+  // every face is known up front, so they pack tallest first and nothing is wasted
+  const px = (v) => Math.ceil(v * GPX / 4) * 4, rows = []; let used = 0; CEMETERY.cells = new Map(); for (const e of [...GRAVES, MOLLY, FAMILY, ...bare].sort((a, b) => b.h - a.h || b.w - a.w)) { const w = px(e.w), h = px(e.h); let q = rows.find((k) => k.h >= h + 4 && k.x + w + 4 <= A.W); if (!q) { if (used + h + 4 > A.H) { console.warn('stone sheet full'); return; } q = { y: used, h: h + 4, x: 0 }; used += h + 4; rows.push(q); } const x0 = q.x + 2, y0 = q.y + 2; q.x += w + 4; CEMETERY.cells.set(e, { x0, y0, cw: w, ch: h, uv: [(x0 + 1) / A.W, 1 - (y0 + h - 1) / A.H, (x0 + w - 1) / A.W, 1 - (y0 + 1) / A.H] }); }
+  for (const e of bare) CEMETERY.plain[e.s] = faceCell(e, e.s.length * 13 + 5);
+}
+const GPX = 400;   // drawn pixels per metre of stone
+function faceCell(e, seed) {
+  const A = CEMETERY.A, T = CEMETERY.H, r = mulberry32(seed), cell = CEMETERY.cells.get(e), { x0, y0, cw, ch } = cell, g = A.g, q = T.g, sx = cw / e.w, sy = ch / e.h, b = STONE[e.s], polished = e.s === 'black', old = e.s === 'marble' || e.s === 'sand' || e.s === 'conc', plain = e.k === 'plain', col = (m, a = 1) => `rgba(${b.map((v) => Math.min(255, v * m) | 0).join()},${a})`;
+  for (const c of [g, q]) { c.save(); c.translate(x0, y0); c.beginPath(); c.rect(0, 0, cw, ch); c.clip(); } g.fillStyle = g.createPattern(CEMETERY.grain[e.s], 'repeat'); g.fillRect(0, 0, cw, ch);
+  const cloud = (c, n, sx1, sy1, mode, a) => { const p = c.createPattern(n, 'repeat'); p.setTransform(new DOMMatrix([sx1, 0, 0, sy1, r() * 700, r() * 700])); c.globalCompositeOperation = mode; c.globalAlpha = a; c.fillStyle = p; c.fillRect(0, 0, cw, ch); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; };
+  cloud(g, NZ.mid, 1.5, 1.9, 'overlay', e.s === 'sand' ? 0.26 : old ? 0.4 : polished ? 0.12 : 0.22); cloud(g, NZ.low, 2.2, 3, 'multiply', old ? 0.34 : polished ? 0.05 : 0.14); cloud(q, NZ.fine, 0.7, 0.7, 'overlay', old ? 0.4 : polished ? 0.02 : 0.12); if (old) cloud(q, NZ.mid, 0.9, 1.1, 'overlay', 0.3);
+  // ---- the mason's work: dark in the groove, a lit lower lip, cut into the height drawing too
+  const cut = (fn, a = 0.78) => { if (polished) { g.save(); g.fillStyle = g.strokeStyle = 'rgba(176,176,170,0.92)'; fn(g); g.restore(); } else { g.save(); g.translate(1.1, 1.3); g.fillStyle = g.strokeStyle = col(1.28, 0.55); fn(g); g.restore(); g.save(); g.fillStyle = g.strokeStyle = col(0.36, a); fn(g); g.restore(); } q.save(); q.fillStyle = q.strokeStyle = '#4c4c4c'; fn(q); q.restore(); };
+  const orn = (k, cx, cy, s, a) => { if (CARVE[k]) cut((c) => { c.translate(cx, cy); c.scale(s, s); CARVE[k](c); }, a); }, cap = e.k === 'P' ? 0.13 : e.k === 'D' || e.k === 'O' ? 0.07 : e.k === 'R' ? 0.1 : e.k === 'G' ? 0.17 : e.k === 'S' ? 0.12 : e.k === 'M' ? 0.05 : 0.08;
+  if (!plain) {
+    const block = e.k === 'M' || e.k === 'B' || e.k === 'F' || e.k === 'U', size = (l) => (l[0] === '!' ? (e.k === 'D' ? 0.082 : 0.066) : l[0] === '-' ? 0.032 : l[0] === '~' ? 0.036 : l[0] === '=' ? 0.03 : 0.045) * (e.k === 'M' ? 1.12 : block ? 0.95 : 1), H = e.lines.reduce((s, l) => s + size(l) * 1.34, 0), flat = e.k === 'P' || e.k === 'B' || e.k === 'F', od = e.o === '-' ? 0 : flat ? 0.075 : e.k === 'D' ? 0.11 : 0.12; let y = cap * e.h;
+    if (e.k === 'M') { orn('ringed', cw / 2, (y + 0.055) * sy, 0.05 * sy); y += 0.13; } else if (e.o !== '-') { const s = od * sy / 2; if (e.k === 'P') { for (const x of [0.13, 0.87]) orn(e.o, cw * x, ch * 0.72, s, 0.6); } else if (e.k === 'B' || e.k === 'F') orn(e.o, cw * 0.12, ch * 0.5, s * 0.9, 0.6); else { orn(e.o, cw / 2, (y + od / 2) * sy, s); y += od * 1.12; } }
+    if (!flat && e.k !== 'M' && e.k !== 'T' && e.k !== 'K' && e.k !== 'X') cut((c) => { c.lineWidth = 2.2; c.strokeRect(cw * 0.07, y * sy - (od ? od * 1.2 * sy : 0) - 6, cw * 0.86, ch * 0.93 - y * sy + (od ? od * 1.2 * sy : 0)); }, 0.4); const free = e.h * (e.k === 'P' ? 0.92 : 0.9) - y, z = Math.min(1, free / H); y += Math.max(0, free - H * z) * (flat ? 0.5 : 0.2);
+    for (const l of e.lines) { const s = size(l) * z, t = l.replace(/^[!~=-]/, ''); y += s * 1.34; if (l[0] === '=') { cut((c) => { c.lineWidth = 2; c.beginPath(); c.moveTo(cw * 0.32, (y - s * 0.6) * sy); c.lineTo(cw * 0.68, (y - s * 0.6) * sy); c.stroke(); }); continue; } const px = s * sy * (block ? 1.12 : 1.18), font = l[0] === '~' ? `italic 400 ${px}px ${FONT_SERIF}` : block ? `400 ${px}px ${FONT_BLOCK}` : `600 ${px}px ${FONT_SERIF}`, room = cw * (e.k === 'P' && e.o !== '-' && l[0] !== '!' ? 0.62 : e.k === 'D' ? 0.8 : e.k === 'B' ? 0.74 : 0.8); g.font = font; const w = g.measureText(t).width, k = Math.min(1, room / w); cut((c) => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.translate((e.k === 'B' && e.o !== '-' ? 0.55 : 0.5) * cw, (y - s * 0.28) * sy); c.scale(k, Math.max(k, 0.82)); c.fillText(t, 0, 0); }, l[0] === '!' ? 0.82 : 0.75); }
+  }
+  // ---- the years: rain running down from the top, algae climbing from the ground, crusts of lichen
+  const age = old ? 1 : polished ? 0.1 : 0.5, L = mkCanvas(cw, ch), l = L.getContext('2d');
+  cloud(g, NZ.streak, 1.1, 2.6, 'overlay', 0.75 * age); l.lineCap = 'round'; for (let i = 0; i < 13; i++) { let x = r() * cw, y = -4; const w = 1.2 + r() * r() * 9, a = 0.05 + r() * 0.13, len = ch * (0.12 + r() * 0.7); while (y < len) { const st = 6 + r() * 10; l.strokeStyle = `rgba(34,36,30,${a * (1 - y / len) * (0.7 + r() * 0.6)})`; l.lineWidth = w * (0.65 + r() * 0.7); l.beginPath(); l.moveTo(x, y); x += (r() - 0.5) * 2.2; y += st; l.lineTo(x, y); l.stroke(); } } g.globalAlpha = age; g.drawImage(L, 0, 0); g.globalAlpha = 1;
+  if (!plain) { l.clearRect(0, 0, cw, ch); for (let k = 0; k < 3; k++) for (let x = -14; x < cw + 14; x += 9) { const h = ch * (0.03 + 0.27 * fbm(x * 0.016 + seed + k * 9, k * 3.1, 3, 77)) * (e.h > 0.6 ? 1 : 1.25), w = 24 + r() * 16, G = l.createLinearGradient(0, ch, 0, ch - h); G.addColorStop(0, 'rgba(56,64,34,0.30)'); G.addColorStop(0.5, 'rgba(64,72,42,0.15)'); G.addColorStop(1, 'rgba(70,76,50,0)'); l.fillStyle = G; l.beginPath(); l.ellipse(x, ch, w, h, 0, 0, 7); l.fill(); } g.globalAlpha = 0.5 * Math.max(age, 0.5); g.drawImage(L, 0, 0); g.globalAlpha = 1; }
+  for (let i = 0, n = Math.round((plain ? 3 : 2 + r() * 4) * age); i < n; i++) { const X = r() * cw, Y = r() * ch * 0.92, t = r(), c = t < 0.5 ? [148, 153, 134] : t < 0.72 ? [166, 134, 72] : [184, 184, 172]; for (let k = 2 + r() * 5 | 0; k > 0; k--) { const x = X + (r() - 0.5) * 46, y = Y + (r() - 0.5) * 46, s = 2 + r() * r() * 9; for (let m = 10 + s * 7; m > 0; m--) { const a = r() * 6.283, d = Math.pow(r(), 0.62) * s, v = 0.72 + r() * 0.42; g.fillStyle = `rgba(${c.map((u) => u * v | 0)},${0.34 + r() * 0.36})`; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 0.5 + r() * 0.8, 0, 7); g.fill(); } q.fillStyle = 'rgba(214,214,214,0.22)'; q.beginPath(); q.arc(x, y, s * 0.8, 0, 7); q.fill(); } }
+  g.restore(); q.restore(); return cell.uv;
+}
+// ---------- shapes ----------
+function stoneOutline(k, w, h) {   // from the right foot up, over the top and down to the left foot
+  const a = w / 2, P = [[a, 0]], n = 14, arc = (hs, r, x0 = a) => { for (let i = 0; i <= n; i++) { const t = i / n * Math.PI; P.push([Math.cos(t) * x0, hs + Math.sin(t) * r]); } };
+  if (k === 'R') arc(h - w * 0.36, w * 0.36); else if (k === 'S') { const x = a - 0.05, r = w * 0.32; P.push([a, h - r - 0.02], [x + 0.012, h - r - 0.02]); arc(h - r, r, x); } else if (k === 'M' || k === 'U') arc(h - 0.055, 0.055); else if (k === 'D') arc(h - 0.12, 0.12);
+  else if (k === 'G') { const R = w * 0.92, c = R - a, e = Math.acos(c / R), hs = h - Math.sin(e) * R; for (let i = 0; i <= 7; i++) { const t = i / 7 * e; P.push([R * Math.cos(t) - c, hs + R * Math.sin(t)]); } for (let i = 6; i >= 0; i--) { const t = i / 7 * e; P.push([c - R * Math.cos(t), hs + R * Math.sin(t)]); } }
+  else if (k === 'P') for (let i = 0; i <= n; i++) { const u = 1 - i / n * 2; P.push([u * a, h - 0.035 * (1 - Math.cos(Math.abs(u) * 4.6))]); } else P.push([a, h], [-a, h]);
+  P.push([-a, 0]); return P;
+}
+const plainAt = (s, w, h, q) => { const [u0, v0, u1, v1] = CEMETERY.plain[s], fw = Math.min(1, w / 0.5), fh = Math.min(1, h / 0.5), a = q() * (1 - fw), b = q() * (1 - fh); return (x, y) => [lerp(u0, u1, a + clamp(x, 0, 1) * fw), lerp(v0, v1, b + clamp(y, 0, 1) * fh)]; };
+function qface(M, a, b, c, d, uv) { const u = [0, 1, 2].map((i) => c[i] - a[i]), v = [0, 1, 2].map((i) => d[i] - b[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; M.face(a, b, c, d, n.map((k) => k / l), uv); }
+function hewn(M, s, A, B, C2, D2, q, rough) {   // a face A B (along the bottom) to D C (along the top), left as the pitching chisel left it
+  const P = (u, v) => [0, 1, 2].map((i) => lerp(lerp(A[i], B[i], u), lerp(D2[i], C2[i], u), v)), w = Math.hypot(...[0, 1, 2].map((i) => B[i] - A[i])), h = Math.hypot(...[0, 1, 2].map((i) => D2[i] - A[i])), f = plainAt(s, w, h, q); if (!rough) { qface(M, A, B, C2, D2, [f(0, 0), f(1, 0), f(1, 1), f(0, 1)]); return; }
+  const e1 = [0, 1, 2].map((i) => B[i] - A[i]), e2 = [0, 1, 2].map((i) => D2[i] - A[i]); let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const l = Math.hypot(...n) || 1; n = n.map((k) => k / l); const nu = Math.max(1, Math.round(w / 0.13)), nv = Math.max(2, Math.round(h / 0.1)), G = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const edge = i === 0 || j === 0 || i === nu || j === nv, u = i / nu + (edge ? 0 : (q() - 0.5) * 0.5 / nu), v = j / nv + (edge ? 0 : (q() - 0.5) * 0.5 / nv), p = P(u, v), d = edge ? 0 : rough * (0.35 + q() * 0.65); G.push([[0, 1, 2].map((k) => p[k] + n[k] * d), f(u, v)]); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, K = [G[a], G[a + 1], G[a + nu + 2], G[a + nu + 1]]; qface(M, ...K.map((k) => k[0]), K.map((k) => k[1])); }
+}
+function stoneBlock(M, s, x0, x1, y0, y1, z0, z1, q, rough = 0, top = true) {   // sawn, or rock-faced round the sides
+  hewn(M, s, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], q, rough); hewn(M, s, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], q, rough); hewn(M, s, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], q, rough); hewn(M, s, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], q, rough); if (top) hewn(M, s, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], q, 0);
+}
+function stoneTaper(M, s, y0, y1, r0, r1, q) { for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, c = Math.round(Math.cos(a)), e = Math.round(Math.sin(a)), p = (r, y, t) => [c * r - e * r * t, y, e * r + c * r * t]; hewn(M, s, p(r0, y0, 1), p(r0, y0, -1), p(r1, y1, -1), p(r1, y1, 1), q, 0); } }
+function stoneSlab(M, e, uv, t, q, rough = 0) {   // a carved face, a small chamfer, its sides and its back
+  const O = stoneOutline(e.k === 'K' || e.k === 'B' || e.k === 'F' || e.k === 'T' ? 'flat' : e.k, e.w, e.h), n = O.length, c = 0.011, w = e.w, h = e.h, cy = h * 0.42, z1 = t / 2, I = O.map(([x, y]) => [x * (1 - 2 * c / w), y > 0 ? cy + (y - cy) * (1 - c / (h * 0.58)) : y]), fu = ([x, y]) => [lerp(uv[0], uv[2], clamp(x / w + 0.5, 0, 1)), lerp(uv[1], uv[3], clamp(y / h, 0, 1))], bk = plainAt(e.s, w, h, q), fb = ([x, y]) => bk(0.5 - x / w, y / h);
+  M.face([0, cy, z1], [...I[n - 1], z1], [...I[0], z1], [...I[0], z1], [0, 0, 1], [[0, cy], I[n - 1], I[0], I[0]].map(fu)); M.face([0, cy, -z1], [...O[0], -z1], [...O[n - 1], -z1], [...O[n - 1], -z1], [0, 0, -1], [[0, cy], O[0], O[n - 1], O[n - 1]].map(fb));
+  for (let i = 0; i < n - 1; i += 2) { const a = I[i], b = I[i + 1], d = I[Math.min(i + 2, n - 1)], A = O[i], B = O[i + 1], D = O[Math.min(i + 2, n - 1)]; M.face([0, cy, z1], [...a, z1], [...b, z1], [...d, z1], [0, 0, 1], [[0, cy], a, b, d].map(fu)); M.face([0, cy, -z1], [...D, -z1], [...B, -z1], [...A, -z1], [0, 0, -1], [[0, cy], D, B, A].map(fb)); }
+  for (let i = 0; i < n - 1; i++) { const A = O[i], B = O[i + 1], a = I[i], b = I[i + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy); if (l < 1e-4) continue; const nx = dy / l, ny = -dx / l; M.face([...A, z1 - c], [...B, z1 - c], [...b, z1], [...a, z1], [nx * 0.707, ny * 0.707, 0.707], [A, B, b, a].map(fu)); hewn(M, e.s, [...A, z1 - c], [...A, -z1], [...B, -z1], [...B, z1 - c], q, l > 0.09 ? rough : 0); }
+}
+const tilted = (F, x, y, z, turn, rx = 0, rz = 0) => { const G = new Frame(0, 0, 0, F.ry + turn); G.m.copy(F.m).multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, turn, rz, 'YXZ')), ONE)); return G; };
+// ---------- one grave ----------
+function gravestone(F, x, y, z, e, q, turn, lean, i) {
+  const G = tilted(F, x, y, z, turn, lean, (q() - 0.5) * Math.abs(lean) * 1.2), S = tilted(F, x, y, z, turn), uv = faceCell(e, 4000 + i * 17), v = 0.9 + q() * 0.2, col = new THREE.Color(v, v, v), M = new MeshBits(), B = new MeshBits(), s = e.s, solid = (w, d) => colO(S, -w, w, -d, d);
+  if ('RGSMU'.includes(e.k)) { const t = e.k === 'M' ? 0.1 : e.k === 'U' ? 0.12 : 0.075; stoneSlab(M, e, uv, t, q); stoneBlock(M, s, -e.w / 2, e.w / 2, -0.28, 0, -t / 2, t / 2, q, 0, false); if (e.k !== 'M' && e.k !== 'U' && q() < 0.45) stoneBlock(B, s, -e.w / 2 - 0.09, e.w / 2 + 0.09, -0.15, 0.1, -0.15, 0.15, q, 0.012); solid(e.w / 2, 0.1); }
+  else if (e.k === 'P' || e.k === 'D') { const t = e.k === 'D' ? 0.26 : 0.17, bh = e.k === 'D' ? 0.28 : 0.17; const U = tilted(G, 0, bh, 0, 0); { const K = new MeshBits(), E = { ...e }; stoneSlab(K, E, uv, t, q, s === 'black' ? 0 : 0.016); K.put(U, 'grave', col, 3); } stoneBlock(B, s === 'black' ? 'grey' : s, -e.w / 2 - 0.13, e.w / 2 + 0.13, -0.15, bh, -t / 2 - 0.1, t / 2 + 0.1, q, 0.016); solid(e.w / 2 + 0.12, t / 2 + 0.1); }
+  else if (e.k === 'O') { stoneBlock(B, s, -0.5, 0.5, -0.2, 0.2, -0.5, 0.5, q, 0.014); stoneBlock(M, s, -0.41, 0.41, 0.2, 0.36, -0.41, 0.41, q); const a = 0.31, y0 = 0.36, y1 = y0 + 0.5; M.face([-a, y0, a], [a, y0, a], [a, y1, a], [-a, y1, a], [0, 0, 1], [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]); for (const k of [1, 2, 3]) { const c = Math.round(Math.cos(k * 1.5708)), d = Math.round(Math.sin(k * 1.5708)), p = (u, yy) => [d * a + c * u, yy, c * a - d * u]; hewn(M, s, p(-a, y0), p(a, y0), p(a, y1), p(-a, y1), q, 0); } stoneBlock(M, s, -0.37, 0.37, y1, y1 + 0.07, -0.37, 0.37, q); stoneTaper(M, s, y1 + 0.07, y1 + 0.2, 0.31, 0.21, q); stoneTaper(M, s, y1 + 0.2, y1 + 1.95, 0.19, 0.125, q); stoneTaper(M, s, y1 + 1.95, y1 + 2.16, 0.125, 0.0, q); solid(0.5, 0.5); }
+  else if (e.k === 'X') { stoneBlock(B, s, -0.36, 0.36, -0.2, 0.12, -0.24, 0.24, q, 0.012); const a = 0.28, d = 0.17; M.face([-a, 0.12, d], [a, 0.12, d], [a, 0.37, d], [-a, 0.37, d], [0, 0, 1], [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]); stoneBlock(M, s, -a, a, 0.12, 0.37, -d, d - 0.001, q); const w = 0.075, t = 0.07, yb = 0.37, yc = 1.12, L = 0.3; stoneBlock(M, s, -w, w, yb, yc + L + 0.04, -t, t, q); for (const k of [-1, 1]) stoneBlock(M, s, k > 0 ? w : -L, k > 0 ? L : -w, yc - w, yc + w, -t, t, q); for (const k of [-1, 1]) hewn(M, s, k > 0 ? [w, yc - w, -t] : [-L, yc - w, -t], k > 0 ? [L, yc - w, -t] : [-w, yc - w, -t], k > 0 ? [L, yc - w, t] : [-w, yc - w, t], k > 0 ? [w, yc - w, t] : [-L, yc - w, t], q, 0);
+    if (i % 2) { const R0 = 0.17, R1 = 0.225, N = 20, zz = t * 0.7, f = plainAt(s, 0.1, 0.06, q), uvq = [f(0, 0), f(1, 0), f(1, 1), f(0, 1)]; for (let k = 0; k < N; k++) { const a0 = k / N * 6.283185, a1 = (k + 1) / N * 6.283185, p = (R, A, Z) => [Math.cos(A) * R, yc + Math.sin(A) * R, Z], m = (a0 + a1) / 2; M.face(p(R0, a0, zz), p(R1, a0, zz), p(R1, a1, zz), p(R0, a1, zz), [0, 0, 1], uvq); M.face(p(R0, a0, -zz), p(R1, a0, -zz), p(R1, a1, -zz), p(R0, a1, -zz), [0, 0, -1], uvq); M.face(p(R1, a0, zz), p(R1, a0, -zz), p(R1, a1, -zz), p(R1, a1, zz), [Math.cos(m), Math.sin(m), 0], uvq); M.face(p(R0, a0, zz), p(R0, a0, -zz), p(R0, a1, -zz), p(R0, a1, zz), [-Math.cos(m), -Math.sin(m), 0], uvq); } } solid(0.34, 0.24); }
+  else if (e.k === 'K') { stoneSlab(M, e, uv, 0.12, q); stoneBlock(M, s, -e.w / 2, e.w / 2, -0.2, 0, -0.06, 0.06, q, 0, false); stoneBlock(M, s, -0.24, 0.24, 0.5, 0.54, -0.1, 0.1, q); lamb(G, 0.54, s, q); solid(0.24, 0.12); }
+  else if (e.k === 'B') { stoneBlock(B, s, -e.w / 2, e.w / 2, -0.15, 0.07, -0.18, 0.18, q, 0.01, false); const f = tilted(S, 0, 0.07, 0.18, 0, -1.31), K = new MeshBits(), b = e.w / 2, h = 0.372; K.face([-b, 0, 0], [b, 0, 0], [b, h, 0], [-b, h, 0], [0, 0, 1], [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]); K.put(f, 'grave', col, 3); hewn(B, s, [b, 0.07, -0.18], [-b, 0.07, -0.18], [-b, 0.166, -0.18], [b, 0.166, -0.18], q, 0); for (const k of [-1, 1]) B.face([k * b, 0.07, 0.18], [k * b, 0.07, -0.18], [k * b, 0.166, -0.18], [k * b, 0.07, 0.18], [k, 0, 0], [0, 1, 2, 3].map(() => plainAt(s, 0.1, 0.1, () => 0.4)(0.5, 0.5))); }
+  else if (e.k === 'F') { stoneBlock(B, s, -e.w / 2, e.w / 2, -0.12, 0.028, -e.h / 2, e.h / 2, q, 0, false); const a = e.w / 2, d = e.h / 2; M.face([-a, 0.028, d], [a, 0.028, d], [a, 0.028, -d], [-a, 0.028, -d], [0, 1, 0], [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]); }
+  else if (e.k === 'T') { woodman(G, e, uv, col, q); solid(0.3, 0.3); }
+  if (M.p.length) M.put(e.k === 'O' || e.k === 'X' ? tilted(F, x, y, z, turn, lean * 0.4) : G, 'grave', col, 3); if (B.p.length) B.put(S, 'grave', col, 3);
+}
+function lamb(G, y, s, q) {   // asleep on a child's stone, worn soft by the rain
+  const part = (x, yy, z, a, b, c, rz = 0) => { const g = new THREE.SphereGeometry(1, 10, 7), u = g.attributes.uv, f = plainAt(s, 0.2, 0.2, q); for (let i = 0; i < u.count; i++) u.setXY(i, ...f(u.getX(i), u.getY(i))); TOWN.b.grave.addMatrix(g, G.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y + yy, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), new THREE.Vector3(a, b, c))), new THREE.Color(1.05, 1.05, 1.04)).userData = { cls: 2 }; };
+  part(0.02, 0.055, 0, 0.13, 0.066, 0.062); part(0.11, 0.05, 0.01, 0.06, 0.056, 0.06); part(-0.13, 0.1, 0.012, 0.043, 0.034, 0.034, 0.5); part(-0.165, 0.086, 0.014, 0.026, 0.02, 0.02, 0.4); for (const k of [-1, 1]) part(-0.115, 0.112, 0.012 + k * 0.036, 0.024, 0.009, 0.013, -0.6); part(-0.08, 0.018, 0.045, 0.07, 0.016, 0.017); part(0.05, 0.018, 0.055, 0.06, 0.016, 0.018);
+}
+function woodman(G, e, uv, col, q) {   // a felled tree in stone, on a stack of stone logs: the lodge buried its loggers under these
+  const m = MILL.stoneBark || (MILL.stoneBark = wetMat({ tex: TEX.bark, vcol: true, color: 0xffffff, neutral: 0.95, norm: 0.3, wetDark: 0.66, wetRough: 0.6 })), put = (seed, x, y, z, len, r, up, ry) => { const g = makeLogGeo(seed, { sides: 14, rings: 4, taper: 0.2, bend: 0.1, rep: [2, 2], end: [0.8, 0.8, 0.78] }); addStatic(g, m, G.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, up, 'YXZ')), new THREE.Vector3(len, r, r)))); };
+  for (const [x, z, k] of [[0, 0.24, 0], [0, 0, 1], [0, -0.24, 2]]) put(331 + k, x, 0.1, z, 0.86, 0.13, 0, 0); for (const z of [-0.12, 0.12]) put(335, 0, 0.3, z, 0.74, 0.12, 0, 0); put(337, 0, 1.12, 0, 1.55, 0.21, Math.PI / 2, 0.4); put(338, 0.2, 1.35, 0.02, 0.34, 0.07, 0.7, 0); put(339, -0.19, 1.0, 0.05, 0.28, 0.06, 2.4, 0);
+  const M = new MeshBits(), P = tilted(G, 0, 0.78, 0.2, 0, -0.05); stoneSlab(M, { ...e, k: 'R' }, uv, 0.05, q); M.put(P, 'grave', col, 3);
+}
+// ---------- what the living bring ----------
+function mumPot(F, x, y, z, col, q, s = 1) {   // a pot of October chrysanthemums
+  F.add('trim', lathe([[0.075, 0], [0.1, 0.13], [0.112, 0.13], [0.112, 0.16], [0.098, 0.16], [0.09, 0.14]].map((p) => p.map((v) => v * s)), 12), x, y, z, C(0x9a6448)); const T = [new MeshBits(), new MeshBits(), new MeshBits()]; const n = 78; for (let i = 0; i < n; i++) { const a = i * 2.39996, v = i / n, e = (1 - v) * 1.45 + 0.12, c = Math.cos(e), leaf = i > n - 24 || i % 5 === 0, R = (0.15 + 0.012 * Math.sin(i * 7.1)) * s, d = [Math.cos(a) * c, Math.sin(e) * 0.82 + 0.05, Math.sin(a) * c], l = Math.hypot(...d), N = d.map((k) => k / l), u = [-Math.sin(a), 0, Math.cos(a)], w = [N[1] * u[2] - N[2] * u[1], N[2] * u[0] - N[0] * u[2], N[0] * u[1] - N[1] * u[0]], h = (leaf ? 0.026 : 0.021) * s, t = q() * 3, cs = Math.cos(t) * h, sn = Math.sin(t) * h, p = (i1, j1, o = 0) => [0, 1, 2].map((k) => [x, y + 0.15 * s, z][k] + d[k] * (R + (leaf ? -0.012 : 0) + o) + u[k] * (i1 * cs - j1 * sn) + w[k] * (i1 * sn + j1 * cs)); T[leaf ? 2 : i % 2].face(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), N); if (!leaf) { const o = 0.006 * s; T[(i + 1) % 2].face(p(-0.2, -1.25, o), p(1.25, 0.2, o), p(0.2, 1.25, o), p(-1.25, -0.2, o), N); } }
+  T[0].put(F, 'trim', col); T[1].put(F, 'trim', col.clone().multiplyScalar(0.72)); T[2].put(F, 'trim', C(0x4a5a34));
+}
+function bouquet(F, x, y, z, turn, col, q) {   // florist's paper, stems, a dozen heads: laid flat
+  const G = subFrame(F, x, y, z, turn), M = new MeshBits(), S = new MeshBits(), H = [new MeshBits(), new MeshBits()]; M.face([-0.035, 0.02, 0.2], [0.035, 0.02, 0.2], [0.13, 0.05, -0.12], [-0.13, 0.05, -0.12], [0, 0.98, 0.1]); M.face([-0.035, 0.02, 0.2], [-0.05, 0.002, 0.2], [-0.16, 0.004, -0.12], [-0.13, 0.05, -0.12], [-0.7, 0.7, 0]); M.face([0.035, 0.02, 0.2], [0.05, 0.002, 0.2], [0.16, 0.004, -0.12], [0.13, 0.05, -0.12], [0.7, 0.7, 0]); for (let i = 0; i < 5; i++) S.strut([(i - 2) * 0.014, 0.018, 0.2], [(i - 2) * 0.02, 0.012, 0.32], 0.006, 0.006); for (let i = 0; i < 13; i++) { const a = (i % 5 - 2) * 0.055 + (q() - 0.5) * 0.02, b = -0.13 - Math.floor(i / 5) * 0.045, h = 0.055 + q() * 0.03, r = 0.026; H[i % 2].taper(a, b, h - 0.02, h + 0.018, r * 0.6, r); H[(i + 1) % 2].taper(a, b, h + 0.018, h + 0.03, r, r * 0.4); } M.put(G, 'trim', C(0xc9c4b4)); S.put(G, 'trim', C(0x50603a)); H[0].put(G, 'trim', col); H[1].put(G, 'trim', col.clone().multiplyScalar(0.75));
+}
+function wreathStand(F, x, y, z, turn, ribbon, q) {   // fir boughs wired on a ring, a ribbon, three wire legs
+  const G = tilted(F, x, y, z, turn, -0.2), L = [new MeshBits(), new MeshBits()], W = new MeshBits(), R = 0.27, cy = 0.62; G.add('trim', new THREE.TorusGeometry(R, 0.035, 6, 22), 0, cy, 0, C(0x1c2a19)); for (let i = 0; i < 230; i++) { const a = i / 230 * 6.283 + (q() - 0.5) * 0.1, t = a + 1.571 + (q() - 0.5) * 1.7, r = R + (q() - 0.5) * 0.1, x0 = Math.cos(a) * r, y0 = cy + Math.sin(a) * r, l = 0.07 + q() * 0.05, zz = 0.02 + q() * 0.035, dx = Math.cos(t) * l, dy = Math.sin(t) * l, w = 0.012; L[i % 2].face([x0 - dy / l * w, y0 + dx / l * w, zz], [x0 + dy / l * w, y0 - dx / l * w, zz], [x0 + dx + dy / l * w * 0.3, y0 + dy - dx / l * w * 0.3, zz + 0.02], [x0 + dx - dy / l * w * 0.3, y0 + dy + dx / l * w * 0.3, zz + 0.02], [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.9]); } L[0].put(G, 'trim', C(0x33472e)); L[1].put(G, 'trim', C(0x24371f)); { const M = new MeshBits(); for (const s of [-1, 1]) { M.face([0, cy - R - 0.01, 0.055], [s * 0.1, cy - R + 0.045, 0.06], [s * 0.11, cy - R - 0.035, 0.06], [0, cy - R - 0.03, 0.055], [0, 0, 1]); M.face([0, cy - R - 0.02, 0.05], [s * 0.03, cy - R - 0.02, 0.05], [s * 0.07, cy - R - 0.19, 0.055], [s * 0.035, cy - R - 0.2, 0.055], [0, 0, 1]); } M.put(G, 'trim', ribbon); } for (const s of [-1, 1]) W.strut([0, cy + R, -0.02], [s * 0.19, -0.05, 0.12], 0.008, 0.008); W.strut([0, cy + R, -0.02], [0, -0.1, -0.42], 0.008, 0.008); W.put(G, 'metal', C(0x4a4c48));
+}
+function votive(F, x, y, z) { F.add('trim', lathe([[0.028, 0], [0.034, 0.02], [0.034, 0.1], [0.03, 0.1], [0.03, 0.07]], 10), x, y, z, C(0x8a1c14)); F.add('emissive', lathe([[0.029, 0.069], [0, 0.074]], 10), x, y, z, C(0x6a1406)); }
+function freshGrave(F, lx, lz, ry, yAt, q) {   // three weeks settled: a long low heap of loose earth, clods round the edge, the sod cut away
+  const nx = 16, nz = 34, w = 1.5, l = 2.75, g = new THREE.PlaneGeometry(w, l, nx, nz); g.rotateX(-Math.PI / 2); const p = g.attributes.position, u = g.attributes.uv, c = new Float32Array(p.count * 3), al = new Float32Array(p.count), dirt = [0.31, 0.235, 0.165], cs = Math.cos(ry), sn = Math.sin(ry); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), n = fbm(x * 2.2 + 11, z * 2.2 + 5, 4, 61), f = fbm(x * 9 + 3, z * 9, 3, 23), a = Math.abs(x) / (0.5 + 0.12 * (n - 0.5)), b = Math.abs(z) / (1.12 + 0.2 * (n - 0.5)), d = Math.pow(a ** 4 + b ** 4, 0.25), h = 0.3 * (1 - smooth(0.35, 1.08, d)) * (0.8 + 0.4 * n), X = lx + x * cs + z * sn, Z = lz - x * sn + z * cs; p.setXYZ(i, X, yAt(X, Z) + 0.025 + h + (d < 1.12 ? (f - 0.5) * 0.09 : 0), Z); u.setXY(i, X / 1.1, Z / 1.1); const k = (0.72 + 0.62 * f) * (1 - 0.25 * smooth(0.6, 1.1, d)); for (let m = 0; m < 3; m++) c[i * 3 + m] = dirt[m] * k; al[i] = 1 - smooth(1.02, 1.3, d + (f - 0.5) * 0.3); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(al, 1)); g.computeVertexNormals(); g.applyMatrix4(F.m); addStatic(g, wetMat({ tex: TEX.gravel, vcol: true, color: 0xffffff, fray: 0.5, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.05, puddles: 0, normalScale: 1.3, polygonOffset: true }));
+  const D = C(0x5a4632); for (let i = 0; i < 46; i++) { const a = q() * 6.283, e = 0.75 + q() * 0.5, x = Math.cos(a) * 0.52 * e, z = Math.sin(a) * 1.14 * e, r = 0.018 + q() * q() * 0.055, X = lx + x * cs + z * sn, Z = lz - x * sn + z * cs; F.add('ground', makeRockGeo(700 + i % 7, 0).scale(r, r * 0.8, r), X, yAt(X, Z) + 0.03 + 0.2 * (1 - smooth(0.7, 1.02, e)), Z, D.clone().multiplyScalar(0.7 + q() * 0.5), q() * 6, 0, 0); }
+}
+// ---------- wrought iron ----------
+function ironBays(F, ax, az, bx, bz, yAt, q) {   // a run along local x or z: standards with a ball on top, three rails, spears long and short
+  const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 2.44)), L = [new MeshBits(), new MeshBits(), new MeshBits()], P = new MeshBits(), at = (t) => [lerp(ax, bx, t), lerp(az, bz, t)]; for (let i = 0; i <= n; i++) { const [x, z] = at(i / n), y = yAt(x, z); P.bar(x - 0.024, x + 0.024, y - 0.25, y + 1.56, z - 0.024, z + 0.024, 'flrkt'); F.add('metal', lathe([[0.012, 0], [0.034, 0.03], [0.034, 0.05], [0, 0.085]], 8), x, y + 1.56, z, C(0x353836)); if (i === n) break; const [X, Z] = at((i + 1) / n), Y = yAt(X, Z), k = q(), M = L[k < 0.62 ? 0 : k < 0.86 ? 1 : 2], sag = q() < 0.12 ? -0.05 : 0; for (const h of [0.16, 1.1, 1.24]) M.strut([x, y + h, z], [X, Y + h + sag, Z], 0.034, 0.012); for (let j = 1; j < 15; j++) { const t = j / 15, u = lerp(x, X, t), v = lerp(z, Z, t), g = lerp(y, Y + sag, t), h = j % 2 ? 1.46 : 1.3; M.bar(u - 0.0075, u + 0.0075, g + 0.06, g + h, v - 0.0075, v + 0.0075, 'flrk'); M.taper(u, v, g + h, g + h + 0.03, 0.0075, 0.016); M.taper(u, v, g + h + 0.03, g + h + 0.12, 0.016, 0.001); } }
+  [0x303331, 0x3a3531, 0x55402f].forEach((c, i) => { if (L[i].p.length) L[i].put(F, 'metal', C(c)); }); P.put(F, 'metal', C(0x353836));
+}
+function gateLeaf(G, w, h) {   // hinge at the origin, running along +x
+  const M = new MeshBits(); for (const x of [0.02, w - 0.02]) M.bar(x - 0.022, x + 0.022, 0.06, h + (x > 1 ? 0.12 : 0), -0.022, 0.022, 'flrtbk'); for (const y of [0.12, 0.62, h - 0.2, h - 0.06]) M.bar(0.02, w - 0.02, y - 0.016, y + 0.016, -0.014, 0.014, 'ftbk'); for (let i = 1; i < 14; i++) { const x = w * i / 14; M.bar(x - 0.008, x + 0.008, 0.08, h + 0.05 + 0.12 * i / 14, -0.008, 0.008, 'flrk'); M.taper(x, 0, h + 0.05 + 0.12 * i / 14, h + 0.17 + 0.12 * i / 14, 0.016, 0.001); if (i % 2) { M.strut([x - w / 14, 0.13, 0], [x, 0.6, 0], 0.01, 0.014); M.strut([x + w / 14, 0.13, 0], [x, 0.6, 0], 0.01, 0.014); } } M.put(G, 'metal', C(0x34332f));
+}
+// ---------- the Ashgrove tomb, 1909: granite, two columns, bronze doors with a chain on them that is newer than anything else here ----------
+function ashgroveTomb(F, zf, yAt, q) {
+  { const c = F.P(0, 0, zf - 1.6), h = [-3, 0, 3].flatMap((x) => [-6, -3, 0, 2.4].map((z) => { const p = F.P(x, 0, zf + z); return terrainHeight(p.x, p.z); })).reduce((a, b) => a + b, 0) / 12; FLATS.push({ cx: c.x, cz: c.z, w: 9.5, d: 11.5, m: 5, ry: F.ry, y: h - 0.05 }); }
+  const y0 = Math.min(...[[-3, 1.8], [3, 1.8], [-3, 0], [3, 0]].map(([x, z]) => yAt(x, zf + z))), T = subFrame(F, 0, y0, zf, 0), Fl = 0.52, g1 = C(0xa09c92), g2 = C(0xb2aea3), W = 2.35, D = 5.0, H = 3.35, M = new MeshBits(), K = new MeshBits(), bar = (x0, x1, a, b, z0, z1, f = 'flrt', m = K) => m.bar(x0, x1, a, b, z0, z1, f, 3);
+  for (let i = 0; i < 3; i++) { const e = 0.34 * (2 - i); bar(-2.5 - e, 2.5 + e, i ? 0.2 + (i - 1) * 0.16 : -1.4, 0.2 + i * 0.16, i < 2 ? 0 : -D - 0.1, 1.42 + e, i < 2 ? 'flrt' : 'flrtk'); } bar(-2.6, 2.6, -1.6, 0.5, -D - 0.12, 0, 'lrk');
+  const door = [-0.66, 0.66, Fl, 2.86]; wallPanel(T, 'concreteV', -W, W, Fl, H, 0, [door], g1, 3, 0.4); wallPanel(subFrame(T, 0, 0, -D, Math.PI), 'concreteV', -W, W, Fl, H, 0, [], g1, 3); for (const s of [-1, 1]) wallPanel(sideFrame(T, s, s * W), 'concreteV', s < 0 ? -D : 0, s < 0 ? 0 : D, Fl, H, 0, [], g1, 3);
+  for (const s of [-1, 1]) { const a = s > 0 ? W - 0.4 : -W - 0.07, b = s > 0 ? W + 0.07 : -W + 0.4; bar(a, b, Fl, H, -0.4, 0.07, 'flr'); bar(a, b, Fl, H, -D - 0.07, -D + 0.4, 'klr'); bar(a - 0.05, b + 0.05, Fl, Fl + 0.22, -0.45, 0.12); bar(a - 0.05, b + 0.05, H - 0.16, H, -0.45, 0.12, 'flrb'); bar(s > 0 ? W : -W - 0.05, s > 0 ? W + 0.05 : -W, Fl, Fl + 0.22, -D + 0.4, -0.45, s > 0 ? 'rt' : 'lt'); }
+  K.ring(door[0] - 0.2, door[1] + 0.2, Fl, door[3] + 0.24, [0.2, 0.2, 0, 0.24], 0, 0.07); bar(-1.0, 1.0, door[3] + 0.24, door[3] + 0.34, 0, 0.16, 'flrtb'); K.put(T, 'concreteV', g2);
+  for (const s of [-1, 1]) { T.add('concreteV', lathe([[0.27, 0], [0.27, 0.06], [0.24, 0.12], [0.215, 0.16], [0.205, 0.5], [0.2, 1.2], [0.172, 2.5], [0.18, 2.52], [0.18, 2.56], [0.17, 2.58], [0.24, 2.68]], 22), s * 1.62, Fl + 0.05, 1.08, g2); M.bar(s * 1.62 - 0.3, s * 1.62 + 0.3, Fl, Fl + 0.06, 0.78, 1.38, 'flrkt', 3); M.bar(s * 1.62 - 0.28, s * 1.62 + 0.28, Fl + 2.72, H, 0.8, 1.36, 'flrkb', 3); }
+  // the entablature with the name on it, the pediment, a roof of stone slabs
+  const E0 = H, E1 = H + 0.56, z1 = 1.38, eave = 0.2; M.bar(-W - 0.09, W + 0.09, E0, E1, -D - 0.09, z1, 'flrkb', 3); M.bar(-W - 0.13, W + 0.13, E0 + 0.1, E0 + 0.14, -D - 0.13, z1 + 0.04, 'flrkbt', 3); M.bar(-W - 0.09 - eave, W + 0.09 + eave, E1, E1 + 0.13, -D - 0.09 - eave, z1 + eave, 'flrkbt', 3);
+  const hw = W + 0.09 + eave, yb = E1 + 0.13, rise = 0.98; for (const [z, k] of [[z1 - 0.02, 1], [-D - 0.07, -1]]) { M.face([-hw + 0.1, yb, z], [hw - 0.1, yb, z], [0, yb + rise - 0.05, z], [0, yb + rise - 0.05, z], [0, 0, k], [[0, 0], [hw * 2 / 3, 0], [hw / 3, rise / 3], [hw / 3, rise / 3]]); } const R = new MeshBits(), l = Math.hypot(hw, rise), zA = -D - 0.09 - eave - 0.03, zB = z1 + eave + 0.03; for (const s of [-1, 1]) { const n = [s * rise / l, hw / l, 0], top = (t) => [s * (hw + 0.04) * (1 - t), yb + 0.13 + rise * t], bot = (t) => [s * (hw + 0.04) * (1 - t), yb - 0.01 + rise * t]; for (let i = 0; i < 5; i++) { const a = lerp(zA, zB, i / 5) + 0.006, b = lerp(zA, zB, (i + 1) / 5) - 0.006; R.face([...top(0), b], [...top(0), a], [...top(1), a], [...top(1), b], n, [[b / 3, 0], [a / 3, 0], [a / 3, l / 3], [b / 3, l / 3]]); } for (const [z, k] of [[zB, 1], [zA, -1]]) M.face([...bot(0), z], [...bot(1), z], [...top(1), z], [...top(0), z], [0, 0, k], [[0, 0], [l / 3, 0], [l / 3, 0.05], [0, 0.05]]); M.face([...bot(0), zA], [...bot(0), zB], [...top(0), zB], [...top(0), zA], [s, 0, 0], null, 3); M.face([...bot(0), zA], [...bot(0), zB], [...bot(1), zB], [...bot(1), zA], [-n[0], -n[1], 0], null, 3); } M.put(T, 'concreteV', g2); R.put(T, 'concreteV', C(0x7e7b72)); T.add('concreteV', lathe([[0.1, 0], [0.1, 0.08], [0.17, 0.16], [0.2, 0.34], [0.15, 0.5], [0.19, 0.56], [0.12, 0.6], [0, 0.72]], 14), 0, yb + rise + 0.06, z1, g2);
+  cutLetters(T, 0, E0 + 0.355, z1 + 0.012, 3.3, 0.32, 'ASHGROVE', FONT_SERIF, '#2b2a25', '#2b2a25', '600', 0.12, 96, 1.7); cutLetters(T, 0, yb + 0.31, z1 + 0.0, 2.5, 0.22, 'DEBITVM · SOLVIMVS', FONT_SERIF, '#34322c', '#34322c', '600', 0.15, 72, 1.3);
+  // bronze doors gone green, a grille in each with the dark behind it, and the chain
+  { const B = new MeshBits(), G2 = new MeshBits(), z = -0.3; for (const s of [-1, 1]) { const a = s < 0 ? -0.655 : 0.006, b = s < 0 ? -0.006 : 0.655; B.ring(a, b, Fl + 0.02, 2.85, 0.075, z - 0.05, z, false); B.bar(a + 0.07, b - 0.07, 1.42, 1.54, z - 0.05, z, 'ftb'); B.bar(a + 0.07, b - 0.07, Fl + 0.09, 1.42, z - 0.04, z - 0.025, 'f'); B.ring(a + 0.13, b - 0.13, Fl + 0.16, 1.36, 0.03, z - 0.025, z - 0.008); for (let i = 1; i < 6; i++) G2.bar(lerp(a + 0.075, b - 0.075, i / 6) - 0.008, lerp(a + 0.075, b - 0.075, i / 6) + 0.008, 1.54, 2.78, z - 0.035, z - 0.018, 'flr'); for (let i = 1; i < 7; i++) { const y = lerp(1.54, 2.78, i / 7); G2.bar(a + 0.075, b - 0.075, y - 0.007, y + 0.007, z - 0.038, z - 0.016, 'ftb'); } T.add('metal', new THREE.TorusGeometry(0.055, 0.009, 6, 16), s * 0.1, 1.38, z + 0.014, C(0x4d5a4c)); T.add('metal', new THREE.SphereGeometry(0.022, 8, 6), s * 0.1, 1.44, z + 0.008, C(0x4d5a4c)); } B.put(T, 'paintedMetal', C(0x5a5c48)); G2.put(T, 'paintedMetal', C(0x5e6653)); for (let i = 0; i <= 14; i++) { const t = i / 14, x = lerp(-0.13, 0.13, t), y = 1.335 - 0.1 * Math.sin(t * Math.PI); T.add('metal', new THREE.TorusGeometry(0.017, 0.005, 5, 8), x, y, z + 0.032, C(0xb8bcb8), (i % 2) * 1.57, 0, Math.cos(t * Math.PI) * -0.7); } T.add('metal', roundBox(0.05, 0.055, 0.022, 0.006, 2), 0.004, 1.17, z + 0.032, C(0xb08a3a)); T.add('metal', new THREE.TorusGeometry(0.017, 0.005, 5, 10, Math.PI), 0.004, 1.226, z + 0.032, C(0xc8ccc8)); }
+  { // through the grille: the family in the wall, six places, and one of them has never been closed
+    const V = new MeshBits(), S = new MeshBits(), X = W - 0.3, za = -D + 0.3, zb = -0.36, yc = H - 0.12, k = [0.05, 0.044, 0.037]; V.face([-X, Fl + 0.03, zb], [X, Fl + 0.03, zb], [X, Fl + 0.03, za], [-X, Fl + 0.03, za], [0, 1, 0], null, 3); V.face([-X, yc, zb], [X, yc, zb], [X, yc, za], [-X, yc, za], [0, -1, 0], null, 3); for (const s of [-1, 1]) V.face([s * X, Fl, za], [s * X, Fl, zb], [s * X, yc, zb], [s * X, yc, za], [-s, 0, 0], null, 3); V.put(T, 'concreteV', new THREE.Color(...k)); const N = []; for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) N.push([-1.62 + i * 1.12, -0.62 + i * 1.12, Fl + 0.5 + j * 0.95, Fl + 1.22 + j * 0.95]); const open = N[4]; wallPanel(subFrame(T, 0, 0, za, 0), 'concreteV', -X, X, Fl, yc, 0, [open], new THREE.Color(...k), 3, 1.2); new MeshBits().quad([open[0], open[2], za - 1.15], [open[1], open[2], za - 1.15], [open[1], open[3], za - 1.15], [open[0], open[3], za - 1.15]).put(T, 'dark', C(0x020202), 3); N.forEach((n, i) => { if (i !== 4) S.bar(n[0] - 0.02, n[1] + 0.02, n[2] - 0.02, n[3] + 0.02, za, za + 0.045, 'flrt'); }); S.put(T, 'concreteV', new THREE.Color(0.075, 0.066, 0.055)); const L = tilted(T, -0.95, Fl, za + 0.36, 0.12, -0.2), Q = new MeshBits(); Q.bar(-0.52, 0.52, 0, 0.76, -0.045, 0, 'flrt'); Q.put(L, 'concreteV', new THREE.Color(0.08, 0.07, 0.058)); const A = new MeshBits(); A.bar(-0.42, 0.42, Fl, Fl + 0.94, -3.7, -3.25, 'flrt'); A.bar(-0.5, 0.5, Fl + 0.94, Fl + 1.02, -3.78, -3.17, 'flrtb'); A.put(T, 'concreteV', new THREE.Color(0.085, 0.074, 0.06)); }
+  votive(T, 0.12, Fl + 1.02, -3.4); addAnchor({ pos: T.P(0.12, Fl + 1.3, -3.36), color: new THREE.Color(1.0, 0.3, 0.09), power: 2.2, distance: 3.0, glow: 0.03, kind: 'candle', group: 'always', flicker: 0.5 });   // nobody will say who lights it
+  // the family, on a tablet by the door
+  { const uv = faceCell(FAMILY, 909), t = subFrame(T, -1.18, 1.38, 0.02, 0), N = new MeshBits(); N.face([-0.31, 0, 0], [0.31, 0, 0], [0.31, 0.94, 0], [-0.31, 0.94, 0], [0, 0, 1], [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]]); N.put(t, 'grave', _white, 3); const r = new MeshBits(); r.ring(-0.35, 0.35, -0.04, 0.98, 0.04, -0.02, 0.018); r.put(t, 'paintedMetal', C(0x4b6156)); }
+  for (const s of [-1, 1]) { const u = subFrame(T, s * 2.86, yAt(s * 2.86, zf + 2.35) - y0, 2.35, 0); u.box('concreteV', 0, 0.22, 0, 0.62, 0.9, 0.62, g2, 3); u.add('concreteV', lathe([[0.17, 0], [0.17, 0.05], [0.07, 0.12], [0.06, 0.18], [0.2, 0.34], [0.25, 0.52], [0.23, 0.56], [0.28, 0.62], [0.24, 0.62], [0.2, 0.56]], 18), 0, 0.67, 0, g2); const D2 = new MeshBits(); for (let i = 0; i < 26; i++) { const a = q() * 6.28, r = 0.05 + q() * 0.14, h = 0.12 + q() * 0.24; D2.strut([Math.cos(a) * r * 0.5, 1.22, Math.sin(a) * r * 0.5], [Math.cos(a) * r * 1.7, 1.26 + h, Math.sin(a) * r * 1.7], 0.007, 0.016); } D2.put(u, 'trim', C(0x6a5638)); colO(u, -0.31, 0.31, -0.31, 0.31); }
+  dryBox(T, -W, W, 0, z1, E0); platO(T, -2.5, 2.5, 0, 1.42, y0 + Fl); platO(T, -2.84, 2.84, 1.42, 1.76, y0 + 0.36); platO(T, -3.18, 3.18, 1.76, 2.1, y0 + 0.2); colO(T, -W - 0.05, W + 0.05, -D - 0.05, 0.02); for (const s of [-1, 1]) colO(T, s * 1.62 - 0.26, s * 1.62 + 0.26, 0.82, 1.34); CEMETERY.sigils.push([T.P(1.13, Fl + 1.5, 0.012), T.n.clone(), 0.5]); return T;
+}
+// ---------- the ground, the wall of iron, the gate, the rows ----------
+function buildCemetery() {
+  const road = ROADS.find((r) => r.spec.id === 'spruce'), e = road.S[road.S.length - 1], ang = Math.atan2(e.tx, e.tz), cx = e.x + e.tx * 26, cz = e.z + e.tz * 26, W = 52, D = 40, r = mulberry32(1885), q = mulberry32(1909), F = new Frame(cx, 0, cz, ang + Math.PI), B = TOWN.b, yAt = (lx, lz) => { const p = F.P(lx, 0, lz); return drawnHeight(p.x, p.z); };
+  // mown grass: the ground itself is lawn here, so there is no edge where one sheet stops
+  { const c = Math.cos(F.ry), s = Math.sin(F.ry), loc = (x, z) => [(x - cx) * c - (z - cz) * s, (x - cx) * s + (z - cz) * c], ext = (Math.abs(c) * W + Math.abs(s) * D) / 2 + 2, exz = (Math.abs(s) * W + Math.abs(c) * D) / 2 + 2; MEADOWS.push({ x0: cx - ext - 8, x1: cx + ext + 8, z0: cz - exz - 8, z1: cz + exz + 8, f: (x, z) => { const [u, v] = loc(x, z); return 1 - smooth(-1, 6, Math.max(Math.abs(u) - W / 2, Math.abs(v) - D / 2)); } }); LAWNS.push({ x0: cx - ext, x1: cx + ext, z0: cz - exz, z1: cz + exz, y: drawnHeight, in: (x, z) => { const [u, v] = loc(x, z); return Math.abs(u) < W / 2 - 0.1 && Math.abs(v) < D / 2 - 0.1 && Math.abs(u) > 1.35 + 0.3 * Math.sin(v * 1.7) && !(Math.abs(u) < 3.4 && v < -D / 2 + 8.4); } }); }
+  { // the gravel walk from the gate to the tomb, worn thin at the edges
+    const L = D - 6.4, pa = edgeStrip(new THREE.PlaneGeometry(3.0, L, 4, 26), 1.5); pa.rotateX(-Math.PI / 2); const p = pa.attributes.position, u = pa.attributes.uv; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + 3.9; p.setZ(i, z); p.setY(i, yAt(p.getX(i), z) + 0.045); u.setXY(i, p.getX(i) / 2.5, z / 2.5); } pa.computeVertexNormals(); pa.applyMatrix4(F.m); addStatic(pa, wetMat({ tex: TEX.gravel, color: 0xc4bcae, fray: 0.7, puddles: 0.45, wetDark: 0.6, wetRough: 0.5, wetReflect: 0.2, normalScale: 0.8, polygonOffset: true })); }
+  // ---- iron
+  const hx = W / 2, hz = D / 2, gw = 2.05; ironBays(F, -hx, hz, -gw - 0.66, hz, yAt, q); ironBays(F, gw + 0.66, hz, hx, hz, yAt, q); ironBays(F, -hx, -hz, hx, -hz, yAt, q); ironBays(F, -hx, -hz, -hx, hz, yAt, q); ironBays(F, hx, -hz, hx, hz, yAt, q); for (const [a, b, c, d] of [[-hx, -gw, hz - 0.08, hz + 0.08], [gw, hx, hz - 0.08, hz + 0.08], [-hx, hx, -hz - 0.08, -hz + 0.08], [-hx - 0.08, -hx + 0.08, -hz, hz], [hx - 0.08, hx + 0.08, -hz, hz]]) colO(F, a, b, c, d);
+  TOWN.b.grave = new Bucket('grave'); graveSheet(); const yG = Math.max(yAt(-gw - 0.35, hz), yAt(gw + 0.35, hz));
+  for (const s of [-1, 1]) { const M = new MeshBits(), x = s * (gw + 0.36), G = subFrame(F, x, 0, hz, 0); for (let j = 0; j < 4; j++) stoneBlock(M, 'grey', -0.36, 0.36, yG - (j ? 0 : 0.6) + j * 0.56, yG + (j + 1) * 0.56 - 0.014, -0.36, 0.36, q, 0.03, false); stoneBlock(M, 'grey', -0.31, 0.31, yG, yG + 2.24, -0.31, 0.31, q); stoneBlock(M, 'grey', -0.44, 0.44, yG + 2.24, yG + 2.38, -0.44, 0.44, q); stoneTaper(M, 'grey', yG + 2.38, yG + 2.52, 0.4, 0.14, q); M.put(G, 'grave', new THREE.Color(0.95, 0.94, 0.92), 3); const b = lathe([[0.1, 0], [0.1, 0.05], [0.2, 0.17], [0.23, 0.3], [0.19, 0.44], [0.08, 0.53], [0, 0.55]], 16), u = b.attributes.uv, f = plainAt('grey', 0.5, 0.5, q); for (let i = 0; i < u.count; i++) u.setXY(i, ...f(u.getX(i), u.getY(i))); G.add('grave', b, 0, yG + 2.5, 0, _white); colO(G, -0.36, 0.36, -0.36, 0.36); }
+  { // the arch over the gate, the name standing in it in iron letters
+    const A = new MeshBits(), n = 22, X = (t) => lerp(-gw - 0.2, gw + 0.2, t), lo = (t) => yG + 2.62 + 0.72 * Math.sin(t * Math.PI), hi = (t) => yG + 3.08 + 0.82 * Math.sin(t * Math.PI); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; for (const f of [lo, hi]) A.strut([X(a), f(a), hz], [X(b), f(b), hz], 0.05, 0.028); } for (let i = 0; i < n; i++) { const a = lerp(0.06, 0.94, i / n), b = lerp(0.06, 0.94, (i + 1) / n); for (const k of [-1, 1]) A.face([X(a), lo(a), hz + k * 0.004], [X(b), lo(b), hz + k * 0.004], [X(b), hi(b), hz + k * 0.004], [X(a), hi(a), hz + k * 0.004], [0, 0, k]); } for (const t of [0, 0.06, 0.94, 1]) A.strut([X(t), lo(t), hz], [X(t), hi(t), hz], 0.03, 0.03); for (const s of [-1, 1]) { A.strut([s * (gw + 0.2), yG + 2.4, hz], [s * (gw + 0.2), yG + 3.1, hz], 0.05, 0.05); const c = []; for (let i = 0; i <= 18; i++) { const u = i / 18, a = u * 7.5, R = 0.2 * (1 - u * 0.85); c.push([s * (gw - 0.16 - 0.02) - s * Math.cos(a) * R, yG + 2.42 + Math.sin(a) * R, hz]); } for (let i = 0; i < 18; i++) A.strut(c[i], c[i + 1], 0.03, 0.016); } const k = 0.5; for (const s of [-1, 1]) { const c = []; for (let i = 0; i <= 16; i++) { const u = i / 16, a = u * 6.6 - 1.4, R = 0.17 * (1 - u * 0.8); c.push([s * (0.17 + Math.cos(a) * R), hi(k) + 0.17 + Math.sin(a) * R, hz]); } for (let i = 0; i < 16; i++) A.strut(c[i], c[i + 1], 0.03, 0.014); } A.strut([0, hi(k), hz], [0, hi(k) + 0.62, hz], 0.03, 0.03); A.strut([-0.13, hi(k) + 0.45, hz], [0.13, hi(k) + 0.45, hz], 0.03, 0.03, true); A.put(F, 'metal', C(0x34332f));
+    const uv = cutUV('PIONEER CEMETERY', 3.5 / 0.3, FONT_SERIF, '#d9d2c0', '#d9d2c0', '600', 0.22, 104, 1.5), P = [], U = [], N = [], I = [], w0 = 0.075, m = 24; for (const side of [1, -1]) for (let i = 0; i <= m; i++) { const t = lerp(w0, 1 - w0, i / m); for (const j of [0, 1]) { P.push(X(t), lerp(lo(t), hi(t), j ? 0.9 : 0.1), hz + side * 0.012); N.push(0, 0, side); U.push(lerp(uv[0], uv[2], i / m), lerp(uv[1], uv[3], j)); } if (i) { const b = (side > 0 ? 0 : (m + 1) * 2) + i * 2; side > 0 ? I.push(b - 2, b, b - 1, b - 1, b, b + 1) : I.push(b, b - 2, b + 1, b + 1, b - 2, b - 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); addStatic(g, cutMat(), F.m);
+    const a = subFrame(F, -gw, yAt(-gw, hz) + 0.04, hz, 1.72), b = tilted(F, gw, yAt(gw, hz) + 0.02, hz, Math.PI - 0.5, 0, 0.015); gateLeaf(a, gw - 0.04, 1.62); gateLeaf(b, gw - 0.04, 1.62); colO(a, 0, gw - 0.04, -0.05, 0.05); colO(subFrame(F, gw, 0, hz, Math.PI - 0.5), 0, gw - 0.04, -0.05, 0.05); }
+  { // a lamp on an iron post, the only light out here
+    const lp = F.P(3.9, 0, hz + 1.3), ly = drawnHeight(lp.x, lp.z), G = new Frame(lp.x, ly, lp.z, F.ry + 0.3), M = new MeshBits(), ic = C(0x34332f); G.add('metal', lathe([[0.17, -0.2], [0.17, 0.1], [0.12, 0.16], [0.085, 0.5], [0.095, 0.54], [0.055, 0.6], [0.042, 2.85], [0.075, 2.9], [0.03, 2.98], [0.03, 3.06]], 12), 0, 0, 0, ic); M.taper(0, 0, 3.06, 3.09, 0.09, 0.12); for (const x of [-1, 1]) for (const z of [-1, 1]) M.strut([x * 0.112, 3.09, z * 0.112], [x * 0.165, 3.5, z * 0.165], 0.018, 0.018); M.bar(-0.185, 0.185, 3.5, 3.525, -0.185, 0.185, 'flrktb'); M.taper(0, 0, 3.525, 3.7, 0.2, 0.06); M.taper(0, 0, 3.7, 3.78, 0.03, 0.05); M.put(G, 'metal', ic); const L = new MeshBits(); L.taper(0, 0, 3.095, 3.5, 0.108, 0.158); L.put(G, 'bulb', _white, 2); addAnchor({ pos: new THREE.Vector3(lp.x, ly + 3.32, lp.z), color: new THREE.Color(1.0, 0.7, 0.4), power: 70, distance: 20, glow: 0.35, kind: 'lantern', group: 'street', flicker: 0.25 }); COLLIDERS.push({ x0: lp.x - 0.15, x1: lp.x + 0.15, z0: lp.z - 0.15, z1: lp.z + 0.15 }); }
+  // ---- the rows, oldest at the back. (the draws from r and pick are the ones the town's layout was rolled with)
+  const T = ashgroveTomb(F, -hz + 5.6, yAt, q), trees = [[W / 2 - 6, -D / 2 + 8], [-W / 2 + 5, 2]], spots = [];
+  for (let row = 0; row < 7; row++) for (let k = 0; k < 13; k++) { if (r() < 0.22) continue; const lx = -W / 2 + 3 + k * 3.7 + (r() - 0.5) * 1.2, lz = -D / 2 + 3.5 + row * 5 + (r() - 0.5) * 1.0; if (Math.abs(lx) < 2.5 && lz > D / 2 - 6) continue; pick([0, 0, 0, 0, 0]); const lean = (r() - 0.5) * 0.22, rot = (r() - 0.5) * 0.15, t = r(); if (t < 0.55) { r(); r(); r(); } if (Math.abs(lx) < 2.4 || (Math.abs(lx) < 4.9 && lz < -hz + 9.8) || trees.some(([x, z]) => Math.hypot(lx - x, lz - z) < 1.9) || Math.abs(lx) > hx - 1) continue; spots.push({ lx, lz, lean, rot, row }); }
+  spots.sort((a, b) => a.row - b.row || a.lx - b.lx); const step = Math.max(1, spots.length / GRAVES.length), mums = [0xc87420, 0xd0a830, 0x8a2a34, 0xb8a890, 0x9a4a78]; CEMETERY.F = F;
+  GRAVES.forEach((g, i) => { const s = spots[Math.floor(i * step)]; if (!s) return; const y = yAt(s.lx, s.lz), yr = +(g.lines.join(' ').match(/\d{4}/g) || [0]).pop(), old = yr < 1930; CEMETERY.stones.push([g.lines.join(' ').replace(/[!~=-]+/g, ' '), s.lx, s.lz]); gravestone(F, s.lx, y, s.lz, g, q, s.rot, (g.k === 'F' || g.k === 'B' ? 0 : s.lean * (old ? 1.15 : 0.35)), i);
+    const w = g.w / 2 + 0.2, f = q(), Y = (dx, dz) => yAt(s.lx + dx, s.lz + dz); if (g.lines.some((l) => l.includes('1996'))) { const fr = 1.5; freshGrave(F, s.lx, s.lz + fr, s.rot, yAt, q); wreathStand(F, s.lx - 0.72, Y(-0.72, 0.7), s.lz + 0.62, 0.2, C(0x7a1f24), q); wreathStand(F, s.lx + 0.78, Y(0.78, 0.9), s.lz + 0.75, -0.25, C(0xb9b2a0), q); bouquet(F, s.lx + 0.12, Y(0, 1.0) + 0.27, s.lz + 1.0, 0.5, C(0xc9b8b0), q); }   // three weeks old
+    else if (yr >= 1950 && f < 0.5 || f < 0.12) mumPot(F, s.lx + (f < 0.25 ? -1 : 1) * w * 0.7, Y(0, 0.34), s.lz + 0.34, C(mums[Math.floor(q() * 5)]), q, 0.9 + q() * 0.35); else if (yr >= 1950 && f < 0.68) bouquet(F, s.lx + (q() - 0.5) * 0.3, Y(0, 0.45), s.lz + 0.42, q() * 1.2 - 0.6, C([0xb8b0a4, 0x9a3a44, 0xc8a040][Math.floor(q() * 3)]), q); else if (f > 0.86) votive(F, s.lx + 0.12, y + (g.k === 'P' || g.k === 'D' ? 0.17 : 0), s.lz + (g.k === 'P' || g.k === 'D' ? 0.14 : 0.24));
+    if (/1885|1922|1959/.test(g.lines.join()) && /OCT/.test(g.lines.join()) && i % 2) { const t = subFrame(F, s.lx, y, s.lz, s.rot + Math.PI); CEMETERY.sigils.push([t.P(0.02, 0.3, (g.k === 'D' ? 0.13 : g.k === 'B' ? 0.18 : 0.0375) + 0.012), t.n.clone(), 0.17]); } });
+  // Molly, by the family door: there is nothing under this one
+  { const x = 4.1, z = -hz + 8.2, y = yAt(x, z); gravestone(F, x, y, z, MOLLY, q, -0.16, 0.03, 77); bouquet(F, x - 0.05, yAt(x, z + 0.4), z + 0.4, 0.4, C(0xe0d8d0), q); votive(F, x + 0.3, yAt(x + 0.3, z + 0.2), z + 0.2); addAnchor({ pos: F.P(x + 0.3, yAt(x + 0.3, z + 0.2) + 0.3, z + 0.35), color: new THREE.Color(1.0, 0.3, 0.1), power: 0.45, distance: 2.6, glow: 0.03, kind: 'candle', group: 'always', flicker: 0.5 }); CEMETERY.molly = F.P(x, y, z); }
+  // the sheet becomes a material once every face is on it
+  { const A = CEMETERY.A, m = wetMat({ tex: { map: toTex(A.c, { srgb: true, repeat: false }), normalMap: toTex(normalFromHeight(CEMETERY.H.c, 2.6), { repeat: false }) }, vcol: true, roughness: 0.82, wetDark: 0.68, wetRough: 0.42, wetReflect: 0.08, wetScale: 0.9, normalScale: 1 }); CEMETERY.mat = m; TOWN.b.grave.build(m, { shadow: true }); delete TOWN.b.grave; CEMETERY.H = null; CEMETERY.grain = null; }
+  // a bench, and the sexton's things against the fence
+  { const x = -3.2, z = 6.5, G = subFrame(F, x, yAt(x, z), z, Math.PI / 2), M = new MeshBits(); for (const s of [-1, 1]) M.bar(s * 0.55 - 0.09, s * 0.55 + 0.09, -0.2, 0.4, -0.19, 0.19, 'flrk', 3); M.bar(-0.8, 0.8, 0.4, 0.49, -0.23, 0.23, 'flrktb', 3); M.put(G, 'concreteV', C(0x9a968b)); colO(G, -0.8, 0.8, -0.23, 0.23); }
+  YARD_TREES.push({ ...(() => { const p = F.P(W / 2 - 6, 0, -D / 2 + 8); return { x: p.x, z: p.z }; })(), s: 1.35, kind: 0 }, { ...(() => { const p = F.P(-W / 2 + 5, 0, 2); return { x: p.x, z: p.z }; })(), s: 1.1, kind: 1 });
+  occRect(cx, cz, W + 8, D + 8, ang, 2); { const a = F.P(-6, 0, hz - 3.5), b = F.P(1, 0, -hz + 5), c = F.P(0, 0, hz + 5), d = F.P(-4.6, 0, -hz + 6.6); CEMETERY.center.set(cx, yAt(0, 0), cz); CEMETERY.inside.set(a.x, terrainHeight(a.x, a.z), a.z); CEMETERY.crypt.set(b.x, terrainHeight(b.x, b.z), b.z); CEMETERY.gate.set(c.x, terrainHeight(c.x, c.z), c.z); CEMETERY.watch = new THREE.Vector3(d.x, terrainHeight(d.x, d.z), d.z); }
+}
+
+// =====================================================================================
 // WORLD — bare maples and alders, shrubs, shoreline rocks and driftwood
 // =====================================================================================
 function makeTwigTex() {
@@ -4959,7 +5201,7 @@ function buildGreenery() {
 }
 
 // =====================================================================================
-// WORLD — Pioneer Cemetery, and the pilings and thin timbers older parts of the waterfront share (the harbour itself is in 05q_harbor.js)
+// WORLD — the pilings and thin timbers older parts of the waterfront share (the harbour itself is in 05q_harbor.js, the cemetery in 05s_cemetery.js)
 // =====================================================================================
 function pilings(B, x, z, top, r = 0.22) { const b = WORLD.waterLevel - 3; B.wood.add(cylGeo(r, r * 1.1, top - b, 7, 1.2), x, (top + b) / 2, z, 0, C(0x4a3e32)); }
 function segBox(bucket, a, b, t, h, color) { // thin box from a to b (Vector3), cross-section t x h
@@ -4967,72 +5209,6 @@ function segBox(bucket, a, b, t, h, color) { // thin box from a to b (Vector3), 
   const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), d, UP); m.setPosition(a.x + d.x / 2, a.y + d.y / 2, a.z + d.z / 2);
   TOWN.b[bucket].addMatrix(g, m, color);
 }
-// ---------- Pioneer Cemetery (end of Spruce Lane) ----------
-function buildCemetery() {
-  const road = ROADS.find((r) => r.spec.id === 'spruce'), e = road.S[road.S.length - 1];
-  const ang = Math.atan2(e.tx, e.tz), cx = e.x + e.tx * 26, cz = e.z + e.tz * 26; // beyond the end of the lane
-  const W = 52, D = 40, B = TOWN.b, r = mulberry32(1885);
-  const F = new Frame(cx, 0, cz, ang + Math.PI);
-  const yAt = (lx, lz) => { const p = F.P(lx, 0, lz); return drawnHeight(p.x, p.z); };
-  // wrought-iron fence with a gate facing the lane
-  const fenceC = C(0x1a1c1c);
-  const run = (ax, az, bx, bz, gate) => { const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 0.2);
-    for (let i = 0; i <= n; i++) { const t = i / n, lx = lerp(ax, bx, t), lz = lerp(az, bz, t); if (gate && Math.abs(lx) < 2.2) continue; const y = yAt(lx, lz); const p = F.P(lx, 0, lz); B.metal.add(boxGeo(0.025, 1.6, 0.025), p.x, y + 0.75, p.z, 0, fenceC); B.metal.add(cylGeo(0.0, 0.035, 0.12, 4), p.x, y + 1.6, p.z, 0, fenceC); }
-    const ns = Math.ceil(len / 2.5);
-    for (let k = 0; k < ns; k++) { const t0 = k / ns, t1 = (k + 1) / ns, l0x = lerp(ax, bx, t0), l0z = lerp(az, bz, t0), l1x = lerp(ax, bx, t1), l1z = lerp(az, bz, t1);
-      if (gate && Math.max(Math.abs(l0x), Math.abs(l1x)) < 2.2 + 2.5 && Math.min(Math.abs(l0x), Math.abs(l1x)) < 2.2) continue;
-      const pa = F.P(l0x, 0, l0z), pb = F.P(l1x, 0, l1z); pa.y = yAt(l0x, l0z); pb.y = yAt(l1x, l1z);
-      for (const hy of [0.3, 1.4]) segBox('metal', pa.clone().setY(pa.y + hy), pb.clone().setY(pb.y + hy), 0.04, 0.04, fenceC); } };
-  run(-W / 2, D / 2, W / 2, D / 2, true); run(-W / 2, -D / 2, W / 2, -D / 2, false); run(-W / 2, -D / 2, -W / 2, D / 2, false); run(W / 2, -D / 2, W / 2, D / 2, false);
-  // gate arch with name
-  for (const sx of [-2.3, 2.3]) { const p = F.P(sx, 0, D / 2); B.brick.add(boxGeo(0.6, 2.6, 0.6, 1), p.x, yAt(sx, D / 2) + 1.3, p.z, 0, C(0xb0a89a)); }
-  { const p = F.P(0, 0, D / 2); B.metal.add(boxGeo(5.0, 0.08, 0.08), p.x, yAt(0, D / 2) + 3.6, p.z, ang + Math.PI, fenceC);
-    const sm = new THREE.Matrix4().compose(new THREE.Vector3(p.x, yAt(0, D / 2) + 3.2, p.z), new THREE.Quaternion().setFromAxisAngle(UP, ang + Math.PI), ONE);
-    const uv = signUV('PIONEER CEMETERY', 'serif', 4.4 / 0.55, '#1a1c1c', '#c8c0b0', 'EST. 1885');
-    TOWN.b.signs.addMatrix(quadGeo(4.4, 0.55, 1, uv[0], uv[1], uv[2], uv[3]), sm.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.05)), _white);
-    TOWN.b.signs.addMatrix(quadGeo(4.4, 0.55, 1, uv[0], uv[1], uv[2], uv[3]), sm.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.05)), _white); }
-  { // grass with patches of moss and dry straw (vertex colours), UVs in metres so the ground texture isn't stretched across the whole yard
-    const gp = new THREE.PlaneGeometry(W - 1, D - 1, 26, 20); gp.rotateX(-Math.PI / 2); const pp = gp.attributes.position, uu = gp.attributes.uv, n = pp.count, ca = new Float32Array(n * 3), cc = new THREE.Color(), c2 = new THREE.Color(), c3 = new THREE.Color();
-    for (let i = 0; i < n; i++) { const lx = pp.getX(i), lz = pp.getZ(i); pp.setY(i, yAt(lx, lz) + 0.05); uu.setXY(i, lx / 6, lz / 6);
-      const w = F.P(lx, 0, lz), t = fbm(w.x * 0.06, w.z * 0.06, 3, 31), t2 = fbm(w.x * 0.17 + 9, w.z * 0.17, 2, 32);
-      cc.setHex(0x5c7634).lerp(c2.setHex(0x7e7c48), smooth(0.42, 0.72, t)).lerp(c3.setHex(0x44582c), smooth(0.5, 0.8, t2) * 0.7);
-      ca[i * 3] = cc.r; ca[i * 3 + 1] = cc.g; ca[i * 3 + 2] = cc.b; }
-    gp.setAttribute('color', new THREE.BufferAttribute(ca, 3)); gp.computeVertexNormals(); gp.applyMatrix4(F.m); lawnAttrs(gp, null, 0.7);
-    const lawn = new THREE.Mesh(gp, lawnMat()); lawn.receiveShadow = true; lawn.layers.set(LAYER_GROUND); scene.add(lawn); CEMETERY.lawn = lawn;
-    // the gravel path from the gate to the crypt, pale and worn, with a darker wheel-rut edge
-    const pa = edgeStrip(new THREE.PlaneGeometry(2.7, D - 2, 4, 24), 1.35); pa.rotateX(-Math.PI / 2); const p2 = pa.attributes.position, u2 = pa.attributes.uv; for (let i = 0; i < p2.count; i++) { p2.setY(i, yAt(p2.getX(i), p2.getZ(i)) + 0.08); u2.setXY(i, p2.getX(i) / 2.5, p2.getZ(i) / 2.5); } pa.computeVertexNormals(); pa.applyMatrix4(F.m);
-    const path = new THREE.Mesh(pa, wetMat({ tex: TEX.gravel, color: 0xd0c8ba, fray: 0.5, puddles: 0.6, wetDark: 0.6, wetRough: 0.5, wetReflect: 0.2, normalScale: 1.2, polygonOffset: true })); path.receiveShadow = true; path.layers.set(LAYER_GROUND); scene.add(path); }
-  { const lp = F.P(3.4, 0, D / 2 + 1.2), ly = drawnHeight(lp.x, lp.z); B.metal.add(cylGeo(0.07, 0.1, 3.6, 8), lp.x, ly + 1.8, lp.z, 0, C(0x1a1c1c)); B.metal.add(boxGeo(0.42, 0.55, 0.42), lp.x, ly + 3.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(boxGeo(0.3, 0.38, 0.3), lp.x, ly + 3.85, lp.z, 0, C(0xffd8a0));
-    addAnchor({ pos: new THREE.Vector3(lp.x, ly + 3.8, lp.z), color: new THREE.Color(1.0, 0.7, 0.4), power: 70, distance: 20, glow: 0.35, kind: 'lantern', group: 'street', flicker: 0.25 }); }
-  // headstones in uneven rows, leaning, mossy
-  const stoneC = [0x8a8a84, 0x9a968c, 0x6e6e68, 0xb0aca2, 0x5a5e58];
-  const r2 = mulberry32(1896), pick2 = (a) => a[Math.floor(r2() * a.length) % a.length], MOUND = new THREE.SphereGeometry(1, 10, 5), MUM = new THREE.SphereGeometry(0.15, 8, 5);
-  for (let row = 0; row < 7; row++) for (let k = 0; k < 13; k++) {
-    if (r() < 0.22) continue;
-    const lx = -W / 2 + 3 + k * 3.7 + (r() - 0.5) * 1.2, lz = -D / 2 + 3.5 + row * 5 + (r() - 0.5) * 1.0; if (Math.abs(lx) < 2.5 && lz > D / 2 - 6) continue;
-    const p = F.P(lx, 0, lz), y = yAt(lx, lz), col = C(pick(stoneC)), lean = (r() - 0.5) * 0.22, rot = ang + Math.PI + (r() - 0.5) * 0.15, t = r();
-    if (t < 0.55) { const h = 0.7 + r() * 0.6; B.concreteV.add(boxGeo(0.6 + r() * 0.3, h, 0.14, 0.6), p.x, y + h / 2 - 0.1, p.z, rot, col, lean); if (r() < 0.6) B.concreteV.add(cylGeo(0.36, 0.36, 0.14, 12, 0.6), p.x, y + h - 0.1, p.z, rot, col, Math.PI / 2 + lean * 0, lean); }
-    else if (t < 0.75) { B.concreteV.add(boxGeo(0.12, 1.2, 0.12, 0.6), p.x, y + 0.5, p.z, rot, col, lean); B.concreteV.add(boxGeo(0.62, 0.12, 0.12, 0.6), p.x, y + 0.75, p.z, rot, col, lean); }
-    else if (t < 0.88) { B.concreteV.add(boxGeo(0.5, 0.4, 0.5, 0.6), p.x, y + 0.1, p.z, rot, col); B.concreteV.add(cylGeo(0.05, 0.22, 2.2, 4, 0.6), p.x, y + 1.4, p.z, rot + Math.PI / 4, col); }
-    else { B.concreteV.add(boxGeo(0.9, 0.35, 1.9, 0.6), p.x, y + 0.1, p.z, rot, col); }
-    if (t < 0.75) { // a low mound of turned earth in front of the stone, and now and then a pot of October mums
-      const q = F.P(lx, 0, lz + 1.1), qy = yAt(lx, lz + 1.1), m2 = r2(); B.ground.add(MOUND, q.x, qy + 0.01, q.z, rot, C(m2 < 0.4 ? 0x4a4234 : m2 < 0.75 ? 0x5a4e3c : 0x3a3a2c), 0, 0, 0.34 + r2() * 0.1, 0.07 + r2() * 0.05, 0.85 + r2() * 0.25);
-      if (r2() < 0.3) { const fy = qy + 0.1; B.concreteV.add(cylGeo(0.1, 0.07, 0.15, 8, 0.3), q.x, fy, q.z, 0, C(0x8a5a3a)); B.paintedMetal.add(MUM, q.x, fy + 0.15, q.z, 0, C(pick2([0xc87420, 0xd0a830, 0x8a2a30, 0xb8b0a0])), 0, 0, 1, 0.65, 1); }
-    }
-  }
-  // the Ashgrove family crypt at the back
-  { const MF = new Frame(F.P(0, 0, -D / 2 + 5).x, yAt(0, -D / 2 + 5) - 0.2, F.P(0, 0, -D / 2 + 5).z, ang + Math.PI);
-    MF.box('concreteV', 0, 1.6, -2.5, 5, 3.2, 5, C(0x8e8a80), 2); MF.box('concreteV', 0, 3.35, -2.5, 5.6, 0.3, 5.6, C(0x7e7a70), 2);
-    MF.add('concreteV', triPrism(5.4, 1.2, 0.4, 2), 0, 3.5, -0.1, C(0x8e8a80));
-    for (const sx of [-1.8, 1.8]) MF.box('concreteV', sx, 1.6, 0.2, 0.5, 3.2, 0.5, C(0x9e9a90), 1);
-    MF.box('metal', 0, 1.2, 0.05, 1.4, 2.3, 0.08, C(0x2a3a30), 1);
-    MF.sign(0, 3.0, 0.12, 3.0, 0.4, signUV('ASHGROVE', 'serif', 7.5, '#8e8a80', '#2a2824')); }
-  YARD_TREES.push({ ...(() => { const p = F.P(W / 2 - 6, 0, -D / 2 + 8); return { x: p.x, z: p.z }; })(), s: 1.35, kind: 0 });
-  YARD_TREES.push({ ...(() => { const p = F.P(-W / 2 + 5, 0, 2); return { x: p.x, z: p.z }; })(), s: 1.1, kind: 1 });
-  occRect(cx, cz, W + 8, D + 8, ang, 2);
-  CEMETERY.center.set(cx, yAt(0, 0), cz); { const a = F.P(-6, 0, D / 2 - 3.5), b = F.P(1, 0, -D / 2 + 5); CEMETERY.inside.set(a.x, terrainHeight(a.x, a.z), a.z); CEMETERY.crypt.set(b.x, terrainHeight(b.x, b.z), b.z); } { const gp = F.P(0, 0, D / 2 + 5); CEMETERY.gate.set(gp.x, terrainHeight(gp.x, gp.z), gp.z); }
-}
-const CEMETERY = { center: new THREE.Vector3(), gate: new THREE.Vector3(), inside: new THREE.Vector3(), crypt: new THREE.Vector3() };
 
 // =====================================================================================
 // WORLD — landmarks between the streets: Olsen's gas, the union school and ball field,
@@ -6863,8 +7039,8 @@ function buildTurf() {
 function turfCell(ci, cj) {
   const cs = TURF.cs, r = mulberry32(((ci * 83492791) ^ (cj * 29765087)) >>> 0), n = 8, st = cs / n, x0 = ci * cs, z0 = cj * cs, out = [], c = new THREE.Color(), w = [0, 0, 0, 0], m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), nv = new THREE.Vector3(), pv = new THREE.Vector3(), sv = new THREE.Vector3(), laid = LAWNS.filter((L) => L.x1 > x0 && L.x0 < x0 + cs && L.z1 > z0 && L.z0 < z0 + cs), near = laid.length ? COLLIDERS.filter((b) => b.x1 > x0 - 1 && b.x0 < x0 + cs + 1 && b.z1 > z0 - 1 && b.z0 < z0 + cs + 1) : [];
   if (!laid.length && Math.abs(x0 + cs / 2) < 9.5 && Math.abs(z0) < 206) return out;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = x0 + (i + r()) * st, z = z0 + (j + r()) * st, a = r(), b = r(), h = r(), L = laid.find((k) => x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1), occ = occGet(x, z); if (paved(x, z)) continue; if (!L && (occ === 1 || occ === 2 || occ === 3 || occ === 4)) { if (occ !== 1) continue; }
-    let y, g, tall = 1; if (L) { if (near.some((k) => x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1)) continue; y = L.y(x, z); g = 0.9; w[0] = 0; c.setRGB(1, 1, 1); nv.set(0, 1, 0); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = x0 + (i + r()) * st, z = z0 + (j + r()) * st, a = r(), b = r(), h = r(), L = laid.find((k) => x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1 && (!k.in || k.in(x, z))), occ = occGet(x, z); if (paved(x, z)) continue; if (!L && (occ === 1 || occ === 2 || occ === 3 || occ === 4)) { if (occ !== 1) continue; }
+    let y, g, tall = 1; if (L) { if (near.some((k) => (k.ry !== undefined ? inObb(k, x, z, 0.02) : x > k.x0 && x < k.x1 && z > k.z0 && z < k.z1))) continue; y = L.y(x, z); g = 0.9; w[0] = 0; c.setRGB(1, 1, 1); nv.set(0, 1, 0); }
     else { y = drawnHeight(x, z); const e = 0.4; nv.set(terrainHeight(x - e, z) - terrainHeight(x + e, z), 2 * e, terrainHeight(x, z - e) - terrainHeight(x, z + e)); const sl = 1 - nv.y / nv.length(); nv.normalize(); TERRA.mix(x, y, z, sl, c, w); g = (1 - 0.92 * w[0]) * (1 - w[1]) * (1 - w[2]) * (1 - w[3]); const nr = nearestRoad(x, z), d = nr ? nr.d - nr.half : 9; if (d < 0.75) continue; tall = 1 + 0.9 * smooth(3.4, 1.4, d) + (occGet(x + 1, z) === 2 || occGet(x - 1, z) === 2 || occGet(x, z + 1) === 2 || occGet(x, z - 1) === 2 ? 0.7 : 0); }
     if (g < 0.12 || a > g * 1.15) continue; q.setFromUnitVectors(UP, nv).multiply(q2.setFromAxisAngle(UP, b * 6.28)); const s = 0.85 + h * 0.4; m.compose(pv.set(x, y, z), q, sv.set(s, s * tall * (0.7 + 0.6 * g) * (0.8 + 0.5 * h), s)); const k = 0.86 + b * 0.28; out.push([x, z, Float32Array.from(m.elements), c.r * k, c.g * k, c.b * k]); }
   return out;
@@ -7416,7 +7592,7 @@ function buildCast() {
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
   const spots = [];
-  if (CEMETERY.crypt) spots.push(CEMETERY.crypt.clone());
+  if (CEMETERY.watch) spots.push(CEMETERY.watch.clone());
   { const a = ROADS.find((x) => x.spec.id === 'alder'), e = a.S[a.S.length - 1]; spots.push(new THREE.Vector3(e.x + e.tx * 34, 0, e.z + e.tz * 34)); }
   { const s = ROADS.find((x) => x.spec.id === 'spruce'), e = s.S[s.S.length - 1]; spots.push(new THREE.Vector3(e.x - e.tz * 16, 0, e.z + e.tx * 16)); }
   spots.push(MILL.burner.clone().add(new THREE.Vector3(-14, 0, 8)), new THREE.Vector3(84, 0, 132), new THREE.Vector3(-66, 0, -300));
@@ -7720,7 +7896,7 @@ function buildMystery() {
   const r = mulberry32(666);
   POLES.forEach((p) => { if (r() < 0.07) { const F = new Frame(p.x, p.y, p.z, p.ang); addSigil(F.P(-0.175, 1.1 + r() * 0.4, 0), F.D(-1, 0, 0), 0.24); } });
   for (const t of YARD_TREES) if (t.kind === 1 && r() < 0.05) { const nr = nearestRoad(t.x, t.z); if (!nr) continue; const q = nr.road.S[nr.i], d = new THREE.Vector3(q.x - t.x, 0, q.z - t.z).normalize(); addSigil(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) + 1.5, t.z).addScaledVector(d, 0.21 * t.s + 0.02), d, 0.3); }
-  if (CEMETERY.crypt) { const d = new THREE.Vector3().subVectors(CEMETERY.center, CEMETERY.crypt).setY(0).normalize(); addSigil(CEMETERY.crypt.clone().add(new THREE.Vector3(0, 1.9, 0)).addScaledVector(d, 0.2), d, 0.5); }
+  for (const [p, n, size] of CEMETERY.sigils) addSigil(p, n, size);   // on the tomb, and scratched into the backs of a few stones
   addSigil(new THREE.Vector3(MILL.pos.x - 11.025, MILL.pos.y + 2.35, MILL.pos.z - 2.2), new THREE.Vector3(-1, 0, 0), 1.5);   // on the mill, facing the gate
   if (MYST.sigils.length) { const m = new THREE.Mesh(BGU.mergeGeometries(MYST.sigils, false), new THREE.MeshStandardMaterial({ map: sigilTex(), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3 })); m.renderOrder = 2; scene.add(m); }
   // the lamp nearest the cemetery lane never quite stays on
