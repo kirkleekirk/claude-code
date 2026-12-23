@@ -311,6 +311,10 @@ These are learned the hard way. Follow them.
 - **Walking height** (`groundHeight`) knows Main Street (flat at 0.02), the gravel verges and all of a turning circle. `nearestRoad` alone does not: it sees only the far half of a turning circle.
 - **People** (`tools/make_people.py`): cloth counts as lining only if the body behind it faces the other way; hands are never dropped or tucked under a coat; the trousers under a long coat are slimmer and end 15 cm above its hem. `SHADES` in `07e_folk.js` lays soft shade under people and dogs. Irises are resized and recoloured (`eye_img`); the hairline is painted softly from where there really is hair (`hair_points`).
 - Front walks end at the foot of the steps (`F.front`, set by `houseSteps`).
+- **Bushes** come from `clumpGeo` (`salalGeo` low and spilling, `makeShrubGeo` upright): stems in the middle, arching ones round them that reach the ground. Never a dome of cards: it shows a cut bottom and a hollow top.
+- The forest floor (moss cushions, dry needles, dark humus) is the `dG` part of `SPLAT_GLSL`.
+- Fallen leaves lose their colour at night (`lmat` in `05h_world_october.js`); red and brown would turn into black holes in the lawn.
+- **Chimney smoke** is one ribbon per chimney, bent and torn in its shader (`smAt` in `07b_life.js`), not a row of puffs.
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status

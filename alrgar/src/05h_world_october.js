@@ -156,6 +156,9 @@ function finishOctober() {
   // leaf litter
   const lg = new THREE.PlaneGeometry(1, 1); lg.rotateX(-Math.PI / 2);
   const lmat = new THREE.MeshStandardMaterial({ map: leafLitterTex(), alphaTest: 0.35, roughness: 0.55, color: 0xc8c0b4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  lmat.onBeforeCompile = (sh) => { sh.uniforms.uLeafN = U.night; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLeafN;').replace('#include <map_fragment>', `#include <map_fragment>
+    { float ll = dot( diffuseColor.rgb, vec3( 0.55, 0.38, 0.07 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.32, 1.16, 1.0 ) * ll + 0.014, uLeafN * 0.7 ); }   /* by night the eye sees how light a leaf is, not its colour: red and brown must not turn into black holes */`); };
+  lmat.customProgramCacheKey = () => 'leaflitter';
   const lay = (x, z) => { const h = groundHeight(x, z); return Math.abs(h - terrainHeight(x, z)) < 0.02 ? drawnHeight(x, z) : h; };   // a drift lies along the slope; only a step or a fold in the ground is no place for one
   OCT.leaves = OCT.leaves.filter((t) => { const h = t.y = lay(t.x, t.z), k = t.s * 0.4, [a, b, c, d] = [[k, 0], [-k, 0], [0, k], [0, -k]].map(([u, v]) => lay(t.x + u, t.z + v)); t.n = new THREE.Vector3(b - a, 2 * k, d - c).normalize(); if (Math.max(Math.abs(a + b - 2 * h), Math.abs(c + d - 2 * h)) > 0.05 + 0.03 * k || t.n.y < 0.86) return false; return true; });
   instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, t.y + 0.03, t.z), new THREE.Quaternion().setFromUnitVectors(UP, t.n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, t.ry)), new THREE.Vector3(t.s, 1, t.s)), { far: 170, chunk: 3000, maxSpan: 230, fine: true });

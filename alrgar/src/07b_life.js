@@ -91,48 +91,42 @@ function updateTraffic(dt) {
       c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); c.red.level = flash && ph ? 1 : 0; c.blue.level = flash && !ph ? 1 : 0; }
   });
 }
-// ---------- chimney smoke and steam: torn wisps that take the colour of the air behind them ----------
-const SMOKE = { mesh: null, srcs: [], timer: 0, N: 12, mat: null };   // a source is a Vector3; .steam = 1 for white steam, .big = how much larger the plume is
-function makeSmokeTex() {   // four different wisps: red the density, green which side of it the sky lights
-  const T = 128, S = T * 2, c = mkCanvas(S), g = c.getContext('2d'), im = g.createImageData(S, S), D = new Float32Array(T * T);
-  for (let k = 0; k < 4; k++) {
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const u = x / T * 2 - 1, v = y / T * 2 - 1, wx = fbm(x * 0.03, y * 0.03, 3, 40 + k) - 0.5, wy = fbm(x * 0.03, y * 0.03, 3, 60 + k) - 0.5, r = Math.hypot(u + wx * 0.7, v + wy * 0.7), n = fbm(x * 0.055 + wx * 2.5, y * 0.055 + wy * 2.5, 5, 80 + k * 7); D[y * T + x] = clamp((1 - r * 1.12) * 1.25, 0, 1) * clamp(0.1 + 1.5 * (n - 0.16), 0, 1) * smooth(1.0, 0.82, Math.max(Math.abs(u), Math.abs(v))); }
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const d = D[y * T + x], up = D[Math.max(0, y - 7) * T + Math.max(0, x - 3)], i = ((y + (k >> 1) * T) * S + x + (k & 1) * T) * 4; im.data[i] = d * 255; im.data[i + 1] = clamp(0.55 + (d - up) * 1.3, 0, 1) * 255; im.data[i + 2] = 0; im.data[i + 3] = 255; }
-  }
-  g.putImageData(im, 0, 0); const t = toTex(c, { srgb: false, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
-}
+// ---------- chimney smoke and steam: one ribbon per chimney that rises, bends with the wind, tears and thins out ----------
+const SMOKE = { mesh: null, srcs: [], timer: 0, MAX: 64, mat: null, a: null };   // a source is a Vector3; .steam = 1 for white steam, .big = how much larger the plume is
 function buildSmoke() {
-  if (SETTINGS.preset === 'low') SMOKE.N = 8;
-  const mat = SMOKE.mat = new THREE.MeshBasicMaterial({ map: makeSmokeTex(), transparent: true, depthWrite: false, color: 0xffffff });
-  mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = ( uv + vec2( mod( float( gl_InstanceID ), 2.0 ), mod( floor( float( gl_InstanceID ) / 2.0 ), 2.0 ) ) ) * 0.5;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', `vec4 px = texture2D( map, vMapUv );   // vColor: strength, age, steam
-      diffuseColor.a = vColor.r * smoothstep( vColor.g * 0.62, vColor.g * 0.62 + 0.5, px.r * 1.25 );
-      diffuseColor.rgb *= mix( vec3( 0.66, 0.69, 0.74 ), vec3( 1.5 ), vColor.b ) * mix( 0.7, 1.12, px.g );`); };
-  mat.customProgramCacheKey = () => 'smoke2';
-  const n = 64 * SMOKE.N; SMOKE.mesh = new THREE.InstancedMesh(quadGeo(1, 1, 1, 0, 0, 1, 1), mat, n); SMOKE.mesh.frustumCulled = false; SMOKE.mesh.count = 0; SMOKE.mesh.renderOrder = 3;
-  SMOKE.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(SMOKE.mesh);
+  const rows = 22, g = new THREE.BufferGeometry(), P = [], I = []; for (let i = 0; i <= rows; i++) for (const x of [-1, 0, 1]) P.push(x, i / rows, 0);
+  for (let i = 0; i < rows; i++) for (let k = 0; k < 2; k++) { const a = i * 3 + k; I.push(a, a + 1, a + 3, a + 3, a + 1, a + 4); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+  SMOKE.a = new THREE.InstancedBufferAttribute(new Float32Array(SMOKE.MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aSm', SMOKE.a);   // strength, its own number, steam, size
+  const mat = SMOKE.mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0xffffff, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uTime = U.time; sh.uniforms.uWind = U.wind; sh.uniforms.uSmN = { value: TEX.noise };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform float uTime; uniform vec2 uWind; attribute vec4 aSm; varying vec4 vSm; varying vec3 vSu;
+      vec3 smAt( float a, vec3 src, float big, float life, vec2 w ) { /* where smoke of age a (0 to 1) has got to: up fast, then along with the wind, in lazy bends that travel with it */
+        float drift = ( a * 0.45 + a * a * 0.9 ) * life * 0.95, rise = ( 1.0 - exp( - a * 2.1 ) ) * 5.2 * big, sway = ( sin( uTime * 0.5 + src.x + a * 5.0 ) * 0.6 + sin( a * 11.0 - uTime * 0.8 + src.z ) * 0.35 ) * a * big;
+        return vec3( w.x * drift - w.y * sway, rise + 0.02 + sin( a * 14.0 - uTime * 1.0 + src.x * 2.0 ) * 0.16 * a * big, w.y * drift + w.x * sway ); }`)
+      .replace('#include <begin_vertex>', `vec3 src = instanceMatrix[ 3 ].xyz; float sBig = aSm.w, sLife = 11.0 * ( 0.6 + 0.4 * sBig ), sa = position.y; vec2 sw = uWind / max( length( uWind ), 1e-4 );
+      vec3 sc = smAt( sa, src, sBig, sLife, sw ), st = smAt( sa + 0.03, src, sBig, sLife, sw ) - sc, sv = src + sc - cameraPosition, ss = cross( normalize( st ), normalize( sv ) ); float sl = length( ss );
+      ss = sl > 0.02 ? ss / sl : vec3( 0.0, 1.0, 0.0 );
+      vec3 transformed = sc + ss * position.x * ( 0.2 + 1.9 * sa ) * sBig; vSm = aSm; vSu = vec3( position.x, sa, sa - uTime * 0.8 / sLife );`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSmN; varying vec4 vSm; varying vec3 vSu;').replace('#include <map_fragment>', `
+      float sa = vSu.y, sx = vSu.x; vec2 sq = vec2( sx * ( 0.05 + 0.10 * sa ) + vSm.y, vSu.z * 0.62 );
+      float s1 = texture2D( uSmN, sq ).g, s2 = texture2D( uSmN, sq * vec2( 2.3, 2.7 ) + vec2( s1 * 0.11, 0.37 ) ).b, s3 = texture2D( uSmN, sq * vec2( 6.1, 7.3 ) + s2 * 0.08 ).g;
+      float sn = s1 * 0.45 + s2 * 0.35 + s3 * 0.2, se = 1.0 - abs( sx + ( s2 - 0.5 ) * 1.5 * smoothstep( 0.0, 0.25, sa ) ), sd = smoothstep( 0.02, 0.75, se + ( s3 - 0.5 ) * 0.5 ) * smoothstep( 1.0, 0.8, abs( sx ) );
+      sd *= smoothstep( mix( - 0.1, 0.44, sqrt( sa ) ), mix( 0.3, 0.72, sqrt( sa ) ), sn );
+      diffuseColor.a = vSm.x * sd * min( 1.0, sa * 40.0 ) * pow( 1.0 - sa, 0.85 );
+      diffuseColor.rgb *= mix( vec3( 0.66, 0.69, 0.74 ), vec3( 1.5 ), vSm.z ) * mix( 0.78, 1.14, smoothstep( 0.3, 0.7, s2 ) );`); };
+  mat.customProgramCacheKey = () => 'smoke3';
+  SMOKE.mesh = new THREE.InstancedMesh(g, mat, SMOKE.MAX); SMOKE.mesh.frustumCulled = false; SMOKE.mesh.count = 0; SMOKE.mesh.renderOrder = 3; scene.add(SMOKE.mesh);
 }
-const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _ss = new THREE.Vector3(), _sc = new THREE.Color(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion(), _sz = new THREE.Vector3(0, 0, 1);
+const _sm = new THREE.Matrix4();
 function updateSmoke(dt) {
   if (!SMOKE.mesh) return;
   SMOKE.timer -= dt; const cp = camera.position;
-  if (SMOKE.timer <= 0) { SMOKE.timer = 1.0; SMOKE.srcs = SMOKE_SOURCES.map((p) => [p.distanceToSquared(cp) / (p.big || 1) ** 2, p]).filter((a) => a[0] < 220 * 220).sort((a, b) => a[0] - b[0]).slice(0, 64).map((a) => a[1]).sort((a, b) => b.distanceToSquared(cp) - a.distanceToSquared(cp)); }
-  const t = U.time.value, w = U.wind ? U.wind.value : { x: 1, y: 0.3 }, wl = Math.hypot(w.x, w.y) || 1, wx = w.x / wl, wz = w.y / wl; let n = 0;
-  const night = LOOK.night ?? 0, base = lerp(1.0, 0.55, night); SMOKE.mat.color.copy(scene.fog.color);
-  for (let si = 0; si < SMOKE.srcs.length; si++) {
-    const src = SMOKE.srcs[si], big = src.big || 1, life = 11 * (0.6 + 0.4 * big), fade = 1 - smooth(130, 220, src.distanceTo(cp) / big), id = (src.x * 7.31 + src.z * 3.17) % 100; if (fade <= 0) continue;
-    for (let k = 0; k < SMOKE.N; k++) {
-      const u = (t * 0.8 + k * life / SMOKE.N + Math.abs(id)) / life, a = u % 1, gen = Math.floor(u) * 1.7 + k * 2.4 + id;   // each puff differs from the one before it
-      const drift = (a * 0.45 + a * a * 0.9) * life * 0.95, rise = (1 - Math.exp(-a * 2.1)) * 5.2 * big, sway = Math.sin(t * 0.5 + src.x + a * 5) * a * 0.7 * big;
-      _sp.set(src.x + wx * drift - wz * sway + Math.sin(gen * 5.1) * a * 0.5 * big, src.y + rise + 0.12 * big, src.z + wz * drift + wx * sway + Math.cos(gen * 3.7) * a * 0.5 * big);
-      const sc = (0.55 + a * 5.2 + Math.sin(gen * 9.1) * a * 1.1) * big; _ss.set(sc, sc, sc);
-      _sr.setFromAxisAngle(_sz, gen * 4.3 + a * Math.sin(gen * 2.9) * 1.1); _sq.copy(camera.quaternion).multiply(_sr);
-      _sm.compose(_sp, _sq, _ss); SMOKE.mesh.setMatrixAt(n, _sm);
-      _sc.setRGB(Math.min(1, a * 9) * (1 - a) ** 1.25 * (src.steam ? 0.95 : 0.6) * base * fade, a, src.steam ? 1 : 0); SMOKE.mesh.setColorAt(n, _sc); n++;
-    }
-  }
-  SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; if (SMOKE.mesh.instanceColor) SMOKE.mesh.instanceColor.needsUpdate = true;
+  if (SMOKE.timer <= 0) { SMOKE.timer = 1.0; SMOKE.srcs = SMOKE_SOURCES.map((p) => [p.distanceToSquared(cp) / (p.big || 1) ** 2, p]).filter((a) => a[0] < 220 * 220).sort((a, b) => a[0] - b[0]).slice(0, SMOKE.MAX).map((a) => a[1]).sort((a, b) => b.distanceToSquared(cp) - a.distanceToSquared(cp)); }
+  const base = lerp(1.0, 0.7, LOOK.night ?? 0); SMOKE.mat.color.copy(scene.fog.color); let n = 0;
+  for (const src of SMOKE.srcs) { const big = src.big || 1, fade = 1 - smooth(130, 220, src.distanceTo(cp) / big); if (fade <= 0) continue;
+    SMOKE.mesh.setMatrixAt(n, _sm.makeTranslation(src.x, src.y, src.z)); SMOKE.a.setXYZW(n++, (src.steam ? 1 : 0.92) * base * fade, Math.abs(src.x * 7.31 + src.z * 3.17) % 1, src.steam ? 1 : 0, big); }
+  SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; SMOKE.a.needsUpdate = true;
 }
 // ---------- zone names from where you stand ----------
 function zoneFromRoads(p) {

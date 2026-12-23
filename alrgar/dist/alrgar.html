@@ -901,7 +901,11 @@ const SPLAT_GLSL = `
   { // a lawn nobody has fed in years: clover and moss in dark patches, straw where it is thin, each tuft its own shade
     float gG = ( 1.0 - gm.x ) * ( 1.0 - gm.y ) * ( 1.0 - gm.z ) * ( 1.0 - gm.w ), n1 = texture2D( uNoise, gp * 1.31 + 0.2 ).g, n2 = texture2D( uNoise, gp * 0.143 + 0.63 ).b, n3 = texture2D( uNoise, gp * 0.061 + 0.17 ).g;
     vec3 gk = mix( vec3( 0.7, 0.76, 0.72 ), vec3( 1.28, 1.22, 1.16 ), smoothstep( 0.25, 0.75, n1 * 0.65 + nS * 0.35 ) ); gk *= mix( vec3( 1.0 ), vec3( 0.66, 0.9, 0.7 ), smoothstep( 0.56, 0.66, n2 + ( nS - 0.5 ) * 0.25 ) ); gk *= mix( vec3( 1.0 ), vec3( 1.2, 1.09, 0.9 ), smoothstep( 0.56, 0.72, n3 + ( n1 - 0.5 ) * 0.2 ) );
-    gf *= mix( vec3( 1.0 ), gk, gG ); }
+    gf *= mix( vec3( 1.0 ), gk, gG );
+    /* the forest floor: cushions of moss with frayed edges, wet black humus in the hollows, needles bleached pale where it stays dry */
+    float dG = gm.x * ( 1.0 - gm.y ) * ( 1.0 - gm.z ) * ( 1.0 - gm.w ), n4 = texture2D( uNoise, gp * 0.27 + 0.81 ).r, ms = smoothstep( 0.575, 0.64, n2 * 0.6 + n4 * 0.4 + ( n1 - 0.5 ) * 0.30 + ( nS - 0.5 ) * 0.22 ), hu = smoothstep( 0.46, 0.30, n3 * 0.55 + n4 * 0.45 + ( nS - 0.5 ) * 0.3 ), dr = smoothstep( 0.56, 0.74, n4 + ( n1 - 0.5 ) * 0.5 );
+    float dl = dot( gf, vec3( 0.3, 0.6, 0.1 ) ); vec3 df = gf * pow( clamp( dl / 0.09, 0.25, 3.0 ), 0.75 ) * vec3( 0.97, 1.0, 1.02 ) * mix( 1.0, 0.5, hu ) * mix( vec3( 1.0 ), vec3( 1.30, 1.16, 0.98 ), dr * ( 1.0 - hu ) ); df = mix( df, vec3( 0.74, 0.98, 0.30 ) * ( dl * 0.45 + 0.05 * ( 0.4 + n1 ) ) * ( 0.55 + 0.9 * nS ), ms * 0.88 );
+    gf = mix( gf, df, dG ); }
   pkS.xy = ( ( pkS.xy * 2.0 - 1.0 ) * gR ) * 0.5 + 0.5;
   gf *= 0.72 + 0.56 * nT;
   diffuseColor.rgb *= gf;
@@ -6779,13 +6783,19 @@ function updateDecid(force) {
   DECID.far = ni; for (const [, t, dx, dz] of hiL) far(t, dx, dz); DECID.all = ni; ni = DECID.far;   // the near ones too, for the mirror pass only
   DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
 }
-function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: two upright ones for a heart, a skirt that starts at the ground and closes over, shoulders above it; kind: which quarter of the garden sheet
-  const b = meshBuf(), r = mulberry32(seed), sal = kind === 4, u0 = sal ? 0.256 : (kind % 2) * 0.5 + 0.006, v0 = kind < 2 || sal ? 0.506 : 0.006, tall = kind === 3 ? 0.84 : sal ? 0.74 : 1, skirt = 2 + Math.round((n - 2) * 0.6);   // 4: salal, off the other sheet (assets/tex/under)
+// A bush is a small thicket, not a dome: upright stems in the middle, and round them, at uneven distances, stems that arch over and hang down to the ground, so there is no cut edge anywhere.
+// salal is low and spills outward; the garden shrubs (kind: which quarter of the garden sheet) stand up and stay full
+const salalGeo = (n = 14, seed = 7) => clumpGeo(n, seed, { u: 0.256, v: 0.506, len: [0.8, 0.84, 0.3], d: [0.08, 0.3], t: [0.14, 0.34], bend: [0.32, 0.62], w: 0.36, lift: 0.10 });
+const makeShrubGeo = (kind = 0, seed = 99, n = 11) => clumpGeo(n, seed, { u: (kind % 2) * 0.5 + 0.006, v: kind < 2 ? 0.506 : 0.006, len: [kind === 3 ? 0.86 : 0.98, kind === 3 ? 0.84 : 0.96, 0.32], d: [0.05, 0.22], t: [0.08, 0.26], bend: [0.2, 0.46], w: 0.36, lift: [0.08, 0.08, 0.1, 0.16][kind] });
+function clumpGeo(n, seed, o) {
+  const b = meshBuf(), r = mulberry32(seed), core = Math.max(3, Math.round(n * 0.28)), rows = 4;
   for (let k = 0; k < n; k++) {
-    const ring = k < 2 ? 0 : k < skirt ? 1 : 2, m = ring === 1 ? skirt - 2 : n - skirt, a = ring === 0 ? k * 1.6 + r() * 0.5 : ((ring === 1 ? k - 2 : k - skirt) + 0.5 * (ring - 1)) / m * 6.283 + (r() - 0.5) * 0.7, base = b.pos.length / 3, fl = r() < 0.5, q = r();
-    const foot = ring === 0 ? 0 : ring === 1 ? (sal ? 0.45 : 0.4) + (sal ? 0.1 : 0.07) * q : 0.2 + (sal ? 0.09 : 0.13) * q, h = (ring === 0 ? 1.0 : ring === 1 ? 0.62 : 0.88) * tall + (sal ? r() * 0.4 - 0.12 : r() * 0.34 - 0.1), w = (ring === 0 ? 0.52 : 0.42 + r() * 0.1) * (sal ? 0.86 : 1), out = ring === 0 ? 0.05 : ring === 1 ? 0.06 + 0.06 * r() : 0.13 + 0.09 * r(), inn = ring === 0 ? 0 : (ring === 1 ? 0.24 : 0.16) * (sal ? 0.3 : 0.36), ca = Math.cos(a), sa = Math.sin(a);
-    for (const v of [0, 0.34, 0.68, 1]) for (const s of [-1, 0, 1]) { const d = foot + out * Math.sin(v * 2.2) - inn * v * v, wrap = ring === 0 ? 0 : s * w / (d + 0.16), x = ring === 0 ? -sa * s * w + ca * d : Math.cos(a + wrap) * d - sa * s * w * 0.25, z = ring === 0 ? ca * s * w + sa * d : Math.sin(a + wrap) * d + ca * s * w * 0.25, y = h * v - 0.12 - (ring ? 0.05 * s * s * v : 0), sh = lerp(0.5, 1.06, Math.pow(v, 0.7)) * (ring === 0 ? 0.92 : 1), nl = Math.hypot(x, y + 0.2, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.2) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + (ring ? (sal ? 0.02 + 0.98 * v : 0.13 + 0.87 * v) : v) * 0.488); b.col.push(sh, sh, sh); }   // (the outer cards leave out the bare stems at the foot of the picture)
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
+    const mid = k < core, a = mid ? k / core * 3.14 + r() * 0.5 : (k - core + r() * 0.7) / (n - core) * 6.283, e = mid ? 0 : (k % 2 ? 0.15 : 0.5) + 0.36 * r(), lob = 0.82 + 0.3 * Math.sin(a * 2 + 0.7) + 0.12 * Math.sin(a * 3 + 2), d0 = mid ? (r() - 0.5) * 0.26 : (o.d[0] + o.d[1] * e) * lob, len = mid ? o.len[0] + 0.22 * r() : (o.len[1] - o.len[2] * e) * (0.82 + 0.3 * r()), w = (mid ? o.w + 0.06 : o.w) * (0.85 + 0.35 * r()), yaw = a + (mid ? 0 : (r() - 0.5) * 0.7);
+    const t0 = mid ? (r() - 0.5) * 0.16 : o.t[0] + o.t[1] * e, bend = mid ? 0.14 : o.bend[0] + o.bend[1] * e, ca = Math.cos(yaw), sa = Math.sin(yaw), bx = Math.cos(a) * d0, bz = Math.sin(a) * d0, base = b.pos.length / 3, fl = r() < 0.5, lift = mid ? o.lift * 0.4 : o.lift + 0.1 * r(); let ou = 0, y = -0.13;
+    for (let i = 0; i < rows; i++) { const v = i / (rows - 1); if (i) { const th = t0 + bend * (v - 0.5 / (rows - 1)); ou += Math.sin(th) * len / (rows - 1); y += Math.cos(th) * len / (rows - 1); }
+      for (const q of [-1, 0, 1]) { const back = q * q * 0.13 * (0.4 + v), x = bx + ca * (ou - back) - sa * q * w, z = bz + sa * (ou - back) + ca * q * w, Y = y - q * q * 0.06 * v, nl = Math.hypot(x, 0.35 + Y, z), sh = lerp(0.36, 1.05, Math.pow(clamp((Y + 0.1) / 0.62, 0, 1), 0.8)) * (0.9 + 0.1 * r()), u = fl ? 1 - (q * 0.5 + 0.5) : q * 0.5 + 0.5; b.pos.push(x, Y, z); b.nor.push(x / nl, (0.35 + Y) / nl, z / nl); b.uv.push(o.u + u * 0.488, o.v + (lift + (1 - lift) * v) * 0.488); b.col.push(sh, sh, sh); } }
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < 2; i++) { const c = base + j * 3 + i; b.idx.push(c, c + 1, c + 3, c + 3, c + 1, c + 4); }
+  }
   return bufGeo(b);
 }
 function thicketTex() { // assets/tex/thicket: bare canes, or a drawn stand-in
@@ -6970,7 +6980,7 @@ function buildBank() {
     L[id].push({ x, y: y - 0.07, z: zz, s: sz * (id === 'salal' ? 1.25 + 1.5 * smooth(0.46, 0.62, thick) : 1), h: (id === 'salal' ? 0.95 + 0.45 * sz : sz) * (0.75 + b * 0.5), ry, t: 0.72 + 0.4 * r(), wx: 0.78 + 0.44 * b }); }
   // everything leans out with the slope, as things on a bank do
   const mat = windify(foliageMat({ map: underTex(), vcol: true, fold: 2, sheen: 0.2, rough: 0.64, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.35), nn = V3(0, 0, 0), qa = new THREE.Quaternion(), put = (t, m) => { const d = 0.7; nn.set(drawnHeight(t.x - d, t.z) - drawnHeight(t.x + d, t.z), 2 * d * 1.5, drawnHeight(t.x, t.z - d) - drawnHeight(t.x, t.z + d)).normalize(); m.compose(V3(t.x - nn.x * 0.12 * t.h, t.y - 0.1 * (1 - nn.y) * 3 * t.s, t.z - nn.z * 0.12 * t.h), qa.setFromUnitVectors(UP, nn).multiply(q.setFromEuler(e.set(0, t.ry, 0))), V3(t.s * t.wx, t.h, t.s * (2 - t.wx))); }, tint = (t) => new THREE.Color(1, 1, 1).setScalar(t.t * underShade(t.x, t.z, t.y));
-  const cards = low ? 2 : 3; instanced(makeShrubGeo(4, 7, low ? 12 : 20), mat, L.salal, put, { shadow: !low, tint: (t) => { const c = tint(t); c.r *= 0.72; c.g *= 0.8; c.b *= 0.7; return c; }, far: low ? 220 : 380, lod: crossGeo(0.256, 0.506, 0.744, 0.998, 1.15, 0.86, 3, 0.4, 0.85), lodAt: low ? 24 : 45, chunk: 14000 });
+  const cards = low ? 2 : 3; instanced(salalGeo(low ? 12 : 18, 7), mat, L.salal, put, { shadow: !low, tint: (t) => { const c = tint(t); c.r *= 0.72; c.g *= 0.8; c.b *= 0.7; return c; }, far: low ? 220 : 380, lod: crossGeo(0.256, 0.506, 0.744, 0.998, 1.15, 0.86, 3, 0.4, 0.85), lodAt: low ? 24 : 45, chunk: 14000 });
   instanced(crossGeo(0.628, 0.002, 0.998, 0.5, 1.1, 0.95, cards, 0.25), mat, L.dry, put, { tint, far: low ? 130 : 220, chunk: 12000 }); instanced(crossGeo(0.252, 0.002, 0.622, 0.5, 1.0, 0.85, cards, 0.2), mat, L.tuft, put, { tint, far: low ? 110 : 180, chunk: 12000 }); instanced(fernGeo(), mat, L.fern, put, { tint, far: low ? 80 : 140, chunk: 12000 });
   SHORELOG.bank = Object.values(L).map((v) => v.length);
 }
@@ -7289,6 +7299,9 @@ function finishOctober() {
   // leaf litter
   const lg = new THREE.PlaneGeometry(1, 1); lg.rotateX(-Math.PI / 2);
   const lmat = new THREE.MeshStandardMaterial({ map: leafLitterTex(), alphaTest: 0.35, roughness: 0.55, color: 0xc8c0b4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  lmat.onBeforeCompile = (sh) => { sh.uniforms.uLeafN = U.night; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLeafN;').replace('#include <map_fragment>', `#include <map_fragment>
+    { float ll = dot( diffuseColor.rgb, vec3( 0.55, 0.38, 0.07 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.32, 1.16, 1.0 ) * ll + 0.014, uLeafN * 0.7 ); }   /* by night the eye sees how light a leaf is, not its colour: red and brown must not turn into black holes */`); };
+  lmat.customProgramCacheKey = () => 'leaflitter';
   const lay = (x, z) => { const h = groundHeight(x, z); return Math.abs(h - terrainHeight(x, z)) < 0.02 ? drawnHeight(x, z) : h; };   // a drift lies along the slope; only a step or a fold in the ground is no place for one
   OCT.leaves = OCT.leaves.filter((t) => { const h = t.y = lay(t.x, t.z), k = t.s * 0.4, [a, b, c, d] = [[k, 0], [-k, 0], [0, k], [0, -k]].map(([u, v]) => lay(t.x + u, t.z + v)); t.n = new THREE.Vector3(b - a, 2 * k, d - c).normalize(); if (Math.max(Math.abs(a + b - 2 * h), Math.abs(c + d - 2 * h)) > 0.05 + 0.03 * k || t.n.y < 0.86) return false; return true; });
   instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, t.y + 0.03, t.z), new THREE.Quaternion().setFromUnitVectors(UP, t.n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, t.ry)), new THREE.Vector3(t.s, 1, t.s)), { far: 170, chunk: 3000, maxSpan: 230, fine: true });
@@ -9014,7 +9027,7 @@ function nearGround(m, R, flutter, from = 0) { // shrink to nothing at the edge 
 function buildUnder() {
   const low = P().tex < 1024, k = low ? 1 : 1.65, cap = low ? 1 : 2.6, tex = underTex(), plant = (R, f, o = {}) => nearGround(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.45, rough: 0.6, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5, ...o }), R, f);
   const wood = (R) => nearGround(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xc8c8ba, wetDark: 0.62, wetRough: 0.55, wetScale: 0.8, wetReflect: 0.05, normalScale: 1.4 }), R, 0);
-  const def = { fern: [fernGeo(low), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [makeShrubGeo(4, 7, low ? 13 : 20), plant(44 * k, 0.03, { sheen: 0.22, rough: 0.62 }), 44 * k, 150], sward: [swardGeo(low ? 8 : 14), plant(34 * k, 0.09), 34 * k, 230], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
+  const def = { fern: [fernGeo(low), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [salalGeo(low ? 14 : 20, 7), plant(44 * k, 0.03, { sheen: 0.22, rough: 0.62 }), 44 * k, 300], sward: [swardGeo(low ? 8 : 14), plant(34 * k, 0.09), 34 * k, 230], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
     stick: [(() => { const b = meshBuf(); bufTube(b, [V3(-0.5, 0.02, 0), V3(-0.1, 0.05, 0.04), V3(0.5, 0.03, -0.05)], [0.022, 0.017, 0.006], 3, 1, [0.8, 0.8, 0.8]); bufTube(b, [V3(0, 0.05, 0.03), V3(0.28, 0.07, 0.2)], [0.012, 0.004], 3, 1, [0.8, 0.8, 0.8]); return bufGeo(b); })(), nearGround(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.6, wetRough: 0.5 }), 24 * k, 0), 24 * k, 150], log: [windfallGeo(31, low, false), wood(85 * k), 85 * k, 45], logb: [windfallGeo(57, low, true), wood(85 * k), 85 * k, 45], litter: [litterGeo(), nearGround(wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, fray: 1.1, norm: 0.115, puddles: 0, wetDark: 0.7, wetRough: 0.85, wetReflect: 0.03, envI: 0.55, polygonOffset: true }), 60 * k, 0), 60 * k, 90], stump: [stumpGeo(low), wood(70 * k), 70 * k, 50],
     brush: [crossGeo(0.004, 0.004, 0.996, 0.94, 2.1, 1.75, low ? 3 : 4, 1.0, 0.86), nearGround(foliageMat({ map: thicketTex(), vcol: true, fold: 2, sheen: 0.35, rough: 0.7, cut: 0.36, bias: 0.8, bare: 'true' }), 58 * k, 0.012), 58 * k, 190],
     leaf: [looseLeafGeo(), nearGround(foliageMat({ map: mapleTex(), vcol: true, fold: 2, sheen: 0.8, rough: 0.42, cut: 0.4, bias: 0.5 }), 24 * k, 0), 24 * k, 170] };
@@ -9027,7 +9040,7 @@ function buildUnder() {
 const WEEDS = [];   // what comes up through cracks and along old walls, planted by hand: [kind, x, y, z, size]
 const addWeed = (kind, x, y, z, s = 1) => WEEDS.push([kind, x, y, z, s]);
 function underCell(ci, cj) {
-  const e0 = new THREE.Euler(), cs = UNDER.cs, r = mulberry32(((ci * 73856093) ^ (cj * 19349663)) >>> 0), out = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+  const e0 = new THREE.Euler(), cs = UNDER.cs, r = mulberry32(((ci * 73856093) ^ (cj * 19349663)) >>> 0), out = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3();
   const put = (id, x, y, z, sx, sy, sz, ry, tint = 1, tilt = 0, warm = 0) => { m.compose(pv.set(x, y, z), q.setFromEuler(e.set(tilt, ry, 0, 'YXZ')), sv.set(sx, sy, sz)); (out[id] || (out[id] = [])).push([x, z, Float32Array.from(m.elements), tint * (1 + warm), tint, tint * (1 - warm)]); };
   if (WEEDS.length) { if (!WEEDS.cells) { WEEDS.cells = new Map(); for (const w of WEEDS) { const k = Math.floor(w[1] / cs) + ':' + Math.floor(w[3] / cs); if (!WEEDS.cells.has(k)) WEEDS.cells.set(k, []); WEEDS.cells.get(k).push(w); } } for (const [id, x, y, z, k] of WEEDS.cells.get(ci + ':' + cj) || []) { const h = Math.abs(Math.sin(x * 12.9 + z * 78.2)); put(id, x, y, z, k * (0.85 + 0.3 * h), k * (0.8 + 0.4 * h), k * (0.85 + 0.3 * h), h * 40, 0.75 + 0.3 * h); } }
   const maples = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = UNDER.trees.get((ci + i) + ':' + (cj + j)); if (L) maples.push(...L); }
@@ -9055,12 +9068,15 @@ function underCell(ci, cj) {
       const rq = mulberry32((h * 1e9) >>> 0), P = (u, v, w) => [L[0] * u + L[4] * v + L[8] * w + L[12], L[1] * u + L[5] * v + L[9] * w + L[13], L[2] * u + L[6] * v + L[10] * w + L[14]]; for (let k = 0, n = Math.round(len * (0.25 + rq() * 0.45)); k < n; k++) { const u = (rq() - 0.5) * 0.86, top = rq() < 0.45, sd = rq() < 0.5 ? 1 : -1, p = top ? P(u, 0.78 - 0.2 * u, (rq() - 0.5) * 0.5) : P(u, 0, sd * (1.15 + rq() * 0.5)), s = top ? 0.24 + rq() * 0.24 : 0.5 + rq() * 0.4; put(rq() < 0.75 || !top ? 'fern' : 'tuft', p[0], top ? p[1] : drawnHeight(p[0], p[2]) - 0.02, p[2], s, s, s, rq() * 6.28, 0.72 + rq() * 0.3); } }
     else if (id === 'stump') { const R = 0.34 + r() * 0.42, H = 0.7 + r() * 0.5; put(id, x, y(), z, R, H, R, ry, tn); if (R > 0.5) { const hq = Math.abs(Math.sin(x * 9.1 + z * 4.7)); put(hq > 0.5 ? 'salal' : 'fern', x - Math.cos(ry) * R * 0.45, y() + H * 0.8, z + Math.sin(ry) * R * 0.45, 0.35 + hq * 0.2, 0.35 + hq * 0.2, 0.35 + hq * 0.2, hq * 6.28, 0.9); } }
     else if (id === 'stick') put(id, x, y() + 0.03, z, 0.8 + r() * 1.7, 1, 1, ry, tn);
-    else if (id === 'salal') put(id, x, y(), z, sz * (1.05 + 0.5 * b), sz * 1.25 * (0.75 + r() * 0.5), sz * (1.55 - 0.5 * b), ry, tn * 0.76, 0, w * 0.5 - 0.06);
+    else if (id === 'salal') { const H = 0.75 + r() * 0.5, rq = mulberry32((Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 1e9) >>> 0), lay = (X, Z, sx, sy, sz2, a2, t2) => {      // it leans with the slope, and it never grows alone: smaller clumps close up round it
+        const e = 0.8; up.set(drawnHeight(X - e, Z) - drawnHeight(X + e, Z), 2 * e * 1.5, drawnHeight(X, Z - e) - drawnHeight(X, Z + e)).normalize(); m.compose(pv.set(X, drawnHeight(X, Z) - 0.05, Z), q.setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, a2)), sv.set(sx, sy, sz2)); const wm = w * 0.5 - 0.06; (out.salal || (out.salal = [])).push([X, Z, Float32Array.from(m.elements), t2 * (1 + wm), t2, t2 * (1 - wm)]); };
+      lay(x, z, sz * (1.0 + 0.4 * b), sz * 1.15 * H, sz * (1.4 - 0.4 * b), ry, tn * 0.76);
+      for (let j = 0, n = 1 + Math.floor(rq() * 3.4), a0 = rq() * 6.28; j < n; j++) { const a1 = a0 + (rq() - 0.5) * 2.2, dd = (0.75 + rq() * 0.85) * sz, X = x + Math.cos(a1) * dd * (1 + j * 0.45), Z = z + Math.sin(a1) * dd * (1 + j * 0.45), g = sz * (0.55 + rq() * 0.45), n2 = nearestRoad(X, Z), t3 = rq(); if (occGet(X, Z) || occGet(X + 0.7, Z) || occGet(X - 0.7, Z) || occGet(X, Z + 0.7) || occGet(X, Z - 0.7) || (n2 && n2.d - n2.half < 3.2) || paved(X, Z)) continue; lay(X, Z, g * (0.9 + 0.4 * t3), g * (0.7 + 0.4 * rq()), g * 1.1, rq() * 6.28, tn * (0.68 + 0.16 * t3)); } }
     else put(id, x, y(), z, sz * f, sz * f * (0.85 + r() * 0.35), sz * f, ry, tn, 0, w);
   }
   // the verge: grass nobody mows, in drifts. Tall and thick in the middle of a drift, low and thin where it runs out, green in the damp stretches and bleached in the dry ones
   const mx = (ci + 0.5) * cs, mz = (cj + 0.5) * cs, near = nearestRoad(mx, mz); if (!near || near.d - near.half > 12) return out;
-  const wildAt = (x, z) => Math.max(openAt(x, z), coreMask(x, z) * 0.9) < 0.5 && Math.min(x - shoreX(z), mainlandX(z) - x) < -15, side = (x, z) => { const n = nearestRoad(x, z); return n ? n.d - n.half : 99; }, thick = (x, z, d) => smooth(0.4, 0.6, fbm(x * 0.21, z * 0.21, 2, 33)) * smooth(1.6, 3.0, d) * (1 - 0.85 * smooth(4.6, 7.5, d)), up = new THREE.Vector3();
+  const wildAt = (x, z) => Math.max(openAt(x, z), coreMask(x, z) * 0.9) < 0.5 && Math.min(x - shoreX(z), mainlandX(z) - x) < -15, side = (x, z) => { const n = nearestRoad(x, z); return n ? n.d - n.half : 99; }, thick = (x, z, d) => smooth(0.4, 0.6, fbm(x * 0.21, z * 0.21, 2, 33)) * smooth(1.6, 3.0, d) * (1 - 0.85 * smooth(4.6, 7.5, d));
   for (let k = 0; k < 17; k++) {
     const x = (ci + r()) * cs, z = (cj + r()) * cs, a = r(), b = r(), ry = r() * 6.28, sz = 0.78 + r() * 0.42, d = side(x, z); if (d < 2.3 || d > 8 || !wildAt(x, z) || occGet(x, z) || occGet(x + 0.8, z) || occGet(x - 0.8, z) || occGet(x, z + 0.8) || occGet(x, z - 0.8)) continue; const q0 = thick(x, z, d); if (a > q0 * 1.15) continue;
     const e = 0.8; up.set(drawnHeight(x - e, z) - drawnHeight(x + e, z), 2 * e, drawnHeight(x, z - e) - drawnHeight(x, z + e)).normalize(); const h = lerp(0.6, 1.05, q0) * sz, tn = 0.86 + 0.3 * b; m.compose(pv.set(x, drawnHeight(x, z) - 0.02, z), new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(q.setFromEuler(e0.set(0, ry, 0))), sv.set(sz, h, sz)); (out.sward || (out.sward = [])).push([x, z, Float32Array.from(m.elements), tn * 1.04, tn, tn * 0.94]);
@@ -9470,48 +9486,42 @@ function updateTraffic(dt) {
       c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); c.red.level = flash && ph ? 1 : 0; c.blue.level = flash && !ph ? 1 : 0; }
   });
 }
-// ---------- chimney smoke and steam: torn wisps that take the colour of the air behind them ----------
-const SMOKE = { mesh: null, srcs: [], timer: 0, N: 12, mat: null };   // a source is a Vector3; .steam = 1 for white steam, .big = how much larger the plume is
-function makeSmokeTex() {   // four different wisps: red the density, green which side of it the sky lights
-  const T = 128, S = T * 2, c = mkCanvas(S), g = c.getContext('2d'), im = g.createImageData(S, S), D = new Float32Array(T * T);
-  for (let k = 0; k < 4; k++) {
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const u = x / T * 2 - 1, v = y / T * 2 - 1, wx = fbm(x * 0.03, y * 0.03, 3, 40 + k) - 0.5, wy = fbm(x * 0.03, y * 0.03, 3, 60 + k) - 0.5, r = Math.hypot(u + wx * 0.7, v + wy * 0.7), n = fbm(x * 0.055 + wx * 2.5, y * 0.055 + wy * 2.5, 5, 80 + k * 7); D[y * T + x] = clamp((1 - r * 1.12) * 1.25, 0, 1) * clamp(0.1 + 1.5 * (n - 0.16), 0, 1) * smooth(1.0, 0.82, Math.max(Math.abs(u), Math.abs(v))); }
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const d = D[y * T + x], up = D[Math.max(0, y - 7) * T + Math.max(0, x - 3)], i = ((y + (k >> 1) * T) * S + x + (k & 1) * T) * 4; im.data[i] = d * 255; im.data[i + 1] = clamp(0.55 + (d - up) * 1.3, 0, 1) * 255; im.data[i + 2] = 0; im.data[i + 3] = 255; }
-  }
-  g.putImageData(im, 0, 0); const t = toTex(c, { srgb: false, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
-}
+// ---------- chimney smoke and steam: one ribbon per chimney that rises, bends with the wind, tears and thins out ----------
+const SMOKE = { mesh: null, srcs: [], timer: 0, MAX: 64, mat: null, a: null };   // a source is a Vector3; .steam = 1 for white steam, .big = how much larger the plume is
 function buildSmoke() {
-  if (SETTINGS.preset === 'low') SMOKE.N = 8;
-  const mat = SMOKE.mat = new THREE.MeshBasicMaterial({ map: makeSmokeTex(), transparent: true, depthWrite: false, color: 0xffffff });
-  mat.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = ( uv + vec2( mod( float( gl_InstanceID ), 2.0 ), mod( floor( float( gl_InstanceID ) / 2.0 ), 2.0 ) ) ) * 0.5;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', `vec4 px = texture2D( map, vMapUv );   // vColor: strength, age, steam
-      diffuseColor.a = vColor.r * smoothstep( vColor.g * 0.62, vColor.g * 0.62 + 0.5, px.r * 1.25 );
-      diffuseColor.rgb *= mix( vec3( 0.66, 0.69, 0.74 ), vec3( 1.5 ), vColor.b ) * mix( 0.7, 1.12, px.g );`); };
-  mat.customProgramCacheKey = () => 'smoke2';
-  const n = 64 * SMOKE.N; SMOKE.mesh = new THREE.InstancedMesh(quadGeo(1, 1, 1, 0, 0, 1, 1), mat, n); SMOKE.mesh.frustumCulled = false; SMOKE.mesh.count = 0; SMOKE.mesh.renderOrder = 3;
-  SMOKE.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(SMOKE.mesh);
+  const rows = 22, g = new THREE.BufferGeometry(), P = [], I = []; for (let i = 0; i <= rows; i++) for (const x of [-1, 0, 1]) P.push(x, i / rows, 0);
+  for (let i = 0; i < rows; i++) for (let k = 0; k < 2; k++) { const a = i * 3 + k; I.push(a, a + 1, a + 3, a + 3, a + 1, a + 4); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+  SMOKE.a = new THREE.InstancedBufferAttribute(new Float32Array(SMOKE.MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aSm', SMOKE.a);   // strength, its own number, steam, size
+  const mat = SMOKE.mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0xffffff, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uTime = U.time; sh.uniforms.uWind = U.wind; sh.uniforms.uSmN = { value: TEX.noise };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform float uTime; uniform vec2 uWind; attribute vec4 aSm; varying vec4 vSm; varying vec3 vSu;
+      vec3 smAt( float a, vec3 src, float big, float life, vec2 w ) { /* where smoke of age a (0 to 1) has got to: up fast, then along with the wind, in lazy bends that travel with it */
+        float drift = ( a * 0.45 + a * a * 0.9 ) * life * 0.95, rise = ( 1.0 - exp( - a * 2.1 ) ) * 5.2 * big, sway = ( sin( uTime * 0.5 + src.x + a * 5.0 ) * 0.6 + sin( a * 11.0 - uTime * 0.8 + src.z ) * 0.35 ) * a * big;
+        return vec3( w.x * drift - w.y * sway, rise + 0.02 + sin( a * 14.0 - uTime * 1.0 + src.x * 2.0 ) * 0.16 * a * big, w.y * drift + w.x * sway ); }`)
+      .replace('#include <begin_vertex>', `vec3 src = instanceMatrix[ 3 ].xyz; float sBig = aSm.w, sLife = 11.0 * ( 0.6 + 0.4 * sBig ), sa = position.y; vec2 sw = uWind / max( length( uWind ), 1e-4 );
+      vec3 sc = smAt( sa, src, sBig, sLife, sw ), st = smAt( sa + 0.03, src, sBig, sLife, sw ) - sc, sv = src + sc - cameraPosition, ss = cross( normalize( st ), normalize( sv ) ); float sl = length( ss );
+      ss = sl > 0.02 ? ss / sl : vec3( 0.0, 1.0, 0.0 );
+      vec3 transformed = sc + ss * position.x * ( 0.2 + 1.9 * sa ) * sBig; vSm = aSm; vSu = vec3( position.x, sa, sa - uTime * 0.8 / sLife );`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSmN; varying vec4 vSm; varying vec3 vSu;').replace('#include <map_fragment>', `
+      float sa = vSu.y, sx = vSu.x; vec2 sq = vec2( sx * ( 0.05 + 0.10 * sa ) + vSm.y, vSu.z * 0.62 );
+      float s1 = texture2D( uSmN, sq ).g, s2 = texture2D( uSmN, sq * vec2( 2.3, 2.7 ) + vec2( s1 * 0.11, 0.37 ) ).b, s3 = texture2D( uSmN, sq * vec2( 6.1, 7.3 ) + s2 * 0.08 ).g;
+      float sn = s1 * 0.45 + s2 * 0.35 + s3 * 0.2, se = 1.0 - abs( sx + ( s2 - 0.5 ) * 1.5 * smoothstep( 0.0, 0.25, sa ) ), sd = smoothstep( 0.02, 0.75, se + ( s3 - 0.5 ) * 0.5 ) * smoothstep( 1.0, 0.8, abs( sx ) );
+      sd *= smoothstep( mix( - 0.1, 0.44, sqrt( sa ) ), mix( 0.3, 0.72, sqrt( sa ) ), sn );
+      diffuseColor.a = vSm.x * sd * min( 1.0, sa * 40.0 ) * pow( 1.0 - sa, 0.85 );
+      diffuseColor.rgb *= mix( vec3( 0.66, 0.69, 0.74 ), vec3( 1.5 ), vSm.z ) * mix( 0.78, 1.14, smoothstep( 0.3, 0.7, s2 ) );`); };
+  mat.customProgramCacheKey = () => 'smoke3';
+  SMOKE.mesh = new THREE.InstancedMesh(g, mat, SMOKE.MAX); SMOKE.mesh.frustumCulled = false; SMOKE.mesh.count = 0; SMOKE.mesh.renderOrder = 3; scene.add(SMOKE.mesh);
 }
-const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _ss = new THREE.Vector3(), _sc = new THREE.Color(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion(), _sz = new THREE.Vector3(0, 0, 1);
+const _sm = new THREE.Matrix4();
 function updateSmoke(dt) {
   if (!SMOKE.mesh) return;
   SMOKE.timer -= dt; const cp = camera.position;
-  if (SMOKE.timer <= 0) { SMOKE.timer = 1.0; SMOKE.srcs = SMOKE_SOURCES.map((p) => [p.distanceToSquared(cp) / (p.big || 1) ** 2, p]).filter((a) => a[0] < 220 * 220).sort((a, b) => a[0] - b[0]).slice(0, 64).map((a) => a[1]).sort((a, b) => b.distanceToSquared(cp) - a.distanceToSquared(cp)); }
-  const t = U.time.value, w = U.wind ? U.wind.value : { x: 1, y: 0.3 }, wl = Math.hypot(w.x, w.y) || 1, wx = w.x / wl, wz = w.y / wl; let n = 0;
-  const night = LOOK.night ?? 0, base = lerp(1.0, 0.55, night); SMOKE.mat.color.copy(scene.fog.color);
-  for (let si = 0; si < SMOKE.srcs.length; si++) {
-    const src = SMOKE.srcs[si], big = src.big || 1, life = 11 * (0.6 + 0.4 * big), fade = 1 - smooth(130, 220, src.distanceTo(cp) / big), id = (src.x * 7.31 + src.z * 3.17) % 100; if (fade <= 0) continue;
-    for (let k = 0; k < SMOKE.N; k++) {
-      const u = (t * 0.8 + k * life / SMOKE.N + Math.abs(id)) / life, a = u % 1, gen = Math.floor(u) * 1.7 + k * 2.4 + id;   // each puff differs from the one before it
-      const drift = (a * 0.45 + a * a * 0.9) * life * 0.95, rise = (1 - Math.exp(-a * 2.1)) * 5.2 * big, sway = Math.sin(t * 0.5 + src.x + a * 5) * a * 0.7 * big;
-      _sp.set(src.x + wx * drift - wz * sway + Math.sin(gen * 5.1) * a * 0.5 * big, src.y + rise + 0.12 * big, src.z + wz * drift + wx * sway + Math.cos(gen * 3.7) * a * 0.5 * big);
-      const sc = (0.55 + a * 5.2 + Math.sin(gen * 9.1) * a * 1.1) * big; _ss.set(sc, sc, sc);
-      _sr.setFromAxisAngle(_sz, gen * 4.3 + a * Math.sin(gen * 2.9) * 1.1); _sq.copy(camera.quaternion).multiply(_sr);
-      _sm.compose(_sp, _sq, _ss); SMOKE.mesh.setMatrixAt(n, _sm);
-      _sc.setRGB(Math.min(1, a * 9) * (1 - a) ** 1.25 * (src.steam ? 0.95 : 0.6) * base * fade, a, src.steam ? 1 : 0); SMOKE.mesh.setColorAt(n, _sc); n++;
-    }
-  }
-  SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; if (SMOKE.mesh.instanceColor) SMOKE.mesh.instanceColor.needsUpdate = true;
+  if (SMOKE.timer <= 0) { SMOKE.timer = 1.0; SMOKE.srcs = SMOKE_SOURCES.map((p) => [p.distanceToSquared(cp) / (p.big || 1) ** 2, p]).filter((a) => a[0] < 220 * 220).sort((a, b) => a[0] - b[0]).slice(0, SMOKE.MAX).map((a) => a[1]).sort((a, b) => b.distanceToSquared(cp) - a.distanceToSquared(cp)); }
+  const base = lerp(1.0, 0.7, LOOK.night ?? 0); SMOKE.mat.color.copy(scene.fog.color); let n = 0;
+  for (const src of SMOKE.srcs) { const big = src.big || 1, fade = 1 - smooth(130, 220, src.distanceTo(cp) / big); if (fade <= 0) continue;
+    SMOKE.mesh.setMatrixAt(n, _sm.makeTranslation(src.x, src.y, src.z)); SMOKE.a.setXYZW(n++, (src.steam ? 1 : 0.92) * base * fade, Math.abs(src.x * 7.31 + src.z * 3.17) % 1, src.steam ? 1 : 0, big); }
+  SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; SMOKE.a.needsUpdate = true;
 }
 // ---------- zone names from where you stand ----------
 function zoneFromRoads(p) {

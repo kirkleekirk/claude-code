@@ -211,7 +211,11 @@ const SPLAT_GLSL = `
   { // a lawn nobody has fed in years: clover and moss in dark patches, straw where it is thin, each tuft its own shade
     float gG = ( 1.0 - gm.x ) * ( 1.0 - gm.y ) * ( 1.0 - gm.z ) * ( 1.0 - gm.w ), n1 = texture2D( uNoise, gp * 1.31 + 0.2 ).g, n2 = texture2D( uNoise, gp * 0.143 + 0.63 ).b, n3 = texture2D( uNoise, gp * 0.061 + 0.17 ).g;
     vec3 gk = mix( vec3( 0.7, 0.76, 0.72 ), vec3( 1.28, 1.22, 1.16 ), smoothstep( 0.25, 0.75, n1 * 0.65 + nS * 0.35 ) ); gk *= mix( vec3( 1.0 ), vec3( 0.66, 0.9, 0.7 ), smoothstep( 0.56, 0.66, n2 + ( nS - 0.5 ) * 0.25 ) ); gk *= mix( vec3( 1.0 ), vec3( 1.2, 1.09, 0.9 ), smoothstep( 0.56, 0.72, n3 + ( n1 - 0.5 ) * 0.2 ) );
-    gf *= mix( vec3( 1.0 ), gk, gG ); }
+    gf *= mix( vec3( 1.0 ), gk, gG );
+    /* the forest floor: cushions of moss with frayed edges, wet black humus in the hollows, needles bleached pale where it stays dry */
+    float dG = gm.x * ( 1.0 - gm.y ) * ( 1.0 - gm.z ) * ( 1.0 - gm.w ), n4 = texture2D( uNoise, gp * 0.27 + 0.81 ).r, ms = smoothstep( 0.575, 0.64, n2 * 0.6 + n4 * 0.4 + ( n1 - 0.5 ) * 0.30 + ( nS - 0.5 ) * 0.22 ), hu = smoothstep( 0.46, 0.30, n3 * 0.55 + n4 * 0.45 + ( nS - 0.5 ) * 0.3 ), dr = smoothstep( 0.56, 0.74, n4 + ( n1 - 0.5 ) * 0.5 );
+    float dl = dot( gf, vec3( 0.3, 0.6, 0.1 ) ); vec3 df = gf * pow( clamp( dl / 0.09, 0.25, 3.0 ), 0.75 ) * vec3( 0.97, 1.0, 1.02 ) * mix( 1.0, 0.5, hu ) * mix( vec3( 1.0 ), vec3( 1.30, 1.16, 0.98 ), dr * ( 1.0 - hu ) ); df = mix( df, vec3( 0.74, 0.98, 0.30 ) * ( dl * 0.45 + 0.05 * ( 0.4 + n1 ) ) * ( 0.55 + 0.9 * nS ), ms * 0.88 );
+    gf = mix( gf, df, dG ); }
   pkS.xy = ( ( pkS.xy * 2.0 - 1.0 ) * gR ) * 0.5 + 0.5;
   gf *= 0.72 + 0.56 * nT;
   diffuseColor.rgb *= gf;
