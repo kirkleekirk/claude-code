@@ -106,8 +106,8 @@ function updateDecid(force) {
   DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
 }
 function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: an upright heart, the rest leaning out to the ground; kind: which quarter of the garden sheet
-  const b = meshBuf(), r = mulberry32(seed), u0 = (kind % 2) * 0.5 + 0.006, v0 = kind < 2 ? 0.506 : 0.006, tall = kind === 3 ? 0.8 : 1;
-  for (let k = 0; k < n; k++) { const heart = k < 3, a = k * 2.4 + r() * 0.8, out = heart ? 0.05 : 0.26 + r() * 0.16, lean = heart ? 0.08 : 0.42 + r() * 0.36, w = 0.5 + r() * 0.1, h = (heart ? 1.04 : 0.86) * tall + r() * 0.16, ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3, fl = r() < 0.5 ? 1 : 0;
+  const b = meshBuf(), r = mulberry32(seed), u0 = kind === 4 ? 0.256 : (kind % 2) * 0.5 + 0.006, v0 = kind < 2 || kind === 4 ? 0.506 : 0.006, tall = kind === 3 ? 0.8 : kind === 4 ? 0.86 : 1;   // 4: salal, off the other sheet (assets/tex/under)
+  for (let k = 0; k < n; k++) { const heart = k < 3, a = k * 2.4 + r() * 0.8, out = heart ? 0.05 : (kind === 4 ? 0.12 : 0.26) + r() * (kind === 4 ? 0.34 : 0.16), lean = heart ? 0.08 : 0.42 + r() * 0.36, w = (0.5 + r() * 0.1) * (kind === 4 ? 0.72 : 1), h = ((heart ? 1.04 : 0.86) * tall + r() * 0.16) * (kind === 4 ? 0.86 : 1), ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3, fl = r() < 0.5 ? 1 : 0;
     for (const v of [0, 0.5, 1]) for (const s of [-1, 0, 1]) { const rr2 = out + Math.sin(lean) * h * v + 0.1 * v * v - 0.09 * s * s, y = Math.cos(lean) * h * v - 0.06 - 0.1 * v * v * lean, sg = s * w * (0.86 + 0.14 * v), x = ca * rr2 - sa * sg, z = sa * rr2 + ca * sg, sh = lerp(0.42, 1.06, v) * (heart ? 0.9 : 1), nl = Math.hypot(x, y + 0.25, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.25) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + v * 0.488); b.col.push(sh, sh, sh); }
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
   return bufGeo(b);
@@ -174,8 +174,8 @@ function buildGreenery() {
     for (let k = 0; k < n; k++) { const s = -4 + rr2() * 9; const x = sx + s; const sc = 0.4 + rr2() * 1.3 + (z > -70 && z < 30 ? 0.6 : 0); rocks.push({ x, z: z + rr2() * 2, s: sc, rot: rr2() * 6.28 }); }
   }
   for (let t = 0; t < 1; t += 0.012) { const z = lerp(150, 190, t), x = lerp(shoreX(150) + 4, 250, t) + Math.sin(t * 9) * 2; for (let k = 0; k < 3; k++) rocks.push({ x: x + (r() - 0.5) * 5, z: z + (r() - 0.5) * 4, s: 0.9 + r() * 1.2, rot: r() * 6 }); }
-  const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xe6e2d8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.3, wetScale: 1.0, normalScale: 1.6 });
+  const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xe6e2d8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.56, wetScale: 1.0, normalScale: 1.5, envI: 0.6 });
   const rockGeos = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, P().tex < 1024 ? 2 : 4)), rockLow = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, 1));
   rockGeos.forEach((g, gi) => instanced(g, rockMat, rocks.filter((t, i) => i % 3 === gi && beachFree(t)), (t, m) => m.compose(new THREE.Vector3(t.x, drawnHeight(t.x, t.z) - t.s * 0.25, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s * 1.3, t.s, t.s)), { shadow: true, far: 700, lod: rockLow[gi], lodAt: 45, chunk: 14000, tint: (t) => new THREE.Color().setScalar(underShade(t.x, t.z, drawnHeight(t.x, t.z))) }));
-  buildShore(rocks);
+  buildShore(rocks); buildBank();
 }

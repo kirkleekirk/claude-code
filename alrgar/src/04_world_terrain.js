@@ -344,6 +344,7 @@ function buildTerrain() {
     const v = 0.8 + 0.42 * fbm(x * 0.13 + 3, z * 0.13, 2, 25), dry = smooth(0.5, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * lawn, wet = smooth(3, 11, s);
     c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); c.multiplyScalar(1 - 0.46 * canopy);   // it is dark under the firs
+    const bank = smooth(-19, -14, s) * (1 - smooth(-5.5, -2.5, s)); if (bank > 0) { w[0] = lerp(w[0], smooth(0.4, 0.62, fbm(x * 0.21, z * 0.21 + h * 0.3, 2, 27)), bank); w[3] = lerp(w[3], smooth(0.56, 0.7, fbm(x * 0.11 + 5, z * 0.11, 2, 28)), bank * 0.85); c.multiplyScalar(lerp(1, 0.8, bank)); }   // the cut bank above the beach: grass, bare earth and rock in patches
     const u = underShade(x, z, h); if (u < 1) { c.multiplyScalar(u); w[0] = Math.max(w[0], Math.min(1, 1.6 * (1 - u)) * (1 - w[2])); }   // and bare under a floor
   };
   TERRA.mix = mixFn;

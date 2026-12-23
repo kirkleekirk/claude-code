@@ -1821,6 +1821,7 @@ function buildTerrain() {
     const v = 0.8 + 0.42 * fbm(x * 0.13 + 3, z * 0.13, 2, 25), dry = smooth(0.5, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * lawn, wet = smooth(3, 11, s);
     c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); c.multiplyScalar(1 - 0.46 * canopy);   // it is dark under the firs
+    const bank = smooth(-19, -14, s) * (1 - smooth(-5.5, -2.5, s)); if (bank > 0) { w[0] = lerp(w[0], smooth(0.4, 0.62, fbm(x * 0.21, z * 0.21 + h * 0.3, 2, 27)), bank); w[3] = lerp(w[3], smooth(0.56, 0.7, fbm(x * 0.11 + 5, z * 0.11, 2, 28)), bank * 0.85); c.multiplyScalar(lerp(1, 0.8, bank)); }   // the cut bank above the beach: grass, bare earth and rock in patches
     const u = underShade(x, z, h); if (u < 1) { c.multiplyScalar(u); w[0] = Math.max(w[0], Math.min(1, 1.6 * (1 - u)) * (1 - w[2])); }   // and bare under a floor
   };
   TERRA.mix = mixFn;
@@ -6161,8 +6162,8 @@ function updateDecid(force) {
   DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
 }
 function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: an upright heart, the rest leaning out to the ground; kind: which quarter of the garden sheet
-  const b = meshBuf(), r = mulberry32(seed), u0 = (kind % 2) * 0.5 + 0.006, v0 = kind < 2 ? 0.506 : 0.006, tall = kind === 3 ? 0.8 : 1;
-  for (let k = 0; k < n; k++) { const heart = k < 3, a = k * 2.4 + r() * 0.8, out = heart ? 0.05 : 0.26 + r() * 0.16, lean = heart ? 0.08 : 0.42 + r() * 0.36, w = 0.5 + r() * 0.1, h = (heart ? 1.04 : 0.86) * tall + r() * 0.16, ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3, fl = r() < 0.5 ? 1 : 0;
+  const b = meshBuf(), r = mulberry32(seed), u0 = kind === 4 ? 0.256 : (kind % 2) * 0.5 + 0.006, v0 = kind < 2 || kind === 4 ? 0.506 : 0.006, tall = kind === 3 ? 0.8 : kind === 4 ? 0.86 : 1;   // 4: salal, off the other sheet (assets/tex/under)
+  for (let k = 0; k < n; k++) { const heart = k < 3, a = k * 2.4 + r() * 0.8, out = heart ? 0.05 : (kind === 4 ? 0.12 : 0.26) + r() * (kind === 4 ? 0.34 : 0.16), lean = heart ? 0.08 : 0.42 + r() * 0.36, w = (0.5 + r() * 0.1) * (kind === 4 ? 0.72 : 1), h = ((heart ? 1.04 : 0.86) * tall + r() * 0.16) * (kind === 4 ? 0.86 : 1), ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3, fl = r() < 0.5 ? 1 : 0;
     for (const v of [0, 0.5, 1]) for (const s of [-1, 0, 1]) { const rr2 = out + Math.sin(lean) * h * v + 0.1 * v * v - 0.09 * s * s, y = Math.cos(lean) * h * v - 0.06 - 0.1 * v * v * lean, sg = s * w * (0.86 + 0.14 * v), x = ca * rr2 - sa * sg, z = sa * rr2 + ca * sg, sh = lerp(0.42, 1.06, v) * (heart ? 0.9 : 1), nl = Math.hypot(x, y + 0.25, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.25) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + v * 0.488); b.col.push(sh, sh, sh); }
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
   return bufGeo(b);
@@ -6229,10 +6230,10 @@ function buildGreenery() {
     for (let k = 0; k < n; k++) { const s = -4 + rr2() * 9; const x = sx + s; const sc = 0.4 + rr2() * 1.3 + (z > -70 && z < 30 ? 0.6 : 0); rocks.push({ x, z: z + rr2() * 2, s: sc, rot: rr2() * 6.28 }); }
   }
   for (let t = 0; t < 1; t += 0.012) { const z = lerp(150, 190, t), x = lerp(shoreX(150) + 4, 250, t) + Math.sin(t * 9) * 2; for (let k = 0; k < 3; k++) rocks.push({ x: x + (r() - 0.5) * 5, z: z + (r() - 0.5) * 4, s: 0.9 + r() * 1.2, rot: r() * 6 }); }
-  const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xe6e2d8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.3, wetScale: 1.0, normalScale: 1.6 });
+  const rockMat = wetMat({ tex: TEX.rock, vcol: true, color: SCAN.rock ? 0xe6e2d8 : 0x6a6a66, wetDark: 0.55, wetRough: 0.56, wetScale: 1.0, normalScale: 1.5, envI: 0.6 });
   const rockGeos = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, P().tex < 1024 ? 2 : 4)), rockLow = [1.3, 4.7, 9.1].map((s) => makeRockGeo(s, 1));
   rockGeos.forEach((g, gi) => instanced(g, rockMat, rocks.filter((t, i) => i % 3 === gi && beachFree(t)), (t, m) => m.compose(new THREE.Vector3(t.x, drawnHeight(t.x, t.z) - t.s * 0.25, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rot, 0)), new THREE.Vector3(t.s * 1.3, t.s, t.s)), { shadow: true, far: 700, lod: rockLow[gi], lodAt: 45, chunk: 14000, tint: (t) => new THREE.Color().setScalar(underShade(t.x, t.z, drawnHeight(t.x, t.z))) }));
-  buildShore(rocks);
+  buildShore(rocks); buildBank();
 }
 // ============================================================================
 // WORLD — what the sea leaves on the beach: driftwood that lies where it came to rest, sticks, and the line of weed at the top of the last tide
@@ -6321,6 +6322,19 @@ function buildSwash() {
 }
 function chunkStrip(g, n, per) {   // cut a long strip into pieces, so only the shore in view is drawn
   const rows = g.attributes.position.count / n, out = []; for (let r0 = 0; r0 < rows - 1; r0 += per) { const r1 = Math.min(rows - 1, r0 + per), q = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) { const a = g.attributes[k]; q.setAttribute(k, new THREE.BufferAttribute(a.array.slice(r0 * n * a.itemSize, (r1 + 1) * n * a.itemSize), a.itemSize)); } q.setIndex(Array.from(g.index.array.slice(r0 * (n - 1) * 6, r1 * (n - 1) * 6)).map((v) => v - r0 * n)); q.computeBoundingSphere(); out.push(q); } return out;
+}
+// The bank above the beach is overgrown: thickets of salal, long grass gone pale, ferns where it is shaded. It is drawn from far off, unlike what grows by your feet (06b)
+function buildBank() {
+  const r = mulberry32(27182), low = P().tex < 1024, L = { salal: [], dry: [], tuft: [], fern: [] }, q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let z = -620; z < 560; z += low ? 1.9 : 1.15) for (let k = 0; k < 6; k++) { const zz = z + r() * 1.2, s = -2.9 - r() * 14.5, x = shoreX(zz) + s, a = r(), b = r(), sz = 0.75 + r() * 0.75, ry = r() * 6.28, g = occGet(x, zz); if ((g && (g !== 3 || s < -9.2)) || Math.abs(zz - 118) < 5.5 || !beachFree({ x, z: zz })) continue;
+    const y = drawnHeight(x, zz), rd = nearestRoad(x, zz); if (y < -2.75 || (rd && rd.d - rd.half < 3)) continue; const thick = fbm(zz * 0.05, s * 0.13, 2, 48), edge = smooth(-2.75, -2.2, y);
+    const id = thick > 0.5 ? (a < 0.72 * edge ? 'salal' : a < 0.86 ? 'dry' : a < 0.93 ? 'fern' : null) : thick > 0.38 ? (a < 0.16 * edge ? 'salal' : a < 0.62 ? 'dry' : a < 0.76 ? 'tuft' : null) : a < 0.42 ? 'dry' : a < 0.5 ? 'tuft' : null; if (!id) continue;
+    L[id].push({ x, y: y - 0.07, z: zz, s: sz * (id === 'salal' ? 1.2 : 1), h: sz * (id === 'salal' ? 1.25 : 1) * (0.8 + b * 0.4), ry, t: 0.72 + 0.4 * r() }); }
+  // everything leans out with the slope, as things on a bank do
+  const mat = windify(foliageMat({ map: underTex(), vcol: true, fold: 2, sheen: 0.55, rough: 0.55, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.35), nn = V3(0, 0, 0), qa = new THREE.Quaternion(), put = (t, m) => { const d = 0.7; nn.set(drawnHeight(t.x - d, t.z) - drawnHeight(t.x + d, t.z), 2 * d * 1.5, drawnHeight(t.x, t.z - d) - drawnHeight(t.x, t.z + d)).normalize(); m.compose(V3(t.x - nn.x * 0.12 * t.s, t.y - 0.1 * (1 - nn.y) * 3 * t.s, t.z - nn.z * 0.12 * t.s), qa.setFromUnitVectors(UP, nn).multiply(q.setFromEuler(e.set(0, t.ry, 0))), V3(t.s, t.h, t.s)); }, tint = (t) => new THREE.Color(1, 1, 1).setScalar(t.t * underShade(t.x, t.z, t.y));
+  const cards = low ? 2 : 3; instanced(makeShrubGeo(4, 7, low ? 12 : 20), mat, L.salal, put, { shadow: !low, tint: (t) => { const c = tint(t); c.r *= 0.72; c.g *= 0.8; c.b *= 0.7; return c; }, far: low ? 220 : 380, lod: crossGeo(0.256, 0.506, 0.744, 0.998, 1.15, 0.86, 3, 0.4, 0.85), lodAt: low ? 24 : 45, chunk: 14000 });
+  instanced(crossGeo(0.628, 0.002, 0.998, 0.5, 1.1, 0.95, cards, 0.25), mat, L.dry, put, { tint, far: low ? 130 : 220, chunk: 12000 }); instanced(crossGeo(0.252, 0.002, 0.622, 0.5, 1.0, 0.85, cards, 0.2), mat, L.tuft, put, { tint, far: low ? 110 : 180, chunk: 12000 }); instanced(fernGeo(), mat, L.fern, put, { tint, far: low ? 80 : 140, chunk: 12000 });
+  SHORELOG.bank = Object.values(L).map((v) => v.length);
 }
 
 // =====================================================================================
@@ -7831,7 +7845,7 @@ function nearGround(m, R, flutter) { // shrink to nothing at the edge of the dra
 function buildUnder() {
   const low = P().tex < 1024, k = low ? 1 : 1.65, cap = low ? 1 : 2.6, tex = underTex(), plant = (R, f, o = {}) => nearGround(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.45, rough: 0.6, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5, ...o }), R, f);
   const wood = (R) => nearGround(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xc8c8ba, wetDark: 0.62, wetRough: 0.55, wetScale: 0.8, wetReflect: 0.05, normalScale: 1.4 }), R, 0);
-  const def = { fern: [fernGeo(), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [makeShrubGeo(77, 7), plant(44 * k, 0.03, { sheen: 0.7, rough: 0.5 }), 44 * k, 150], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
+  const def = { fern: [fernGeo(), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [makeShrubGeo(4, 7, low ? 13 : 20), plant(44 * k, 0.03, { sheen: 0.7, rough: 0.5 }), 44 * k, 150], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
     stick: [(() => { const b = meshBuf(); bufTube(b, [V3(-0.5, 0.02, 0), V3(-0.1, 0.05, 0.04), V3(0.5, 0.03, -0.05)], [0.022, 0.017, 0.006], 3, 1, [0.8, 0.8, 0.8]); bufTube(b, [V3(0, 0.05, 0.03), V3(0.28, 0.07, 0.2)], [0.012, 0.004], 3, 1, [0.8, 0.8, 0.8]); return bufGeo(b); })(), nearGround(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.6, wetRough: 0.5 }), 24 * k, 0), 24 * k, 150], log: [makeLogGeo(31, { sides: low ? 10 : 14, rings: low ? 5 : 8, bend: 0.45, moss: 1, rep: [3, 6] }), wood(85 * k), 85 * k, 60], litter: [litterGeo(), nearGround(wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, fray: 1.1, norm: 0.115, puddles: 0, wetDark: 0.7, wetRough: 0.85, wetReflect: 0.03, envI: 0.55, polygonOffset: true }), 60 * k, 0), 60 * k, 90], stump: [stumpGeo(), wood(70 * k), 70 * k, 50],
     leaf: [looseLeafGeo(), nearGround(foliageMat({ map: mapleTex(), vcol: true, fold: 2, sheen: 0.8, rough: 0.42, cut: 0.4, bias: 0.5 }), 24 * k, 0), 24 * k, 170] };
   UNDER.kinds = Object.entries(def).map(([id, [geo, mat, R, n]]) => { const im = new THREE.InstancedMesh(geo, mat, Math.round(n * cap)); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = !low && ['fern', 'salal', 'log', 'stump'].includes(id); im.layers.set(LAYER_FINE); scene.add(im); return { id, im, R2: R * R }; });
@@ -7865,6 +7879,7 @@ function underCell(ci, cj) {
     if (id === 'log') { const len = 4 + r() * 9, R = 0.2 + r() * 0.3, c = Math.cos(ry), sn = Math.sin(ry); if (occRectMax(x, z, len + 1, 2, ry) || d < len / 2 + 1.5) continue; const H = [0, 1, 2, 3, 4, 5, 6].map((i) => { const u = (i / 6 - 0.5) * len; return drawnHeight(x + c * u, z - sn * u); }), h0 = H[0], h1 = H[6]; let gap = 0, rise = 0; H.forEach((v, i) => { const e = lerp(h0, h1, i / 6) - v; gap = Math.max(gap, e); rise = Math.max(rise, -e); }); if (gap + rise > R * 1.3) continue; m.compose(pv.set(x, (h0 + h1) / 2 - gap * 0.75 + R * 0.55, z), q.setFromEuler(e.set(0, ry, Math.atan2(h1 - h0, len), 'YXZ')), sv.set(len, R, R)); (out.log || (out.log = [])).push([x, z, Float32Array.from(m.elements), tn, tn, tn]); }
     else if (id === 'stump') { const R = 0.34 + r() * 0.42; put(id, x, y(), z, R, 0.7 + r() * 0.5, R, ry, tn); }
     else if (id === 'stick') put(id, x, y() + 0.03, z, 0.8 + r() * 1.7, 1, 1, ry, tn);
+    else if (id === 'salal') put(id, x, y(), z, sz * 1.25, sz * 1.25 * (0.85 + r() * 0.35), sz * 1.25, ry, tn * 0.76, 0, w * 0.5 - 0.06);
     else put(id, x, y(), z, sz * f, sz * f * (0.85 + r() * 0.35), sz * f, ry, tn, 0, w);
   }
   return out;

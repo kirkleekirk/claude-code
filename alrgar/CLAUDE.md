@@ -103,7 +103,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05x_motel_inside.js` | Inside the Driftwood: `DRIFT` print sheet, repeating surfaces (`driftTex`: wallpaper, shag, linoleum…), `officeInside()` (Lorraine, the glass, key rack, a clock that shows the game's time, the fishing show), `room9Inside()` and `bath9Inside()`. Helpers worth reusing: `pineWall`, `gridWall`, `tileWall`, `softLoft` (smooth rounded shapes from rings), `drape`, `drapedCover`, `tvSet`, `tableLamp` |
 | `05s_cemetery.js` | Pioneer Cemetery: the list of graves (`GRAVES`), stone carving, iron, the Ashgrove tomb |
 | `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
-| `05da_shore.js` | The beach: driftwood that rests on sand, boulders and other logs (`restLog`), sticks, the tide's line of weed, and the edge of the sea (`buildSwash`: shallow water, waves, foam). |
+| `05da_shore.js` | The beach: driftwood that rests on sand, boulders and other logs (`restLog`), sticks, the tide's line of weed, and the edge of the sea (`buildSwash`: shallow water, waves, foam), and what grows on the bank above it (`buildBank`). |
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
 | `05f_world_landmarks.js` | Ball field, graded pads, `buildLandmarks()` |
 | `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, chain-link wire |
