@@ -189,7 +189,7 @@ const SPLAT_GLSL = `
   #define G_LAYER( W, T, TN, SC, K, GN ) if ( W > 0.02 ) { vec3 lc = textureGrad( T, gU * SC, gx * SC, gy * SC ).rgb, ln = textureGrad( TN, gU * SC, gx * SC, gy * SC ).xyz; float lw = smoothstep( 0.32, 0.68, W + ( dot( lc, vec3( 0.333 ) ) - dot( gc, vec3( 0.333 ) ) ) * K * ( 1.0 - abs( W * 2.0 - 1.0 ) ) ); gc = mix( gc, lc, lw ); gf = mix( gf, lc * GN, lw ); pkS = mix( pkS, ln, lw ); }
   G_LAYER( gm.x, tDuff, tDuffN, 0.93, 2.2, ${glv('duff')} )
   G_LAYER( gm.y, tGrav, tGravN, 1.0, 2.0, ${glv('gravel')} )
-  G_LAYER( gm.z, tSand, tSandN, 0.8, 1.0, ${glv('sand')} )
+  G_LAYER( gm.z, tSand, tSandN, 0.8, 1.0, ( ${glv('sand')} * vec3( 0.72, 0.73, 0.75 ) ) )
   if ( gm.w > 0.02 ) { // cliffs and cut banks: projected from the side so the rock is never stretched
     vec3 rn = abs( inverseTransformDirection( normalize( vNormal ), viewMatrix ) ); vec2 rU = ( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42, rx = dFdx( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42, ry = dFdy( rn.x > rn.z ? vWP.zy : vWP.xy ) * 0.42; if ( rn.y > 0.8 ) { rU = gU; rx = gx; ry = gy; }
     vec3 lc = textureGrad( tRock, rU, rx, ry ).rgb, ln = textureGrad( tRockN, rU, rx, ry ).xyz; float lw = smoothstep( 0.3, 0.7, gm.w ); gf = mix( gf, lc * ${glv('rock')}, lw ); pkS = mix( pkS, ln, lw );
@@ -290,11 +290,12 @@ function wetMat(o = {}) {
         puddle = smoothstep( uPudTh, uPudTh + 0.09, pn ) * uWetP.w * smoothstep( 0.15, 0.6, uWet );` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
-        diffuseColor.rgb *= mix( 1.0, 0.68, puddle );`)
+        diffuseColor.rgb *= mix( 1.0, 0.68, puddle );
+        float tide = 0.0; ${splat ? `tide = 1.0 - smoothstep( 0.06, 0.34, vWP.y - ( ${WORLD.waterLevel.toFixed(2)} ) - ( nB - 0.5 ) * 0.16 - ( nS - 0.5 ) * 0.08 ); diffuseColor.rgb *= mix( 1.0, 0.5, tide );` : ''}   // sand the last wave reached is dark and shines`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix( roughnessFactor, roughnessFactor * uWetP.x, wetF );
         roughnessFactor = mix( roughnessFactor, 0.42, paintMask );
-        roughnessFactor = mix( roughnessFactor, 0.03, puddle );`)
+        roughnessFactor = mix( mix( roughnessFactor, 0.24, tide ), 0.03, puddle );`)
       .replace('#include <wet_normals>', `${pud > 0 ? `
         {
           vec3 gN = normalize( vNormal );

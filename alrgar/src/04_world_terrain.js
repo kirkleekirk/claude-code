@@ -413,9 +413,11 @@ function buildWater() {
         vec3 mapN = normalize( ( texture2D( normalMap, vNormalMapUv + vec2( uTime * 0.006, uTime * 0.002 ) ).xyz * 2.0 - 1.0 ) + ( texture2D( normalMap, vNormalMapUv * 1.9 - vec2( uTime * 0.004, - uTime * 0.007 ) ).xyz * 2.0 - 1.0 ) );
         vec2 rgw = rainRipples( vNormalMapUv * 14.0, uTime ) * uRain; mapN.xy += rgw * 0.9;`);
   };
-  const g = new THREE.PlaneGeometry(12000, 12000, 1, 1); g.rotateX(-Math.PI / 2);
-  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 12000 / 18, uv.getY(i) * 12000 / 18);
-  const m = new THREE.Mesh(g, mat); m.position.set(2500, WORLD.waterLevel, 0); m.receiveShadow = true; scene.add(m);
+  // a grid, fine along the town: two triangles twelve kilometres long are not flat enough for the depth buffer, and the sea crept up the beach
+  const span = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / n), gx = [...span(-3500, -1000, 2), ...span(-1000, 0, 4), ...span(0, 450, 15), ...span(450, 1000, 5), ...span(1000, 3000, 4), 3000, 5000, 8500], gz = [-6000, -4000, -2500, ...span(-1500, -700, 6), ...span(-700, 700, 35), ...span(700, 1500, 6), 1500, 2500, 4000, 6000];
+  const g = new THREE.PlaneGeometry(1, 1, gx.length - 1, gz.length - 1); g.rotateX(-Math.PI / 2); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, gx[i % gx.length], 0, gz[Math.floor(i / gx.length)]); }
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, gx[i % gx.length] / 18, -gz[Math.floor(i / gx.length)] / 18);
+  const m = new THREE.Mesh(g, mat); m.position.set(0, WORLD.waterLevel, 0); m.receiveShadow = true; scene.add(m);
 }
 
 // ---------------------------------- roads ----------------------------------

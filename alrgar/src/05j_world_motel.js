@@ -345,7 +345,7 @@ function buildMotelSign(F, y0) {
   M.vacLight = addAnchor({ pos: SN.P(0.6, 4.2, 1.4), dir: SN.D(0, -1, 0.6).normalize(), color: new THREE.Color(1.0, 0.2, 0.12), power: 70, angle: 1.25, penumbra: 0.85, distance: 18, glow: 0.04, kind: 'neon', group: 'blink' });
   M.driftLight = addAnchor({ pos: SN.P(0, 7.2, 1.8), dir: SN.D(0, -1, 0.55).normalize(), color: new THREE.Color(0.32, 0.94, 0.88), power: 60, angle: 1.3, penumbra: 0.9, distance: 24, glow: 0.03, kind: 'neon', group: 'blink' });
   // a log of driftwood at the foot of the sign, rope and all
-  { const lf = new Frame(...F.P(7.0, 0, -7.2).toArray(), F.ry + 0.3), g = cylGeo(0.3, 0.42, 3.6, 8, 1); lf.add('wood', g, 0, 0.42, 0, C(0xb8b0a0), 0, 0, Math.PI / 2 - 0.08); lf.add('wood', cylGeo(0.12, 0.2, 1.4, 6, 1), -0.9, 0.62, 0.3, C(0xa8a090), 0, 0.5, 1.2); lf.add('wood', cylGeo(0.1, 0.16, 1.1, 6, 1), 0.9, 0.62, -0.2, C(0xa8a090), 0, -0.4, 1.0); colO(lf, -1.9, 1.9, -0.5, 0.5); }
+  { const lf = new Frame(...F.P(7.0, 0, -7.2).toArray(), F.ry + 0.3), n = 4.3; addStatic(makeDriftGeo(0, 1949), driftMat(), lf.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.3, 0)).multiply(new THREE.Matrix4().makeRotationZ(-0.03)).multiply(new THREE.Matrix4().makeScale(n, n * 2.1, n * 2.1))); colO(lf, -1.9, 1.9, -0.5, 0.5); }
 }
 
 // ---------------------------------------------------------------- the lot: parked cars, two lamps on poles, a curb at the front, the old Marlowe parked where the sheriff's car sat
