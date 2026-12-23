@@ -96,6 +96,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05c_world_houses.js` | Neighbourhood houses (`planHouse`, `buildHouse`, `HOUSES`), fences, mailboxes, power poles (`polesAlong`), street signs |
 | `05o_houses.js` | House parts: roofs, porches, steps, railings, chimneys, fences, mailboxes |
 | `05p_civic.js` | Gas station, school, church; steel sash, pumps, cut-out letters (`cutLetters`), `linePaint` |
+| `05pb_school_grounds.js` | Sidewalk, front walk, fence, crossing and signs at the school, `SCHOOL.trees`, and its people by the hour (`schoolFolk`: before the bell, recess 10:15 to 11:36, home time). Built after the houses, so it moves nobody. `besideWater(z, e, side)` gives a spot beside Water Street; `zoneSign` finds a free one |
 | `05q_harbor.js` | Marina, boats, harbormaster, cannery |
 | `05r_mill.js` | Walk-in sawmill, burner, chain-link fence, water tower |
 | `05t_ferry.js` | The Old Ferry Dock: landing, transfer span, lifting frame, wing walls, ticket shed, the Constance stone. `FERRY.end` and `FERRY.locket` mark where Molly stands and where the locket sits |
@@ -287,6 +288,7 @@ These are learned the hard way. Follow them.
 - Walkers step round the camera (`stepRound`) and the walking camera cannot pass through people (`bumpPeople`).
 - `poleGeo` is a round pole with smooth sides; `layFallen` lays a fir with its torn root plate; `makeDecidGeo`'s `grow()` takes `flare`, `crotch`, `root`, `grey`. Leaf sheets come from `tools/make_foliage.py`, people from `tools/make_people.py`.
 - `vRoadUV.z` (`open`) is 0 where a road lies inside another road or a turning circle: no edge line, no gravel, no puddle rim there.
+- A yard tree with `late: true` is pushed last and drops its own leaves, so no other tree changes. Worn road paint: `wetMat` with `fray` and an `aEdge` that is lower in the wheel tracks. Parked cars take `plain: true` to keep exactly the paint you give.
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status

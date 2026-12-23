@@ -113,7 +113,7 @@ function buildOctober() {
   crow(92, 72, -1.2); crow(141, 70, 1.4);
   for (const h of HOUSES) if (!h.abandoned && r() < 0.035) { const F = new Frame(h.x, h.floorY, h.z, h.ang), p = F.P(-h.w / 2 - 2.5, 0, 4.5); if (occGet(p.x, p.z) === 0) crow(p.x, p.z, h.ang + 0.4); }
   // leaves under every maple, drifted into the gutters
-  for (const t of YARD_TREES) { if (t.kind !== 0) continue; const n = 10 + Math.floor(r() * 8); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6.5 * t.s; OCT.leaves.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, s: 1.2 + r() * 1.6, ry: r() * 6.28 }); } }
+  for (const t of YARD_TREES) { if (t.kind !== 0 || t.late) continue; const n = 10 + Math.floor(r() * 8); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6.5 * t.s; OCT.leaves.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, s: 1.2 + r() * 1.6, ry: r() * 6.28 }); } }
   for (const rd of ROADS) if (['res', 'lane'].includes(rd.spec.style)) for (let i = 0; i < rd.S.length; i += 3) { if (r() > 0.18) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half - 0.35; OCT.leaves.push({ x: q.x - q.tz * sd * off, z: q.z + q.tx * sd * off, s: 0.8 + r() * 0.8, ry: r() * 6.28 }); }
   // posters on the poles, facing the street; a bulletin board by the memorial
   POLES.forEach((p, i) => { if (r() > 0.42) return; const F = new Frame(p.x, p.y, p.z, p.ang); const k = r(), idx = k < 0.34 ? (r() < 0.5 ? 0 : 9) : k < 0.44 ? 4 : k < 0.52 ? 2 : k < 0.6 ? 3 : k < 0.66 ? 5 : k < 0.72 ? 1 : k < 0.78 ? 7 : k < 0.84 ? 8 : k < 0.9 ? 6 : k < 0.95 ? 10 : 11;

@@ -4470,7 +4470,7 @@ function gravelSkirt(cx, cz, w, d, y, wide, cuts = []) {   // loose gravel round
   const side = (x0, z0, x1, z1, nx, nz) => { const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.7)); for (let i = 0; i <= n; i++) add(lerp(x0, x1, i / n), lerp(z0, z1, i / n), nx, nz); for (let k = 1; k < 4; k++) { const a = Math.atan2(nz, nx) + k * Math.PI / 8; add(x1, z1, Math.cos(a), Math.sin(a)); } };
   side(hw, -hd, hw, hd, 1, 0); side(hw, hd, -hw, hd, 0, 1); side(-hw, hd, -hw, -hd, -1, 0); side(-hw, -hd, hw, -hd, 0, -1);
   const pos = [], uv = [], ed = [], ix = [], out = [], K = 4; for (const [x, z, nx, nz] of R) { const W = Math.max(0.45, wide + (fbm(x * 0.5, z * 0.5, 2, 33) - 0.5) * 1.1);
-    [[-0.06, 1.6, 0], [0.1, 1.3, 0.12], [W * 0.5, 0.72, 0.62], [W + 0.25, 0, 1]].forEach(([o, e, t]) => { const px = x + nx * o, pz = z + nz * o, g = drawnHeight(px, pz) + 0.03, c = cuts.length ? Math.min(...cuts.map((f) => f(px, pz))) : 9; pos.push(px, (t ? Math.max(g, lerp(y - 0.005, g, t)) : y - 0.005) - 0.07 * smooth(0.25, -0.15, c), pz); uv.push(px / 2.5, pz / 2.5); ed.push(Math.min(e, c + 0.9)); out.push(c < -0.9); }); }
+    [[-0.06, 1.6, 0], [0.1, 1.3, 0.12], [W * 0.5, 1.06, 0.7], [W + 0.25, 0, 1]].forEach(([o, e, t]) => { const px = x + nx * o, pz = z + nz * o, g = drawnHeight(px, pz) + 0.03, c = cuts.length ? Math.min(...cuts.map((f) => f(px, pz))) : 9; pos.push(px, (t ? Math.max(g, lerp(y - 0.005, g, t)) : y - 0.005) - 0.07 * smooth(0.25, -0.15, c), pz); uv.push(px / 2.5, pz / 2.5); ed.push(Math.min(e, c + 0.9)); out.push(c < -0.9); }); }
   for (let i = 0; i < R.length; i++) { const a = i * K, b = (i + 1) % R.length * K; for (let k = 0; k < K - 1; k++) { const q = [a + k, a + k + 1, b + k + 1, b + k]; if (!q.every((v) => out[v])) ix.push(q[0], q[2], q[1], q[0], q[3], q[2]); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); g.setIndex(ix); g.computeVertexNormals(); addStatic(g.toNonIndexed(), MATS.shoulder);
 }
@@ -4536,7 +4536,7 @@ function buildSchool() {
     M.taper(0, 0, 0, 3.1, 0.055, 0.05); M.strut([0, 2.5, 0], [0, 3.2, 0.9], 0.06, 0.06); M.strut([0, 3.05, 0], [0, 3.45, 0.88], 0.045, 0.045); M.put(S, 'metal', C(0x6a6e6c)); S.add('paintedMetal', roundBox(1.4, 0.95, 0.045, 0.02, 1), 0, 2.86, 0.94, C(0xd4d0c4)); const R = new MeshBits(); R.ring(-0.3, 0.3, 3.0, 3.44, 0.045, 0.963, 0.967); R.put(S, 'paintedMetal', C(0xa8361c)); const g = new THREE.TorusGeometry(0.23, 0.01, 6, 20); g.rotateX(Math.PI / 2); S.add('metal', g, 0, 3.05, 1.24, C(0xb0461e)); for (const s of [-0.05, 0.05]) S.box('metal', s, 3.05, 0.99, 0.02, 0.02, 0.08, C(0xb0461e)); const N = new MeshBits(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = a + 0.52, p = (t, r, v) => [Math.cos(t) * r, v, 1.24 + Math.sin(t) * r]; if (i % 5 === 2) continue; N.strut(p(a, 0.23, 3.04), p(b, 0.17, 2.8), 0.008, 0.008); N.strut(p(b, 0.23, 3.04), p(a, 0.17, 2.8), 0.008, 0.008); } N.put(S, 'trim', C(0xc8c4b8)); propCol(S, 0.12);
     line(-1.8, 1.24, -1.8, 7.0); line(1.8, 1.24, 1.8, 7.0); line(-1.8, 5.8, 1.8, 5.8); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI, b = (i + 1) / 16 * Math.PI, p = (t, r) => [Math.cos(t) * r, h, 5.8 + Math.sin(t) * r]; L.face(p(a, 1.75), p(b, 1.75), p(b, 1.8), p(a, 1.8), [0, 1, 0]); }
     for (let k = 0; k < 8; k++) { const zz = 2.0 + k * 0.46, two = k === 3 || k === 6, xx = 6.4; line(xx - (two ? 0.46 : 0.23), zz, xx + (two ? 0.46 : 0.23), zz); line(xx - (two ? 0.46 : 0.23), zz + 0.46, xx + (two ? 0.46 : 0.23), zz + 0.46); for (const s of [-1, 1]) line(xx + s * (two ? 0.46 : 0.23), zz, xx + s * (two ? 0.46 : 0.23), zz + 0.46); if (two) line(xx, zz, xx, zz + 0.46); } addStatic(L.geo(), linePaint(), S.m); }
-  schoolBus(subFrame(F, 18.6, G0, 8.7, -Math.PI / 2)); { const p = F.P(-20.5, 0, 15.2); swingSet(new Frame(p.x, drawnHeight(p.x, p.z), p.z, F.ry), 0, 0, 0); colL(F, -22.3, -18.7, 14.9, 15.5); }
+  schoolBus(subFrame(F, 18.6, G0, 8.7, -Math.PI / 2)); { const p = F.P(-11.4, 0, 15.6); swingSet(new Frame(p.x, drawnHeight(p.x, p.z), p.z, F.ry), 0, 0, 0); colL(F, -13.2, -9.6, 15.3, 15.9); }
   ballField(cx, cz, q); occRect(cx + 1, cz, 38, 62, 0, 2); openMark(cx + 20, cz + 30, 55, 1);
 }
 const linePaint = () => { if (!CIVIC.paint) { CIVIC.paint = wetMat({ tex: TEX.asphalt, norm: 0.5, neutral: 0.9, wetDark: 0.7, wetRough: 0.4, polygonOffset: true }); CIVIC.paint.polygonOffsetFactor = -4; CIVIC.paint.polygonOffsetUnits = -8; } return CIVIC.paint; };
@@ -4652,6 +4652,77 @@ function updateCivic() {
   CIVIC.open = isOnHours(STATE.hour, [7, 19.5]); if (CIVIC.door) CIVIC.door.visible = !CIVIC.open;
   if (CIVIC.ceil) CIVIC.ceil.emissiveIntensity = 0.05 + 0.3 * (LOOK.lamps ?? 0) + 0.22 * (1 - (LOOK.night ?? 0));
   const I = CIVIC.inBay, p = camera.position; if (I && p.x > I.x0 && p.x < I.x1 && p.z > I.z0 && p.z < I.z1 && p.y < I.y + 3.9) STATE.indoor = true;
+}
+// =====================================================================================
+// THE SCHOOL'S GROUNDS — a sidewalk along Water Street, a front walk between two brick piers, a low fence, the crossing with its 1990s signs, two maples the first class planted, the teachers' cars
+// Built after the houses, so that nothing here claims a neighbour's land. CIVIC.school is the building's frame: +z faces the street (west), +x runs south
+// =====================================================================================
+const SCHOOL = { trees: [{ x: 87.4, z: 32.2, s: 1.22, kind: 0, late: true }, { x: 87.0, z: 46.4, s: 1.12, kind: 0, late: true }, { x: 88.6, z: 7.6, s: 0.95, kind: 0, late: true }], walk: null };
+const waterAt = (z) => { const S = ROADS.find((r) => r.spec.id === 'water').S; let i = 1; while (i < S.length - 1 && S[i].z < z) i++; const a = S[i - 1], b = S[i], t = clamp((z - a.z) / (b.z - a.z || 1), 0, 1), l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z, tx: (b.x - a.x) / l, tz: (b.z - a.z) / l }; };
+const besideWater = (z, e, side = 1) => { const q = waterAt(z), o = (3.15 + e) * side; return { x: q.x + q.tz * o, z: z - q.tx * o, y: q.y, tx: q.tx, tz: q.tz }; };   // e metres outside the edge of the road, side 1 = the school's
+function schoolCell(kind) {   // the two signs every driver learns first
+  const key = 'zone' + kind; if (SIGNA.cache.has(key)) return SIGNA.cache.get(key); const { x0, y0, cw: w, ch: h, uv, full } = signCell(kind === 'speed' ? 0.5 : 1, 288); if (full) return uv; const g = SIGNA.g, r = mulberry32(kind.length * 911), Y = '#d9a514', K = '#15140f';
+  g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  if (kind === 'speed') {
+    g.fillStyle = '#ecebe4'; g.fillRect(0, 0, w, h); g.fillStyle = Y; g.fillRect(0, 0, w, h * 0.17); g.strokeStyle = K; g.lineWidth = 2.5; g.strokeRect(5, 5, w - 10, h - 10); g.beginPath(); g.moveTo(5, h * 0.17); g.lineTo(w - 5, h * 0.17); g.stroke();
+    g.fillStyle = K; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, y, s] of [['SCHOOL', 0.095, 0.1], ['SPEED', 0.25, 0.105], ['LIMIT', 0.355, 0.105], ['20', 0.54, 0.25], ['WHEN CHILDREN', 0.745, 0.06], ['ARE', 0.82, 0.06], ['PRESENT', 0.895, 0.06]]) { g.font = `400 ${h * s}px ${FONT_BLOCK}`; const m = g.measureText(t).width, k = Math.min(1, (w - 22) / m); g.save(); g.translate(w / 2, h * y); g.scale(k, 1); g.fillText(t, 0, 0); g.restore(); }
+  } else {
+    const P = (k) => { g.beginPath(); for (const [x, y] of [[0.5, 0], [1, 0.5], [1, 1], [0, 1], [0, 0.5]]) g.lineTo(w * (0.5 + (x - 0.5) * k), h * (0.53 + (y - 0.53) * k)); g.closePath(); };
+    g.fillStyle = Y; g.fillRect(0, 0, w, h); P(0.93); g.strokeStyle = K; g.lineWidth = 4.5; g.stroke();
+    // two children walking, the bigger one with books
+    const child = (x, y, s, girl) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = g.strokeStyle = K; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.arc(0, -92, 13, 0, 7); g.fill(); g.lineWidth = 15; const L = (...p) => { g.beginPath(); p.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.stroke(); };
+      g.beginPath(); g.moveTo(-13, -76); g.lineTo(13, -76); if (girl) { g.lineTo(24, -26); g.lineTo(-24, -26); } else { g.lineTo(11, -34); g.lineTo(-12, -34); } g.closePath(); g.fill(); L([-4, -34], [-15, -16], [-24, 0]); L([5, -34], [17, -18], [16, 0]); g.lineWidth = 10; L([-10, -70], [-24, -52], [-20, -38]); L([10, -70], [22, -54], [33, -48]); if (!girl) g.fillRect(24, -60, 20, 14); g.restore(); };
+    child(w * 0.36, h * 0.86, h / 288 * 1.38, false); child(w * 0.68, h * 0.86, h / 288 * 1.1, true); if (kind === 'cross') { g.fillStyle = K; for (const y of [0.885, 0.91]) g.fillRect(w * 0.17, h * y, w * 0.66, 2.5); }
+  }
+  for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${90 + r() * 50},${60 + r() * 30},30,${r() * 0.1})`; g.fillRect(r() * w, r() * h, 1 + r() * 3, 2 + r() * 14); } g.restore(); SIGNA.cache.set(key, uv); return uv;
+}
+function zoneSign(side, z, kind, south) {   // the nearest free spot beside the road; south: it is read by those who drive south
+  let p = null; for (let k = 0; k < 24 && !p; k++) { const q = besideWater(z + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.8, kind === 'cross' ? 0.62 : 1.15, side); if (occGet(q.x, q.z) !== 4 && !COLLIDERS.some((c) => q.x > c.x0 - 1 && q.x < c.x1 + 1 && q.z > c.z0 - 1 && q.z < c.z1 + 1)) p = q; } if (!p) return;
+  const ang = south ? Math.atan2(-p.tx, -p.tz) : Math.atan2(p.tx, p.tz), y = drawnHeight(p.x, p.z), F = new Frame(p.x, y, p.z, ang), uv = schoolCell(kind), M = new MeshBits(), sp = kind === 'speed', w = sp ? 0.62 : 0.86, h = sp ? 1.24 : 0.86, y0 = sp ? 1.75 : 2.1, top = y0 + h; ROADSIGNS.push([p.x, p.z]); SIGNPOSTS.push({ x: p.x, z: p.z });
+  M.bar(-0.032, 0.032, -0.4, top - 0.06, -0.075, -0.035, 'flrkt'); M.put(F, 'metal', C(0x848a88));
+  const at = (u, v, z1) => [(u - 0.5) * w, y0 + v * h, z1], U = (u, v) => [lerp(uv[0], uv[2], u), lerp(uv[1], uv[3], v)], Q = sp ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [1, 0], [1, 0.5], [0, 0.5]], A = new MeshBits(), B = new MeshBits(), put = (q) => { A.face(...q.map(([u, v]) => at(u, v, -0.014)), [0, 0, 1], q.map(([u, v]) => U(u, v))); B.face(...q.map(([u, v]) => at(u, v, -0.034)), [0, 0, -1]); };
+  put(Q); if (!sp) put([[0, 0.5], [1, 0.5], [0.5, 1], [0.5, 1]]); const rim = sp ? Q : [[0, 0], [1, 0], [1, 0.5], [0.5, 1], [0, 0.5]]; rim.forEach((a, i) => { const b = rim[(i + 1) % rim.length], nx = (b[1] - a[1]) * h, ny = -(b[0] - a[0]) * w, l = Math.hypot(nx, ny); B.face(at(...a, -0.014), at(...b, -0.014), at(...b, -0.034), at(...a, -0.034), [nx / l, ny / l, 0]); });
+  F.add('signs', A.geo(), 0, 0, 0, _white); B.put(F, 'paintedMetal', C(0x8a8e90)); for (const v of [0.18, sp ? 0.86 : 0.7]) F.add('metal', cylGeo(0.012, 0.012, 0.01, 6), 0, y0 + v * h, -0.01, C(0xa8acaa), 0, Math.PI / 2); COLLIDERS.push({ x0: p.x - 0.12, x1: p.x + 0.12, z0: p.z - 0.12, z1: p.z + 0.12 });
+}
+function buildSchoolGrounds() {
+  const F = CIVIC.school; if (!F) return; const W = new Frame(0, 0, 0, 0), q = mulberry32(71938), yb = F.P(0, -0.25, 0).y, zc = F.P(0, 0, 0).z, tones = [0xb4ada0, 0xa8a296, 0xbcb5a6, 0x9f9a8e], T = tones.map(() => new MeshBits()), walkTop = (x, z) => drawnHeight(x, z) + 0.075;
+  // ---- the walks: slabs a metre and a half long, some a little darker, one that a root has lifted
+  const slab = (c, Y, lift = 0) => { const m = T[Math.floor(q() * 4)], p = c.map(([x, z], i) => [x, Y(x, z) + (i > 1 ? lift : 0), z]), mx = (p[0][0] + p[2][0]) / 2, mz = (p[0][2] + p[2][2]) / 2; m.face(p[0], p[1], p[2], p[3], [0, 1, 0], p.map((v) => [v[0] / 2, v[2] / 2])); p.forEach((a, i) => { const b = p[(i + 1) % 4], nx = (a[0] + b[0]) / 2 - mx, nz = (a[2] + b[2]) / 2 - mz, l = Math.hypot(nx, nz); m.face(a, b, [b[0], b[1] - 0.3, b[2]], [a[0], a[1] - 0.3, a[2]], [nx / l, 0, nz / l], null, 2); }); };
+  const e0 = 0.95, e1 = 2.45, runs = [[4.6, 11.0], [23.2, 51.8], [64.6, 71.4]], g = 0.007;
+  for (const [za, zb] of runs) { const n = Math.round((zb - za) / 1.52); for (let i = 0; i < n; i++) { const a = lerp(za, zb, i / n) + g, b = lerp(za, zb, (i + 1) / n) - g, c = [besideWater(a, e0), besideWater(a, e1), besideWater(b, e1), besideWater(b, e0)]; slab(c.map((p) => [p.x, p.z]), walkTop, i === 6 && za > 20 ? 0.035 : 0); } }
+  const wx0 = besideWater(zc, e1).x + 0.02, wx1 = 92.3, hw = 1.62, frontTop = (x, z) => Math.max(walkTop(x, z), lerp(walkTop(x, z), yb + 0.016, smooth(90.2, 91.7, x))), apron = (x, z) => { const n = nearestRoad(x, z); return lerp(n.y + 0.056, walkTop(x, z), smooth(-0.1, e0, n.d - n.half)); };
+  { const n = 6; for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const a = lerp(wx0, wx1, i / n) + g, b = lerp(wx0, wx1, (i + 1) / n) - g, u = s < 0 ? -hw : g, v = s < 0 ? -g : hw; slab([[a, zc + u], [b, zc + u], [b, zc + v], [a, zc + v]], frontTop); }
+    for (const s of [-1, 1]) { const a = zc + (s < 0 ? -hw : g), b = zc + (s < 0 ? -g : hw), c = [besideWater(a, -0.12), besideWater(a, e0 - 0.014), besideWater(b, e0 - 0.014), besideWater(b, -0.12)]; slab(c.map((p) => [p.x, p.z]), apron); } }
+  T.forEach((m, i) => m.put(W, 'concreteV', C(tones[i]).multiplyScalar(1.25)));
+  const inRun = (z) => runs.some(([a, b]) => z >= a && z <= b); SCHOOL.walk = (x, z) => { const w = waterAt(z), e = (x - w.x) * w.tz - 3.15; return e >= e0 && e <= e1 && inRun(z) ? walkTop(x, z) : Math.abs(z - zc) <= hw && e > -0.12 && x < wx1 ? (e < e0 ? apron(x, z) : frontTop(x, z)) : -1e9; };
+  RAMPS.push({ x0: 78, x1: wx1, z0: 4, z1: 72, f: SCHOOL.walk });
+  // ---- brick piers where the front walk begins, and a low chain-link fence that has been leaned on for sixty years
+  const ef = 2.82, brick = _white, G = C(0x8e938f), M = new MeshBits(); const pier = (z) => { const p = besideWater(z, ef), y = drawnHeight(p.x, p.z), P = subFrame(W, p.x, y, p.z, Math.atan2(p.tx, p.tz)), b = new MeshBits(), k = new MeshBits(); b.bar(-0.24, 0.24, -0.4, 1.22, -0.24, 0.24, 'flrk', 2); b.put(P, 'brick', brick); k.bar(-0.31, 0.31, 1.22, 1.31, -0.31, 0.31, 'flrtbk', 2); k.taper(0, 0, 1.31, 1.4, 0.27, 0.12, 2); k.put(P, 'concreteV', C(0xc6bfb0).multiplyScalar(1.4)); colO(P, -0.28, 0.28, -0.28, 0.28); };
+  for (const s of [-1, 1]) pier(zc + s * 2.0);
+  for (const [za, zb] of [[5.0, 11.0], [23.2, zc - 2.26], [zc + 2.26, 51.8], [64.6, 71.0]]) { const n = Math.max(1, Math.round((zb - za) / 2.5)), at = (i) => { const p = besideWater(lerp(za, zb, i / n), ef); p.y = drawnHeight(p.x, p.z); p.l = (q() - 0.5) * 0.05; return p; }; let a = null;
+    for (let i = 0; i <= n; i++) { const b = at(i), end = i === 0 || i === n, r = end ? 0.036 : 0.026, h = end ? 1.16 : 1.08; M.strut([b.x, b.y - 0.35, b.z], [b.x + b.l, b.y + h, b.z], r * 1.7, r * 1.7); W.add('metal', lathe([[r * 1.25, 0], [r * 1.25, 0.03], [r * 0.7, 0.06], [0, 0.07]], 8), b.x + b.l, b.y + h - 0.01, b.z, G);
+      if (a) { const u = new THREE.Vector3(a.x, a.y + 0.05, a.z), v = new THREE.Vector3(b.x, b.y + 0.05, b.z), my = Math.max(0, drawnHeight((a.x + b.x) / 2, (a.z + b.z) / 2) - (a.y + b.y) / 2); u.y += my; v.y += my; addChain(u, v, 1.0 - my); M.strut([a.x + a.l, a.y + 1.05, a.z], [b.x + b.l, b.y + 1.05, b.z], 0.036, 0.036); const E = new Frame((a.x + b.x) / 2, 0, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z)); colO(E, -0.06, 0.06, -Math.hypot(b.x - a.x, b.z - a.z) / 2, Math.hypot(b.x - a.x, b.z - a.z) / 2); } a = b; } }
+  M.put(W, 'metal', G);
+  // ---- paint on the road: a ladder crossing, and SCHOOL in each lane, long enough to be read from a seat
+  { const L = new MeshBits(), at = (l, z) => { const w = waterAt(z); return [w.x + w.tz * l, w.y + 0.06, z - w.tx * l]; }, E = [], worn = (l) => { const a = Math.abs(Math.abs(l) - 1.6); return 0.1 + 0.12 * smooth(0.12, 0.62, Math.abs(a - 0.72)); }, rect = (l0, l1, z0, z1) => { const n = Math.max(2, Math.ceil(Math.abs(z1 - z0) / 0.35)), k = Math.max(2, Math.ceil(Math.abs(l1 - l0) / 0.35)), P = (i, j) => [lerp(l0, l1, j / k), lerp(z0, z1, i / n)], e = (i, j) => (i === 0 || i === n || j === 0 || j === k ? 0.055 : worn(lerp(l0, l1, j / k)));
+      for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const c = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], before = L.p.length; L.face(...c.map((q) => at(...P(...q))), [0, 1, 0], null, 1); for (let v = before; v < L.p.length; v += 3) { let best = 0, bd = 1e9; c.forEach((q, m) => { const w = at(...P(...q)), d = (w[0] - L.p[v]) ** 2 + (w[2] - L.p[v + 2]) ** 2; if (d < bd) { bd = d; best = m; } }); E.push(e(...c[best])); } } };
+    for (let k = 0; k < 7; k++) rect(-2.86 + k * 0.89, -2.46 + k * 0.89, zc - 1.25, zc + 1.25);
+    const ST = { S: ['t', 'lu', 'm', 'rl', 'b'], C: ['t', 'lu', 'll', 'b'], H: ['lu', 'll', 'm', 'ru', 'rl'], O: ['t', 'b', 'lu', 'll', 'ru', 'rl'], L: ['lu', 'll', 'b'] }, B = { t: [0, 1, 0.89, 1], m: [0.3, 0.7, 0.445, 0.555], b: [0, 1, 0, 0.11], lu: [0, 0.3, 0.5, 0.89], ll: [0, 0.3, 0.11, 0.5], ru: [0.7, 1, 0.5, 0.89], rl: [0.7, 1, 0.11, 0.5] };
+    const word = (z0, south) => [...'SCHOOL'].forEach((c, i) => { for (const s of ST[c]) { let [a, b, v0, v1] = B[s]; if (s === 'm' && c === 'S') { a = 0; b = 1; } const u = (t) => 0.3 + (i + t * 0.76) / 6 * 2.55, d = south ? 1 : -1; rect(-d * u(a), -d * u(b), z0 + d * v0 * 2.5, z0 + d * v1 * 2.5); } });
+    word(25.2, true); word(51.0, false); const G = L.geo(); G.setAttribute('aEdge', new THREE.Float32BufferAttribute(E, 1)); addStatic(G, SCHOOL.paint = wetMat({ tex: TEX.asphalt, norm: 0.5, neutral: 0.72, fray: 0.12, wetDark: 0.7, wetRough: 0.4, polygonOffset: true }), W.m); SCHOOL.paint.polygonOffsetFactor = -4; SCHOOL.paint.polygonOffsetUnits = -8; }
+  zoneSign(-1, -26, 'zone', true); zoneSign(-1, 8, 'speed', true); zoneSign(-1, zc - 3.4, 'cross', true); zoneSign(1, 102, 'zone', false); zoneSign(1, 74, 'speed', false); zoneSign(1, zc + 3.2, 'cross', false);
+  // ---- the yard: a bench and a bin by the steps, two teachers' cars along the walk while there is school
+  { const P = subFrame(F, 0, -0.25, 0, 0); parkBench(P, 5.35, 1.86); propBin(subFrame(P, -4.6, 0, 1.75, 0), 0x2c4034); const on = () => STATE.hour > 7.1 && STATE.hour < 16.4; for (const [x, c, kind] of [[-5.3, 0x5a6a72, 'square'], [4.75, 0x7a3a2c, 'wagon']]) { const p = F.P(x, 0, 10.75), d = F.D(1, 0, 0); placeCar('sedan', p.x, p.z, Math.atan2(d.x, d.z), c, { y: yb + 0.02, kind, prop: true, plain: true, age: 0.62, on }); } }
+  // ---- leaves under the maples
+  for (const t of SCHOOL.trees) for (let k = 0; k < 20; k++) { const a = q() * 6.28, d = Math.sqrt(q()) * 5.6 * t.s, x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d; if (SCHOOL.walk(x, z) < -1e8) OCT.leaves.push({ x, z, s: 1.1 + q() * 1.5, ry: q() * 6.28 }); }
+}
+function schoolFolk(st) {   // before the bell, recess, home time
+  const F = CIVIC.school; if (!F) return; const at = (x, z) => F.P(x, 0, z).setY(0), to = (x, z) => { const d = F.D(x, 0, z); return Math.atan2(d.x, d.z); }, kid = (o) => Object.assign({ kid: true, hat: null, flat: true }, o), tops = [0xb8501c, 0x2f5f8f, 0x8a2a22, 0x2a6a44, 0x7a4a86, 0xc09a2a], R = [10.25, 11.6];
+  [[-13.2, 8.5, 0, -1], [-11.9, 6.6, -1, -0.3], [-14.5, 5.6, 1, 0.3], [-19.5, 7.1, 0, -1], [-17.7, 5.4, -0.8, -0.6]].forEach(([x, z, dx, dz], i) => st(at(x, z), to(dx, dz), R, 'idle', kid({ top: tops[i], pants: i % 2 ? 0x2a3450 : 0x4a4236 })));
+  [[[-24, 9.6], [-17, 10.4], [-10.8, 10.6], [-7.6, 8.4]], [[-23, 10.8], [-15, 9.6], [-8.4, 7.0], [-7.8, 4.4]]].forEach((P, i) => person(kid({ path: P.map(([x, z]) => at(x, z)), hours: R, speed: 2.7 + i * 0.3, jog: true, top: tops[4 + i], pants: 0x2a3450 })));
+  const land = F.P(-2.3, 0.62, 3.0); st(land, to(-0.8, 0.5), [7.4, 8.3], 'idle', { kind: 'lady', top: 0x5a3a4a, hat: null }); st(land, to(-0.9, 0.3), R, 'idle', { kind: 'lady', top: 0x5a3a4a, hat: null });
+  const g = besideWater(38 + 1.9, 0.45), yaw = Math.atan2(-g.tz, g.tx) + 0.5; for (const h of [[7.2, 8.4], [14.8, 16.1]]) st(new THREE.Vector3(g.x, 0, g.z), yaw, h, 'idle', { kind: 'vest', hatKind: 'cap', top: 0xd8611a, hat: 0xd8611a, pants: 0x2a3040 });
+  const w = (z, e = 1.7) => { const p = besideWater(z, e); return new THREE.Vector3(p.x, 0, p.z); }, inn = [w(38), at(0, 11), at(0.6, 7.2)]; [[24, 0], [51, 0.7], [5, 1.2]].forEach(([z, d], i) => { for (const h of [[7.3, 8.25], [15.0, 16.3]]) person(kid({ path: [w(z), w(lerp(z, 38, 0.5)), w(38 + Math.sign(z - 38) * 1.2), ...inn], hours: h, speed: 1.35 + i * 0.12, top: tops[(i + (h[0] > 12 ? 3 : 0)) % 6], pants: 0x2f3648 })); });
 }
 
 // =====================================================================================
@@ -6581,6 +6652,7 @@ function buildGreenery() {
   const r = mulberry32(2468);
   for (let z = -480; z < 420; z += 9) { if (r() < 0.45) continue; const x = shoreX(z) - 14 - r() * 18; if (occDiskFree(x, z, 3)) { YARD_TREES.push({ x, z, s: 0.7 + r() * 0.5, kind: 1 }); occDisk(x, z, 3, 5); } }
   for (const rd of ROADS) { if (!['hwy', 'rural'].includes(rd.spec.style)) continue; for (let i = 0; i < rd.S.length; i += 6) { if (r() < 0.55) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half + 5.5 + r() * 4; const x = q.x - q.tz * sd * off, z = q.z + q.tx * sd * off; if (occDiskFree(x, z, 3) && coreMask(x, z) < 0.3) { YARD_TREES.push({ x, z, s: 0.75 + r() * 0.5, kind: r() < 0.7 ? 1 : 0 }); occDisk(x, z, 3, 5); } } }
+  YARD_TREES.push(...SCHOOL.trees); for (const t of SCHOOL.trees) occDisk(t.x, t.z, 1.2, 2);   // last, so that every other tree keeps its shape
   buildDecid();
   // garden shrubs: rhododendrons and box mostly, a burning bush gone red here and there, hydrangeas dried on the stem
   const shrubMat = windify(foliageMat({ map: bushTex(), vcol: true, fold: 2, sheen: 0.2, rough: 0.64, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.3), kindOf = (t) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); return h > 0.9 ? 2 : h > 0.76 ? 3 : h > 0.4 ? 0 : 1; }, near = P().tex < 1024 ? 170 : 320;
@@ -6976,7 +7048,7 @@ function buildOctober() {
   crow(92, 72, -1.2); crow(141, 70, 1.4);
   for (const h of HOUSES) if (!h.abandoned && r() < 0.035) { const F = new Frame(h.x, h.floorY, h.z, h.ang), p = F.P(-h.w / 2 - 2.5, 0, 4.5); if (occGet(p.x, p.z) === 0) crow(p.x, p.z, h.ang + 0.4); }
   // leaves under every maple, drifted into the gutters
-  for (const t of YARD_TREES) { if (t.kind !== 0) continue; const n = 10 + Math.floor(r() * 8); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6.5 * t.s; OCT.leaves.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, s: 1.2 + r() * 1.6, ry: r() * 6.28 }); } }
+  for (const t of YARD_TREES) { if (t.kind !== 0 || t.late) continue; const n = 10 + Math.floor(r() * 8); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6.5 * t.s; OCT.leaves.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, s: 1.2 + r() * 1.6, ry: r() * 6.28 }); } }
   for (const rd of ROADS) if (['res', 'lane'].includes(rd.spec.style)) for (let i = 0; i < rd.S.length; i += 3) { if (r() > 0.18) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half - 0.35; OCT.leaves.push({ x: q.x - q.tz * sd * off, z: q.z + q.tx * sd * off, s: 0.8 + r() * 0.8, ry: r() * 6.28 }); }
   // posters on the poles, facing the street; a bulletin board by the memorial
   POLES.forEach((p, i) => { if (r() > 0.42) return; const F = new Frame(p.x, p.y, p.z, p.ang); const k = r(), idx = k < 0.34 ? (r() < 0.5 ? 0 : 9) : k < 0.44 ? 4 : k < 0.52 ? 2 : k < 0.6 ? 3 : k < 0.66 ? 5 : k < 0.72 ? 1 : k < 0.78 ? 7 : k < 0.84 ? 8 : k < 0.9 ? 6 : k < 0.95 ? 10 : 11;
@@ -8994,7 +9066,7 @@ function buildCast() {
     const bx = (w, hh, d, x, y, z) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(x, y, z); g.applyMatrix4(F.m); chairs.push(g.toNonIndexed()); }, cx = h.doorX + 1.35, cz = 1.0;
     bx(0.5, 0.05, 0.48, cx, -0.04 + 0.42, cz); bx(0.5, 0.52, 0.04, cx, -0.04 + 0.7, cz - 0.24); for (const sx of [-0.22, 0.22]) { for (const sz of [-0.21, 0.21]) bx(0.04, 0.4, 0.04, cx + sx, -0.04 + 0.2, cz + sz); bx(0.04, 0.04, 0.44, cx + sx * 1.15, -0.04 + 0.62, cz); } ps++; }
   if (chairs.length) { const m = new THREE.Mesh(BGU.mergeGeometries(chairs.map((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); return g; }), false), new THREE.MeshStandardMaterial({ color: 0x6a5240, roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
-  PEOPLE.sitters = ps;
+  PEOPLE.sitters = ps; schoolFolk(st);
   for (const p of PEOPLE.list) if (p.path) { p.path = clearPath(p.path); p.s = Math.min(p.s, p.path.len); }
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
@@ -9062,7 +9134,7 @@ function updatePeople(dt) {
         if (p.s > p.path.len || p.s < 0) { p.dir *= -1; p.s = clamp(p.s, 0, p.path.len); p.wait = 1 + Math.random() * 4; }
         if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
       const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
-      p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201 ? 0 : 0.05);
+      p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.flat || (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201) || (p.pos.x > 78 && p.pos.x < 93 && p.pos.z > 4 && p.pos.z < 72 && SCHOOL.walk?.(p.pos.x, p.pos.z) > -99) ? 0 : 0.05);
       if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260) continue;
@@ -10502,7 +10574,7 @@ async function boot() {
     setLoad(0.42, 'Raising Main Street'); buildTown(); occMarkColliders(); await nextFrame();
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
-    setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildDogYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
+    setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
     setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildMystery(); adoptMeshes(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');

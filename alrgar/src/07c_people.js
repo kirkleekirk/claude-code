@@ -90,7 +90,7 @@ function buildCast() {
     const bx = (w, hh, d, x, y, z) => { const g = new THREE.BoxGeometry(w, hh, d); g.translate(x, y, z); g.applyMatrix4(F.m); chairs.push(g.toNonIndexed()); }, cx = h.doorX + 1.35, cz = 1.0;
     bx(0.5, 0.05, 0.48, cx, -0.04 + 0.42, cz); bx(0.5, 0.52, 0.04, cx, -0.04 + 0.7, cz - 0.24); for (const sx of [-0.22, 0.22]) { for (const sz of [-0.21, 0.21]) bx(0.04, 0.4, 0.04, cx + sx, -0.04 + 0.2, cz + sz); bx(0.04, 0.04, 0.44, cx + sx * 1.15, -0.04 + 0.62, cz); } ps++; }
   if (chairs.length) { const m = new THREE.Mesh(BGU.mergeGeometries(chairs.map((g) => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a); return g; }), false), new THREE.MeshStandardMaterial({ color: 0x6a5240, roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
-  PEOPLE.sitters = ps;
+  PEOPLE.sitters = ps; schoolFolk(st);
   for (const p of PEOPLE.list) if (p.path) { p.path = clearPath(p.path); p.s = Math.min(p.s, p.path.len); }
   PEOPLE.list.forEach((p) => { if (p.dog) PEOPLE.dogs.push({ owner: p, pos: new THREE.Vector3(), yaw: 0, phase: 0, col: pick(PAL.dog), size: 0.8 + Math.random() * 0.5 }); });
   // the Watcher: never on a schedule anyone wrote down
@@ -158,7 +158,7 @@ function updatePeople(dt) {
         if (p.s > p.path.len || p.s < 0) { p.dir *= -1; p.s = clamp(p.s, 0, p.path.len); p.wait = 1 + Math.random() * 4; }
         if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
       const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
-      p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201 ? 0 : 0.05);
+      p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.flat || (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201) || (p.pos.x > 78 && p.pos.x < 93 && p.pos.z > 4 && p.pos.z < 72 && SCHOOL.walk?.(p.pos.x, p.pos.z) > -99) ? 0 : 0.05);
       if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260) continue;
