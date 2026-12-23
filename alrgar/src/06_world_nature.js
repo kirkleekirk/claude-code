@@ -186,6 +186,7 @@ function scatterForest() {
   { const q = mulberry32(4711), spec = ROAD_SPECS.find((o) => o.was); for (const o of oldLine(spec)) for (let k = 0; k < 2; k++) { const x = o.x + (q() - 0.5) * 9, z = o.z + (q() - 0.5) * 9, s = 0.72 + q() * 0.62, n = nearestRoad(x, z); if (lateClaim(x, z, s) || (n && n.d < n.half + 4.5 + 2 * s) || pts.some((p) => Math.abs(p.x - x) < 6 && Math.hypot(p.x - x, p.z - z) < 5.6)) continue; pts.push({ x, y: drawnHeight(x, z) - 0.12, z, s, ry: q() * 6.28 }); } }   // the wood has closed over the old line
   occSettle();
   for (const f of FIR_SPOTS) pts.push({ x: f.x, y: drawnHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
+  { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: drawnHeight(px, pz) - 0.3, z: pz, s, ry }); } }   // the far shore goes on to the south-east
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then

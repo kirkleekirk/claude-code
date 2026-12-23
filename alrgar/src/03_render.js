@@ -63,8 +63,8 @@ const FOG_FUNC = `
     float n2 = texture2D( uFogNoise, sp.xz * 0.011 - vec2( uHFog2.y * 0.004, 0.0 ) ).g;
     od *= mix( 1.0, 0.45 + ( n * 0.7 + n2 * 0.3 ) * 1.1, uHFog2.x );
     // the cloud base: hilltops disappear into it, torn by the noise, while the slopes below stay dark and clear
-    float w1 = texture2D( uFogNoise, wp.xz * 0.0011 + vec2( wp.y * 0.0021 + uHFog2.y * 0.0007, 0.0 ) ).r, w2 = texture2D( uFogNoise, wp.xz * 0.0047 + vec2( uHFog2.y * 0.0018, wp.y * 0.006 ) ).g;
-    od += smoothstep( uHFog2.z, uHFog2.z + 110.0, wp.y + ( w1 * 0.7 + w2 * 0.3 - 0.5 ) * 190.0 ) * smoothstep( 110.0, 520.0, dist ) * uHFog2.w * 3.4;
+    float w1 = texture2D( uFogNoise, wp.xz * 0.0011 + vec2( wp.y * 0.0021 + uHFog2.y * 0.0007, 0.0 ) ).r, w2 = texture2D( uFogNoise, wp.xz * 0.0026 + vec2( uHFog2.y * 0.0018, wp.y * 0.0017 ) ).g;
+    od += smoothstep( uHFog2.z, uHFog2.z + 170.0, wp.y + 16.0 + ( w1 * 0.72 + w2 * 0.28 - 0.5 ) * 150.0 ) * smoothstep( 110.0, 520.0, dist ) * uHFog2.w * 3.4;
     return 1.0 - exp( - od );
   }`;
 THREE.ShaderChunk.fog_pars_fragment = `
@@ -339,7 +339,8 @@ function wetMat(o = {}) {
         ${pud > 0 ? `
         float pn = texture2D( uNoise, vWP.xz * 0.052 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.19 ).b * 0.3 + texture2D( uNoise, vWP.xz * 0.011 ).r * 0.15;
         ${o.tex && o.tex === TEX.gravel ? 'pn -= clamp( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) - 0.13, - 0.1, 0.2 ) * 0.7;   // water lies between the stones, their tops stay out of it\n' : ''}
-        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet );   // puddles above 1: ground that holds more water` : ''}
+        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet );   // puddles above 1: ground that holds more water
+        ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
         diffuseColor.rgb *= mix( 1.0, 0.68, puddle );
@@ -361,7 +362,7 @@ function wetMat(o = {}) {
         }` : ''}`)
       .replace('#include <aomap_fragment>', `${pud > 0 ? `{ // the flat mirror of a puddle: near the horizon stand houses and firs, not white sky
           vec3 rW = inverseTransformDirection( reflect( - geometryViewDir, normal ), viewMatrix ); float hn = texture2D( uNoise, vec2( atan( rW.z, rW.x ) * 0.35, 0.37 ) ).g;
-          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y ) ), max( puddle, wetF * 0.7 ) ); }` : ''}
+          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y ) ), max( puddle, wetF * 0.7 ) );${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${glint ? `

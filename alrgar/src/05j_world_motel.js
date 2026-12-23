@@ -356,7 +356,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
 function buildMotelSign(F, y0) {
   const M = MOTEL, sp = F.P(3.5, 0, -6.4), sy = drawnHeight(sp.x, sp.z), SN = new Frame(sp.x, sy, sp.z, F.ry + Math.PI / 2), SS = new Frame(sp.x, sy, sp.z, F.ry - Math.PI / 2);
   const steel = C(0x4a4d4d), cab = C(0x1b3d3b), cream = C(0xe6dfc8);
-  SN.add('concreteV', cylGeo(0.42, 0.46, 0.5, 12), 0, 0.2, 0, C(0x8a867c)); for (const sx of [-1.45, 1.45]) { SN.add('metal', cylGeo(0.12, 0.14, 8.9, 10), sx, 4.45, 0, steel); const p = SN.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.3, x1: p.x + 0.3, z0: p.z - 0.3, z1: p.z + 0.3 }); }
+  for (const sx of [-1.45, 1.45]) { SN.add('metal', cylGeo(0.12, 0.14, 8.9, 16), sx, 4.45, 0, steel); const p = SN.P(sx, 0, 0), gy = drawnHeight(p.x, p.z) - sy; SN.add('concreteV', cylGeo(0.3, 0.33, 0.6, 16), sx, gy - 0.12, 0, C(0x8a867c)); SN.box('metal', sx, gy + 0.19, 0, 0.42, 0.025, 0.42, steel, 1); for (const u of [-1, 1]) for (const v of [-1, 1]) SN.add('metal', cylGeo(0.018, 0.018, 0.05, 6), sx + u * 0.16, gy + 0.22, v * 0.16, C(0x5a4a3c)); COLLIDERS.push({ x0: p.x - 0.3, x1: p.x + 0.3, z0: p.z - 0.3, z1: p.z + 0.3 }); }
   SN.box('paintedMetal', 0, 8.0, 0, 4.7, 1.75, 0.5, cab, 1); SN.box('metal', 0, 8.92, 0, 4.8, 0.1, 0.58, C(0xc9cdd1), 1); SN.box('metal', 0, 7.1, 0, 4.8, 0.1, 0.58, C(0xc9cdd1), 1);
   SN.box('paintedMetal', 0, 6.6, 0, 4.7, 0.9, 0.5, C(0x30302c), 1); SN.box('paintedMetal', 0, 5.98, 0, 4.7, 0.46, 0.5, C(0x30302c), 1);
   SN.box('metal', -1.2, 5.28, 0, 0.05, 0.4, 0.05, steel, 1); SN.box('metal', 1.2, 5.28, 0, 0.05, 0.4, 0.05, steel, 1);
@@ -378,8 +378,10 @@ function buildMotelSign(F, y0) {
   WETGLOW.skip = false; for (const S of [SN, SS]) addGlint(S, 0.53, 4.7, 0.2, 2.7, 0.4, new THREE.Color(1.0, 0.07, 0.04).multiplyScalar(1.5), () => (M.vac[0].n.mat.uniforms.uOn.value + M.vac[2].n.mat.uniforms.uOn.value) / 2);
   M.vacLight = addAnchor({ pos: SN.P(0.6, 4.2, 1.4), dir: SN.D(0, -1, 0.6).normalize(), color: new THREE.Color(1.0, 0.2, 0.12), power: 70, angle: 1.25, penumbra: 0.85, distance: 18, glow: 0.04, kind: 'neon', group: 'blink' });
   M.driftLight = addAnchor({ pos: SN.P(0, 7.2, 1.8), dir: SN.D(0, -1, 0.55).normalize(), color: new THREE.Color(0.32, 0.94, 0.88), power: 60, angle: 1.3, penumbra: 0.9, distance: 24, glow: 0.03, kind: 'neon', group: 'blink' });
-  // a log of driftwood at the foot of the sign, rope and all
-  { const lf = new Frame(...F.P(7.0, 0, -7.2).toArray(), F.ry + 0.3), n = 4.3; addStatic(makeDriftGeo(0, 1949), driftMat(), lf.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.3, 0)).multiply(new THREE.Matrix4().makeRotationZ(-0.03)).multiply(new THREE.Matrix4().makeScale(n, n * 2.1, n * 2.1))); colO(lf, -1.9, 1.9, -0.5, 0.5); }
+  // a log of driftwood on the grass at the foot of the sign, resting on its roots
+  { const c = F.P(-0.9, 0, -5.75), lf = new Frame(c.x, 0, c.z, F.ry + Math.PI - 0.07), n = 4.6, k = 1.75, g = makeDriftGeo(0, 1949, false, true).scale(n, n * k, n * k), P = g.attributes.position, w = V3(0, 0, 0); let ya = -9, yb = -9; const put = (y, s) => lf.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, y, 0)).multiply(new THREE.Matrix4().makeRotationZ(s)); let best = null;
+    for (let s = -0.16; s <= 0.001; s += 0.02) { const M4 = put(0, s); let a = -9, b = -9; for (let i = 0; i < P.count; i++) { w.fromBufferAttribute(P, i); const tail = w.x > 0.6; w.applyMatrix4(M4); const d = drawnHeight(w.x, w.z) - w.y; if (tail) b = Math.max(b, d); else a = Math.max(a, d); } if (!best || Math.abs(a - b) < best[0]) best = [Math.abs(a - b), Math.max(a, b), s]; }
+    addStatic(g, driftMat(), put(best[1] - 0.07, best[2])); colO(lf, -2.3, 2.2, -0.55, 0.55); }
 }
 
 // ---------------------------------------------------------------- the lot: parked cars, two lamps on poles, a curb at the front, the old Marlowe parked where the sheriff's car sat

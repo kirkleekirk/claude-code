@@ -297,6 +297,14 @@ These are learned the hard way. Follow them.
 - A yard tree with `late: true` is pushed last and drops its own leaves, so no other tree changes. Worn road paint: `wetMat` with `fray` and an `aEdge` that is lower in the wheel tracks. Parked cars take `plain: true` to keep exactly the paint you give.
 - Contact shade (`uAOAmt` in `FogLightPass`) is laid on the surface, under the fog in front of it. Anything added after the scene must do the same (`alrgarFog(wp)`).
 - The first 30 m of the cross streets run between curbs: `ribbonGeo` keeps the asphalt from crumbling there (`kerbed`).
+- **Lawns:** `TURF` is fine blades at your feet, `TURF2` coarse tufts out to 21 m (34 m on medium and up). Both are cells with their own seeds, so they never change anything else.
+- **Undergrowth kinds** (`buildUnder`, `underCell`): add a new kind with its own `mulberry32`, as `brush` does (bare salmonberry canes where woods meet a road), so the old plants stay where they are. In tests call `updateUnder(true)`: it fills only a few cells per frame.
+- `foliageMat({ bare: '<glsl test>' })` marks the part of a leaf sheet that is bare twigs: far off it thins to a haze instead of closing up into a dark plate.
+- **The mainland** has wooded ridges (`baseHeight`, `sm > 40`) with a notch for the highway at z = −495; keep new things there inside 64 m of the road. Past the last tree the ground is painted as crowns (`out` in `mixFn`).
+- White patches on a far hill are the cloud base in `alrgarFog` (`w1`, `w2`), not snow and not shine.
+- In shader strings use `/* */`, never `//`: a one-line comment swallows whatever the template puts after it.
+- `SWINGS` keeps swing sets clear of back steps; `between()` in `05ub_backs.js` runs pipes and ducts between windows.
+- Never start more than two test browsers at once: three can run the container out of memory.
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status

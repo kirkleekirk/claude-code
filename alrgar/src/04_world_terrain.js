@@ -111,7 +111,9 @@ function baseHeight(x, z) {
   // the mainland across Hollow Sound: 300 m off at the Widow's Span, the water widening to the south-east
   const sm = x - mainlandX(z);
   if (sm > -70) { const land = 5.6 + smooth(24, 330, sm) * (10 + 26 * fbm(x * 0.004 + 9, z * 0.004, 3, 91)) + (fbm(x * 0.03, z * 0.03, 2, 92) - 0.5) * 1.4;
-    const hm = sm < 0 ? lerp(-12, -2.9, smooth(-70, 0, sm)) : lerp(-2.9, land, smooth(1, 13, sm)); h = Math.max(h, hm); }
+    const hm = sm < 0 ? lerp(-12, -2.9, smooth(-70, 0, sm)) : lerp(-2.9, land, smooth(1, 13, sm)); h = Math.max(h, hm);
+    // wooded ridges behind the far shore, one behind another, with a notch where the highway goes through
+    if (sm > 40) h += smooth(40, 430, sm) * Math.max(smooth(64, 250, Math.abs(z + 495)), smooth(800, 1050, x)) * (16 + 128 * smooth(0.3, 0.7, fbm(z * 0.0046 + 3, x * 0.0015, 3, 191))); }
   return h;
 }
 function mainlandX(z) { const u = (z + 470) / 15; return 520 + 1.35 * 15 * (u > 20 ? u : Math.log1p(Math.exp(u))) + (fbm(z * 0.006, 4.4, 2, 93) - 0.5) * 30; } // the coast bends round north of the bridge
@@ -377,6 +379,7 @@ function buildTerrain() {
     c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); if (spur > 0) w[3] *= 1 - 0.6 * spur; c.multiplyScalar(1 - 0.46 * Math.max(canopy, spur * 0.7));   // it is dark under the firs
     const bank = smooth(-19, -14, s) * (1 - smooth(-5.5, -2.5, s)); if (bank > 0) { w[0] = lerp(w[0], smooth(0.4, 0.62, fbm(x * 0.21, z * 0.21 + h * 0.3, 2, 27)), bank); w[3] = lerp(w[3], smooth(0.56, 0.7, fbm(x * 0.11 + 5, z * 0.11, 2, 28)), bank * 0.85); c.multiplyScalar(lerp(1, 0.8, bank)); }   // the cut bank above the beach: grass, bare earth and rock in patches
+    const far = x - mainlandX(z), out = Math.max(far > 20 ? Math.max(smooth(985, 1040, x) * smooth(20, 40, far), smooth(30, 90, far) * smooth(66, 110, Math.abs(z + 495))) : 0, smooth(-1480, -1530, x), smooth(-1580, -1630, z), smooth(1080, 1130, z)); if (out > 0) { w[0] = lerp(w[0], 0, out); w[3] *= 1 - out; c.r = lerp(c.r, 0.2, out); c.g = lerp(c.g, 0.27, out); c.b = lerp(c.b, 0.2, out); }   // past the last tree the hills are still wooded: seen from up here, all crowns
     const u = underShade(x, z, h); if (u < 1) { c.multiplyScalar(u); w[0] = Math.max(w[0], Math.min(1, 1.6 * (1 - u)) * (1 - w[2])); }   // and bare under a floor
   };
   TERRA.mix = mixFn;
