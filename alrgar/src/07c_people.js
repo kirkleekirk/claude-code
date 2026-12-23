@@ -2,9 +2,9 @@
 // =====================================================================================
 // LIFE — townsfolk on schedules (walkers, dog walkers, a jogger, bench sitters, porch sitters,
 // a smoker outside the Rialto, a fisherman, the man at the pumps), the sheriff's cruiser,
-// crows on the wires, and the Watcher at the edge of the woods
+// and the Watcher at the edge of the woods (their dogs, and the birds: 07g_animals_live.js)
 // =====================================================================================
-const PEOPLE = { list: [], meshes: {}, dogs: [], perched: [], perchGroups: [], watcher: null, N: 90, ND: 10 };
+const PEOPLE = { list: [], meshes: {}, dogs: [], watcher: null, N: 90 };
 const PAL = {
   top: [0x8a2a22, 0x2f4a36, 0x3a4a6a, 0xc8a020, 0x8a6a40, 0x6a6a6a, 0x1c2a44, 0x1a1a1a, 0xd8d4cc, 0x5a1a22, 0x6a3a2a, 0x3a5a5a],
   pants: [0x2a3a5a, 0x1c2434, 0x8a7a5a, 0x1a1a1a, 0x4a3a2a, 0x2a3a5a, 0x3a3a3a],
@@ -20,17 +20,14 @@ function partGeos() {
     hat: new THREE.SphereGeometry(0.115, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), arm: top(new THREE.CapsuleGeometry(0.048, 0.24, 3, 6), 0.3),
     fore: top(new THREE.CapsuleGeometry(0.042, 0.22, 3, 6), 0.28), thigh: top(new THREE.CapsuleGeometry(0.072, 0.3, 3, 8), 0.42), shin: top(new THREE.CapsuleGeometry(0.056, 0.32, 3, 8), 0.42),
     foot: (() => { const g = new THREE.BoxGeometry(0.1, 0.07, 0.25); g.translate(0, -0.03, 0.06); return g; })(),
-    dbody: (() => { const g = new THREE.CapsuleGeometry(0.15, 0.42, 4, 8); g.rotateX(Math.PI / 2); return g; })(), dhead: (() => { const g = new THREE.BoxGeometry(0.16, 0.16, 0.24); g.translate(0, 0, 0.06); return g; })(),
-    dleg: top(new THREE.CapsuleGeometry(0.035, 0.24, 3, 6), 0.3), dtail: (() => { const g = new THREE.CapsuleGeometry(0.025, 0.24, 3, 5); g.translate(0, 0.14, 0); return g; })(),
     ember: new THREE.SphereGeometry(0.012, 6, 4), leash: (() => { const g = new THREE.BoxGeometry(0.008, 0.008, 1); g.translate(0, 0, 0.5); return g; })(),
   };
 }
-const PART_COUNT = { hips: 1, torso: 1, head: 1, hat: 1, arm: 2, fore: 2, thigh: 2, shin: 2, foot: 2, ember: 1, leash: 1 };
+const PART_COUNT = { hips: 1, torso: 1, head: 1, hat: 1, arm: 2, fore: 2, thigh: 2, shin: 2, foot: 2, ember: 1, leash: 2 };
 function buildPeopleMeshes() {
   const G = partGeos();
   const mk = (k, n, mat) => { const m = new THREE.InstancedMesh(G[k], mat || roomFill(new THREE.MeshStandardMaterial({ roughness: 0.85 })), n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); PEOPLE.meshes[k] = m; };
-  for (const [k, c] of Object.entries(PART_COUNT)) mk(k, PEOPLE.N * c, k === 'ember' ? new THREE.MeshBasicMaterial({ color: 0xff6020 }) : k === 'leash' ? new THREE.MeshStandardMaterial({ color: 0x8a2a22 }) : null);
-  mk('dbody', PEOPLE.ND); mk('dhead', PEOPLE.ND); mk('dleg', PEOPLE.ND * 4); mk('dtail', PEOPLE.ND);
+  for (const [k, c] of Object.entries(PART_COUNT)) mk(k, PEOPLE.N * c, k === 'ember' ? new THREE.MeshBasicMaterial({ color: 0xff6020 }) : k === 'leash' ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 }) : null);
   PEOPLE.meshes.ember.castShadow = false; PEOPLE.meshes.leash.castShadow = false;
 }
 // ---------- paths ----------
@@ -98,18 +95,6 @@ function sheriffize() {
   c.red = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1, 0.08, 0.05), power: 60, distance: 22, glow: 0.4, kind: 'siren', group: 'car' });
   c.blue = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(0.1, 0.25, 1), power: 70, distance: 22, glow: 0.4, kind: 'siren', group: 'car' });
 }
-// ---------- crows on the wires ----------
-function perchGeo() { const b = new THREE.SphereGeometry(0.09, 8, 6); b.scale(0.8, 0.9, 1.6); const h = new THREE.SphereGeometry(0.055, 8, 6); h.translate(0, 0.07, 0.12); const t = new THREE.BoxGeometry(0.06, 0.02, 0.16); t.translate(0, -0.03, -0.18); t.rotateX(0.5);
-  return BGU.mergeGeometries([b, h, t].map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(n.attributes)) if (!['position', 'normal'].includes(a)) n.deleteAttribute(a); return n; }), false); }
-function buildPerched() {
-  const r = mulberry32(31337), list = [];
-  for (const w of WIRES) { if (w.r > 0.013 || r() > 0.07) continue; const n = 3 + Math.floor(r() * 7), g = { birds: [], c: w.pts[8].clone(), away: 0 };
-    for (let k = 0; k < n; k++) { const t = 0.2 + r() * 0.6, i = Math.min(w.pts.length - 2, Math.floor(t * (w.pts.length - 1))), f = t * (w.pts.length - 1) - i, p = new THREE.Vector3().lerpVectors(w.pts[i], w.pts[i + 1], f); const d = new THREE.Vector3().subVectors(w.pts[i + 1], w.pts[i]);
-      g.birds.push(list.length); list.push({ p: p.add(new THREE.Vector3(0, 0.08, 0)), yaw: Math.atan2(d.x, d.z) + Math.PI / 2 * (r() < 0.5 ? 1 : -1) + (r() - 0.5) * 0.4 }); }
-    PEOPLE.perchGroups.push(g); }
-  PEOPLE.perched = list;
-  const m = new THREE.InstancedMesh(perchGeo(), new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.6 }), Math.max(1, list.length)); m.frustumCulled = false; scene.add(m); PEOPLE.perchMesh = m;
-}
 // ---------- animation ----------
 const _M = new THREE.Matrix4(), _P = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _V = new THREE.Vector3(), _S = new THREE.Vector3(), _C = new THREE.Color(), _Z = new THREE.Matrix4().makeScale(0, 0, 0);
 const PC = {}; function pcReset() { for (const k of Object.keys(PEOPLE.meshes)) PC[k] = 0; }
@@ -137,16 +122,9 @@ function drawPerson(p, t) {
     const arm = rel(torso, s * 0.2, 0.2, 0, armA, 0, armZ); put('arm', arm, p.top);
     const fore = rel(arm, 0, -0.3, 0, foreA); put('fore', fore, p.mode === 'watch' ? 0x050505 : (p.jog ? p.skin : p.top));
     if (p.mode === 'smoke' && s > 0) { const e = rel(fore, 0, -0.29, 0.04); put('ember', e); }
-    if (p.mode === 'fish' && s > 0) put('leash', rel(fore, 0, -0.28, 0, -0.5, 0, 0, 1, 1, 3.2), undefined);
-    if (p.dogRef && s < 0) { const hand = rel(fore, 0, -0.28, 0); const hp = new THREE.Vector3().setFromMatrixPosition(hand), dp = p.dogRef.pos.clone().add(new THREE.Vector3(0, 0.42 * p.dogRef.size, 0)); const d = dp.clone().sub(hp), L = d.length();
-      const m = new THREE.Matrix4().lookAt(hp, dp, UP); m.setPosition(hp); m.multiply(new THREE.Matrix4().makeRotationY(Math.PI)); m.multiply(new THREE.Matrix4().makeScale(1, 1, L)); put('leash', m); }
+    if (p.mode === 'fish' && s > 0) put('leash', rel(fore, 0, -0.28, 0, -0.5, 0, 0, 1, 1, 3.2), 0x3a3026);
+    if (p.dogRef && s < 0) (p.hand || (p.hand = new THREE.Vector3())).setFromMatrixPosition(rel(fore, 0, -0.28, 0));
   }
-}
-function drawDog(d, t) {
-  const k = d.size, base = new THREE.Matrix4().compose(d.pos, _Q.setFromAxisAngle(UP, d.yaw), _S.set(k, k, k)), mv = d.moving, ph = d.phase;
-  put('dbody', rel(base, 0, 0.42, 0), d.col); put('dhead', rel(base, 0, 0.58 + (mv ? Math.sin(ph * 2) * 0.01 : 0), 0.38, mv ? 0.15 : -0.05, mv ? 0 : Math.sin(t * 0.8) * 0.4), d.col);
-  for (const [x, z, o] of [[-0.09, 0.24, 0], [0.09, 0.24, Math.PI], [-0.09, -0.24, Math.PI], [0.09, -0.24, 0]]) put('dleg', rel(base, x, 0.36, z, mv ? Math.sin(ph + o) * 0.6 : 0), d.col);
-  put('dtail', rel(base, 0, 0.5, -0.36, -0.7 + Math.sin(t * (mv ? 9 : 4)) * 0.1, 0, Math.sin(t * 7) * 0.35), d.col);
 }
 function updatePeople(dt) {
   if (!PEOPLE.meshes.hips) return;
@@ -169,15 +147,10 @@ function updatePeople(dt) {
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260) continue;
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
-  for (const d of PEOPLE.dogs) { const o = d.owner; if (!o.active) continue; o.dogRef = d;
-    const back = new THREE.Vector3(-Math.sin(o.yaw) * 1.6 + Math.cos(o.yaw) * 0.7, 0, -Math.cos(o.yaw) * 1.6 - Math.sin(o.yaw) * 0.7).add(o.pos);
-    if (d.pos.lengthSq() < 1) d.pos.copy(back); const dv = back.sub(d.pos), dist = dv.length(); d.moving = dist > 0.25;
-    if (d.moving) { d.pos.addScaledVector(dv.normalize(), Math.min(dist, (o.speed + dist * 1.5) * dt)); d.yaw = lerpAngle(d.yaw, Math.atan2(dv.x, dv.z), Math.min(1, dt * 6)); d.phase += dt * 11; }
-    d.pos.y = groundHeight(d.pos.x, d.pos.z); if (d.pos.distanceToSquared(cam) < 260 * 260) drawDog(d, t); }
+  updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   if (FOLK.on) { drawDrivers(t); folkEnd(); }
   PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
-  updatePerched(dt);
 }
 function lerpAngle(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
 function updateWatcher(p, dt) { // stands where the woods begin and watches you; never there when you get close
@@ -188,10 +161,4 @@ function updateWatcher(p, dt) { // stands where the woods begin and watches you;
   if (dist < 26 || (looking && (p.seen += dt) > 3.5) || dist > 170) { if (dist < 170) { p.gone = 40 + Math.random() * 80; p.seen = 0; } p.spot = (p.spot + 1 + Math.floor(Math.random() * (p.spots.length - 1))) % p.spots.length; return false; }
   return true;
 }
-function updatePerched(dt) {
-  const m = PEOPLE.perchMesh; if (!m) return; const day = isOnHours(STATE.hour, [7, 18.2]) && STATE.rain < 0.7, cam = camera.position, M = new THREE.Matrix4();
-  for (const g of PEOPLE.perchGroups) { if (g.away > 0) g.away -= dt; if (day && g.away <= 0 && g.c.distanceTo(cam) < 11) g.away = 90; const vis = day && g.away <= 0;
-    for (const i of g.birds) { const b = PEOPLE.perched[i]; if (vis) M.compose(b.p, _Q.setFromAxisAngle(UP, b.yaw + Math.sin(U.time.value * 0.7 + i) * 0.25), ONE); else M.copy(_Z); m.setMatrixAt(i, M); } }
-  m.instanceMatrix.needsUpdate = true;
-}
-function buildTownsfolk() { buildPeopleMeshes(); buildCast(); buildFolk(); if (FOLK.on) PEOPLE.list.forEach(castFolk); sheriffize(); buildPerched(); }
+function buildTownsfolk() { buildPeopleMeshes(); buildCast(); buildFolk(); if (FOLK.on) PEOPLE.list.forEach(castFolk); sheriffize(); buildPack(); }

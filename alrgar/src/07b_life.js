@@ -1,6 +1,6 @@
 
 // =====================================================================================
-// LIFE — traffic with headlights, chimney smoke, crows and gulls, harbor sounds, zone names
+// LIFE — traffic with headlights, chimney smoke, harbor sounds, zone names (the birds and dogs: 07f, 07g)
 // =====================================================================================
 const TRAFFIC = { routes: [], cars: [], pool: [], timer: 0 };
 function routeFrom(parts, speed, name, loop = false) {
@@ -134,42 +134,6 @@ function updateSmoke(dt) {
   }
   SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; if (SMOKE.mesh.instanceColor) SMOKE.mesh.instanceColor.needsUpdate = true;
 }
-// ---------- crows over the town, gulls over the harbor ----------
-const BIRDS = { meshes: [], flocks: [] };
-function birdGeo(span) {
-  const p = [0, 0, 0.35, -span, 0.05, -0.1, 0, 0, -0.25, 0, 0, 0.35, 0, 0, -0.25, span, 0.05, -0.1, 0, 0.02, 0.45, -0.07, 0, -0.4, 0.07, 0, -0.4];
-  const wing = [0, 1, 0, 0, 0, 1, 0, 0, 0];
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('wing', new THREE.Float32BufferAttribute(wing, 1)); g.computeVertexNormals(); return g;
-}
-function buildBirds() {
-  const mk = (n, span, color, cx, cy, cz, rad, speed) => {
-    const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (sh) => { sh.uniforms.uTime = U.time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wing; uniform float uTime;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = float(gl_InstanceID) * 1.93; transformed.y += wing * sin(uTime * 9.0 + ph) * 0.42 * abs(position.x);'); };
-    mat.customProgramCacheKey = () => 'bird' + span;
-    const m = new THREE.InstancedMesh(birdGeo(span), mat, n); m.frustumCulled = false; scene.add(m);
-    const f = { m, n, cx, cy, cz, rad, speed, b: Array.from({ length: n }, (_, i) => ({ ph: i * 2.399, r: rad * (0.6 + (i % 5) * 0.12), h: (i % 4) * 2.5 })) };
-    BIRDS.flocks.push(f);
-  };
-  mk(11, 0.55, 0x141414, -30, 42, -60, 36, 0.32);   // crows over Main Street
-  mk(9, 0.6, 0x181818, -150, 55, 40, 44, 0.27);     // crows over the west hill
-  mk(10, 0.85, 0xc8ccd0, 225, 26, 60, 52, 0.2);     // gulls over the harbor
-  mk(7, 0.85, 0xc0c4c8, 250, 20, -30, 30, 0.24);    // gulls round the cannery
-}
-const _bq = new THREE.Quaternion(), _be = new THREE.Euler(), _bv = new THREE.Vector3(), _bs = new THREE.Vector3(1, 1, 1);
-function updateBirds() {
-  const t = U.time.value, day = isOnHours(STATE.hour, [6.6, 18.6]) && STATE.rain < 0.85;
-  for (const f of BIRDS.flocks) {
-    f.m.visible = day; if (!day) continue;
-    f.b.forEach((b, i) => {
-      const a = t * f.speed + b.ph, rr2 = b.r + Math.sin(t * 0.13 + i) * 8;
-      _bv.set(f.cx + Math.cos(a) * rr2, f.cy + b.h + Math.sin(t * 0.4 + i * 1.3) * 3, f.cz + Math.sin(a) * rr2 * 0.7);
-      const dx = -Math.sin(a), dz = Math.cos(a) * 0.7; _be.set(0, Math.atan2(dx, dz), Math.sin(t + i) * 0.3, 'YXZ'); _bq.setFromEuler(_be);
-      _sm.compose(_bv, _bq, _bs); f.m.setMatrixAt(i, _sm);
-    });
-    f.m.instanceMatrix.needsUpdate = true;
-  }
-}
 // ---------- zone names from where you stand ----------
 function zoneFromRoads(p) {
   if (p.x > shoreX(p.z) - 2) return { name: 'Hollow Sound', sub: 'Alrgar Island' };
@@ -192,7 +156,7 @@ function harborAudio() {
   AUDIO.nextHorn = 6; AUDIO.nextBell = 3;
 }
 function updateLife(dt) {
-  updateTraffic(dt); updateSmoke(dt); updateBirds(); updatePeople(dt); updateTownSounds(dt);
+  updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
   updateNorth(dt); updateMotel(dt); updateRooms(dt);
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (AUDIO.ctx) {

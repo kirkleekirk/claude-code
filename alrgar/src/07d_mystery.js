@@ -28,7 +28,7 @@ const TS = { next: { dog: 6, crow: 4, owl: 20, chime: 3 }, lastHour: -1 };
 function tsNoise(ctx, dur) { const b = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; return s; }
 function tsOut(gain, pan = 0) { const ctx = AUDIO.ctx, g = ctx.createGain(); g.gain.value = gain; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p).connect(AUDIO.master); } else g.connect(AUDIO.master); return g; }
 function tsPan(pos) { const d = new THREE.Vector3().subVectors(pos, camera.position), right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); return d.normalize().dot(right); }
-function bark(pos, vol) { const ctx = AUDIO.ctx, t0 = ctx.currentTime, out = tsOut(vol, tsPan(pos)), n = 1 + Math.floor(Math.random() * 3), f0 = 180 + Math.random() * 160;
+function bark(pos, vol, n = 1 + Math.floor(Math.random() * 3), f0 = 180 + Math.random() * 160) { const ctx = AUDIO.ctx, t0 = ctx.currentTime, out = tsOut(vol, tsPan(pos));
   for (let k = 0; k < n; k++) { const t = t0 + k * (0.28 + Math.random() * 0.12), o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain(), nz = tsNoise(ctx, 0.2), ng = ctx.createGain();
     o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * 1.6, t); o.frequency.exponentialRampToValueAtTime(f0, t + 0.12); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 1.6;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17); ng.gain.setValueAtTime(0.25, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
@@ -52,7 +52,8 @@ function updateTownSounds(dt) {
   const h = STATE.hour % 24, cam = camera.position, day = isOnHours(h, [6.5, 18.5]), N = TS.next;
   let nearH = null, nd = 1e9; for (let i = 0; i < HOUSES.length; i += 3) { const d = Math.hypot(HOUSES[i].x - cam.x, HOUSES[i].z - cam.z); if (d < nd) { nd = d; nearH = HOUSES[i]; } }
   if ((N.dog -= dt) < 0) { N.dog = 8 + Math.random() * (day ? 20 : 30); if (nearH && nd < 220) bark(new THREE.Vector3(nearH.x + (Math.random() - 0.5) * 80, 0, nearH.z + (Math.random() - 0.5) * 80), 0.25 * clamp(1 - nd / 260, 0.15, 1)); }
-  if (day && (N.crow -= dt) < 0) { N.crow = 6 + Math.random() * 14; caw(new THREE.Vector3(cam.x + (Math.random() - 0.5) * 120, 20, cam.z + (Math.random() - 0.5) * 120), 0.16); }
+  if (day && (N.crow -= dt) < 0) { N.crow = 6 + Math.random() * 14; const c = nearestBird('crow', 110); if (c) caw(c.p, 0.3 / (1 + c.d * 0.03)); }
+  if ((N.gull = (N.gull ?? 5) - dt) < 0) { N.gull = 5 + Math.random() * 13; const g = isOnHours(h, [5.5, 20]) && nearestBird('gull', 150); if (g) gullCry(g.p, 0.24 / (1 + g.d * 0.022)); }
   if (!day && (N.owl -= dt) < 0) { N.owl = 25 + Math.random() * 40; if (cam.x < -60 || Math.abs(cam.z) > 250) owl(new THREE.Vector3(cam.x - 60, 20, cam.z + (Math.random() - 0.5) * 100), 0.12); }
   if ((N.chime -= dt) < 0) { N.chime = 5 + Math.random() * 12; if (nd < 60 && STATE.rain < 0.8) chime(0.05 + STATE.rain * 0.04); }
   const hr = Math.floor(STATE.hour) % 24; if (hr !== TS.lastHour) { if (TS.lastHour >= 0 && (hr === 12 || hr === 18 || hr === 7)) churchBell(hr === 12 ? 12 : hr === 18 ? 6 : 7, 0.3 * clamp(1 - Math.hypot(cam.x + 21, cam.z + 120) / 900, 0.2, 1)); TS.lastHour = hr; }

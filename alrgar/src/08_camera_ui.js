@@ -111,6 +111,8 @@ const SHOTS = [
   { id: 'ferry-shed', name: 'The ferry ticket shed, night rain', fn: () => { const p = V3(218.6, 0, -537.4); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(216.1, FERRY.pos.y + 1.45, -545) }; }, hour: 20.8, rain: 0.45, fog: 0.3, mode: 'walk' },
   { id: 'constance', name: 'For the thirty-one', fn: () => { const p = V3(217.2, 0, -529.6); p.y = groundHeight(p.x, p.z) + 1.55; return { pos: p, at: V3(213.5, FERRY.pos.y + 0.75, -531.5) }; }, hour: 18.2, rain: 0.15, fog: 0.2, mode: 'walk' },
   { id: 'span-below', name: 'Under the Widow\'s Span', fn: () => { const p = V3(FERRY.pos.x + 9, 0, FERRY.pos.z + 1); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(BRIDGE.a.x + 120, BRIDGE.a.y + 4, BRIDGE.zc) }; }, hour: 15.9, rain: 0.05, fog: 0.22, mode: 'walk' },
+  { id: 'duke', name: 'Duke, who barks at the woods', fn: () => { const F = KENNELS[0].F, p = F.P(2.6, 0, 5.0); p.y = groundHeight(p.x, p.z) + 1.45; return { pos: p, at: F.P(-0.1, 0.45, 0.8) }; }, hour: 17.3, rain: 0.05, fog: 0.15, mode: 'walk' },
+  { id: 'gulls', name: 'Gulls at the marina', fn: () => ({ pos: V3(MARINA.x0 - 17, 2.25, MARINA.z + 3.7), at: V3(MARINA.x0 - 24.6, 0.95, MARINA.z - 0.6) }), hour: 9.2, rain: 0.0, fog: 0.15, mode: 'walk' },
   { id: 'aerial-span', name: "Aerial, the Widow's Span", pos: V3(140, 125, -395), at: V3(345, 0, -515), hour: 15.4, rain: 0.0, fog: 0.0, fogScale: 0.3, mode: 'fly' },
 ];
 let currentShot = null;

@@ -110,9 +110,11 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
 | `06b_undergrowth.js` | Ferns, salal, litter, grass blades near the camera |
 | `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
-| `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, birds, `updateLife()` |
-| `07c_people.js` | Who is where and when: walkers, still people through `st()`, the Watcher, perched crows |
+| `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, `updateLife()` |
+| `07c_people.js` | Who is where and when: walkers, still people through `st()`, the Watcher |
 | `07e_folk.js` | The people themselves: 16 dressed bodies, skeleton, poses, feet on the ground |
+| `07f_animals.js` | Bodies of the dogs (four breeds, five coats), crows and gulls: smooth flesh from rounded shapes (`Flesh`), skeleton and gaits (`dogRig`, `poseDog`), fur in shells, the feather sheet |
+| `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `09_audio.js` | Procedural WebAudio ambience (rain, roof, wind, sea; muffled indoors through `STATE.indoor`) |
@@ -317,19 +319,17 @@ Not built yet:
 
 ## Left to do in the big redo
 
-Done: all landmarks, and the insides of the diner, the motel office and Room 9.
+Done: all landmarks, the insides of the diner, the motel office and Room 9, and the animals.
 
-1. **Animals:** dogs, crows, gulls.
-2. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.
-3. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
-4. **Phones:** sharper picture through `DRES`, fewer draw calls.
+1. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.
+2. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
+3. **Phones:** sharper picture through `DRES`, fewer draw calls.
 
 ## Next steps (each one is a checkpoint)
 
 1. **Get Shneegle's verdict on checkpoint 5** (and 4) and fix what he flags. Known leftovers:
    - The aerial view shows a very uniform mainland forest.
-   - The motel's stone chimney reads as stacked blocks; the pickup model's bed is short, so the tarp is subtle.
-   - Room 9's lamp and the office tubes still bloom a little; tune against the references.
+   - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** 1 km of forest road and a 300 m logging spur up to Gus Fairweather's cabin. The current `gus` road is about 150 m; extend it.
 3. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
 4. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.

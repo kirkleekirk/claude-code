@@ -4,6 +4,10 @@
 // =====================================================================================
 const UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const SHOPS = [];
+const PERCH = [];   // good places for a bird to stand, noted by whoever builds them: k crow or gull, tag what it is, a the way across it (null: any way)
+const CLUTTER = [];   // what stands about in the back yards: { x, z, r }
+function clutter(p, r) { CLUTTER.push({ x: p.x, z: p.z, r }); }
+function perch(k, tag, p, a = null) { PERCH.push({ k, tag, x: p.x, y: p.y, z: p.z, a }); }
 const HOURS = { none: 0, day: 1, eve: 2, late: 3, always: 4, home: 5 };
 
 // ---------- sign atlas (painted boards) and neon atlas ----------

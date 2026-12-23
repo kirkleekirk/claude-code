@@ -113,16 +113,16 @@ function placeHousesAlong(road, side, opts = {}) {
     // backyard tree
     if (r() < 0.5) { const tp = F.P((r() - 0.5) * h.w, 0, -h.d - 6 - r() * 4); if (occDiskFree(tp.x, tp.z, 2.4)) { YARD_TREES.push({ x: tp.x, z: tp.z, s: 0.8 + r() * 0.4, kind: r() < 0.5 ? 0 : 1 }); occDisk(tp.x, tp.z, 1.2, 2); } }
     // clutter: woodpile under a tarp, trash can, a swing set or a boat on a trailer out back
-    if (r() < 0.35) { const lx = -dside * (h.w / 2 + 1.0), lz = -h.d * 0.6, g = gl(lx, lz); woodPile(F, lx, g, lz, C(pick([0x2a4a7a, 0x3a5a3a, 0x6a6a6a]))); }
-    if (r() < 0.4) { const lx = dxl + dside * 1.9, lz = -0.6, g = gl(lx, lz); const k = pick([0, 1, 2]); for (let i = 0; i < 1 + (k === 0 ? 1 : 0); i++) { const p = F.P(lx, 0, lz - i * 0.62); propCan(new Frame(p.x, gl(lx, lz - i * 0.62) + F.m.elements[13], p.z, F.ry + i), k); } }
-    if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4; swingSet(F, lx, gl(lx, lz), lz); }
+    if (r() < 0.35) { const lx = -dside * (h.w / 2 + 1.0), lz = -h.d * 0.6, g = gl(lx, lz); clutter(F.P(lx, 0, lz), 1.5); woodPile(F, lx, g, lz, C(pick([0x2a4a7a, 0x3a5a3a, 0x6a6a6a]))); }
+    if (r() < 0.4) { const lx = dxl + dside * 1.9, lz = -0.6, g = gl(lx, lz); clutter(F.P(lx, 0, lz - 0.3), 0.8); const k = pick([0, 1, 2]); for (let i = 0; i < 1 + (k === 0 ? 1 : 0); i++) { const p = F.P(lx, 0, lz - i * 0.62); propCan(new Frame(p.x, gl(lx, lz - i * 0.62) + F.m.elements[13], p.z, F.ry + i), k); } }
+    if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4; clutter(F.P(lx, 0, lz), 2.4); swingSet(F, lx, gl(lx, lz), lz); }
     HOUSES[HOUSES.length - 1].road = road; HOUSES[HOUSES.length - 1].side = side;
   }
 }
 const WALKS = []; const HDBG = { skip: 0, occ: 0, low: 0, slope: 0, ok: 0 };
 // ---------- poles and wires along residential streets ----------
 function buildPoleAt(x, y, z, ang, lamp, dirSign) {
-  const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang });
+  const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang }); perch('crow', 'pole', { x, y: y + h, z });
   F.add('wood', cylGeo(0.12, 0.17, h, 8, 1.2), 0, h / 2, 0, pc);
   F.box('wood', 0, 9.8, 0, 2.3, 0.11, 0.11, pc, 1);
   for (const dx of [-0.95, 0.95]) F.add('paintedMetal', cylGeo(0.05, 0.06, 0.2, 6), dx, 9.96, 0, C(0x6a8a7a));

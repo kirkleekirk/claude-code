@@ -160,7 +160,7 @@ function drawFolk(p, t, d2) {
   if (p.mode === 'smoke') { const e = K.ends[1]; bm(10); _M.multiply(_P.makeTranslation(e[0] + 0.004, e[1] - 0.045, e[2] + 0.012)).multiply(_P.makeRotationX(-0.25)); FOLK.prop('cig', _M); at(10, e[0] + 0.004, e[1] - 0.045 + 0.019, e[2] + 0.012 + 0.076, _V); _P.makeTranslation(_V.x, _V.y, _V.z); put('ember', _P); }
   if (p.mode === 'flash') { bm(10); _M.multiply(_P.makeTranslation(K.ends[1][0], K.ends[1][1] + 0.05, K.ends[1][2] + 0.02)).multiply(_P.makeRotationX(0.55)); FOLK.prop('torch', _M); }
   if (p.mode === 'fish') { bm(10); _M.multiply(_P.makeTranslation(K.ends[1][0], K.ends[1][1] + 0.06, K.ends[1][2])).multiply(_P.makeRotationX(0.45)); FOLK.prop('rod', _M); }
-  if (p.dogRef && p.moving) { const hp = at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], new THREE.Vector3()), dp = p.dogRef.pos.clone(); dp.y += 0.46 * p.dogRef.size; const L = dp.distanceTo(hp), mm = new THREE.Matrix4().lookAt(hp, dp, UP).setPosition(hp); mm.multiply(_P.makeRotationY(Math.PI)).multiply(_P.makeScale(1, 1, L)); put('leash', mm); }
+  if (p.dogRef) at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], p.hand || (p.hand = new THREE.Vector3()));
 }
 function folkBegin() { FOLK.used = 0; for (const k in FOLK.kinds) FOLK.kinds[k].n = [0, 0, 0]; for (const k in FOLK.hats) FOLK.hats[k].count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
 function folkEnd() {
