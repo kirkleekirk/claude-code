@@ -7,7 +7,7 @@ Read this first. It replaces the long chat this project was built in.
 ALRGAR is a third-person open-world horror survival game, pitched as "what if Rockstar made a horror game" (Red Dead's Undead Nightmare, Manhunt, Supernatural, Gravity Falls). It's set in **October 1996** in Alrgar, Oregon: a fishing and logging town on an island in Hollow Sound. The island's only link to the mainland is a long steel bridge, the Widow's Span.
 
 - **Creator:** Shneegle, an independent game developer.
-- **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Everything else (textures, geometry, sound) is generated procedurally in code.
+- **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
 - **Phase:** A ("World Look"), the explorable beta map slice. There is no player character, driving or missions yet. You explore with a free camera that can walk or fly. Checkpoints 1 to 5 are built.
@@ -58,11 +58,13 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/topdown.py`, `test/north_top.py CX CZ halfHeight W H out [hour]` | Maps from straight above. |
 | `test/probe.py "expr" ...` | Evaluates JavaScript **inside the module scope** through `ALRGAR.ev`. This is the fastest way to inspect positions and counts, for example `python test/probe.py "DINER.phone" "runAudit().counts"`. |
 | `test/where.py`, `test/audiotest.py`, `test/ab.py` | Landmark positions, the audio smoke test, and A/B renders with query flags. |
+| `test/view.py out w h preset browsers view…` | **The everyday tool.** Renders any mix of shots and free views, also in a building's own frame. Its header lists the forms. |
+| `test/run_js.py file.js [preset]` | Runs a script inside the module. `test/reach.js` checks that each landmark can be reached on foot. |
+| `test/phone.py` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. |
 
-**Audit baseline** (keep it here or better): every count is 0 except these three:
+**Audit baseline** (keep it here or better): every count is 0 except these two:
 
 - `houseStilts` 22: houses on slopes with daylight basements; accepted.
-- `carFloat` 1: a parked car near (93, 69); old and minor.
 - `roadTerrain` 4: tiny road and terrain intersections.
 - `site` is a new count (checkpoint 5) and must stay 0: nothing but the motel's own parts may stand on an oriented building site (`SITES`).
 - The Highway 9 south house seed (`placeHousesAlong(R('hwyS') … seed: 94`) was changed from 91 when the motel claimed land, because the displaced houses re-rolled the placements down the road and added stilt houses. If you move the motel again, re-check `houseStilts` and try other seeds.
@@ -76,23 +78,36 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `00_head.html` | Header comment and changelog, CSS, loading screen, import map, the module start |
 | `01_config.js` | Graphics `PRESETS` (light pool sizes, rain counts and so on), settings, math helpers (`clamp`, `lerp`, `smooth`, `mulberry32`, `fbm`) |
 | `02_textures.js` | Procedural canvas textures (`TEX.*`, noise sets `NZ.*`) and `toTex` |
+| `02a_assets.js` | Unpacks the scans (`SCAN.*`), people and rooms. `SCAN_CAL` and `scanGain` set how bright a surface really is |
 | `03_render.js` | Renderer, AgX tone map, height fog (`FOGU`), sky shader (`SKYU`, includes fog), `wetMat()` wet-surface material (puddles, ripples, planar reflection), light anchor pool (`LIGHTS`), `FogLightPass` volumetric glow, bloom and grade |
+| `03b_batch.js` | Draw-call batching: size classes, chunks, `solidBucket`, `addStatic` (receives shadows, casts none), `instanced` |
 | `04_world_terrain.js` | `ROAD_SPECS` (all roads as spline control points), road sampling, `syncJunctions`, terrain (`baseHeight`, `terrainHeight`, `groundHeight`, `shoreX`, `mainlandX`), graded lots (`addFlat`), occupancy grid `OCC`, `COLLIDERS`, `PLATFORMS`, `RAMPS`, `Bucket` (merged static geometry) |
+| `05a_room_table.js`, `05a_windows.js` | The rooms behind windows (`ROOMS`, rendered by `tools/make_rooms.py`), the glass shader, curtains, lettering on glass |
 | `05_world_town.js` | `Frame` builder, shop buildings (`SHOPS`), sign and neon atlases (`signUV`, `neonUV`), window glass with interior mapping (`TOWN.glass`, `GLASSU`) |
-| `05b_world_street.js` | Main Street furniture, parked cars (`placeCar`, `PARKED`, `CARS.b`), wires, `finishTown()` (builds every bucket) |
+| `05m_storefronts.js` | The shopfronts, and the part builder everything newer uses: `MeshBits` (`bar`, `face`, `strut`, `ring`, `taper`), `subFrame`, `wallPanel`, `sashWin`, `shopDoor` |
+| `05n_props.js` | Street props, `lathe`, `roundBox` |
+| `05b_world_street.js` | Main Street furniture, wires, `finishTown()` (builds every bucket) |
+| `05l_cars.js` | All cars: bodies, glass, wheels, drivers, `placeCar` |
 | `05c_world_houses.js` | Neighbourhood houses (`planHouse`, `buildHouse`, `HOUSES`), fences, mailboxes, power poles (`polesAlong`), street signs |
+| `05o_houses.js` | House parts: roofs, porches, steps, railings, chimneys, fences, mailboxes |
+| `05p_civic.js` | Gas station, school, church; steel sash, pumps, cut-out letters (`cutLetters`), `linePaint` |
+| `05q_harbor.js` | Marina, boats, harbormaster, cannery |
+| `05r_mill.js` | Walk-in sawmill, burner, chain-link fence, water tower |
+| `05s_cemetery.js` | Pioneer Cemetery: the list of graves (`GRAVES`), stone carving, iron, the Ashgrove tomb |
 | `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
-| `05e_world_harbor.js` | Cannery, marina, Pioneer Cemetery, boats |
-| `05f_world_landmarks.js` | Olsen's gas station, school and ball field, water tower |
-| `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, the Ashgrove mill and burner, chain-link fences |
+| `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
+| `05f_world_landmarks.js` | Ball field, graded pads, `buildLandmarks()` |
+| `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, chain-link wire |
 | `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, scarecrows, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
 | `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
 | `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), Lorraine's office (walk-in, real glass, hinged door and bell), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
 | `05k_world_motel_rooms.js` | Room 9 (walk-in, corkboard, salt lines, fogged mirror, the shower that runs by itself, the dying porch bulb), `updateMotel()` (sign stutter, office hours and door, shower, buzz, `STATE.indoor`) |
 | `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
+| `06b_undergrowth.js` | Ferns, salal, litter, grass blades near the camera |
 | `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
 | `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, birds, `updateLife()` |
-| `07c_people.js` | Townsfolk (instanced animated mannequins), still people through `st()`, the Watcher, perched crows |
+| `07c_people.js` | Who is where and when: walkers, still people through `st()`, the Watcher, perched crows |
+| `07e_folk.js` | The people themselves: 16 dressed bodies, skeleton, poses, feet on the ground |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `09_audio.js` | Procedural WebAudio ambience (rain, roof, wind, sea; muffled indoors through `STATE.indoor`) |
@@ -142,15 +157,15 @@ These are learned the hard way. Follow them.
 
 ### Static geometry
 
-- It goes into merged `Bucket`s per material (`TOWN.b.siding`, `.brick`, `.metal`, `.signs`, …, and `CARS.b.*`).
+- It goes into merged `Bucket`s per material (`TOWN.b.siding`, `.brick`, `.metal`, `.signs`, …).
 - `finishTown()` builds the buckets **once**. Anything created after that must be its own mesh.
 
 ### Text atlases
 
 - The motel has its **own** sheet (`MOTEL.sc`, 2048×1280, packed by `mcell(w, h, draw)`; `MOTEL.uv.*` are the cells) so the town atlases keep their room. `mq` / `mqr` put cells on quads (`mqr` lies flat). It warns `motel sheet full` in the console if it overflows.
-- Neon cells are now **27 of 32** (the motel uses 8); only 5 are left. Sign cells are 102 of 128.
-- `signUV(text, style, aspect, bg, fg, sub)` draws into the SIGNA atlas: 128 cells, about 102 used.
-- `neonUV(text, color, font, aspect, core)` draws into the NEONA atlas: 32 cells, 27 used (the motel took 8).
+- Neon cells: 29 of 32 used. Signs (`SIGNA`, 4096²) and cut-out letters (`LETA`, 2048²) are packed on shelves by `signCell` and warn in the console when full.
+- `signUV(text, style, aspect, bg, fg, sub)` draws into the SIGNA atlas.
+- `neonUV(text, color, font, aspect, core)` draws into the NEONA atlas.
 - Both are cached by their arguments.
 - **An overflowing atlas silently draws nothing.** Check `ALRGAR.info()` (`signCells`, `neonCells`) and grow the atlas if needed.
 
@@ -216,7 +231,6 @@ These are learned the hard way. Follow them.
 
 - `st(pos, yaw, hours, mode, extra)` places a still person. Modes are `idle`, `sit` (with `seatH`), `smoke`, `fish` and `flash`.
 - Walkers follow paths; the Watcher moves between spots.
-- All people are simple instanced mannequins (the town's current style).
 
 ### Traffic
 
@@ -236,6 +250,18 @@ These are learned the hard way. Follow them.
 - Under 2 million triangles and under 300 draw calls.
 - Build and test with the low preset too: phones get it automatically.
 
+### Learned in the big redo (after checkpoint 5)
+
+- **A colour in the code is the surface's real brightness.** Scans are calibrated so the tint is the result. A material without `vcol: true` ignores every tint without a word.
+- **Put things on `drawnHeight(x, z)`** (the ground as the triangles draw it). `terrainHeight` is for deciding where.
+- `FLATS` pads can be turned (`ry`). `MEADOWS` makes the terrain itself a lawn. A new `openMark` re-rolls the whole forest, because they share one random sequence.
+- The town's layout depends on the order of `rand()`, `rr()` and `pick()` calls. When you rebuild something old, keep its calls or everything after it moves. New things use their own `mulberry32`.
+- `UNDERS` darkens the ground below decks. `dryBox` keeps rain out from under a roof.
+- Interiors get no shade from the sky light, so give them dark colours and one small light.
+- Lines and decals on slabs need `linePaint()`. Panes and letters must stand a few millimetres proud. Never leave two faces in one plane.
+- **Never write a closing script tag anywhere in `src/`,** not even in a comment.
+- Every page load picks its own exposure (`EYE`): dark places brighten like they do for a real eye.
+
 ## Status
 
 | Checkpoint | Contents | Status |
@@ -245,6 +271,8 @@ These are learned the hard way. Follow them.
 | 3 | The town alive, its history, a full audit (`docs/checkpoints/checkpoint-3`) | Approved: "The main town looks perfect" |
 | 4 | The north end (`docs/checkpoints/checkpoint-4`), contents below | Built; verdict not recorded here |
 | 5 | The Driftwood Motor Lodge and the polish items (`docs/checkpoints/checkpoint-5`), contents below | **Built, waiting for Shneegle's verdict** |
+
+| 6 | **The big redo** (his request: "anything and everything you can do better"): light, ground, trees, cars, people, shops, houses, gas station, school, church, harbour, mill, water tower, cemetery (`docs/checkpoints/checkpoint-6`) | In progress. "This all looks really good" |
 
 Checkpoint 4 contains:
 
@@ -276,23 +304,28 @@ Not built yet:
 
 - Loop Road woods and Gus's cabin spur, the Mount Kettle glow.
 - Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
-- Loaded CC0 textures. The cloud workspace couldn't reach those hosts, so every texture is procedural.
 - Real audio files.
+
+## Left to do in the big redo
+
+1. **Last landmarks:** motel chimney (stacked blocks), ferry ramp and ticket shed, memorial park, side walls of the Main Street shops, lamp glass that goes black when off (05i, 05j, 05k), the diner payphone (`propPhone`) and its pole-sign posts, `hwy9-day` at a brighter hour.
+2. **Interiors:** diner, motel office, Room 9.
+3. **Animals:** dogs, crows, gulls.
+4. **Sound:** recorded rain, wind, thunder and neon hum from CC0 recordings, as MP3.
+5. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
+6. **Phones:** sharper picture through `DRES`, fewer draw calls.
 
 ## Next steps (each one is a checkpoint)
 
 1. **Get Shneegle's verdict on checkpoint 5** (and 4) and fix what he flags. Known leftovers:
    - The aerial view shows a very uniform mainland forest.
-   - People are mannequins; Lorraine and the logger are too.
    - The motel's stone chimney reads as stacked blocks; the pickup model's bed is short, so the tarp is subtle.
    - Room 9's lamp and the office tubes still bloom a little; tune against the references.
 2. **Loop Road and Hollow Pine Woods.** 1 km of forest road and a 300 m logging spur up to Gus Fairweather's cabin. The current `gus` road is about 150 m; extend it.
 3. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
 4. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
-5. **Worth doing early now that the project runs locally:** load the verified CC0 Poly Haven materials and HDRIs listed under "Asset sources" in `docs/MASTER_PROMPT.md` (asphalt, gravel, plank siding, bark, rusty metal, the overcast HDRI). Keep procedural fallbacks, so a failed download never shows a pink or black surface.
 
 ## Known issues
 
 - `test/north.py`'s `G()` helper calls `groundHeight` without a foot height, so survey cameras placed under the bridge pop up onto the deck. This only affects the test.
-- People are mannequins, and parked cars read as boxy at night.
 - `SHOTS` ids must be unique; `applyShot` takes the first match.

@@ -1,0 +1,29 @@
+# phone.py : opens the built page like an Android phone would, under a hosted page's strict security rules, taps Enter, saves shots/phone.png, prints every message
+import os, sys, asyncio, re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness import *
+CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/ blob:; style-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/; font-src data: https://cdn.jsdelivr.net/npm/; img-src data: blob:; media-src data: blob:; connect-src 'self'; worker-src blob:"
+import http.server, threading
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HTML=open(ROOT+'/dist/alrgar.html','rb').read()
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        ok=self.path.startswith('/index.html'); self.send_response(200 if ok else 404); self.send_header('content-type','text/html; charset=utf-8'); self.send_header('content-security-policy',CSP); self.end_headers(); self.wfile.write(HTML if ok else b'')
+    def log_message(self,*a): pass
+SRV=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=SRV.serve_forever,daemon=True).start()
+async def main():
+    async with async_playwright() as pw:
+        exe='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else '/opt/pw-browsers/chromium'; b = await pw.chromium.launch(executable_path=exe, headless=True, args=['--ignore-gpu-blocklist','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-sandbox'])
+        ctx = await b.new_context(viewport={'width': 412, 'height': 800}, device_scale_factor=1, is_mobile=True, has_touch=True, user_agent='Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36')
+        page = await ctx.new_page(); logs = []
+        page.on('console', lambda m: logs.append(f'[{m.type}] {m.text}')); page.on('pageerror', lambda e: logs.append(f'[pageerror] {e}'))
+        await page.route('https://cdn.jsdelivr.net/**', route_handler)
+        await page.goto(f'http://127.0.0.1:{SRV.server_port}/index.html')
+        for k in range(40):
+            await asyncio.sleep(1)
+            if await page.evaluate("(()=>{const e=document.getElementById('enter');return !!e&&!e.classList.contains('hidden')})()"): break
+        print('waited', k+1, 's', await page.evaluate("(document.getElementById('loadStatus')||{}).textContent"))
+        await page.tap('#enter'); await asyncio.sleep(14)
+        await page.screenshot(path=ROOT+'/shots/phone.png', timeout=60000)
+        print('\n'.join([l for l in logs if 'GPU stall' not in l and 'KHR_parallel' not in l][:15]) or 'no messages')
+        await b.close()
+asyncio.run(main())
