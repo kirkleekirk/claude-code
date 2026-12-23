@@ -64,6 +64,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/view.py out w h preset browsers view…` | **The everyday tool.** Renders any mix of shots and free views, also in a building's own frame. Its header lists the forms. |
 | `test/run_js.py file.js [preset]` | Runs a script inside the module. `test/reach.js` checks that each landmark can be reached on foot. |
 | `test/poke.js` | With `run_js.py`, on `low` **and** `medium`: lists places where the ground pokes up through a road (`roads`, must be empty) or a flat surface (`floors`; the big `concreteV` figure is foundations inside houses, `shoulder` lies in the verge on purpose). |
+| `test/feet.js` | With `run_js.py`: does everybody stand on the ground as drawn? Lists each spot that is off by more than 2 cm. |
+| `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/phone.py` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
@@ -305,6 +307,9 @@ These are learned the hard way. Follow them.
 - In shader strings use `/* */`, never `//`: a one-line comment swallows whatever the template puts after it.
 - `SWINGS` keeps swing sets clear of back steps; `between()` in `05ub_backs.js` runs pipes and ducts between windows.
 - Never start more than two test browsers at once: three can run the container out of memory.
+- **Walking height** (`groundHeight`) knows Main Street (flat at 0.02), the gravel verges and all of a turning circle. `nearestRoad` alone does not: it sees only the far half of a turning circle.
+- **People** (`tools/make_people.py`): cloth counts as lining only if the body behind it faces the other way; hands are never dropped or tucked under a coat; the trousers under a long coat are slimmer and end 15 cm above its hem. `SHADES` in `07e_folk.js` lays soft shade under people and dogs.
+- Front walks end at the foot of the steps (`F.front`, set by `houseSteps`).
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status
@@ -362,7 +367,6 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
 ## Next steps (each one is a checkpoint)
 
 1. **Get Shneegle's verdict on checkpoint 5** (and 4) and fix what he flags. Known leftovers:
-   - The aerial view shows a very uniform mainland forest.
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.

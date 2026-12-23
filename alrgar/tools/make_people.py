@@ -72,7 +72,7 @@ def shape(o, base, tg):
     return P * 0.1
 
 # ---------------------------------------------------------------- a natural standing pose, fingers relaxed
-LODS = (7000, 1900, 480)
+LODS = (8600, 2000, 480)
 BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR']
 def reduce_bone(n):
     s = 'L' if n.endswith('.L') else 'R'; b = n.split('.')[0]
@@ -207,6 +207,15 @@ def build(name):
     P *= o['cm'] / 100 / np.ptp(P[:13380, 1]); P[:, 1] -= P[:13380, 1].min(); bt, bu = tris(np.full(bm['faceCount'], 4), ba['faceVerts'].astype(int), ba['faceUVs'].astype(int)); buv = ba['uvs'].reshape(-1, 2).astype(np.float64)
     fits = {'outfit': fit(P, W, f"proxies/outfit_{o['outfit']}.pack"), 'shoes': fit(P, W, f"proxies/shoes_{o['shoes']}.pack"), 'eyes': fit(P, W, 'proxies/eyes_low-poly.pack')}
     if o.get('hairmesh'): fits['hair'] = fit(P, W, f"proxies/hair_{o['hairmesh']}.pack")
+    if 'double-breasted' in o['outfit']:      # the trousers under a coat: slimmer beneath its skirt, and gone higher up, so a hip can never push through the cloth
+        f = fits['outfit']; V = f['V']; isl = components(len(f['uv']), np.concatenate([f['U'][:, [0, 1]], f['U'][:, [1, 2]]]))[f['U'][:, 0]]; J1 = {k: P[v].mean(0) for k, v in bm['joints'].items()}; wy, cy = J1['spine05____head'][1] + .05, J1['upperleg01.L____head'][1]; hem = None; legs = np.zeros(len(V), bool)
+        for k in np.unique(isl):
+            v = np.unique(f['T'][isl == k]); a, b = V[v, 1].min(), V[v, 1].max()
+            if a < cy - .45: legs[v] = True
+            elif a > cy - .25 and b > wy + .2 and np.abs(V[v, 0]).min() < .05: hem = min(hem if hem is not None else 9, wy - (wy - np.percentile(V[v, 1], 3)) * o.get('long', 1))
+        for sg, sd in ((1, 'L'), (-1, 'R')):
+            m = legs & (V[:, 0] * sg > 0); a, b = J1[f'upperleg01.{sd}____head'], J1[f'lowerleg01.{sd}____head']; t = np.clip((a[1] - V[m, 1]) / (a[1] - b[1]), 0, 1); c = a[[0, 2]] + (b - a)[[0, 2]] * t[:, None]; V[np.ix_(m, [0, 2])] = c + (V[np.ix_(m, [0, 2])] - c) * (1 - .17 * ss(hem - .03, hem + .07, V[m, 1]))[:, None]
+        go = legs[f['T']].all(1) & (V[f['T'], 1] > hem + .15).all(1); print('  hem %.2f' % hem, 'trouser faces under the coat dropped', int(go.sum())); f['T'] = f['T'][~go]; f['U'] = f['U'][~go]
     if o.get('long'):
         f = fits['outfit']; isl = components(len(f['uv']), np.concatenate([f['U'][:, [0, 1]], f['U'][:, [1, 2]]]))[f['U'][:, 0]]; V = f['V']; J1 = {k: P[v].mean(0) for k, v in bm['joints'].items()}; wy, cy, ky = J1['spine05____head'][1] + .05, J1['upperleg01.L____head'][1], J1['lowerleg01.L____head'][1]; low = np.zeros(len(V), bool)
         for k in np.unique(isl):
@@ -215,7 +224,7 @@ def build(name):
         arm = np.asarray(f['W'][:, [i for i, b in enumerate(bm['bones']) if b['name'].split('.')[0].startswith(('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal'))]].sum(1)).ravel() > .3; low &= ~arm & (V[:, 1] < wy); t = np.clip((wy - V[low, 1]), 0, None); V[low, 1] = wy - t * o['long']; q = np.clip(t * o['long'] / .45, 0, 1); c = np.array([0, J1['upperleg01.L____head'][2]]); V[np.ix_(low, [0, 2])] = c + (V[np.ix_(low, [0, 2])] - c) * (1 + .13 * q)[:, None]
         nm = [b['name'] for b in bm['bones']]; W2 = f['W'].tolil(); idx = np.where(low)[0]
         for i, qq in zip(idx, q):
-            side = ss(-.07, .07, V[i, 0]); th = .62 * qq; row = np.zeros(nb); row[nm.index('root')] = 1 - th; row[nm.index('upperleg01.L')] = th * side; row[nm.index('upperleg01.R')] = th * (1 - side); W2[i] = row
+            side = ss(-.07, .07, V[i, 0]); th = min(1, qq * 1.7) * (.6 + .36 * ss(.07, .15, abs(V[i, 0]))); row = np.zeros(nb); row[nm.index('root')] = 1 - th; row[nm.index('upperleg01.L')] = th * side; row[nm.index('upperleg01.R')] = th * (1 - side); W2[i] = row
         f['W'] = W2.tocsr()
     if 'hair' in fits:
         hv = fits['hair']['V'][:, 1]; nm = [b['name'] for b in bm['bones']]; jy = lambda n: P[bm['joints'][n]].mean(0)[1]; hw = ss(jy('neck01____head') - .06, jy('head____head') - .01, hv); fits['hair']['W'] = sparse.csr_matrix((np.concatenate([hw, 1 - hw]), (np.tile(np.arange(len(hv)), 2), np.repeat([nm.index('head'), nm.index('spine01')], len(hv)))), (len(hv), nb))
@@ -256,9 +265,12 @@ def build(name):
     pv = np.zeros(nv0 := len(V), int); o0 = 0
     for i, (pn, p) in enumerate(pieces.items()): pv[o0:o0 + len(p['V'])] = i; o0 += len(p['V'])
     kinds = list(pieces); used = np.zeros(nv0, bool); used[np.unique(tri)] = True; ci = np.where(used & np.isin(pv, [kinds.index(k) for k in ('outfit', 'shoes')]))[0]; si = np.where(used & (pv == kinds.index('skin')))[0]; nearc = np.zeros(nv0)
-    ct = tri[np.isin(pv[tri[:, 0]], [kinds.index('outfit'), kinds.index('shoes')])]; ca = np.linalg.norm(np.cross(V[ct[:, 1]] - V[ct[:, 0]], V[ct[:, 2]] - V[ct[:, 0]]), axis=1); m = 150000; q = ct[r.choice(len(ct), m, p=ca / ca.sum())]; b1, b2 = r.random(m), r.random(m); fl = b1 + b2 > 1; b1[fl], b2[fl] = 1 - b1[fl], 1 - b2[fl]; bw = np.stack([1 - b1 - b2, b1, b2], 1)[..., None]; CP = (V[q] * bw).sum(1); CN = (N3[q] * bw).sum(1); CN /= np.maximum(np.linalg.norm(CN, axis=1), 1e-9)[:, None]; tree = cKDTree(CP); r0 = np.arange(len(si)); cover = np.zeros(nv0, bool)
+    handv = np.zeros(nv0, bool)      # the free part of the hands: never tucked under a coat that hangs beside them, never dropped as out of sight
+    for b, sd in ((7, 'L'), (10, 'R')): handv |= (Wr[:, b] > .6) & (np.linalg.norm(V - jh[f'wrist.{sd}'] - [0, lift, 0], axis=1) > .03) & (pv == kinds.index('skin'))
+    ct = tri[np.isin(pv[tri[:, 0]], [kinds.index('outfit'), kinds.index('shoes')])]; ca = np.linalg.norm(np.cross(V[ct[:, 1]] - V[ct[:, 0]], V[ct[:, 2]] - V[ct[:, 0]]), axis=1); m = 150000; q = ct[r.choice(len(ct), m, p=ca / ca.sum())]; b1, b2 = r.random(m), r.random(m); fl = b1 + b2 > 1; b1[fl], b2[fl] = 1 - b1[fl], 1 - b2[fl]; bw = np.stack([1 - b1 - b2, b1, b2], 1)[..., None]; CP = (V[q] * bw).sum(1); CN = (N3[q] * bw).sum(1); CN /= np.maximum(np.linalg.norm(CN, axis=1), 1e-9)[:, None]; tree = cKDTree(CP); r0 = np.arange(len(si)); armw = Wr[:, 5:11].sum(1); CA = (armw[q][..., None] * bw).sum(1)[:, 0] > .3; SA = armw[si] > .5      # an arm is only covered by its own sleeve
+    cover = np.zeros(nv0, bool)
     for it in range(3):
-        dd, ii = tree.query(V[si], k=12); rel = V[si][:, None] - CP[ii]; n6 = CN[ii]; sd = (rel * n6).sum(-1); lat = np.linalg.norm(rel - sd[..., None] * n6, axis=-1); ok = (lat < .006) & (sd < .02) & (sd > -.035) & ((n6 * N3[si][:, None]).sum(-1) > .1); push = np.where(ok, np.clip(.010 + sd, 0, .03), 0); k = push.argmax(1); V[si] -= n6[r0, k] * push[r0, k][:, None]
+        dd, ii = tree.query(V[si], k=12); rel = V[si][:, None] - CP[ii]; n6 = CN[ii]; sd = (rel * n6).sum(-1); lat = np.linalg.norm(rel - sd[..., None] * n6, axis=-1); ok = (lat < .006) & (sd < .02) & (sd > -.035) & ((n6 * N3[si][:, None]).sum(-1) > .1); ok &= ~handv[si][:, None] & (CA[ii] | ~SA[:, None]); push = np.where(ok, np.clip(.010 + sd, 0, .03), 0); k = push.argmax(1); V[si] -= n6[r0, k] * push[r0, k][:, None]
         if it == 0: cover[si] = ok.any(1)
     dd, _ = tree.query(V[si]); nearc[si] = dd < .03; dd, _ = cKDTree(V[si]).query(V[ci]); nearc[ci] = dd < .022
     # shade: how much sky each spot sees, by splatting the body into depth grids from many sides
@@ -292,15 +304,15 @@ def build(name):
     Image.fromarray((np.clip(atlas, 0, 1) * 255 + .5).astype(np.uint8)).save(f'{CACHE}/{name}.png')
     if lab: oc = ~isl & (pv[tri[:, 0]] == kinds.index('outfit')); dd, ii = cKDTree(V0[tri[oc]].reshape(-1, 3)).query(V0[tri[isl]].reshape(-1, 3)); uvn[isl] = uvn[oc].reshape(-1, 2)[ii].reshape(-1, 3, 2); print('  label corners off by', round(float(dd.max()), 4))      # the label wears the cloth round it
     # drop what nobody can see: linings, the inside of shoes, skin well under the cloth
-    deep = cover & ~(adj @ (~cover & used).astype(float) > 0); hid = (raw < .045); hid &= pv != (kinds.index('hair') if 'hair' in kinds else -1); hid &= pv != kinds.index('eyes'); hid &= pv != kinds.index('plug')
+    deep = cover & ~(adj @ (~cover & used).astype(float) > 0); hid = (raw < .045) & ~handv; hid &= pv != (kinds.index('hair') if 'hair' in kinds else -1); hid &= pv != kinds.index('eyes'); hid &= pv != kinds.index('plug')
     if lab: hid[lv] = False
     else: lv = np.zeros(0, int)
     for s in 'LR': aj = jh[f'upperarm01.{s}']; hid &= ~((np.linalg.norm(V0[:, :2] - aj[:2], axis=1) < .15) & (V0[:, 1] < aj[1] + .01) & (pv == kinds.index('outfit')))      # the armpits: out of sight with the arms down, but not when they swing
-    fc3 = V0[tri].mean(1); fn3 = np.cross(V0[tri[:, 1]] - V0[tri[:, 0]], V0[tri[:, 2]] - V0[tri[:, 0]]); fn3 /= np.maximum(np.linalg.norm(fn3, axis=1), 1e-12)[:, None]; body = P[np.unique(bt)]; dd, ii = cKDTree(body).query(fc3); tob = body[ii] - fc3; lining = np.zeros(len(tri), bool)
-    for s in 'LR': aj = jh[f'upperarm01.{s}']; lining |= (pv[tri[:, 0]] == kinds.index('outfit')) & (np.linalg.norm(fc3 - aj, axis=1) < .24) & (fc3[:, 1] < aj[1] + .02) & (np.abs(fc3[:, 0]) > .07) & ((tob * fn3).sum(1) > .25 * dd) & (dd > .002)      # the lining of the armholes looks at the body; it would turn out through the seam once the arm hangs
+    fc3 = V0[tri].mean(1); fn3 = np.cross(V0[tri[:, 1]] - V0[tri[:, 0]], V0[tri[:, 2]] - V0[tri[:, 0]]); fn3 /= np.maximum(np.linalg.norm(fn3, axis=1), 1e-12)[:, None]; body = P[np.unique(bt)]; bn = normals(P, bt)[np.unique(bt)]; dd, ii = cKDTree(body).query(fc3); tob = body[ii] - fc3; lining = np.zeros(len(tri), bool)
+    for s in 'LR': aj = jh[f'upperarm01.{s}']; lining |= (pv[tri[:, 0]] == kinds.index('outfit')) & (np.linalg.norm(fc3 - aj, axis=1) < .24) & (fc3[:, 1] < aj[1] + .02) & (np.abs(fc3[:, 0]) > .07) & ((tob * fn3).sum(1) > .25 * dd) & (dd > .002) & ((bn[ii] * fn3).sum(1) < -.1)      # the lining of the armholes looks at the body; it would turn out through the seam once the arm hangs
     gonef = hid[tri].all(1) | deep[tri].all(1) | lining; print('  lining dropped', int(lining.sum())); print('  hidden faces dropped', int(gonef.sum()), 'of', len(tri), flush=True)
     # simplify, weld corners into vertices
-    wt = np.ones(nv); headv = Wr[:, 4] > .5; skinv = np.zeros(nv, bool); skinv[:len(P)] = True; wt[headv & skinv & (V0[:, 2] > hz + 0.03)] = 26; wt[headv & ~skinv] = 4; wt[(Wr[:, 7] + Wr[:, 10]) > .5] = 5; wt = np.where(nearc > 0, np.maximum(wt, 9), wt)
+    wt = np.ones(nv); headv = Wr[:, 4] > .5; skinv = np.zeros(nv, bool); skinv[:len(P)] = True; wt[headv & skinv & (V0[:, 2] > hz + 0.03)] = 26; wt[headv & ~skinv] = 4; wt[(Wr[:, 7] + Wr[:, 10]) > .5] = 14; wt = np.where(nearc > 0, np.maximum(wt, 9), wt)
     key, inv = np.unique(cor.reshape(-1, 2), axis=0, return_inverse=True); wu = inv.reshape(-1, 3); ukey = np.zeros((len(key), 2)); ukey[inv.ravel()] = uvn.reshape(-1, 2); rk = np.zeros(len(key), int); rk[inv.ravel()] = np.repeat(reg, 3)
     J = {}
     for b, h in (('hips', 'spine05'), ('spine', 'spine04'), ('chest', 'spine02'), ('neck', 'neck01'), ('head', 'head')): J[b] = jh[h]

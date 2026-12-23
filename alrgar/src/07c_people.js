@@ -77,7 +77,7 @@ function buildCast() {
     st(D.F.P(-3.2, 0, -10.2), Math.PI / 2, [6, 22], 'idle', { kind: 'june', stance: 3, top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.98 });                       // June, behind the counter
     if (MOTEL.pos.lorraine) { const M = MOTEL;                                                                                          // Lorraine, behind the glass, with the fishing show on
       st(M.pos.lorraine, M.ry - Math.PI / 2, [7, 23], 'sit', { kind: 'granny', seatH: 0.5, top: 0x6a3a4c, pants: 0x2a2a3a, hair: 0xc8c0b0, hat: null, scale: 1 });
-      st(M.F.P(-9.6, 0.0, -24.8), M.ry + Math.PI * 0.8, [18.2, 23.4], 'smoke', { kind: 'logger', hatKind: 'cap', top: 0x4a5a3a, pants: 0x2a2a2a, hat: 0x2f4a36 }); }          // a logger by his truck, smoking in the rain
+      st(M.F.P(-9.6, 0.0, -24.8).setY(groundHeight(M.F.P(-9.6, 0, -24.8).x, M.F.P(-9.6, 0, -24.8).z) + 0.05), M.ry + Math.PI * 0.8, [18.2, 23.4], 'smoke', { kind: 'logger', hatKind: 'cap', top: 0x4a5a3a, pants: 0x2a2a2a, hat: 0x2f4a36 }); }          // a logger by his truck, smoking in the rain
     st(b2.a, Math.PI, [6.5, 21.5], 'sit', { kind: 'logger', hatKind: 'cap', desk: 0.77, seatH: 0.52, top: 0x7a2620, hat: 0x2f4a36 }); st(b2.b, 0, [6.5, 21.5], 'sit', { kind: 'elder', desk: 0.77, seatH: 0.52, top: 0x3a4a3a, hat: 0x5e4a30, hatKind: 'beanie' }); // two loggers
     st(b4.a, Math.PI, [7, 19.5], 'sit', { kind: 'oldman', desk: 0.77, seatH: 0.52, top: 0x5a5a62, hair: 0xb0a890, hat: null }); st(b4.b, 0, [7, 19.5], 'sit', { kind: 'granny', desk: 0.77, seatH: 0.52, top: 0x7a5a5a, hair: 0xc8c0b0, hat: null }); // the old couple who never speak
     st(D.seats.counter[4], -Math.PI / 2, [11, 21], 'sit', { kind: 'clear', desk: 1.08, seatH: 0.8, top: 0x8ea8b8, pants: 0xd8d4c8, hat: null }); }                     // the man in the Clearwater sweater, with his celery
@@ -100,7 +100,7 @@ function buildCast() {
   { const s = ROADS.find((x) => x.spec.id === 'spruce'), e = s.S[s.S.length - 1]; spots.push(new THREE.Vector3(e.x - e.tz * 16, 0, e.z + e.tx * 16)); }
   spots.push(MILL.burner.clone().add(new THREE.Vector3(-14, 0, 8)), new THREE.Vector3(84, 0, 132), new THREE.Vector3(-66, 0, -300));
   for (const h of HOUSES) if (spots.length < 14 && Math.random() < 0.05) { const F = new Frame(h.x, h.floorY, h.z, h.ang), p = F.P(0, 0, -h.d - 22); if (occGet(p.x, p.z) === 0) spots.push(p.setY(0)); }
-  PEOPLE.watcher = person({ pos: spots[0].clone(), mode: 'watch', still: true, hours: [21, 29.5], top: 0x050505, pants: 0x050505, skin: 0x0a0a0a, hair: 0x050505, hat: null, scale: 1.17, thin: true, spots, spot: 0, seen: 0, gone: 0 });
+  PEOPLE.watcher = person({ pos: spots[0].clone().setY(0), mode: 'watch', still: true, hours: [21, 29.5], top: 0x050505, pants: 0x050505, skin: 0x0a0a0a, hair: 0x050505, hat: null, scale: 1.17, thin: true, spots, spot: 0, seen: 0, gone: 0 });
 }
 // ---------- the sheriff's cruiser rides with the traffic ----------
 function sheriffize() {
@@ -144,7 +144,7 @@ function drawPerson(p, t) {
 }
 function updatePeople(dt) {
   if (!PEOPLE.meshes.hips) return;
-  const t = U.time.value, h = STATE.hour, cam = camera.position; pcReset(); if (FOLK.on) folkBegin();
+  const t = U.time.value, h = STATE.hour, cam = camera.position; pcReset(); if (SHADES.m) SHADES.m.count = 0; if (FOLK.on) folkBegin();
   for (const p of PEOPLE.list) {
     if (p.drive) { p.active = false; continue; }   // drivers are drawn with their cars
     let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse);
@@ -158,7 +158,7 @@ function updatePeople(dt) {
         if (p.s > p.path.len || p.s < 0) { p.dir *= -1; p.s = clamp(p.s, 0, p.path.len); p.wait = 1 + Math.random() * 4; }
         if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
       const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
-      p.pos.y = groundHeight(p.pos.x, p.pos.z) - (p.flat || (p.pos.x * p.pos.x < 100 && Math.abs(p.pos.z) < 201) || (p.pos.x > 78 && p.pos.x < 93 && p.pos.z > 4 && p.pos.z < 72 && SCHOOL.walk?.(p.pos.x, p.pos.z) > -99) ? 0 : 0.05);
+      p.pos.y = groundHeight(p.pos.x, p.pos.z);
       if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260) continue;
@@ -166,7 +166,7 @@ function updatePeople(dt) {
   }
   updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  if (FOLK.on) { drawDrivers(t); folkEnd(); }
+  if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
 }
 // ---------- manners: walkers step round you, and give you a look as they pass ----------

@@ -254,7 +254,10 @@ const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,h
 const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(x, z) -> y} (bridge deck, ferry apron)
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
   let h = drawnHeight(x, z);
-  const n = nearestRoad(x, z); if (n && n.d < n.half + 0.2) h = Math.max(h, n.y + 0.05);
+  const n = nearestRoad(x, z); if (n && n.d < n.half) h = Math.max(h, n.y + 0.05);
+  else if (n && n.style !== 'gravel' && n.d < n.half + 1.55) { const e = n.d - n.half, g = drawnHeight(x, z) + 0.035, a = Math.min(n.y + 0.015, Math.max(g, n.y - 0.07)), b = Math.min(n.y + 0.015, Math.max(g, n.y - 0.75)); h = Math.max(h, e < 0.15 ? lerp(n.y + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
+  if (n && n.road.spec.bulb) { const r = n.road, e = r.S[r.S.length - 1], R = r.spec.bulb, d = Math.hypot(x - e.x, z - e.z); if (d < R + 1.5) { const b = bulbAt(r, x, z); h = Math.max(h, d < R ? b.y + 0.05 : b.y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, d)); } }   // all of a turning circle, also the side where the road comes in
+  { const az = Math.abs(z), ax = Math.abs(x); if (az < 216.6 && ax < 6.6) { const ms = WORLD.mainStreet, t = clamp((az - 204.5) / 12, 0, 1); if (ax < lerp(ms.roadHalf + 0.6, 3.55, t * t * (3 - 2 * t))) h = Math.max(h, 0.02); } }   // Main Street is laid flat, a little above the pressed ground
   for (const p of PLATFORMS) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
   for (const p of RAMPS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
   return Math.max(h, WORLD.waterLevel - 0.3);

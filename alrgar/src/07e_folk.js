@@ -41,7 +41,7 @@ function folkPatch(m, depth) {
   m.customProgramCacheKey = () => 'folk' + (depth ? 'D' : ''); return m;
 }
 function buildFolk() {
-  if (!FOLK.on) return; const N = PEOPLE.N + 8; FOLK.rows = N; FOLK.data = new Float32Array(FOLK.W * N * 4);
+  buildShades(); if (!FOLK.on) return; const N = PEOPLE.N + 8; FOLK.rows = N; FOLK.data = new Float32Array(FOLK.W * N * 4);
   FOLK.tex = new THREE.DataTexture(FOLK.data, FOLK.W, N, THREE.RGBAFormat, THREE.FloatType); FOLK.tex.minFilter = FOLK.tex.magFilter = THREE.NearestFilter; FOLK.tex.generateMipmaps = false; FOLK.tex.needsUpdate = true;
   const mat = roomFill(folkPatch(new THREE.MeshStandardMaterial({ map: FOLK.map, roughness: 0.82, alphaTest: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.9 }))), dm = folkPatch(new THREE.MeshDepthMaterial({ map: FOLK.map, alphaTest: 0.45, side: THREE.DoubleSide }), true);
   for (const p of FOLK.head.people) {
@@ -55,6 +55,22 @@ function buildFolk() {
   FOLK.props = { torch: mk(BGU.mergeGeometries([tube(0.017, 0.017, 0.15, 0x1a1a1c), (() => { const q = tube(0.017, 0.027, 0.05, 0x26262a); q.translate(0, 0, 0.15); return q; })()]), 6), cig: mk(BGU.mergeGeometries([tube(0.004, 0.004, 0.022, 0xb08848), (() => { const q = tube(0.004, 0.004, 0.052, 0xe8e6e0); q.translate(0, 0, 0.022); return q; })()]), 10), rod: mk(BGU.mergeGeometries([tube(0.013, 0.013, 0.34, 0x6a5236), (() => { const q = tube(0.006, 0.0018, 2.3, 0x2a2622); q.translate(0, 0, 0.34); return q; })(), (() => { const q = new THREE.CylinderGeometry(0.03, 0.03, 0.04, 12); q.rotateZ(Math.PI / 2); q.translate(0, -0.045, 0.3); return setColor(q, new THREE.Color(0x3a3a3e)); })()]), 4) };
   FOLK.prop = (n, m) => { const M = FOLK.props[n]; if (M.count < M.instanceMatrix.count) { M.setMatrixAt(M.count, m); M.setColorAt(M.count, _white); M.count++; } };
 }
+// ---------- the soft shade a body lays on the ground under a grey sky: one broad patch and a darker one under each shoe or paw ----------
+const SHADES = { m: null, n: 0, N: 90 };
+function buildShades() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const r = i / 8; g.addColorStop(r, `rgba(255,255,255,${(Math.pow(Math.max(0, 1 - r * r), 1.6)).toFixed(3)})`); } x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2); geo.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(SHADES.N), 1).setUsage(THREE.DynamicDrawUsage));
+  const t = new THREE.CanvasTexture(c), mat = new THREE.MeshBasicMaterial({ map: t, color: 0x000000, transparent: true, depthWrite: false });
+  mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying float vK;').replace('#include <project_vertex>', `vK = aK;
+      #include <project_vertex>
+      mvPosition.xyz *= 1.0 - 0.025 / max( length( mvPosition.xyz ), 0.3 ); gl_Position = projectionMatrix * mvPosition;   /* a hand's breadth nearer, so uneven ground cannot swallow it */`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vK;').replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).a * vK;'); }; mat.customProgramCacheKey = () => 'shade';
+  const m = SHADES.m = new THREE.InstancedMesh(geo, mat, SHADES.N); m.count = 0; m.frustumCulled = false; m.renderOrder = -1; scene.add(m);
+}
+const _shN = new THREE.Vector3(), _shX = new THREE.Vector3(), _shZ = new THREE.Vector3(), _shM = new THREE.Matrix4();
+function shadeSlope(x, z, y) { const e = 0.35, a = groundHeight(x + e, z, y) - groundHeight(x - e, z, y), b = groundHeight(x, z + e, y) - groundHeight(x, z - e, y); return Math.abs(a) > 0.4 || Math.abs(b) > 0.4 || Math.abs(a) + Math.abs(b) < 0.004 ? _shN.set(0, 1, 0) : _shN.set(-a, 2 * e, -b).normalize(); }   // call once per body; the patches below reuse it
+function sendShades() { const m = SHADES.m; if (!m) return; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aK.needsUpdate = true; }
+function layShade(x, y, z, yaw, w, l, k) { const S = SHADES, i = S.m ? S.m.count : S.N; if (i >= S.N || k < 0.02) return; _shZ.set(Math.sin(yaw), 0, Math.cos(yaw)); _shX.crossVectors(_shN, _shZ).normalize(); _shZ.crossVectors(_shX, _shN); _shM.makeBasis(_shX.multiplyScalar(w), _shN, _shZ.multiplyScalar(l)).setPosition(x, y + 0.012, z); _shX.set(0, 0, 0); S.m.setMatrixAt(i, _shM); S.m.geometry.attributes.aK.array[i] = k; S.m.count++; }
 // ---------- the skeleton ----------
 const _fR = new Float32Array(17 * 9), _fP = new Float32Array(17 * 3), _fL = new Float32Array(17 * 9);
 function fRot(b, rx, ry, rz, limb) { // limb: twist about its own length first (z·x·y); otherwise turn, nod, tilt (y·x·z)
@@ -152,6 +168,7 @@ function drawFolk(p, t, d2) {
   if (p.mode === 'smoke') { const e = K.ends[1]; bm(10); _M.multiply(_P.makeTranslation(e[0] + 0.004, e[1] - 0.045, e[2] + 0.012)).multiply(_P.makeRotationX(-0.25)); FOLK.prop('cig', _M); at(10, e[0] + 0.004, e[1] - 0.045 + 0.019, e[2] + 0.012 + 0.076, _V); _P.makeTranslation(_V.x, _V.y, _V.z); put('ember', _P); }
   if (p.mode === 'flash') { bm(10); _M.multiply(_P.makeTranslation(K.ends[1][0], K.ends[1][1] + 0.05, K.ends[1][2] + 0.02)).multiply(_P.makeRotationX(0.55)); FOLK.prop('torch', _M); }
   if (p.mode === 'fish') { bm(10); _M.multiply(_P.makeTranslation(K.ends[1][0], K.ends[1][1] + 0.06, K.ends[1][2])).multiply(_P.makeRotationX(0.45)); FOLK.prop('rod', _M); }
+  if (d2 < 1600 && p.mode !== 'sit' && !p.drive) { const f = 1 - smooth(900, 1600, d2), y = p.pos.y; shadeSlope(p.pos.x, p.pos.z, y); layShade(p.pos.x, y, p.pos.z, p.yaw, 1.05 * s, 0.9 * s, 0.6 * f); if (d2 < 400) for (const b of [13, 16]) { at(b, J[b * 3], J[b * 3 + 1], J[b * 3 + 2] + 0.05, _V); const up = Math.max(0, _V.y - y - K.ankle * s - 0.01); layShade(_V.x, y - (_shN.x * (_V.x - p.pos.x) + _shN.z * (_V.z - p.pos.z)) / _shN.y, _V.z, p.yaw, 0.24 * s, 0.46 * s, 0.82 * f * clamp(1 - up * 7, 0, 1)); } }
   if (p.dogRef) at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], p.hand || (p.hand = new THREE.Vector3()));
 }
 function folkBegin() { FOLK.used = 0; for (const k in FOLK.kinds) FOLK.kinds[k].n = [0, 0, 0]; for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
