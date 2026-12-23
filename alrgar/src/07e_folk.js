@@ -168,7 +168,7 @@ function folkEnd() {
   for (const H of [...Object.values(FOLK.hats), ...Object.values(FOLK.props)]) { H.visible = H.count > 0; H.instanceMatrix.needsUpdate = true; if (H.instanceColor) H.instanceColor.needsUpdate = true; }
 }
 function castFolk(p) { // which body suits this part
-  const r = Math.abs(Math.sin(p.scale * 733.1 + (p.pos.x + p.pos.z) * 0.37 + p.phase * 17.3)) * 0.9999, men = ['logger', 'vest', 'overall', 'coat', 'oldman', 'young', 'elder', 'clear'], women = ['mia', 'student', 'lady', 'granny'];
+  const r = Math.abs(Math.sin(p.scale * 733.1 + (p.pos.x + p.pos.z) * 0.37 + p.phase * 17.3)) * 0.9999, men = ['logger', 'vest', 'overall', 'coat', 'oldman', 'young', 'elder', 'clear'], women = ['mia', 'student', 'lady', 'mia', 'student', 'lady', 'granny'];
   if (!p.kind) p.kind = p.mode === 'watch' ? 'coat' : p.mode === 'fish' || p.mode === 'flash' ? 'slicker' : p.kid ? 'kid' : p.jog ? 'runner' : (r < 0.56 ? men[Math.floor(r / 0.56 * men.length)] : women[Math.floor((r - 0.56) / 0.44 * women.length)]); if (!FOLK.kinds[p.kind]) p.kind = 'vest';
   if (p.kid) p.scale = 0.94 + (r % 0.1) * 1.2; const hats = !['lady', 'granny', 'june', 'mia', 'runner'].includes(p.kind); p.hatKind = p.mode === 'watch' || !hats ? null : p.kind === 'slicker' ? 'sou' : p.hatKind || (p.hat ? (r * 7 % 1 < 0.5 ? 'cap' : 'beanie') : null); if (p.hatKind && !(p.own && p.own.hat)) { const a = [0x33312e, 0x26334c, 0x4e2426, 0x2c4632, 0x5e4a30, 0x40444a]; p.hat = a[Math.floor(r * 31 % 1 * a.length)]; } p.pocket = !p.dog && !p.jog && !p.kid && !p.still && (r * 13 % 1) < 0.35;
 }

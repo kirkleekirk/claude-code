@@ -647,10 +647,10 @@ function packBytes(name) {   // decodes once, then frees the base64 text
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
   const b = atob(s); a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a;
 }
-async function packImage(name, { flip = true, width = 0 } = {}) {   // -> ImageBitmap (rows already flipped for WebGL) or null
+async function packImage(name, { flip = true, width = 0, quality = 'high' } = {}) {   // -> ImageBitmap (rows already flipped for WebGL) or null
   const b = packBytes(name); if (!b) return null;
   const blob = new Blob([b], { type: 'image/webp' }), o = { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-  if (width) { o.resizeWidth = width; o.resizeQuality = 'high'; }
+  if (width) { o.resizeWidth = width; o.resizeQuality = quality; }
   try { return await createImageBitmap(blob, o); } catch (e) { try { const im = new Image(); im.src = URL.createObjectURL(blob); await im.decode(); URL.revokeObjectURL(im.src); const w = width || im.naturalWidth, h = Math.round(w * im.naturalHeight / im.naturalWidth), c = mkCanvas(w, h), g = c.getContext('2d'); if (flip) { g.translate(0, h); g.scale(1, -1); } g.drawImage(im, 0, 0, w, h); return c; } catch (e2) { console.warn('asset ' + name + ' could not be decoded'); return null; } }
 }
 function bitmapTex(bm, { srgb = true, repeat = true } = {}) {
@@ -2099,7 +2099,7 @@ const ROOMS = {
 // =====================================================================================
 // WINDOWS — real rooms behind the glass, the real street reflected in it, curtains, lettering
 // Every room is a path-traced picture with a depth picture (tools/make_rooms.py; the table is 05a_room_table.js). The glass sends its view ray through the depth,
-// so counters, shelves and furniture shift against each other as you walk past. ROOMS[name] = [u, v, du, dv, width, height, depth, camera distance, door x, front style, r, g, b]
+// (leaping over empty air with a pyramid of nearest and farthest depths) so counters, shelves and furniture shift against each other as you walk past. ROOMS[name] = [u, v, du, dv, width, height, depth, camera distance, door x, front style, r, g, b]
 // =====================================================================================
 const GLASSU = { lamp: [0.3, 0.6], bright: { value: 1.0 }, groups: { value: new THREE.Vector4(1, 1, 1, 1) }, bed: { value: 0 }, tv: { value: 0 }, pix: { value: 0.0012 }, pic: { value: null }, z: { value: null }, street: { value: null }, decal: { value: null } };
 async function loadRooms() {   // the atlas: 40 shops and 14 rooms at home
@@ -2108,10 +2108,20 @@ async function loadRooms() {   // the atlas: 40 shops and 14 rooms at home
     const [a, z] = await Promise.all([packImage('rooms/pic', { width: small ? 2856 : 0 }), packImage('rooms/z')]);
     if (a && z) {
       GLASSU.pic.value = bitmapTex(a, { repeat: false }); GLASSU.pic.value.anisotropy = 1;
-      const t = new THREE.Texture(z); t.flipY = false; t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; GLASSU.z.value = t; return;
+      const w = z.width, h = z.height, dep = new Uint8Array(w * h), H = 256, c = mkCanvas(w, H), g = c.getContext('2d', { willReadFrequently: true });
+      for (let y = 0; y < h; y += H) { const n = Math.min(H, h - y); g.drawImage(z, 0, -y); const d = g.getImageData(0, 0, w, n).data; for (let i = 0, k = y * w, e = n * w; i < e; i++) dep[k + i] = d[i * 4]; }
+      if (z.close) z.close(); GLASSU.z.value = nearMap(dep, w, h); return;
     }
   } catch (e) { console.warn('rooms', e.message); }
   roomFallback();
+}
+function nearMap(dep, w, h) {   // a texel holds 2 x 2 depths; the levels above hold the nearest and farthest under 4 x 4, 8 x 8 ... : the view ray leaps over empty air and cannot jump a lamp
+  let W = w >> 1, H = h >> 1, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = (j * W + i) * 4, k = (j * w + i) * 2; d[q] = dep[k]; d[q + 1] = dep[k + 1]; d[q + 2] = dep[k + w]; d[q + 3] = dep[k + w + 1]; }
+  const L = [{ data: d, width: W, height: H }];
+  for (let k = 1; k < 6; k++) { const s = d, sw = W, sh = H; W >>= 1; H >>= 1; d = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) { const y1 = j === H - 1 ? sh : j * 2 + 2; for (let i = 0; i < W; i++) { const x1 = i === W - 1 ? sw : i * 2 + 2; let a = 0, b = 255;
+      for (let y = j * 2; y < y1; y++) for (let x = i * 2, q = (y * sw + x) * 4; x < x1; x++, q += 4) { if (k === 1) for (let e = 0; e < 4; e++) { const v = s[q + e]; if (v > a) a = v; if (v < b) b = v; } else { if (s[q] > a) a = s[q]; if (s[q + 1] < b) b = s[q + 1]; } } const t = (j * W + i) * 4; d[t] = a; d[t + 1] = b; } } L.push({ data: d, width: W, height: H }); }
+  const t = new THREE.DataTexture(L[0].data, w >> 1, h >> 1, THREE.RGBAFormat); t.mipmaps = L; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 function roomFallback() {   // without the packed pictures: plain box rooms drawn into the same layout
   const names = Object.keys(ROOMS), W = 1020, H = 930, pic = new Uint8Array(W * H * 4), dep = new Uint8Array(W * H);
@@ -2121,7 +2131,7 @@ function roomFallback() {   // without the packed pictures: plain box rooms draw
       const yy = (dy * t + rh / 2), shelf = t < c + rd && t === tx || t === c + rd ? (yy > 0.4 && yy < 2.1 && (yy % 0.42) > 0.1 ? 0.55 + 0.5 * r() : 0.9) : 1, col = t === ty ? (dy > 0 ? [0.6, 0.58, 0.52] : [0.24, 0.17, 0.11]) : wall, q = ((y0 + j) * W + x0 + i);
       for (let e = 0; e < 3; e++) pic[q * 4 + e] = 255 * Math.pow(clamp(col[e] * shelf * (0.75 - 0.3 * z), 0, 1), 1 / 2.2); pic[q * 4 + 3] = 255; dep[q] = clamp(near, 0, 1) * 255; } });
   const a = new THREE.DataTexture(pic, W, H, THREE.RGBAFormat); a.colorSpace = THREE.SRGBColorSpace; a.magFilter = THREE.LinearFilter; a.minFilter = THREE.LinearMipmapLinearFilter; a.generateMipmaps = true; a.needsUpdate = true; GLASSU.pic.value = a;
-  const z = new THREE.DataTexture(dep, W, H, THREE.RedFormat); z.magFilter = z.minFilter = THREE.LinearFilter; z.unpackAlignment = 1; z.needsUpdate = true; GLASSU.z.value = z;
+  GLASSU.z.value = nearMap(dep, W, H);
 }
 // callers that only give a number get a room of that kind; 5 and 3 are homes (picked per window)
 const HOME_ROOMS = ['living1', 'living2', 'living3', 'dining', 'kitchen1', 'kitchen2', 'living1', 'living2', 'stairs', 'study'], UP_ROOMS = ['bed1', 'bed2', 'kid', 'bed1', 'bed2', 'attic', 'bath', 'study'];
@@ -2174,7 +2184,7 @@ function glassMat() {
   m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uRoom: GLASSU.pic, uRoomZ: GLASSU.z, uStreet: GLASSU.street, uDecal: GLASSU.decal, uNoiseG: U.noise, uWindows: U.windows, uBright: GLASSU.bright, uGroups: GLASSU.groups, uBed: GLASSU.bed, uTV: GLASSU.tv, uTimeW: U.time, uPixA: GLASSU.pix, uWetW: U.wet, uNightW: U.night });
-    sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 40 : 72;
+    sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 56 : 88;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 winUV, aRP, aRoom, aCell, aWin, aCov, aDec, aDecP; attribute vec3 aAvg;
       varying vec4 vUV4; varying vec3 vRP, vWP2; flat varying vec4 vRoom, vCell, vWin, vCov, vDec, vDecP; flat varying vec3 vAvg; flat varying float vLit;`)
@@ -2185,32 +2195,38 @@ function glassMat() {
       varying vec4 vUV4; varying vec3 vRP, vWP2; flat varying vec4 vRoom, vCell, vWin, vCov, vDec, vDecP; flat varying vec3 vAvg; flat varying float vLit;
       float gInk = 0.0; vec2 gWob = vec2( 0.0 ); vec4 gNz;
       ${SKYLINE_GLSL.replace(/uNoise/g, 'uNoiseG')}
-      float roomQ( vec2 m ) { float q1 = vRoom.w / ( vRoom.w + vRoom.z ); return q1 + ( 1.0 - q1 ) * textureLod( uRoomZ, vCell.xy + clamp( m, 0.002, 0.998 ) * vCell.zw, 0.0 ).r; }   // nearness C / (C + z): straight lines stay straight in it, so interpolating it is exact
-      vec3 lookIn( vec3 p, vec3 d, float dist, out float depth ) {
+      float rm( vec2 m ) { return dot( textureLod( uRoomZ, m / ( 2.0 * vec2( textureSize( uRoomZ, 0 ) ) ), 0.0 ), vec4( 0.25 ) ); }   // m in depth pixels
+      vec3 lookIn( vec3 p, vec3 d, float dist, out float depth ) {   // nearness C / (C + z): straight lines stay straight in it. r in the depth picture: 0 at the back wall, 1 at the glass
         vec3 R = vRoom.xyz; float C = vRoom.w; vec3 k = 1.0 / max( abs( d ), vec3( 1e-4 ) );
         vec3 tt = vec3( d.x > 0.0 ? R.x - p.x : p.x, d.y > 0.0 ? R.y - p.y : p.y, d.z > 0.0 ? R.z - p.z : 1e4 ) * k;
         float T = max( min( tt.x, min( tt.y, tt.z ) ), 0.0 ); vec3 e = p + d * T;
-        float q0 = C / ( C + p.z ), q1 = C / ( C + max( e.z, 0.0 ) );
-        vec3 a = vec3( 0.5 + ( p.xy / R.xy - 0.5 ) * q0, q0 ), b = vec3( 0.5 + ( e.xy / R.xy - 0.5 ) * q1, q1 ), m = b, edge = b;
-        vec2 path = abs( b.xy - a.xy ) * vCell.zw * vec2( textureSize( uRoomZ, 0 ) ); int n = int( clamp( ceil( max( path.x, path.y ) / 3.0 ), 3.0, float( ROOM_STEPS ) ) );   // only as many steps as the ray crosses pixels
-        float s0 = 0.0, blur = 0.0, jit = path.x + path.y > 60.0 ? fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 0.95 : 0.0; bool front = true, hit = false;   // seen along the glass: every pixel starts a little further on, so no stairs show
-        for ( int i = 1; i <= ROOM_STEPS; i ++ ) {
-          if ( i > n ) break;
-          float s = ( float( i ) - jit ) / float( n ) * 0.999; vec3 h = mix( a, b, s );
-          if ( h.z < roomQ( h.xy ) - 0.0015 ) {
-            if ( front ) {
-              float lo = s0, hi = s; for ( int r = 0; r < 5; r ++ ) { float md = 0.5 * ( lo + hi ); vec3 g = mix( a, b, md ); if ( g.z < roomQ( g.xy ) - 0.0015 ) hi = md; else lo = md; }
-              vec3 g = mix( a, b, hi ); if ( C / g.z - C / roomQ( g.xy ) < 0.4 ) { m = g; hit = true; break; }
-              edge = mix( a, b, max( lo - 0.004, 0.0 ) );
-            }
-            front = false;
-          } else front = true;
-          s0 = s;
+        float q0 = C / ( C + p.z ), q1 = C / ( C + max( e.z, 0.0 ) ), qB = C / ( C + R.z ), kq = 1.0 / ( 1.0 - qB );
+        vec2 S = 2.0 * vec2( textureSize( uRoomZ, 0 ) ), lo2 = vCell.xy * S, hi2 = lo2 + vCell.zw * S, A = clamp( ( vCell.xy + ( 0.5 + ( p.xy / R.xy - 0.5 ) * q0 ) * vCell.zw ) * S, lo2, hi2 ), D = clamp( ( vCell.xy + ( 0.5 + ( e.xy / R.xy - 0.5 ) * q1 ) * vCell.zw ) * S, lo2, hi2 ) - A;
+        D = mix( D, vec2( 1e-3 ), lessThan( abs( D ), vec2( 1e-3 ) ) );
+        float rA = ( q0 - qB ) * kq, rD = ( q1 - q0 ) * kq, px = 1.0 / max( abs( D.x ), abs( D.y ) ), s = 0.0, sE = 0.0, r0 = 0.0, th = 0.0; vec2 inv = 1.0 / D, sg = step( 0.0, D ); int L = 2; bool hid = false, hit = false;
+        for ( int i = 0; i < ROOM_STEPS; i ++ ) {
+          float cs = float( 1 << ( L + 1 ) ); vec2 id = floor( ( A + D * s ) / cs ), ts = ( ( id + sg ) * cs - A ) * inv; float sx = clamp( min( ts.x, ts.y ), s, 1.0 );
+          ivec2 ii = ivec2( id ); vec4 zz = texelFetch( uRoomZ, L < 0 ? ii >> 1 : min( ii, textureSize( uRoomZ, L ) - 1 ), max( L, 0 ) );
+          vec2 mm = L > 0 ? zz.rg : L == 0 ? vec2( max( max( zz.x, zz.y ), max( zz.z, zz.w ) ), min( min( zz.x, zz.y ), min( zz.z, zz.w ) ) ) : vec2( zz[ ( ii.y & 1 ) * 2 + ( ii.x & 1 ) ] ); float re = rA + rD * s, rx = rA + rD * sx, q = qB + mm.g / kq; th = 0.24 * q * q / C * kq;
+          if ( rx > mm.r - 0.002 ) { hid = false; s = sx + 0.02 * px; L = min( L + 1, 5 ); }                                          // all of this stretch is open air
+          else if ( re < mm.g - th ) { if ( ! hid ) { hid = true; sE = s; } s = sx + 0.02 * px; L = min( L + 1, 5 ); }               // all of it is out of sight behind something
+          else if ( L >= 0 ) L --;
+          else { r0 = mm.r; s = re > r0 ? s + ( sx - s ) * ( re - r0 ) / max( re - rx, 1e-5 ) : s; hit = true; break; }
+          if ( s >= 1.0 ) break;
         }
-        depth = C / m.z - C;
-        if ( ! hit && ! front ) { m = vec3( edge.xy, m.z ); blur = 2.0; }   // this spot was hidden behind something when the picture was taken: carry on what stands beside it
-        float foot = ( dist + ( depth - p.z ) / max( d.z, 0.12 ) ) * uPixA, lod = clamp( log2( max( 1e-3, foot * vCell.z * float( textureSize( uRoom, 0 ).x ) / R.x * m.z ) ) - 0.3 + blur, 0.0, 5.0 );
-        vec3 t = textureLod( uRoom, vCell.xy + clamp( m.xy, 0.004, 0.996 ) * vCell.zw, lod ).rgb; return min( t / ( 1.0 - 0.98 * t ), vec3( 5.0 ) );
+        s = min( s, 1.0 ); vec2 m = A + D * s; float r = rA + rD * s;
+        if ( hit ) {
+          if ( abs( rm( m ) - r0 ) < th * 0.6 ) { float lo = s - 1.5 * px, hi = s + 1.5 * px; for ( int j = 0; j < 4; j ++ ) { float md = 0.5 * ( lo + hi ); if ( rA + rD * md < rm( A + D * md ) ) hi = md; else lo = md; } m = A + D * hi; r = rA + rD * hi; }
+          else { m = floor( m ) + 0.5; r = r0; }
+        }
+        float mz = qB + r / kq; depth = C / mz - C; float foot = ( dist + ( depth - p.z ) / max( d.z, 0.12 ) ) * uPixA, WP = float( textureSize( uRoom, 0 ).x ), lod = clamp( log2( max( 1e-3, foot * vCell.z * WP / R.x * mz ) ) - 0.3, 0.0, 5.0 ), off = 1.0 + 1.3 * exp2( lod ) * S.x / WP;
+        float lim = r + th * 0.7;
+        if ( ! hit && hid ) {   // this spot was hidden when the picture was taken: shelves, rails and mouldings run sideways, so take what stands in the same row beside the thing that hides it
+          for ( float o = 3.0 * off; o < 400.0; o *= 1.7 ) { bool g1 = m.x - o > lo2.x && rm( m - vec2( o, 0.0 ) ) < lim, g2 = m.x + o < hi2.x && rm( m + vec2( o, 0.0 ) ) < lim; if ( g1 || g2 ) { m.x += g1 ? - o : o; break; } }
+        }
+        { vec2 o = vec2( off, 0.0 ); m += off * vec2( step( lim, rm( m - o ) ) - step( lim, rm( m + o ) ), step( lim, rm( m - o.yx ) ) - step( lim, rm( m + o.yx ) ) ); }   // next to something nearer the picture is tinted by it: step aside
+        m = clamp( ( m / S - vCell.xy ) / vCell.zw, 0.004, 0.996 );
+        vec3 t = textureLod( uRoom, vCell.xy + m * vCell.zw, lod ).rgb; return min( t / ( 1.0 - 0.98 * t ), vec3( 5.0 ) );
       }
       vec3 dye( float s ) { float k = floor( s * 8.0 ); return k < 1.0 ? vec3( 0.62, 0.57, 0.46 ) : k < 2.0 ? vec3( 0.56, 0.34, 0.3 ) : k < 3.0 ? vec3( 0.36, 0.42, 0.3 ) : k < 4.0 ? vec3( 0.6, 0.45, 0.2 ) : k < 5.0 ? vec3( 0.28, 0.35, 0.45 ) : k < 6.0 ? vec3( 0.66, 0.64, 0.6 ) : k < 7.0 ? vec3( 0.42, 0.26, 0.16 ) : vec3( 0.5, 0.44, 0.38 ); }
       vec4 cover( vec3 d, float dist, out float lace ) {   // rgb = cloth, a = how much of it is in the way
@@ -2564,7 +2580,7 @@ function buildShop(s, side, z0) {
   else { const rise = Math.min(Hp - H - 0.25, w * 0.32), half = W2 + 0.25, len = Math.hypot(half, rise), ang = Math.atan2(rise, half); for (const sg of [-1, 1]) F.box('roof', sg * half / 2, H + rise / 2 + 0.05, -d / 2 - 0.25, len, 0.12, d - 0.1, C(0x8a8a86), 3, 0, 0, sg * -ang); F.add(wallB, triPrism(w, rise, 0.1, tile), 0, H, -d + 0.05, backC); if (q() < 0.6) { const x = (q() < 0.5 ? -1 : 1) * w * 0.22; F.box('brick', x, H + rise + 0.3, -d * (0.35 + q() * 0.4), 0.6, rise + 1.4, 0.6, C(0xb0a89a), 2); } }
   // cornice, corner boards, raised middle of the false front
   const roost = (z, ...L) => { for (const [x, y] of L) perch('crow', 'parapet', F.P(x, y, z), F.ry); };
-  if (brick) { roost(-0.02, ...[-1, -0.45, 0.45, 1].map((k) => [k * (W2 - 0.75), Hp + 0.09])); const m = new MeshBits(), n = Math.round(w / 0.24); for (let i = 0; i < n; i++) { const x = -W2 + (i + 0.5) * w / n; m.bar(x - 0.06, x + 0.06, Hp - 0.42, Hp - 0.22, 0, 0.07, 'flrb'); } m.bar(-W2, W2, Hp - 0.22, Hp - 0.01, 0, 0.1, 'flrb'); m.bar(-W2, W2, Hp - 0.62, Hp - 0.54, 0, 0.05); m.put(F, 'brick', wallC); F.box('concreteV', 0, H1 - 0.02, 0.03, w + 0.06, 0.16, 0.14, C(0xbdb5a5), 1); F.box('concreteV', 0, 0.2, 0.02, w + 0.05, 0.4, 0.08, C(0xa39c8e), 1); }
+  if (brick) { roost(-0.02, ...[-1, -0.45, 0.45, 1].map((k) => [k * (W2 - 0.75), Hp + 0.09])); const m = new MeshBits(), n = Math.round(w / 0.24); for (let i = 0; i < n; i++) { const x = -W2 + (i + 0.5) * w / n; m.bar(x - 0.06, x + 0.06, Hp - 0.42, Hp - 0.22, 0, 0.07, 'flrb'); } m.bar(-W2, W2, Hp - 0.22, Hp - 0.01, 0, 0.1, 'flrb'); m.bar(-W2, W2, Hp - 0.62, Hp - 0.54, 0, 0.05); m.put(F, 'brick', wallC); F.box('concreteV', 0, H1 - 0.02, 0.03, w + 0.06, 0.16, 0.14, C(0xbdb5a5), 1); { const cuts = (front === 'civic' ? [[-1.02, 1.02]] : front === 'fire' ? [[-5.93, -2.03], [-0.55, 0.55], [2.03, 5.93]] : front === 'cinema' ? [[gx0 + 0.6, gx1 - 0.6]] : [[xd - (front === 'recess' ? 1.42 : 0.67), xd + (front === 'recess' ? 1.42 : 0.67)]]).concat([[W2 + 0.025, W2 + 0.025]]); let x = -W2 - 0.025; for (const [a, b] of cuts) { if (a - x > 0.03) F.box('concreteV', (x + a) / 2, 0.2, 0.02, a - x, 0.4, 0.08, C(0xa39c8e), 1); x = b; } } }
   else { const kinds = ['bracket', 'dentil', 'bracket', 'plain'], ck = kinds[Math.floor(q() * 4)], cw2 = w * (0.42 + q() * 0.16), hh = 0.75 + q() * 0.35;
     if (top === 'step') { roost(0.24, [-W2 + 0.5, Hp], [-cw2 * 0.3, Hp + hh], [cw2 * 0.34, Hp + hh], [W2 - 0.4, Hp]); wallPanel(F, wallB, -cw2 / 2, cw2 / 2, Hp, Hp + hh, 0, [], wallC, tile); F.box(wallB, 0, Hp + hh / 2 - 0.01, -0.15, cw2, hh - 0.02, 0.28, wallC, tile); for (const sg of [-1, 1]) cornice(F, sg > 0 ? cw2 / 2 : -W2, sg > 0 ? W2 : -cw2 / 2, Hp, trimC, ck, q); cornice(F, -cw2 / 2, cw2 / 2, Hp + hh, trimC, ck, q); }
     else if (top === 'gable') { roost(0.24, [-W2 + 0.4, Hp], [W2 - 0.5, Hp]); roost(-0.05, [0, Hp + 1.3]); cornice(F, -W2, W2, Hp, trimC, ck, q); const gw = cw2 * 1.1, m = new MeshBits(); F.add(wallB, triPrism(gw, 0.9, 0.24, tile), 0, Hp, -0.12, wallC); for (const sg of [-1, 1]) F.box('trim', sg * gw / 4, Hp + 0.49, -0.05, Math.hypot(gw / 2, 0.9) + 0.12, 0.12, 0.5, trimC, 1, 0, 0, sg * -Math.atan2(0.9, gw / 2)); F.box('trim', 0, Hp + 1.05, -0.05, 0.16, 0.5, 0.16, trimC, 1); m.put(F, 'trim', trimC); }
@@ -2592,11 +2608,12 @@ function buildShop(s, side, z0) {
     F.box('concreteV', xd, 0.02, 0.18, 1.5, 0.05, 0.5, C(0xa8a296), 1); cols.push([-W2, W2, 0.1, -d]);
   } else if (front === 'civic') {
     const st = C(0xbfb7a6); for (const x of civ) { sashWin(F, x, 2.05, cw, 2.2, { trim: trimC, rec: 0.14, muntin: [2, 1], room: RM, at: [x + RW / 2, 2.05, 0], lit, cover: q() < 0.3 ? [3, 0.3 + q() * 0.4] : [2, 0.12 + q() * 0.22] }); F.box(brick ? 'concreteV' : 'trim', x, 0.908, 0.03, cw + 0.3, 0.1, 0.18, brick ? st : trimC, 1); F.box(brick ? 'concreteV' : 'trim', x, 3.262, 0.02, cw + 0.4, 0.24, 0.1, brick ? st : trimC, 1); if (brick) F.box('concreteV', x, 3.29, 0.045, 0.24, 0.34, 0.1, st, 1); }
-    shopDoor(F, 0, -0.14, 1.7, 2.3, { ...door, pair: true, plain: true, full: false }); F.glass(0, 2.68, -0.12, 1.84, 0.5, { room: RM, at: [RW / 2, 2.68, 0], lit, cover: [0, 0] }); const m = new MeshBits(); m.bar(-1.0, 1.0, 2.36, 2.45, -0.18, -0.03, 'fbt'); m.bar(-0.015, 0.015, 2.45, 2.95, -0.13, -0.09, 'flr'); m.bar(-1.0, -0.915, 0, 2.37, -0.18, -0.05, 'fr'); m.bar(0.915, 1.0, 0, 2.37, -0.18, -0.05, 'fl'); m.put(F, 'trim', trimC);
+    shopDoor(F, 0, -0.14, 1.7, 2.3, { ...door, pair: true, plain: true, full: false }); F.glass(0, 2.68, -0.12, 1.84, 0.5, { room: RM, at: [RW / 2, 2.68, 0], lit, cover: [0, 0] }); const m = new MeshBits(); m.bar(-1.0, 1.0, 2.36, 2.45, -0.18, -0.03, 'fbt'); m.bar(-0.015, 0.015, 2.45, 2.9, -0.13, -0.09, 'flr'); m.ring(-1.02, 1.02, 2.4, 3.06, [0.13, 0.12, 0.05, 0.12], -0.18, -0.07); m.bar(-1.0, -0.915, 0, 2.37, -0.18, -0.05, 'fr'); m.bar(0.915, 1.0, 0, 2.37, -0.18, -0.05, 'fl'); m.put(F, 'trim', trimC);
     for (const sg of [-1, 1]) { F.box(brick ? 'concreteV' : 'trim', sg * 1.176, 1.5, 0.05, 0.34, 3.0, 0.16, brick ? st : trimC, 1); F.box(brick ? 'concreteV' : 'trim', sg * 1.17, 0.18, 0.08, 0.42, 0.36, 0.22, brick ? st : trimC, 1); F.box(brick ? 'concreteV' : 'trim', sg * 1.17, 2.9, 0.08, 0.42, 0.14, 0.22, brick ? st : trimC, 1); F.box('metal', sg * 1.62, 2.5, 0.09, 0.06, 0.3, 0.18, C(0x23262a), 1); F.add('bulb', new THREE.SphereGeometry(0.11, 12, 8), sg * 1.62, 2.34, 0.2, C(0xffffff)); }
     F.box(brick ? 'concreteV' : 'trim', 0, 3.15, 0.06, 2.9, 0.3, 0.2, brick ? st : trimC, 1); F.box(brick ? 'concreteV' : 'trim', 0, 3.35, 0.1, 3.1, 0.1, 0.32, brick ? st : trimC, 1); F.box('concreteV', 0, 0.02, 0.35, 2.6, 0.06, 0.9, C(0xa8a296), 1); cols.push([-W2, W2, 0.1, -d]);
   } else if (front === 'fire') {
-    for (const x of bays) { const m = new MeshBits(), g = C(0x9a1f18); for (let j = 0; j < 6; j++) { const a = j * 3.62 / 6, b = a + 3.62 / 6 - 0.02; if (j === 3 || j === 4) { m.ring(x - 1.95, x + 1.95, a, b, [0.12, 0.12, 0.08, 0.08], -0.15, -0.1, false); for (let i = 0; i < 5; i++) { const u = x - 1.95 + 0.12 + 3.66 * (i + 0.5) / 5; if (i) m.bar(u - 0.366 - 0.05, u - 0.366 + 0.05, a, b, -0.15, -0.1, 'flr'); F.glass(u, (a + b) / 2, -0.13, 0.66, b - a - 0.14, { room: RM, at: [u + RW / 2, (a + b) / 2, 0], lit, cover: [0, 0] }); } } else { m.bar(x - 1.95, x + 1.95, a, b, -0.16, -0.1, 'ft'); for (let i = 0; i < 5; i++) { const u = x - 1.95 + 3.9 * (i + 0.5) / 5; m.ring(u - 0.34, u + 0.34, a + 0.09, b - 0.09, 0.03, -0.1, -0.088, false); } } } m.put(F, 'paintedMetal', g); F.box('concreteV', x, 3.86, 0.02, 4.4, 0.32, 0.12, C(0xbfb7a6), 1); F.box('metal', x, 0.6, -0.08, 0.3, 0.05, 0.05, C(0x9a9c9c), 1); for (const sg of [-1, 1]) { F.add('concreteV', cylGeo(0.14, 0.14, 1.0, 10), x + sg * 2.15, 0.5, 0.45, C(0xc8a020)); } F.box('concreteV', x, 0.015, 0.7, 4.2, 0.03, 1.4, C(0x9a978e), 2); }
+    for (const x of bays) { const m = new MeshBits(), g = C(0x9a1f18); for (let j = 0; j < 6; j++) { const a = j * 3.62 / 6, b = a + 3.62 / 6 - 0.02; if (j === 3 || j === 4) { m.ring(x - 1.95, x + 1.95, a, b, [0.12, 0.12, 0.08, 0.08], -0.15, -0.1, false); for (let i = 0; i < 5; i++) { const u = x - 1.95 + 0.12 + 3.66 * (i + 0.5) / 5; if (i) m.bar(u - 0.366 - 0.05, u - 0.366 + 0.05, a, b, -0.15, -0.1, 'flr'); F.glass(u, (a + b) / 2, -0.13, 0.66, b - a - 0.14, { room: RM, at: [u + RW / 2, (a + b) / 2, 0], lit, cover: [0, 0] }); } } else { m.bar(x - 1.95, x + 1.95, a, b, -0.16, -0.1, 'ft'); for (let i = 0; i < 5; i++) { const u = x - 1.95 + 3.9 * (i + 0.5) / 5; m.ring(u - 0.34, u + 0.34, a + 0.09, b - 0.09, 0.03, -0.1, -0.088, false); } } } m.bar(x - 1.95, x + 1.95, 3.58, 3.71, -0.16, -0.05, 'fb'); m.put(F, 'paintedMetal', g); F.box('concreteV', x, 3.86, 0.02, 4.4, 0.32, 0.12, C(0xbfb7a6), 1); F.box('metal', x, 0.6, -0.08, 0.3, 0.05, 0.05, C(0x9a9c9c), 1); for (const sg of [-1, 1]) { F.add('concreteV', cylGeo(0.14, 0.14, 1.0, 10), x + sg * 2.15, 0.5, 0.45, C(0xc8a020)); } F.box('slab', x, 0.012, 0.62, 4.1, 0.026, 1.5, C(0xa09c92), 2.1); F.box('dark', x, 0.02, -0.06, 3.9, 0.04, 0.12, C(0x1c1b1a), 1); }
+    { const e = WORLD.mainStreet.walkOuter - WORLD.mainStreet.roadHalf, k = new MeshBits(), n = Math.round(w / 0.9); for (let i = 0; i < n; i++) { const a = -W2 + i * w / n; k.bar(a + 0.006, a + w / n - 0.006, -0.15, 0.004, e - 0.155, e + 0.005, 'ft'); } k.put(F, 'trim', C(0x96281e)); for (const [x, t] of [[1.3, 'KEEP CLEAR'], [-1.3, 'NO PARKING']]) { F.box('paintedMetal', x, 1.75, 0.012, 0.5, 0.34, 0.02, C(0xd8d4c8), 1); F.sign(x, 1.75, 0.024, 0.48, 0.32, signUV(t, 'block', 1.5, '#e6e2d6', '#a01f18', 'FIRE DEPT.')); } }
     shopDoor(F, 0, -0.12, 0.96, 2.1, { ...door, color: C(0x9a1f18), full: false }); F.box('concreteV', 0, 2.36, 0.03, 1.6, 0.22, 0.12, C(0xbfb7a6), 1); F.add('bulb', new THREE.SphereGeometry(0.12, 12, 8), 0, 2.62, 0.22, C(0xff5a40)); F.box('metal', 0, 2.75, 0.1, 0.05, 0.05, 0.22, C(0x23262a), 1); cols.push([-W2, W2, 0.1, -d]);
   } else if (front === 'cinema') rialto(F, w, gx0 + 0.6, gx1 - 0.6, Hp, RW, trimC, q, cols, d);
   if (!tr && segs.length) { const m = new MeshBits(), n = Math.max(2, Math.round((gx1 - gx0) / 1.7)); for (let i = 0; i < n; i++) m.ring(gx0 + (gx1 - gx0) * i / n + 0.08, gx0 + (gx1 - gx0) * (i + 1) / n - 0.08, y1 + 0.2, 3.4, 0.05, -0.03, -0.005, false); m.put(F, 'trim', frame.clone().multiplyScalar(0.92)); }
@@ -2617,7 +2634,7 @@ function buildShop(s, side, z0) {
   if (RM === 'barber') propBarberPole(F, W2 - pier / 2, 2.15, 0.19);
   // a sign on a bracket over the walk, for people on foot
   if (s.blade !== false && front !== 'cinema' && front !== 'fire' && !s.porch && q() < 0.5 && BLADES[RM]) { const [t, bg, fg, st] = BLADES[RM], x = (q() < 0.5 ? -1 : 1) * (W2 - 0.25), y = s.awning ? 4.35 : 3.05, L = 0.95, h = 0.5, uvs = signUV(t, st || 'serif', L / h, bg, fg); F.box('metal', x, y + h / 2 + 0.1, 0.6, 0.035, 0.035, 1.2, C(0x23262a), 1); F.box('metal', x, y + h / 2 + 0.24, 0.35, 0.025, 0.025, 0.78, C(0x23262a), 1, 0, 0.42); F.box('trim', x, y, 0.62, 0.035, h + 0.07, L + 0.07, C(0x2a2420), 1); for (const sg of [-1, 1]) { const SF = sideFrame(F, sg, x + sg * 0.021), u = sg > 0 ? -0.62 : 0.62; SF.sign(u, y, 0, L, h, uvs); } for (const z of [0.3, 0.94]) F.box('metal', x, y + h / 2 + 0.06, z, 0.012, 0.08, 0.012, C(0x23262a), 1); }
-  if (s.goose && s.sign) { const gy = s.signPos === 'upper' && H2 === 0 ? H1 + (Hp - H1) / 2 + 0.7 : sy + 0.52; for (const xx of [-sw * 0.27, sw * 0.27]) { const m = C(0x2b3a33); F.box('metal', xx, gy + 0.22, 0.245, 0.03, 0.03, 0.55, m, 1); F.box('metal', xx, gy + 0.12, 0.5, 0.03, 0.21, 0.03, m, 1); F.add('metal', cylGeo(0.017, 0.14, 0.13, 12, 1, true), xx, gy + 0.02, 0.5, m); F.add('bulbEve', new THREE.SphereGeometry(0.045, 8, 6), xx, gy - 0.02, 0.5, C(0xffffff)); addAnchor({ pos: F.P(xx, gy - 0.04, 0.5), dir: F.D(0, -0.6, -0.5).normalize(), color: new THREE.Color(1.0, 0.78, 0.52), power: 90, angle: 0.75, penumbra: 0.8, distance: 9, glow: 0.12, kind: 'goose', group: 'shop' }); } }
+  if (s.goose && s.sign) { const gy = s.signPos === 'upper' && H2 === 0 ? H1 + (Hp - H1) / 2 + 0.7 : sy + 0.52; for (const xx of [-sw * 0.27, sw * 0.27]) { const m = C(0x2b3a33); F.box('metal', xx, gy + 0.22, 0.245, 0.03, 0.03, 0.55, m, 1); F.box('metal', xx, gy + 0.12, 0.5, 0.03, 0.21, 0.03, m, 1); F.add('metal', cylGeo(0.017, 0.14, 0.13, 12, 1, true), xx, gy + 0.02, 0.5, m); F.add('bulbEve', new THREE.SphereGeometry(0.045, 8, 6), xx, gy - 0.02, 0.5, C(0xffffff)); addAnchor({ pos: F.P(xx, gy - 0.04, 0.5), dir: F.D(0, -0.6, -0.5).normalize(), color: new THREE.Color(1.0, 0.8, 0.56), power: 62, angle: 1.12, penumbra: 1, distance: 9, glow: 0.12, kind: 'goose', group: 'shop' }); } }
   for (const nn of s.neon || []) { const uvn = neonUV(nn.text, nn.color, nn.font || 'block', nn.w / nn.h, nn.core); if (nn.board) F.box('dark', nn.x ?? 0, nn.y, 0.0, nn.w + 0.2, nn.h + 0.16, 0.06, C(0x141414), 1); F.neon(nn.x ?? 0, nn.y, nn.board ? 0.05 : -0.035, nn.w, nn.h, uvn, nn.i ?? 7, nn.on || [16, 26], nn.color, nn.flicker || 0, nn.light || 0); }
   storeColliders(F, cols); return F;
 }
@@ -3030,11 +3047,11 @@ function buildProps() {
 
 // ---------- cars ----------
 function buildCars() { // parked cars on Main Street (driveway cars are added by the neighbourhood pass)
-  const r = mulberry32(4711);
+  const r = mulberry32(4711), fh = SHOPS.find((s) => s.s.room === 'firehouse'), place = (t, x, z, ry, c) => { if (fh && (fh.side === 'E' ? 1 : -1) * x > 0 && z > fh.z0 - 1.5 && z < fh.z0 + fh.w + 1.5) return; placeCar(t, x, z, ry, c); };   // nobody parks across the engine bays
   for (const [z0, z1] of BLOCKS) {
     for (let z = z0 + 4; z < z1 - 4; z += 6.6) {
-      if (r() < 0.42 && Math.abs(z - 96) > 8) placeCar(r() < 0.18 ? 'truck' : 'sedan', 4.75, z + r() * 0.6, Math.PI, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
-      if (r() < 0.36) placeCar(r() < 0.18 ? 'truck' : 'sedan', -4.75, z + 3 + r() * 0.6, 0, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
+      if (r() < 0.42 && Math.abs(z - 96) > 8) place(r() < 0.18 ? 'truck' : 'sedan', 4.75, z + r() * 0.6, Math.PI, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
+      if (r() < 0.36) place(r() < 0.18 ? 'truck' : 'sedan', -4.75, z + 3 + r() * 0.6, 0, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
     }
   }
   placeCar('deacon', 4.7, 96, Math.PI, 0x050506);
@@ -8944,7 +8961,7 @@ function folkEnd() {
   for (const H of [...Object.values(FOLK.hats), ...Object.values(FOLK.props)]) { H.visible = H.count > 0; H.instanceMatrix.needsUpdate = true; if (H.instanceColor) H.instanceColor.needsUpdate = true; }
 }
 function castFolk(p) { // which body suits this part
-  const r = Math.abs(Math.sin(p.scale * 733.1 + (p.pos.x + p.pos.z) * 0.37 + p.phase * 17.3)) * 0.9999, men = ['logger', 'vest', 'overall', 'coat', 'oldman', 'young', 'elder', 'clear'], women = ['mia', 'student', 'lady', 'granny'];
+  const r = Math.abs(Math.sin(p.scale * 733.1 + (p.pos.x + p.pos.z) * 0.37 + p.phase * 17.3)) * 0.9999, men = ['logger', 'vest', 'overall', 'coat', 'oldman', 'young', 'elder', 'clear'], women = ['mia', 'student', 'lady', 'mia', 'student', 'lady', 'granny'];
   if (!p.kind) p.kind = p.mode === 'watch' ? 'coat' : p.mode === 'fish' || p.mode === 'flash' ? 'slicker' : p.kid ? 'kid' : p.jog ? 'runner' : (r < 0.56 ? men[Math.floor(r / 0.56 * men.length)] : women[Math.floor((r - 0.56) / 0.44 * women.length)]); if (!FOLK.kinds[p.kind]) p.kind = 'vest';
   if (p.kid) p.scale = 0.94 + (r % 0.1) * 1.2; const hats = !['lady', 'granny', 'june', 'mia', 'runner'].includes(p.kind); p.hatKind = p.mode === 'watch' || !hats ? null : p.kind === 'slicker' ? 'sou' : p.hatKind || (p.hat ? (r * 7 % 1 < 0.5 ? 'cap' : 'beanie') : null); if (p.hatKind && !(p.own && p.own.hat)) { const a = [0x33312e, 0x26334c, 0x4e2426, 0x2c4632, 0x5e4a30, 0x40444a]; p.hat = a[Math.floor(r * 31 % 1 * a.length)]; } p.pocket = !p.dog && !p.jog && !p.kid && !p.still && (r * 13 % 1) < 0.35;
 }

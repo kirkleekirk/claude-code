@@ -240,11 +240,11 @@ function buildProps() {
 
 // ---------- cars ----------
 function buildCars() { // parked cars on Main Street (driveway cars are added by the neighbourhood pass)
-  const r = mulberry32(4711);
+  const r = mulberry32(4711), fh = SHOPS.find((s) => s.s.room === 'firehouse'), place = (t, x, z, ry, c) => { if (fh && (fh.side === 'E' ? 1 : -1) * x > 0 && z > fh.z0 - 1.5 && z < fh.z0 + fh.w + 1.5) return; placeCar(t, x, z, ry, c); };   // nobody parks across the engine bays
   for (const [z0, z1] of BLOCKS) {
     for (let z = z0 + 4; z < z1 - 4; z += 6.6) {
-      if (r() < 0.42 && Math.abs(z - 96) > 8) placeCar(r() < 0.18 ? 'truck' : 'sedan', 4.75, z + r() * 0.6, Math.PI, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
-      if (r() < 0.36) placeCar(r() < 0.18 ? 'truck' : 'sedan', -4.75, z + 3 + r() * 0.6, 0, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
+      if (r() < 0.42 && Math.abs(z - 96) > 8) place(r() < 0.18 ? 'truck' : 'sedan', 4.75, z + r() * 0.6, Math.PI, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
+      if (r() < 0.36) place(r() < 0.18 ? 'truck' : 'sedan', -4.75, z + 3 + r() * 0.6, 0, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0]);
     }
   }
   placeCar('deacon', 4.7, 96, Math.PI, 0x050506);

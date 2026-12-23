@@ -2,7 +2,7 @@
 // =====================================================================================
 // WINDOWS — real rooms behind the glass, the real street reflected in it, curtains, lettering
 // Every room is a path-traced picture with a depth picture (tools/make_rooms.py; the table is 05a_room_table.js). The glass sends its view ray through the depth,
-// so counters, shelves and furniture shift against each other as you walk past. ROOMS[name] = [u, v, du, dv, width, height, depth, camera distance, door x, front style, r, g, b]
+// (leaping over empty air with a pyramid of nearest and farthest depths) so counters, shelves and furniture shift against each other as you walk past. ROOMS[name] = [u, v, du, dv, width, height, depth, camera distance, door x, front style, r, g, b]
 // =====================================================================================
 const GLASSU = { lamp: [0.3, 0.6], bright: { value: 1.0 }, groups: { value: new THREE.Vector4(1, 1, 1, 1) }, bed: { value: 0 }, tv: { value: 0 }, pix: { value: 0.0012 }, pic: { value: null }, z: { value: null }, street: { value: null }, decal: { value: null } };
 async function loadRooms() {   // the atlas: 40 shops and 14 rooms at home
@@ -11,10 +11,20 @@ async function loadRooms() {   // the atlas: 40 shops and 14 rooms at home
     const [a, z] = await Promise.all([packImage('rooms/pic', { width: small ? 2856 : 0 }), packImage('rooms/z')]);
     if (a && z) {
       GLASSU.pic.value = bitmapTex(a, { repeat: false }); GLASSU.pic.value.anisotropy = 1;
-      const t = new THREE.Texture(z); t.flipY = false; t.format = THREE.RedFormat; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true; GLASSU.z.value = t; return;
+      const w = z.width, h = z.height, dep = new Uint8Array(w * h), H = 256, c = mkCanvas(w, H), g = c.getContext('2d', { willReadFrequently: true });
+      for (let y = 0; y < h; y += H) { const n = Math.min(H, h - y); g.drawImage(z, 0, -y); const d = g.getImageData(0, 0, w, n).data; for (let i = 0, k = y * w, e = n * w; i < e; i++) dep[k + i] = d[i * 4]; }
+      if (z.close) z.close(); GLASSU.z.value = nearMap(dep, w, h); return;
     }
   } catch (e) { console.warn('rooms', e.message); }
   roomFallback();
+}
+function nearMap(dep, w, h) {   // a texel holds 2 x 2 depths; the levels above hold the nearest and farthest under 4 x 4, 8 x 8 ... : the view ray leaps over empty air and cannot jump a lamp
+  let W = w >> 1, H = h >> 1, d = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = (j * W + i) * 4, k = (j * w + i) * 2; d[q] = dep[k]; d[q + 1] = dep[k + 1]; d[q + 2] = dep[k + w]; d[q + 3] = dep[k + w + 1]; }
+  const L = [{ data: d, width: W, height: H }];
+  for (let k = 1; k < 6; k++) { const s = d, sw = W, sh = H; W >>= 1; H >>= 1; d = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) { const y1 = j === H - 1 ? sh : j * 2 + 2; for (let i = 0; i < W; i++) { const x1 = i === W - 1 ? sw : i * 2 + 2; let a = 0, b = 255;
+      for (let y = j * 2; y < y1; y++) for (let x = i * 2, q = (y * sw + x) * 4; x < x1; x++, q += 4) { if (k === 1) for (let e = 0; e < 4; e++) { const v = s[q + e]; if (v > a) a = v; if (v < b) b = v; } else { if (s[q] > a) a = s[q]; if (s[q + 1] < b) b = s[q + 1]; } } const t = (j * W + i) * 4; d[t] = a; d[t + 1] = b; } } L.push({ data: d, width: W, height: H }); }
+  const t = new THREE.DataTexture(L[0].data, w >> 1, h >> 1, THREE.RGBAFormat); t.mipmaps = L; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 function roomFallback() {   // without the packed pictures: plain box rooms drawn into the same layout
   const names = Object.keys(ROOMS), W = 1020, H = 930, pic = new Uint8Array(W * H * 4), dep = new Uint8Array(W * H);
@@ -24,7 +34,7 @@ function roomFallback() {   // without the packed pictures: plain box rooms draw
       const yy = (dy * t + rh / 2), shelf = t < c + rd && t === tx || t === c + rd ? (yy > 0.4 && yy < 2.1 && (yy % 0.42) > 0.1 ? 0.55 + 0.5 * r() : 0.9) : 1, col = t === ty ? (dy > 0 ? [0.6, 0.58, 0.52] : [0.24, 0.17, 0.11]) : wall, q = ((y0 + j) * W + x0 + i);
       for (let e = 0; e < 3; e++) pic[q * 4 + e] = 255 * Math.pow(clamp(col[e] * shelf * (0.75 - 0.3 * z), 0, 1), 1 / 2.2); pic[q * 4 + 3] = 255; dep[q] = clamp(near, 0, 1) * 255; } });
   const a = new THREE.DataTexture(pic, W, H, THREE.RGBAFormat); a.colorSpace = THREE.SRGBColorSpace; a.magFilter = THREE.LinearFilter; a.minFilter = THREE.LinearMipmapLinearFilter; a.generateMipmaps = true; a.needsUpdate = true; GLASSU.pic.value = a;
-  const z = new THREE.DataTexture(dep, W, H, THREE.RedFormat); z.magFilter = z.minFilter = THREE.LinearFilter; z.unpackAlignment = 1; z.needsUpdate = true; GLASSU.z.value = z;
+  GLASSU.z.value = nearMap(dep, W, H);
 }
 // callers that only give a number get a room of that kind; 5 and 3 are homes (picked per window)
 const HOME_ROOMS = ['living1', 'living2', 'living3', 'dining', 'kitchen1', 'kitchen2', 'living1', 'living2', 'stairs', 'study'], UP_ROOMS = ['bed1', 'bed2', 'kid', 'bed1', 'bed2', 'attic', 'bath', 'study'];
@@ -77,7 +87,7 @@ function glassMat() {
   m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uRoom: GLASSU.pic, uRoomZ: GLASSU.z, uStreet: GLASSU.street, uDecal: GLASSU.decal, uNoiseG: U.noise, uWindows: U.windows, uBright: GLASSU.bright, uGroups: GLASSU.groups, uBed: GLASSU.bed, uTV: GLASSU.tv, uTimeW: U.time, uPixA: GLASSU.pix, uWetW: U.wet, uNightW: U.night });
-    sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 40 : 72;
+    sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 56 : 88;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 winUV, aRP, aRoom, aCell, aWin, aCov, aDec, aDecP; attribute vec3 aAvg;
       varying vec4 vUV4; varying vec3 vRP, vWP2; flat varying vec4 vRoom, vCell, vWin, vCov, vDec, vDecP; flat varying vec3 vAvg; flat varying float vLit;`)
@@ -88,32 +98,38 @@ function glassMat() {
       varying vec4 vUV4; varying vec3 vRP, vWP2; flat varying vec4 vRoom, vCell, vWin, vCov, vDec, vDecP; flat varying vec3 vAvg; flat varying float vLit;
       float gInk = 0.0; vec2 gWob = vec2( 0.0 ); vec4 gNz;
       ${SKYLINE_GLSL.replace(/uNoise/g, 'uNoiseG')}
-      float roomQ( vec2 m ) { float q1 = vRoom.w / ( vRoom.w + vRoom.z ); return q1 + ( 1.0 - q1 ) * textureLod( uRoomZ, vCell.xy + clamp( m, 0.002, 0.998 ) * vCell.zw, 0.0 ).r; }   // nearness C / (C + z): straight lines stay straight in it, so interpolating it is exact
-      vec3 lookIn( vec3 p, vec3 d, float dist, out float depth ) {
+      float rm( vec2 m ) { return dot( textureLod( uRoomZ, m / ( 2.0 * vec2( textureSize( uRoomZ, 0 ) ) ), 0.0 ), vec4( 0.25 ) ); }   // m in depth pixels
+      vec3 lookIn( vec3 p, vec3 d, float dist, out float depth ) {   // nearness C / (C + z): straight lines stay straight in it. r in the depth picture: 0 at the back wall, 1 at the glass
         vec3 R = vRoom.xyz; float C = vRoom.w; vec3 k = 1.0 / max( abs( d ), vec3( 1e-4 ) );
         vec3 tt = vec3( d.x > 0.0 ? R.x - p.x : p.x, d.y > 0.0 ? R.y - p.y : p.y, d.z > 0.0 ? R.z - p.z : 1e4 ) * k;
         float T = max( min( tt.x, min( tt.y, tt.z ) ), 0.0 ); vec3 e = p + d * T;
-        float q0 = C / ( C + p.z ), q1 = C / ( C + max( e.z, 0.0 ) );
-        vec3 a = vec3( 0.5 + ( p.xy / R.xy - 0.5 ) * q0, q0 ), b = vec3( 0.5 + ( e.xy / R.xy - 0.5 ) * q1, q1 ), m = b, edge = b;
-        vec2 path = abs( b.xy - a.xy ) * vCell.zw * vec2( textureSize( uRoomZ, 0 ) ); int n = int( clamp( ceil( max( path.x, path.y ) / 3.0 ), 3.0, float( ROOM_STEPS ) ) );   // only as many steps as the ray crosses pixels
-        float s0 = 0.0, blur = 0.0, jit = path.x + path.y > 60.0 ? fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 0.95 : 0.0; bool front = true, hit = false;   // seen along the glass: every pixel starts a little further on, so no stairs show
-        for ( int i = 1; i <= ROOM_STEPS; i ++ ) {
-          if ( i > n ) break;
-          float s = ( float( i ) - jit ) / float( n ) * 0.999; vec3 h = mix( a, b, s );
-          if ( h.z < roomQ( h.xy ) - 0.0015 ) {
-            if ( front ) {
-              float lo = s0, hi = s; for ( int r = 0; r < 5; r ++ ) { float md = 0.5 * ( lo + hi ); vec3 g = mix( a, b, md ); if ( g.z < roomQ( g.xy ) - 0.0015 ) hi = md; else lo = md; }
-              vec3 g = mix( a, b, hi ); if ( C / g.z - C / roomQ( g.xy ) < 0.4 ) { m = g; hit = true; break; }
-              edge = mix( a, b, max( lo - 0.004, 0.0 ) );
-            }
-            front = false;
-          } else front = true;
-          s0 = s;
+        float q0 = C / ( C + p.z ), q1 = C / ( C + max( e.z, 0.0 ) ), qB = C / ( C + R.z ), kq = 1.0 / ( 1.0 - qB );
+        vec2 S = 2.0 * vec2( textureSize( uRoomZ, 0 ) ), lo2 = vCell.xy * S, hi2 = lo2 + vCell.zw * S, A = clamp( ( vCell.xy + ( 0.5 + ( p.xy / R.xy - 0.5 ) * q0 ) * vCell.zw ) * S, lo2, hi2 ), D = clamp( ( vCell.xy + ( 0.5 + ( e.xy / R.xy - 0.5 ) * q1 ) * vCell.zw ) * S, lo2, hi2 ) - A;
+        D = mix( D, vec2( 1e-3 ), lessThan( abs( D ), vec2( 1e-3 ) ) );
+        float rA = ( q0 - qB ) * kq, rD = ( q1 - q0 ) * kq, px = 1.0 / max( abs( D.x ), abs( D.y ) ), s = 0.0, sE = 0.0, r0 = 0.0, th = 0.0; vec2 inv = 1.0 / D, sg = step( 0.0, D ); int L = 2; bool hid = false, hit = false;
+        for ( int i = 0; i < ROOM_STEPS; i ++ ) {
+          float cs = float( 1 << ( L + 1 ) ); vec2 id = floor( ( A + D * s ) / cs ), ts = ( ( id + sg ) * cs - A ) * inv; float sx = clamp( min( ts.x, ts.y ), s, 1.0 );
+          ivec2 ii = ivec2( id ); vec4 zz = texelFetch( uRoomZ, L < 0 ? ii >> 1 : min( ii, textureSize( uRoomZ, L ) - 1 ), max( L, 0 ) );
+          vec2 mm = L > 0 ? zz.rg : L == 0 ? vec2( max( max( zz.x, zz.y ), max( zz.z, zz.w ) ), min( min( zz.x, zz.y ), min( zz.z, zz.w ) ) ) : vec2( zz[ ( ii.y & 1 ) * 2 + ( ii.x & 1 ) ] ); float re = rA + rD * s, rx = rA + rD * sx, q = qB + mm.g / kq; th = 0.24 * q * q / C * kq;
+          if ( rx > mm.r - 0.002 ) { hid = false; s = sx + 0.02 * px; L = min( L + 1, 5 ); }                                          // all of this stretch is open air
+          else if ( re < mm.g - th ) { if ( ! hid ) { hid = true; sE = s; } s = sx + 0.02 * px; L = min( L + 1, 5 ); }               // all of it is out of sight behind something
+          else if ( L >= 0 ) L --;
+          else { r0 = mm.r; s = re > r0 ? s + ( sx - s ) * ( re - r0 ) / max( re - rx, 1e-5 ) : s; hit = true; break; }
+          if ( s >= 1.0 ) break;
         }
-        depth = C / m.z - C;
-        if ( ! hit && ! front ) { m = vec3( edge.xy, m.z ); blur = 2.0; }   // this spot was hidden behind something when the picture was taken: carry on what stands beside it
-        float foot = ( dist + ( depth - p.z ) / max( d.z, 0.12 ) ) * uPixA, lod = clamp( log2( max( 1e-3, foot * vCell.z * float( textureSize( uRoom, 0 ).x ) / R.x * m.z ) ) - 0.3 + blur, 0.0, 5.0 );
-        vec3 t = textureLod( uRoom, vCell.xy + clamp( m.xy, 0.004, 0.996 ) * vCell.zw, lod ).rgb; return min( t / ( 1.0 - 0.98 * t ), vec3( 5.0 ) );
+        s = min( s, 1.0 ); vec2 m = A + D * s; float r = rA + rD * s;
+        if ( hit ) {
+          if ( abs( rm( m ) - r0 ) < th * 0.6 ) { float lo = s - 1.5 * px, hi = s + 1.5 * px; for ( int j = 0; j < 4; j ++ ) { float md = 0.5 * ( lo + hi ); if ( rA + rD * md < rm( A + D * md ) ) hi = md; else lo = md; } m = A + D * hi; r = rA + rD * hi; }
+          else { m = floor( m ) + 0.5; r = r0; }
+        }
+        float mz = qB + r / kq; depth = C / mz - C; float foot = ( dist + ( depth - p.z ) / max( d.z, 0.12 ) ) * uPixA, WP = float( textureSize( uRoom, 0 ).x ), lod = clamp( log2( max( 1e-3, foot * vCell.z * WP / R.x * mz ) ) - 0.3, 0.0, 5.0 ), off = 1.0 + 1.3 * exp2( lod ) * S.x / WP;
+        float lim = r + th * 0.7;
+        if ( ! hit && hid ) {   // this spot was hidden when the picture was taken: shelves, rails and mouldings run sideways, so take what stands in the same row beside the thing that hides it
+          for ( float o = 3.0 * off; o < 400.0; o *= 1.7 ) { bool g1 = m.x - o > lo2.x && rm( m - vec2( o, 0.0 ) ) < lim, g2 = m.x + o < hi2.x && rm( m + vec2( o, 0.0 ) ) < lim; if ( g1 || g2 ) { m.x += g1 ? - o : o; break; } }
+        }
+        { vec2 o = vec2( off, 0.0 ); m += off * vec2( step( lim, rm( m - o ) ) - step( lim, rm( m + o ) ), step( lim, rm( m - o.yx ) ) - step( lim, rm( m + o.yx ) ) ); }   // next to something nearer the picture is tinted by it: step aside
+        m = clamp( ( m / S - vCell.xy ) / vCell.zw, 0.004, 0.996 );
+        vec3 t = textureLod( uRoom, vCell.xy + m * vCell.zw, lod ).rgb; return min( t / ( 1.0 - 0.98 * t ), vec3( 5.0 ) );
       }
       vec3 dye( float s ) { float k = floor( s * 8.0 ); return k < 1.0 ? vec3( 0.62, 0.57, 0.46 ) : k < 2.0 ? vec3( 0.56, 0.34, 0.3 ) : k < 3.0 ? vec3( 0.36, 0.42, 0.3 ) : k < 4.0 ? vec3( 0.6, 0.45, 0.2 ) : k < 5.0 ? vec3( 0.28, 0.35, 0.45 ) : k < 6.0 ? vec3( 0.66, 0.64, 0.6 ) : k < 7.0 ? vec3( 0.42, 0.26, 0.16 ) : vec3( 0.5, 0.44, 0.38 ); }
       vec4 cover( vec3 d, float dist, out float lace ) {   // rgb = cloth, a = how much of it is in the way

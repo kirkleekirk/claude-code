@@ -12,10 +12,10 @@ function packBytes(name) {   // decodes once, then frees the base64 text
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
   const b = atob(s); a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a;
 }
-async function packImage(name, { flip = true, width = 0 } = {}) {   // -> ImageBitmap (rows already flipped for WebGL) or null
+async function packImage(name, { flip = true, width = 0, quality = 'high' } = {}) {   // -> ImageBitmap (rows already flipped for WebGL) or null
   const b = packBytes(name); if (!b) return null;
   const blob = new Blob([b], { type: 'image/webp' }), o = { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-  if (width) { o.resizeWidth = width; o.resizeQuality = 'high'; }
+  if (width) { o.resizeWidth = width; o.resizeQuality = quality; }
   try { return await createImageBitmap(blob, o); } catch (e) { try { const im = new Image(); im.src = URL.createObjectURL(blob); await im.decode(); URL.revokeObjectURL(im.src); const w = width || im.naturalWidth, h = Math.round(w * im.naturalHeight / im.naturalWidth), c = mkCanvas(w, h), g = c.getContext('2d'); if (flip) { g.translate(0, h); g.scale(1, -1); } g.drawImage(im, 0, 0, w, h); return c; } catch (e2) { console.warn('asset ' + name + ' could not be decoded'); return null; } }
 }
 function bitmapTex(bm, { srgb = true, repeat = true } = {}) {
