@@ -6175,11 +6175,13 @@ function updateDecid(force) {
   DECID.far = ni; for (const [, t, dx, dz] of hiL) far(t, dx, dz); DECID.all = ni; ni = DECID.far;   // the near ones too, for the mirror pass only
   DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
 }
-function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: an upright heart, the rest leaning out to the ground; kind: which quarter of the garden sheet
-  const b = meshBuf(), r = mulberry32(seed), u0 = kind === 4 ? 0.256 : (kind % 2) * 0.5 + 0.006, v0 = kind < 2 || kind === 4 ? 0.506 : 0.006, tall = kind === 3 ? 0.8 : kind === 4 ? 0.86 : 1;   // 4: salal, off the other sheet (assets/tex/under)
-  for (let k = 0; k < n; k++) { const heart = k < 3, a = k * 2.4 + r() * 0.8, out = heart ? 0.05 : (kind === 4 ? 0.12 : 0.26) + r() * (kind === 4 ? 0.34 : 0.16), lean = heart ? 0.08 : 0.42 + r() * 0.36, w = (0.5 + r() * 0.1) * (kind === 4 ? 0.72 : 1), h = ((heart ? 1.04 : 0.86) * tall + r() * 0.16) * (kind === 4 ? 0.86 : 1), ca = Math.cos(a), sa = Math.sin(a), base = b.pos.length / 3, fl = r() < 0.5 ? 1 : 0;
-    for (const v of [0, 0.5, 1]) for (const s of [-1, 0, 1]) { const rr2 = out + Math.sin(lean) * h * v + 0.1 * v * v - 0.09 * s * s, y = Math.cos(lean) * h * v - 0.06 - 0.1 * v * v * lean, sg = s * w * (0.86 + 0.14 * v), x = ca * rr2 - sa * sg, z = sa * rr2 + ca * sg, sh = lerp(0.42, 1.06, v) * (heart ? 0.9 : 1), nl = Math.hypot(x, y + 0.25, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.25) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + v * 0.488); b.col.push(sh, sh, sh); }
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
+function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: two upright ones for a heart, a skirt that starts at the ground and closes over, shoulders above it; kind: which quarter of the garden sheet
+  const b = meshBuf(), r = mulberry32(seed), sal = kind === 4, u0 = sal ? 0.256 : (kind % 2) * 0.5 + 0.006, v0 = kind < 2 || sal ? 0.506 : 0.006, tall = kind === 3 ? 0.84 : sal ? 0.74 : 1, skirt = 2 + Math.round((n - 2) * 0.6);   // 4: salal, off the other sheet (assets/tex/under)
+  for (let k = 0; k < n; k++) {
+    const ring = k < 2 ? 0 : k < skirt ? 1 : 2, m = ring === 1 ? skirt - 2 : n - skirt, a = ring === 0 ? k * 1.6 + r() * 0.5 : ((ring === 1 ? k - 2 : k - skirt) + 0.5 * (ring - 1)) / m * 6.283 + (r() - 0.5) * 0.7, base = b.pos.length / 3, fl = r() < 0.5, q = r();
+    const foot = ring === 0 ? 0 : ring === 1 ? 0.45 + 0.1 * q : 0.2 + 0.09 * q, h = (ring === 0 ? 1.0 : ring === 1 ? 0.62 : 0.88) * tall + (sal ? r() * 0.4 - 0.12 : r() * 0.17), w = (ring === 0 ? 0.52 : 0.42 + r() * 0.1) * (sal ? 0.86 : 1), out = ring === 0 ? 0.05 : ring === 1 ? 0.06 + 0.06 * r() : 0.13 + 0.09 * r(), inn = ring === 0 ? 0 : (ring === 1 ? 0.24 : 0.16) * (sal ? 0.3 : 1), ca = Math.cos(a), sa = Math.sin(a);
+    for (const v of [0, 0.34, 0.68, 1]) for (const s of [-1, 0, 1]) { const d = foot + out * Math.sin(v * 2.2) - inn * v * v, wrap = ring === 0 ? 0 : s * w / (d + 0.16), x = ring === 0 ? -sa * s * w + ca * d : Math.cos(a + wrap) * d - sa * s * w * 0.25, z = ring === 0 ? ca * s * w + sa * d : Math.sin(a + wrap) * d + ca * s * w * 0.25, y = h * v - 0.12 - (ring ? 0.05 * s * s * v : 0), sh = lerp(0.5, 1.06, Math.pow(v, 0.7)) * (ring === 0 ? 0.92 : 1), nl = Math.hypot(x, y + 0.2, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.2) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + (ring ? 0.13 + 0.87 * v : v) * 0.488); b.col.push(sh, sh, sh); }   // (the outer cards leave out the bare stems at the foot of the picture)
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
   return bufGeo(b);
 }
 function bushTex() { // assets/tex/bush, or four drawn stand-ins
@@ -6234,6 +6236,10 @@ function buildGreenery() {
   buildDecid();
   // garden shrubs: rhododendrons and box mostly, a burning bush gone red here and there, hydrangeas dried on the stem
   const shrubMat = windify(foliageMat({ map: bushTex(), vcol: true, fold: 2, sheen: 0.7, rough: 0.5, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.3), kindOf = (t) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); return h > 0.9 ? 2 : h > 0.76 ? 3 : h > 0.4 ? 0 : 1; }, near = P().tex < 1024 ? 170 : 320;
+  { let moved = 0; const near = RAMPS.filter((o) => o.hx !== undefined); for (const t of SHRUBS) { // nothing grows through the steps or round a power pole: it stands beside them
+    const R0 = 0.42 * t.s; for (let n = 0; n < 3; n++) { const o = near.find((q) => Math.abs(q.cx - t.x) < 9 && Math.abs(q.cz - t.z) < 9 && inObb(q, t.x, t.z, R0)), p = !o && POLES.find((q) => Math.hypot(q.x - t.x, q.z - t.z) < R0 + 0.3); if (!o && !p) break; moved++;
+      if (o) { const c = Math.cos(o.ry), q = Math.sin(o.ry), lx = (t.x - o.cx) * c - (t.z - o.cz) * q, k = (lx < 0 ? -1 : 1) * (o.hx + R0 + 0.06) - lx; t.x += c * k; t.z -= q * k; } else { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz) || 1, k = (R0 + 0.36) / d; t.x = p.x + dx * k; t.z = p.z + dz * k; } } }
+    SHRUBS.moved = moved; }
   for (let kd = 0; kd < 4; kd++) [0, 1].forEach((gi) => { const L = SHRUBS.filter((t, i) => i % 2 === gi && kindOf(t) === kd); if (L.length) instanced(makeShrubGeo(kd, 41 + kd * 7 + gi, 11 + gi * 2), shrubMat, L, (t, m) => m.compose(new THREE.Vector3(t.x, drawnHeight(t.x, t.z) - 0.05, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.x * 3.1 % 6.28), new THREE.Vector3(t.s, t.s * (0.85 + 0.3 * Math.abs(Math.sin(t.z * 5.1))), t.s)),
     { tint: (t) => { const h = Math.abs(Math.sin(t.x * 7.3 + t.z * 9.1)); return new THREE.Color().setRGB(1.25 + 0.3 * h, 1.3 + 0.2 * Math.abs(Math.sin(t.z * 3.3)), 1.15 + 0.2 * h); }, far: near, shadow: true }); });
   // shoreline rocks: boulders at the bluff toe, riprap at the cannery point and the breakwater
@@ -6343,9 +6349,9 @@ function buildBank() {
   for (let z = -620; z < 560; z += low ? 1.9 : 1.15) for (let k = 0; k < 6; k++) { const zz = z + r() * 1.2, s = -2.9 - r() * 14.5, x = shoreX(zz) + s, a = r(), b = r(), sz = 0.75 + r() * 0.75, ry = r() * 6.28, g = occGet(x, zz); if ((g && (g !== 3 || s < -9.2)) || Math.abs(zz - 118) < 5.5 || !beachFree({ x, z: zz })) continue;
     const y = drawnHeight(x, zz), rd = nearestRoad(x, zz); if (y < -2.75 || (rd && rd.d - rd.half < 3)) continue; const thick = fbm(zz * 0.05, s * 0.13, 2, 48), edge = smooth(-2.75, -2.2, y);
     const id = thick > 0.5 ? (a < 0.72 * edge ? 'salal' : a < 0.86 ? 'dry' : a < 0.93 ? 'fern' : null) : thick > 0.38 ? (a < 0.16 * edge ? 'salal' : a < 0.62 ? 'dry' : a < 0.76 ? 'tuft' : null) : a < 0.42 ? 'dry' : a < 0.5 ? 'tuft' : null; if (!id) continue;
-    L[id].push({ x, y: y - 0.07, z: zz, s: sz * (id === 'salal' ? 1.2 : 1), h: sz * (id === 'salal' ? 1.25 : 1) * (0.8 + b * 0.4), ry, t: 0.72 + 0.4 * r() }); }
+    L[id].push({ x, y: y - 0.07, z: zz, s: sz * (id === 'salal' ? 1.25 + 1.5 * smooth(0.46, 0.62, thick) : 1), h: (id === 'salal' ? 0.95 + 0.45 * sz : sz) * (0.75 + b * 0.5), ry, t: 0.72 + 0.4 * r(), wx: 0.78 + 0.44 * b }); }
   // everything leans out with the slope, as things on a bank do
-  const mat = windify(foliageMat({ map: underTex(), vcol: true, fold: 2, sheen: 0.55, rough: 0.55, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.35), nn = V3(0, 0, 0), qa = new THREE.Quaternion(), put = (t, m) => { const d = 0.7; nn.set(drawnHeight(t.x - d, t.z) - drawnHeight(t.x + d, t.z), 2 * d * 1.5, drawnHeight(t.x, t.z - d) - drawnHeight(t.x, t.z + d)).normalize(); m.compose(V3(t.x - nn.x * 0.12 * t.s, t.y - 0.1 * (1 - nn.y) * 3 * t.s, t.z - nn.z * 0.12 * t.s), qa.setFromUnitVectors(UP, nn).multiply(q.setFromEuler(e.set(0, t.ry, 0))), V3(t.s, t.h, t.s)); }, tint = (t) => new THREE.Color(1, 1, 1).setScalar(t.t * underShade(t.x, t.z, t.y));
+  const mat = windify(foliageMat({ map: underTex(), vcol: true, fold: 2, sheen: 0.55, rough: 0.55, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.35), nn = V3(0, 0, 0), qa = new THREE.Quaternion(), put = (t, m) => { const d = 0.7; nn.set(drawnHeight(t.x - d, t.z) - drawnHeight(t.x + d, t.z), 2 * d * 1.5, drawnHeight(t.x, t.z - d) - drawnHeight(t.x, t.z + d)).normalize(); m.compose(V3(t.x - nn.x * 0.12 * t.h, t.y - 0.1 * (1 - nn.y) * 3 * t.s, t.z - nn.z * 0.12 * t.h), qa.setFromUnitVectors(UP, nn).multiply(q.setFromEuler(e.set(0, t.ry, 0))), V3(t.s * t.wx, t.h, t.s * (2 - t.wx))); }, tint = (t) => new THREE.Color(1, 1, 1).setScalar(t.t * underShade(t.x, t.z, t.y));
   const cards = low ? 2 : 3; instanced(makeShrubGeo(4, 7, low ? 12 : 20), mat, L.salal, put, { shadow: !low, tint: (t) => { const c = tint(t); c.r *= 0.72; c.g *= 0.8; c.b *= 0.7; return c; }, far: low ? 220 : 380, lod: crossGeo(0.256, 0.506, 0.744, 0.998, 1.15, 0.86, 3, 0.4, 0.85), lodAt: low ? 24 : 45, chunk: 14000 });
   instanced(crossGeo(0.628, 0.002, 0.998, 0.5, 1.1, 0.95, cards, 0.25), mat, L.dry, put, { tint, far: low ? 130 : 220, chunk: 12000 }); instanced(crossGeo(0.252, 0.002, 0.622, 0.5, 1.0, 0.85, cards, 0.2), mat, L.tuft, put, { tint, far: low ? 110 : 180, chunk: 12000 }); instanced(fernGeo(), mat, L.fern, put, { tint, far: low ? 80 : 140, chunk: 12000 });
   SHORELOG.bank = Object.values(L).map((v) => v.length);
@@ -6835,7 +6841,9 @@ function buildDiner() {
   MYST.booth.copy(DINER.phone);
 }
 // ---------------------------------------------------------------- Highway 9: the coast road out to the bridge
+const ROADSIGNS = [];   // firs beside these are the tall bare-trunked kind (06), so no bough hangs across a sign
 function signPost(x, z, ang, w, h, uv, opts = {}) { // a road sign on one or two posts, facing local +z
+  ROADSIGNS.push([x, z]);
   const y = drawnHeight(x, z), F = new Frame(x, y, z, ang), ph = opts.ph ?? 2.1, wood = !!opts.wood;
   for (const sx of (w > 1.4 ? [-w * 0.3, w * 0.3] : [0])) F.box(wood ? 'wood' : 'metal', sx, (opts.roof ? ph + h + 0.27 : ph + h / 2) / 2 - 0.15, -0.06, wood ? 0.16 : 0.07, (opts.roof ? ph + h + 0.27 : ph + h / 2) + 0.3, wood ? 0.16 : 0.07, C(wood ? 0x5a4030 : 0x8a8e90), 1);
   if (opts.diamond) { const g = quadGeo(w, w, 1, uv[0], uv[1], uv[2], uv[3]); g.rotateZ(Math.PI / 4); TOWN.b.signs.addMatrix(g, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, ph + w * 0.35, 0.02)), _white); F.box('paintedMetal', 0, ph + w * 0.35, -0.01, w * 0.72, w * 0.72, 0.02, C(0x8a8e90), 1, 0, 0, Math.PI / 4); }
@@ -7773,7 +7781,7 @@ function scatterForest() {
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
-  pts.forEach((p, i) => { const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
+  pts.forEach((p, i) => { const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = ROADSIGNS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 6.5 * p.s + 1.5) ? 1 : h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
   FOREST.list = pts; FOREST.mats = new Float32Array(pts.length * 16); FOREST.cols = new Float32Array(pts.length * 3);
   pts.forEach((p, i) => { const v = 0.82 + r() * 0.3; FOREST.cols[i * 3] = v * (0.92 + r() * 0.14); FOREST.cols[i * 3 + 1] = v * (0.95 + r() * 0.1); FOREST.cols[i * 3 + 2] = v * (0.9 + r() * 0.12); });
   pts.forEach((p, i) => { q.setFromAxisAngle(UP, p.ry); m.compose(pv.set(p.x, p.y, p.z), q, sv.set(p.s, p.s * (0.92 + (i % 7) * 0.025), p.s)); m.toArray(FOREST.mats, i * 16); });
@@ -7830,6 +7838,13 @@ function crossGeo(u0, v0, u1, v1, w, h, n, spread, foot = 0.42) { // n crossed c
     for (let j = 0; j < 2; j++) for (let i = 0; i < nx; i++) { const p = base + j * (nx + 1) + i; b.idx.push(p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1); } }
   return bufGeo(b);
 }
+function swardGeo(n) { // two metres of rank grass as one piece: cards of green and bleached blades standing every way, tall in the middle and thinning to nothing at the rim
+  const b = meshBuf(), r = mulberry32(515), nx = 3;
+  for (let k = 0; k < n; k++) { const q = Math.sqrt((k + 0.4) / n), a = k * 2.4 + r() * 0.5, ox = Math.cos(a) * q * 0.95, oz = Math.sin(a) * q * 0.95, t = r() * 6.28, ca = Math.cos(t), sa = Math.sin(t), h = lerp(1.18, 0.6, q * q) * (0.8 + r() * 0.4), w = 0.72 + r() * 0.3, dry = r() < 0.45, u0 = dry ? 0.628 : 0.252, u1 = dry ? 0.998 : 0.622, fl = r() < 0.5, ln = (r() - 0.5) * 0.3, base = b.pos.length / 3, sh = 0.85 + r() * 0.25;
+    for (const v of [0, 0.4, 1]) for (let i = 0; i <= nx; i++) { const s = i / nx * 2 - 1, f = lerp(1.25, 1, v); b.pos.push(ox + ca * s * f * w / 2 - sa * ln * v, v * h - 0.05, oz + sa * s * f * w / 2 + ca * ln * v); b.nor.push(-sa * 0.15, 0.98, ca * 0.15); b.uv.push(lerp(u0, u1, fl ? 1 - i / nx : i / nx), lerp(0.03, 0.5, v)); const c = [0.5, 0.95, 1.25][v === 0 ? 0 : v < 1 ? 1 : 2] * sh; b.col.push(c, c, c); }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < nx; i++) { const p = base + j * (nx + 1) + i; b.idx.push(p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1); } }
+  return bufGeo(b);
+}
 function looseLeafGeo() { // a dozen single leaves, each a little curled
   const b = meshBuf(), r = mulberry32(1210);
   for (let k = 0; k < 13; k++) { const d = Math.sqrt(r()) * 1.25, a = r() * 6.28, x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.075 + r() * 0.055, q = r() * 6.28, cq = Math.cos(q) * s, sq = Math.sin(q) * s, i = Math.floor(r() * 9), u = 0.5 + (i % 3) * 0.166, v = 0.5 - (Math.floor(i / 3) + 1) * 0.166, tl = r() * 0.05, base = b.pos.length / 3, sh = 0.75 + r() * 0.4;
@@ -7860,7 +7875,7 @@ function nearGround(m, R, flutter) { // shrink to nothing at the edge of the dra
 function buildUnder() {
   const low = P().tex < 1024, k = low ? 1 : 1.65, cap = low ? 1 : 2.6, tex = underTex(), plant = (R, f, o = {}) => nearGround(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.45, rough: 0.6, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5, ...o }), R, f);
   const wood = (R) => nearGround(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xc8c8ba, wetDark: 0.62, wetRough: 0.55, wetScale: 0.8, wetReflect: 0.05, normalScale: 1.4 }), R, 0);
-  const def = { fern: [fernGeo(), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [makeShrubGeo(4, 7, low ? 13 : 20), plant(44 * k, 0.03, { sheen: 0.7, rough: 0.5 }), 44 * k, 150], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
+  const def = { fern: [fernGeo(), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [makeShrubGeo(4, 7, low ? 13 : 20), plant(44 * k, 0.03, { sheen: 0.7, rough: 0.5 }), 44 * k, 150], sward: [swardGeo(low ? 8 : 14), plant(34 * k, 0.09), 34 * k, 230], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
     stick: [(() => { const b = meshBuf(); bufTube(b, [V3(-0.5, 0.02, 0), V3(-0.1, 0.05, 0.04), V3(0.5, 0.03, -0.05)], [0.022, 0.017, 0.006], 3, 1, [0.8, 0.8, 0.8]); bufTube(b, [V3(0, 0.05, 0.03), V3(0.28, 0.07, 0.2)], [0.012, 0.004], 3, 1, [0.8, 0.8, 0.8]); return bufGeo(b); })(), nearGround(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.6, wetRough: 0.5 }), 24 * k, 0), 24 * k, 150], log: [makeLogGeo(31, { sides: low ? 10 : 14, rings: low ? 5 : 8, bend: 0.45, moss: 1, rep: [3, 6] }), wood(85 * k), 85 * k, 60], litter: [litterGeo(), nearGround(wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, fray: 1.1, norm: 0.115, puddles: 0, wetDark: 0.7, wetRough: 0.85, wetReflect: 0.03, envI: 0.55, polygonOffset: true }), 60 * k, 0), 60 * k, 90], stump: [stumpGeo(), wood(70 * k), 70 * k, 50],
     leaf: [looseLeafGeo(), nearGround(foliageMat({ map: mapleTex(), vcol: true, fold: 2, sheen: 0.8, rough: 0.42, cut: 0.4, bias: 0.5 }), 24 * k, 0), 24 * k, 170] };
   UNDER.kinds = Object.entries(def).map(([id, [geo, mat, R, n]]) => { const im = new THREE.InstancedMesh(geo, mat, Math.round(n * cap)); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = !low && ['fern', 'salal', 'log', 'stump'].includes(id); im.layers.set(LAYER_FINE); scene.add(im); return { id, im, R2: R * R }; });
@@ -7872,7 +7887,7 @@ function buildUnder() {
 const WEEDS = [];   // what comes up through cracks and along old walls, planted by hand: [kind, x, y, z, size]
 const addWeed = (kind, x, y, z, s = 1) => WEEDS.push([kind, x, y, z, s]);
 function underCell(ci, cj) {
-  const cs = UNDER.cs, r = mulberry32(((ci * 73856093) ^ (cj * 19349663)) >>> 0), out = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+  const e0 = new THREE.Euler(), cs = UNDER.cs, r = mulberry32(((ci * 73856093) ^ (cj * 19349663)) >>> 0), out = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   const put = (id, x, y, z, sx, sy, sz, ry, tint = 1, tilt = 0, warm = 0) => { m.compose(pv.set(x, y, z), q.setFromEuler(e.set(tilt, ry, 0, 'YXZ')), sv.set(sx, sy, sz)); (out[id] || (out[id] = [])).push([x, z, Float32Array.from(m.elements), tint * (1 + warm), tint, tint * (1 - warm)]); };
   if (WEEDS.length) { if (!WEEDS.cells) { WEEDS.cells = new Map(); for (const w of WEEDS) { const k = Math.floor(w[1] / cs) + ':' + Math.floor(w[3] / cs); if (!WEEDS.cells.has(k)) WEEDS.cells.set(k, []); WEEDS.cells.get(k).push(w); } } for (const [id, x, y, z, k] of WEEDS.cells.get(ci + ':' + cj) || []) { const h = Math.abs(Math.sin(x * 12.9 + z * 78.2)); put(id, x, y, z, k * (0.85 + 0.3 * h), k * (0.8 + 0.4 * h), k * (0.85 + 0.3 * h), h * 40, 0.75 + 0.3 * h); } }
   const maples = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const L = UNDER.trees.get((ci + i) + ':' + (cj + j)); if (L) maples.push(...L); }
@@ -7887,15 +7902,26 @@ function underCell(ci, cj) {
     const nr = nearestRoad(x, z), d = nr ? nr.d - nr.half : 99; if (d < 1.2) continue; const s = Math.min(x - shoreX(z), mainlandX(z) - x); if (s > -3) continue;
     const lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), wild = 1 - lawn, patch = fbm(x * 0.07, z * 0.07, 2, 61), y = () => drawnHeight(x, z) - 0.04; let id = null, f = 1;
     if (s > -15) id = a < 0.62 ? 'dry' : a < 0.74 ? 'weed' : a < 0.8 ? 'tuft' : null;                                                                    // the bluff above the beach
-    else if (wild > 0.5 && d < 5.5) { const g = smooth(1.0, 2.4, d); id = a < 0.42 * g ? 'tuft' : a < 0.7 * g ? 'dry' : a < 0.8 * g ? 'weed' : a < 0.9 && d > 3.2 ? 'fern' : null; f = 0.55 + 0.45 * g; }  // the verge
+    else if (wild > 0.5 && d < 5.5) { if (a > 0.86 && d > 3.0) id = 'fern'; else if (a < 0.1) id = 'weed'; else continue; }  // the verge: its grass comes below
     else if (wild > 0.5) id = a < 0.05 + 0.34 * smooth(0.36, 0.62, patch) ? 'fern' : a > 0.44 && a < 0.46 + 0.16 * smooth(0.42, 0.66, 1 - patch) ? 'salal' : a > 0.68 && a < 0.79 ? 'stick' : a > 0.79 && a < 0.86 ? 'tuft' : a > 0.985 ? (b < 0.4 ? 'stump' : 'log') : null;
-    else { const wall = occGet(x + 2, z) === 2 || occGet(x - 2, z) === 2 || occGet(x, z + 2) === 2 || occGet(x, z - 2) === 2; if (!paved(x, z) && (wall ? a < 0.3 : a < 0.05 * smooth(0.62, 0.8, patch))) { id = b < 0.6 ? 'tuft' : b < 0.92 ? 'dry' : 'weed'; f = wall ? 0.42 : 0.26; } }   // lawns: only what the mower misses
+    else { const wall = occGet(x + 2, z) === 2 || occGet(x - 2, z) === 2 || occGet(x, z + 2) === 2 || occGet(x, z - 2) === 2; if (!paved(x, z) && (wall ? a < 0.3 : a < 0.014 * smooth(0.62, 0.8, patch))) { id = b < 0.6 ? 'tuft' : b < 0.92 ? 'dry' : 'weed'; f = wall ? 0.42 : 0.26; } }   // lawns: only what the mower misses
     if (!id) continue; const w = (b - 0.5) * 0.14;
     if (id === 'log') { const len = 4 + r() * 9, R = 0.2 + r() * 0.3, c = Math.cos(ry), sn = Math.sin(ry); if (occRectMax(x, z, len + 1, 2, ry) || d < len / 2 + 1.5) continue; const H = [0, 1, 2, 3, 4, 5, 6].map((i) => { const u = (i / 6 - 0.5) * len; return drawnHeight(x + c * u, z - sn * u); }), h0 = H[0], h1 = H[6]; let gap = 0, rise = 0; H.forEach((v, i) => { const e = lerp(h0, h1, i / 6) - v; gap = Math.max(gap, e); rise = Math.max(rise, -e); }); if (gap + rise > R * 1.3) continue; m.compose(pv.set(x, (h0 + h1) / 2 - gap * 0.75 + R * 0.55, z), q.setFromEuler(e.set(0, ry, Math.atan2(h1 - h0, len), 'YXZ')), sv.set(len, R, R)); (out.log || (out.log = [])).push([x, z, Float32Array.from(m.elements), tn, tn, tn]); }
     else if (id === 'stump') { const R = 0.34 + r() * 0.42; put(id, x, y(), z, R, 0.7 + r() * 0.5, R, ry, tn); }
     else if (id === 'stick') put(id, x, y() + 0.03, z, 0.8 + r() * 1.7, 1, 1, ry, tn);
-    else if (id === 'salal') put(id, x, y(), z, sz * 1.25, sz * 1.25 * (0.85 + r() * 0.35), sz * 1.25, ry, tn * 0.76, 0, w * 0.5 - 0.06);
+    else if (id === 'salal') put(id, x, y(), z, sz * (1.05 + 0.5 * b), sz * 1.25 * (0.75 + r() * 0.5), sz * (1.55 - 0.5 * b), ry, tn * 0.76, 0, w * 0.5 - 0.06);
     else put(id, x, y(), z, sz * f, sz * f * (0.85 + r() * 0.35), sz * f, ry, tn, 0, w);
+  }
+  // the verge: grass nobody mows, in drifts. Tall and thick in the middle of a drift, low and thin where it runs out, green in the damp stretches and bleached in the dry ones
+  const mx = (ci + 0.5) * cs, mz = (cj + 0.5) * cs, near = nearestRoad(mx, mz); if (!near || near.d - near.half > 12) return out;
+  const wildAt = (x, z) => Math.max(openAt(x, z), coreMask(x, z) * 0.9) < 0.5 && Math.min(x - shoreX(z), mainlandX(z) - x) < -15, side = (x, z) => { const n = nearestRoad(x, z); return n ? n.d - n.half : 99; }, thick = (x, z, d) => smooth(0.4, 0.6, fbm(x * 0.21, z * 0.21, 2, 33)) * smooth(1.6, 3.0, d) * (1 - 0.85 * smooth(4.6, 7.5, d)), up = new THREE.Vector3();
+  for (let k = 0; k < 17; k++) {
+    const x = (ci + r()) * cs, z = (cj + r()) * cs, a = r(), b = r(), ry = r() * 6.28, sz = 0.78 + r() * 0.42, d = side(x, z); if (d < 2.3 || d > 8 || !wildAt(x, z) || occGet(x, z) || occGet(x + 0.8, z) || occGet(x - 0.8, z) || occGet(x, z + 0.8) || occGet(x, z - 0.8)) continue; const q0 = thick(x, z, d); if (a > q0 * 1.15) continue;
+    const e = 0.8; up.set(drawnHeight(x - e, z) - drawnHeight(x + e, z), 2 * e, drawnHeight(x, z - e) - drawnHeight(x, z + e)).normalize(); const h = lerp(0.6, 1.05, q0) * sz, tn = 0.86 + 0.3 * b; m.compose(pv.set(x, drawnHeight(x, z) - 0.02, z), new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(q.setFromEuler(e0.set(0, ry, 0))), sv.set(sz, h, sz)); (out.sward || (out.sward = [])).push([x, z, Float32Array.from(m.elements), tn * 1.04, tn, tn * 0.94]);
+  }
+  for (let k = 0; k < 60; k++) {
+    const x = (ci + r()) * cs, z = (cj + r()) * cs, a = r(), b = r(), ry = r() * 6.28, sz = 0.7 + r() * 0.5, d = side(x, z); if (d < 1.4 || d > 8 || occGet(x, z) || !wildAt(x, z)) continue; const q0 = Math.max(thick(x, z, d), 0.5 * thick(x, z, d + 1.1)); if (a > 0.05 + 0.75 * q0) continue;
+    const h = lerp(0.34, 0.8, q0) * sz; put(fbm(x * 0.09, z * 0.09, 2, 34) + (b - 0.5) * 0.4 > 0.5 ? 'dry' : 'tuft', x, drawnHeight(x, z) - 0.06, z, sz, h, sz, ry, 0.74 + 0.36 * r(), 0, (b - 0.5) * 0.16);
   }
   return out;
 }

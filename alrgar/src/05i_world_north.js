@@ -164,7 +164,9 @@ function buildDiner() {
   MYST.booth.copy(DINER.phone);
 }
 // ---------------------------------------------------------------- Highway 9: the coast road out to the bridge
+const ROADSIGNS = [];   // firs beside these are the tall bare-trunked kind (06), so no bough hangs across a sign
 function signPost(x, z, ang, w, h, uv, opts = {}) { // a road sign on one or two posts, facing local +z
+  ROADSIGNS.push([x, z]);
   const y = drawnHeight(x, z), F = new Frame(x, y, z, ang), ph = opts.ph ?? 2.1, wood = !!opts.wood;
   for (const sx of (w > 1.4 ? [-w * 0.3, w * 0.3] : [0])) F.box(wood ? 'wood' : 'metal', sx, (opts.roof ? ph + h + 0.27 : ph + h / 2) / 2 - 0.15, -0.06, wood ? 0.16 : 0.07, (opts.roof ? ph + h + 0.27 : ph + h / 2) + 0.3, wood ? 0.16 : 0.07, C(wood ? 0x5a4030 : 0x8a8e90), 1);
   if (opts.diamond) { const g = quadGeo(w, w, 1, uv[0], uv[1], uv[2], uv[3]); g.rotateZ(Math.PI / 4); TOWN.b.signs.addMatrix(g, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, ph + w * 0.35, 0.02)), _white); F.box('paintedMetal', 0, ph + w * 0.35, -0.01, w * 0.72, w * 0.72, 0.02, C(0x8a8e90), 1, 0, 0, Math.PI / 4); }
