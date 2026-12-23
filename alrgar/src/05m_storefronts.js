@@ -135,7 +135,7 @@ function buildShop(s, side, z0) {
   // false fronts of the wooden shops step up in the middle, end in a low gable or run straight
   const top = brick ? 'flat' : H2 || s.signPos === 'upper' ? ['flat', 'step', 'flat', 'gable'][Math.floor(q() * 4)] : ['flat', 'step', 'gable', 'step'][Math.floor(q() * 4)];
   wallPanel(F, wallB, -W2, W2, 0, Hp, 0, zones, wallC, tile, brick ? 0.16 : 0.12, wallC);
-  for (const sg of [-1, 1]) { const SF = sideFrame(F, sg, sg * W2); wallPanel(SF, wallB, sg > 0 ? 0 : -d, sg > 0 ? d : 0, 0, H, 0, [], wallC, tile); if (Hp > H) { const u0 = sg > 0 ? 0 : brick ? -d : -0.3, u1 = sg > 0 ? (brick ? d : 0.3) : 0; wallPanel(SF, wallB, u0, u1, H, Hp, 0, [], wallC, tile); } }
+  for (const sg of [-1, 1]) { const SF = sideFrame(F, sg, sg * W2); wallPanel(SF, wallB, sg > 0 ? 0 : -d, sg > 0 ? d : 0, 0, H, 0, [], brick ? wallC : wallC.clone().lerp(C(0x8d877c), 0.24), tile); if (Hp > H) { const u0 = sg > 0 ? 0 : brick ? -d : -0.3, u1 = sg > 0 ? (brick ? d : 0.3) : 0; wallPanel(SF, wallB, u0, u1, H, Hp, 0, [], wallC, tile); } }
   const backC = backPaint(brick, wallC); { const B = subFrame(F, 0, 0, -d, Math.PI); wallPanel(B, wallB, -W2, W2, 0, brick ? Hp : H, 0, [], backC, tile); }
   if (!brick) { const B = subFrame(F, 0, 0, -0.3, Math.PI); wallPanel(B, wallB, -W2, W2, H, Hp, 0, [], wallC, tile); }
   // roof

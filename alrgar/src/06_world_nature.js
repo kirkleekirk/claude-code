@@ -130,17 +130,18 @@ function foliageMat(o) {
     .replace('#include <map_fragment>', `
       vec2 tsz = vec2( textureSize( map, 0 ) ), tdx = dFdx( vMapUv * tsz ), tdy = dFdy( vMapUv * tsz );
       float nearF = smoothstep( 0.35, 1.2, length( vViewPosition ) ); if ( nearF < 1.0 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= nearF ) discard;   // leaves right against the camera dissolve instead of filling the picture
-      float mipL = max( 0.0, 0.25 * ( log2( max( dot( tdx, tdx ), 1e-4 ) ) + log2( max( dot( tdy, tdy ), 1e-4 ) ) ) - ${(o.bias === undefined ? 0.6 : o.bias).toFixed(2)} );
+      float mipL = max( 0.0, 0.25 * ( log2( max( dot( tdx, tdx ), 1e-4 ) ) + log2( max( dot( tdy, tdy ), 1e-4 ) ) ) - ${(o.bias === undefined ? 0.6 : o.bias).toFixed(2)}${o.bare ? ` - ( ${o.bare} ? 1.0 : 0.0 )` : ''} );
       vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 4.5 ) );
       vec2 tcell = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float thash = fract( 52.9829189 * fract( dot( tcell, vec2( 0.06711056, 0.00583715 ) ) ) );
-      float cov = clamp( ( sampledDiffuseColor.a - mix( ${(o.cut || 0.36).toFixed(2)}, ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash, smoothstep( 0.6, 2.4, mipL ) ) ) / max( fwidth( sampledDiffuseColor.a ), 0.05 ) + 0.5, 0.0, 1.0 ); if ( cov < 0.04 ) discard;
+      float lth = ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash; ${o.bare ? `if ( ${o.bare} ) lth = 0.17 + 1.05 * thash;` : ''}   // bare twigs are mostly air: far off they thin out to a haze instead of closing up
+      float cov = clamp( ( sampledDiffuseColor.a - mix( ${(o.cut || 0.36).toFixed(2)}, lth, smoothstep( 0.6, 2.4, mipL ) ) ) / max( fwidth( sampledDiffuseColor.a ), 0.05 ) + 0.5, 0.0, 1.0 ); if ( cov < 0.04 ) discard;
       sampledDiffuseColor.a = cov; diffuseColor *= sampledDiffuseColor;`)
     .replace('#include <alphatest_fragment>', '')
     .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       { vec3 topN = normal * faceDirection, vd = normalize( vViewPosition ); if ( vMapUv.y < ${(o.fold || 0).toFixed(3)} ) normal = topN; else if ( ! gl_FrontFacing ) { normal = normalize( topN * 0.3 + vd * 0.9 ); diffuseColor.rgb *= ${(o.under || 0.6).toFixed(2)}; } nonPerturbedNormal = normal; }`)
     .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       material.specularColor *= ${(o.sheen === undefined ? 0.35 : o.sheen).toFixed(2)}; material.specularColorBlended *= ${(o.sheen === undefined ? 0.35 : o.sheen).toFixed(2)}; material.specularF90 = ${(o.sheen === undefined ? 0.35 : o.sheen).toFixed(2)};`); };
-  m.customProgramCacheKey = () => 'fol' + [o.cut, o.bias, o.thin, o.spread, o.fold, o.under, o.sheen].join('|'); return m;
+  m.customProgramCacheKey = () => 'fol' + [o.cut, o.bias, o.thin, o.spread, o.fold, o.under, o.sheen, o.bare].join('|'); return m;
 }
 function alphaMipFix(mat, maxMip = 4.0) {
   mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader

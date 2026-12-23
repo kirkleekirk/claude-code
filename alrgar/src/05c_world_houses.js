@@ -68,6 +68,8 @@ function gableRoof(F, w, d, wallH, pitch, ridgeAlongZ, rc, zc, over = 0.45) {
   }
 }
 // lay lots along a road: side = +1 (right normal) or -1
+const SWINGS = [];
+const swingFits = (F, lx, lz) => { for (let u = -1.8; u <= 1.8; u += 0.6) for (let v = -1; v <= 1; v += 0.5) { const p = F.P(lx + u, 0, lz + v); if (occGet(p.x, p.z) === 1 || YARD_TREES.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 0.7) || COLLIDERS.some((b) => (b.ry !== undefined ? inObb(b, p.x, p.z, 0.15) : p.x > b.x0 - 0.15 && p.x < b.x1 + 0.15 && p.z > b.z0 - 0.15 && p.z < b.z1 + 0.15))) return false; } return true; };
 function placeHousesAlong(road, side, opts = {}) {
   const r = mulberry32(opts.seed || 1), S = road.S, half = road.spec.half;
   let sNext = opts.start ?? 12, nPlaced = 0;
@@ -115,7 +117,7 @@ function placeHousesAlong(road, side, opts = {}) {
     // clutter: woodpile under a tarp, trash can, a swing set or a boat on a trailer out back
     if (r() < 0.35) { const lx = -dside * (h.w / 2 + 1.0), lz = -h.d * 0.6, g = gl(lx, lz); clutter(F.P(lx, 0, lz), 1.5); woodPile(F, lx, g, lz, C(pick([0x2a4a7a, 0x3a5a3a, 0x6a6a6a]))); }
     if (r() < 0.4) { const lx = dxl + dside * 1.9, lz = -0.6, g = gl(lx, lz); clutter(F.P(lx, 0, lz - 0.3), 0.8); const k = pick([0, 1, 2]); for (let i = 0; i < 1 + (k === 0 ? 1 : 0); i++) { const p = F.P(lx, 0, lz - i * 0.62); propCan(new Frame(p.x, gl(lx, lz - i * 0.62) + F.m.elements[13], p.z, F.ry + i), k); } }
-    if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4; clutter(F.P(lx, 0, lz), 2.4); swingSet(F, lx, gl(lx, lz), lz); }
+    if (r() < 0.15) { const lx = (r() - 0.5) * 3, lz = -h.d - 4; clutter(F.P(lx, 0, lz), 2.4); const b = F.back, X = [lx, ...(b ? [b.x - Math.sign(b.x) * 2.75, b.x + Math.sign(b.x) * 2.75] : []), lx - 1.6, lx + 1.6].find((x) => (!b || b.z < 2.7 || Math.abs(x - b.x) > 2.7) && swingFits(F, x, lz)); if (X !== undefined) { swingSet(F, X, gl(X, lz), lz); SWINGS.push([F.P(X, 0, lz), X - lx]); } }   // beside a long flight of back steps, not at the foot of it
     HOUSES[HOUSES.length - 1].road = road; HOUSES[HOUSES.length - 1].side = side;
   }
 }

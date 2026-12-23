@@ -115,6 +115,7 @@ function buildOctober() {
   // leaves under every maple, drifted into the gutters
   for (const t of YARD_TREES) { if (t.kind !== 0 || t.late) continue; const n = 10 + Math.floor(r() * 8); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 6.5 * t.s; OCT.leaves.push({ x: t.x + Math.cos(a) * d, z: t.z + Math.sin(a) * d, s: 1.2 + r() * 1.6, ry: r() * 6.28 }); } }
   for (const rd of ROADS) if (['res', 'lane'].includes(rd.spec.style)) for (let i = 0; i < rd.S.length; i += 3) { if (r() > 0.18) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half - 0.35; OCT.leaves.push({ x: q.x - q.tz * sd * off, z: q.z + q.tx * sd * off, s: 0.8 + r() * 0.8, ry: r() * 6.28 }); }
+  { const q = mulberry32(1909); for (const t of YARD_TREES) if (t.kind === 2) for (let k = 0, n = 9 + Math.floor(q() * 6); k < n; k++) { const a = q() * 6.28, d = 0.6 + Math.sqrt(q()) * 6.2, s = 1.1 + q() * 1.7, x = t.x + Math.cos(a) * d + t.lx * 1.2, z = t.z + Math.sin(a) * d + t.lz * 1.2, nr = nearestRoad(x, z); if (nr && nr.d < nr.half - 0.7) continue; OCT.leaves.push({ x, z, s: nr && nr.d < nr.half + 0.4 ? s * 0.6 : s, ry: q() * 6.28 }); } }   // and under the maples along Highway 9, kicked to the edge of the asphalt by the traffic
   // posters on the poles, facing the street; a bulletin board by the memorial
   POLES.forEach((p, i) => { if (r() > 0.42) return; const F = new Frame(p.x, p.y, p.z, p.ang); const k = r(), idx = k < 0.34 ? (r() < 0.5 ? 0 : 9) : k < 0.44 ? 4 : k < 0.52 ? 2 : k < 0.6 ? 3 : k < 0.66 ? 5 : k < 0.72 ? 1 : k < 0.78 ? 7 : k < 0.84 ? 8 : k < 0.9 ? 6 : k < 0.95 ? 10 : 11;
     addPoster(F.P(0, 1.75 + r() * 0.15, 0), F.D(-1, 0, 0), idx, 0.36, (r() - 0.5) * 0.08, 0.169); if (r() < 0.3) addPoster(F.P(0, 1.25, 0), F.D(-1, 0, 0), r() < 0.5 ? 0 : 2, 0.33, (r() - 0.5) * 0.1, 0.171); });
@@ -155,8 +156,9 @@ function finishOctober() {
   // leaf litter
   const lg = new THREE.PlaneGeometry(1, 1); lg.rotateX(-Math.PI / 2);
   const lmat = new THREE.MeshStandardMaterial({ map: leafLitterTex(), alphaTest: 0.35, roughness: 0.55, color: 0xc8c0b4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  OCT.leaves = OCT.leaves.filter((t) => { const h = groundHeight(t.x, t.z), k = t.s * 0.4; for (const [a, b] of [[k, 0], [-k, 0], [0, k], [0, -k]]) if (Math.abs(groundHeight(t.x + a, t.z + b) - h) > 0.05 + 0.1 * k) return false; return true; });
-  instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, groundHeight(t.x, t.z) + 0.03, t.z), new THREE.Quaternion().setFromAxisAngle(UP, t.ry), new THREE.Vector3(t.s, 1, t.s)), { far: 170, chunk: 3000, maxSpan: 230, fine: true });
+  const lay = (x, z) => { const h = groundHeight(x, z); return Math.abs(h - terrainHeight(x, z)) < 0.02 ? drawnHeight(x, z) : h; };   // a drift lies along the slope; only a step or a fold in the ground is no place for one
+  OCT.leaves = OCT.leaves.filter((t) => { const h = t.y = lay(t.x, t.z), k = t.s * 0.4, [a, b, c, d] = [[k, 0], [-k, 0], [0, k], [0, -k]].map(([u, v]) => lay(t.x + u, t.z + v)); t.n = new THREE.Vector3(b - a, 2 * k, d - c).normalize(); if (Math.max(Math.abs(a + b - 2 * h), Math.abs(c + d - 2 * h)) > 0.05 + 0.03 * k || t.n.y < 0.86) return false; return true; });
+  instanced(lg, lmat, OCT.leaves, (t, m) => m.compose(new THREE.Vector3(t.x, t.y + 0.03, t.z), new THREE.Quaternion().setFromUnitVectors(UP, t.n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, t.ry)), new THREE.Vector3(t.s, 1, t.s)), { far: 170, chunk: 3000, maxSpan: 230, fine: true });
   // posters
   if (OCT.posters.length) { const m = new THREE.Mesh(BGU.mergeGeometries(OCT.posters, false), new THREE.MeshStandardMaterial({ map: posterAtlas(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m); }
   // banners: cloth that sags between its ropes, bellies out and is cut with wind flaps

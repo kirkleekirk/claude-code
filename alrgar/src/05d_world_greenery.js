@@ -48,8 +48,8 @@ function bufTube(b, pts, rad, sides, rep, shade = [1, 1, 1], tile = 1.25) { // a
 function makeDecidGeo(seed, kind) { // kind 0 yard maple (broad, half its leaves left), 1 alder (one pale leader, nearly bare), 2 roadside maple reaching out over the road (local +x), nearly bare
   const r = mulberry32(seed), B = meshBuf(), L = meshBuf(), V = (x, y, z) => new THREE.Vector3(x, y, z), rn = (a) => (r() - 0.5) * a, cy = kind === 1 ? 8 : 8.5;
   const card = (p, d, size, q) => { // a twig growing on from the branch tip; q: 0/1 leafy, 2 nearly bare
-    const side = V(rn(1), rn(1), rn(1)).cross(d).normalize(), n = V(p.x * 0.5, Math.max(0.5, (p.y - cy) * 0.35 + 1.4), p.z * 0.5).normalize(), sh = 0.7 + r() * 0.45, u0 = q === 1 ? 0.5 : 0, v0 = q === 2 ? 0 : 0.5, hw = size * 0.5, base = L.pos.length / 3;
-    for (const [s, h] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { L.pos.push(p.x + side.x * s * hw + d.x * h * size, p.y + side.y * s * hw + d.y * h * size, p.z + side.z * s * hw + d.z * h * size); L.nor.push(n.x, n.y, n.z); L.uv.push(u0 + (s * 0.5 + 0.5) * 0.496 + 0.002, v0 + h * 0.496 + 0.002); L.col.push(sh, sh, sh); }
+    if (q === 2) size *= kind === 2 ? 1.45 : 1.2; const side = V(rn(1), rn(1), rn(1)).cross(d).normalize(), n = V(p.x * 0.5, Math.max(0.5, (p.y - cy) * 0.35 + 1.4), p.z * 0.5).normalize(), sh = 0.7 + r() * 0.45, u0 = q === 1 ? 0.5 : 0, v0 = q === 2 ? 0 : 0.5, hw = size * 0.5, base = L.pos.length / 3;
+    for (const [s, h] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { L.pos.push(p.x + side.x * s * hw + d.x * h * size, p.y + side.y * s * hw + d.y * h * size, p.z + side.z * s * hw + d.z * h * size); L.nor.push(n.x, n.y, n.z); L.uv.push(u0 + (s * 0.5 + 0.5) * 0.496 + 0.002, v0 + h * 0.496 + 0.002); if (q === 2) L.col.push(sh * 0.96, sh * 0.9, sh * 0.78); else L.col.push(sh, sh, sh); }
     L.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
   const leafy = kind === 0 ? 0.62 : kind === 2 ? 0.07 : 0.0;
@@ -82,7 +82,7 @@ const DECID = { hi: [], imp: null, list: [], last: new THREE.Vector3(1e9, 0, 0) 
 function buildDecid() {
   const tex = mapleTex(), geos = [makeDecidGeo(101, 0), makeDecidGeo(202, 0), makeDecidGeo(303, 1), makeDecidGeo(404, 1), makeDecidGeo(505, 2), makeDecidGeo(616, 2), makeDecidGeo(727, 2)], low = P().tex < 1024;
   const moss = windify(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xe6ecdc, wetDark: 0.62, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 1.3 }), 0.3), pale = windify(wetMat({ tex: TEX.bark, vcol: true, norm: 0.27, neutral: 0.6, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 0.7 }), 0.3);
-  const leaf = windify(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.4, rough: 0.6, cut: 0.4, bias: 0.8, thin: 0.16, spread: 0.46, env: 1 }), 0.5), cap = low ? 26 : 60;
+  const leaf = windify(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.4, rough: 0.6, cut: 0.4, bias: 0.8, thin: 0.16, spread: 0.46, env: 1, bare: 'vMapUv.x < 0.5 && vMapUv.y < 0.5' }), 0.5), cap = low ? 26 : 60;
   DECID.tris = geos.map((g) => g.attributes.position.count / 3); DECID.maxD = low ? 52 : 115;
   DECID.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [k === 2 || k === 3 ? pale : moss, leaf], cap); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
   const it = bakeImpostors(DECIDIMP, geos, (k, unlit) => [unlit((k === 2 || k === 3 ? TEX.bark : TEX.barkmoss).map, false), unlit(tex, true)]), quad = new THREE.PlaneGeometry(2, 2);
@@ -114,6 +114,11 @@ function makeShrubGeo(kind = 0, seed = 99, n = 11) { // a dome of leafy cards: t
     for (const v of [0, 0.34, 0.68, 1]) for (const s of [-1, 0, 1]) { const d = foot + out * Math.sin(v * 2.2) - inn * v * v, wrap = ring === 0 ? 0 : s * w / (d + 0.16), x = ring === 0 ? -sa * s * w + ca * d : Math.cos(a + wrap) * d - sa * s * w * 0.25, z = ring === 0 ? ca * s * w + sa * d : Math.sin(a + wrap) * d + ca * s * w * 0.25, y = h * v - 0.12 - (ring ? 0.05 * s * s * v : 0), sh = lerp(0.5, 1.06, Math.pow(v, 0.7)) * (ring === 0 ? 0.92 : 1), nl = Math.hypot(x, y + 0.2, z) || 1; b.pos.push(x, y, z); b.nor.push(x / nl, (y + 0.2) / nl, z / nl); const u = s * 0.5 + 0.5; b.uv.push(u0 + (fl ? 1 - u : u) * 0.488, v0 + (ring ? (sal ? 0.02 + 0.98 * v : 0.13 + 0.87 * v) : v) * 0.488); b.col.push(sh, sh, sh); }   // (the outer cards leave out the bare stems at the foot of the picture)
     for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) { const p = base + j * 3 + i; b.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4); } }
   return bufGeo(b);
+}
+function thicketTex() { // assets/tex/thicket: bare canes, or a drawn stand-in
+  if (SCAN.thicket) return SCAN.thicket; const c = mkCanvas(256), g = c.getContext('2d'), r = mulberry32(61); g.clearRect(0, 0, 256, 256); g.lineCap = 'round';
+  for (let i = 0; i < 60; i++) { let x = 128 + (r() - 0.5) * 130, y = 256, a = -1.57 + (x - 128) / 150 + (r() - 0.5) * 0.7; for (let k = 0; k < 9; k++) { const x1 = x + Math.cos(a) * 24 * (0.6 + r() * 0.5), y1 = y + Math.sin(a) * 24 * (0.6 + r() * 0.5), s = 40 + k * 7 + r() * 26; g.strokeStyle = `rgb(${s * 1.25 | 0},${s * 0.8 | 0},${s * 0.62 | 0})`; g.lineWidth = Math.max(0.9, 2.6 - k * 0.24); g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); if (k > 2) { const b = a + (r() < 0.5 ? 0.8 : -0.8); g.lineTo(x1 + Math.cos(b) * 13, y1 + Math.sin(b) * 13); } g.stroke(); x = x1; y = y1; a += (r() - 0.5) * 0.4; } }
+  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 function bushTex() { // assets/tex/bush, or four drawn stand-ins
   if (SCAN.bush) return SCAN.bush; const c = mkCanvas(512), g = c.getContext('2d'), im = makeShrubTex().image; g.clearRect(0, 0, 512, 512);

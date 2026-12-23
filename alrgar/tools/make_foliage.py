@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Composes the game's foliage cards (assets/tex/{fir,maple,under,bush}.webp) from scanned twigs and leaves.
+"""Composes the game's foliage cards (assets/tex/{fir,maple,under,bush,thicket}.webp) from scanned twigs and leaves.
 
 usage: make_foliage.py PACKS_DIR [name ...]        PACKS_DIR as in make_textures.py (needs wtrees/ = webgpu-trees)
 Sources (all CC0): Poly Haven "fir_tree_01" twig cards, ambientCG LeafSet010 (maple) and LeafSet003 (elliptic shrub leaves).
@@ -8,6 +8,7 @@ Sources (all CC0): Poly Haven "fir_tree_01" twig cards, ambientCG LeafSet010 (ma
   maple.webp  1024x1024  three bigleaf maple twigs in late October + a sheet of nine loose leaves (bottom right)
   under.webp  1024x1024  sword fern frond (left quarter), two grass tufts, a salal sprig, dead verge weeds
   bush.webp   1024x1024  garden shrubs: rhododendron, box, burning bush, dried hydrangea
+  thicket.webp 512x512   bare roadside brush: salmonberry and osoberry canes
 """
 import sys, os
 import numpy as np
@@ -87,21 +88,21 @@ if want('maple'):
         for i in sorted(order, key=lambda i: ends[i][1]):
             x, y, a = ends[i]; k = lv[int(q.integers(0, len(lv)))]; k = leaf_autumn(k, q, kinds[int(q.integers(0, len(kinds)))]); g = 0.72 + 0.5 * q.random(); place(im, tint(k, (g, g, g)), (x, y), np.pi / 2 + (q.random() - 0.5) * 1.7, C * (0.17 + 0.07 * q.random()), 0.55 + 0.45 * q.random())
         return im.resize((512, 512), Image.LANCZOS)
-    def bare():   # a maple shoot after the leaves are down: twigs in pairs, a kink at every joint, buds on short spurs, one curled leaf left
+    def bare():   # the end of a maple limb after the leaves are down: every joint throws a pair, and those throw pairs again, so that from below it is a haze and not a few lines
         q = np.random.default_rng(31); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); left = []
         def shoot(x, y, a, ln, w, dep):
-            n = (9, 6, 4)[2 - dep] if dep else 3; up = -np.pi / 2
+            n = (3, 4, 5, 8)[dep]; up = -np.pi / 2 + (x / C - 0.5) * 1.5
             for i in range(n):
-                f = i / n; a += (q.random() - 0.5) * 0.5 + (up - a) * (0.05 if dep < 2 else 0.1); st = ln / n * (1.12 - 0.3 * f); x1, y1 = x + np.cos(a) * st, y + np.sin(a) * st; ww = max(SS * 1.25, w * (1 - 0.72 * f)); g = 0.78 + 0.35 * q.random() + 0.12 * (2 - dep)
-                d.line([(x, y), (x1, y1)], fill=(int(74 * g), int(65 * g), int(58 * g), 255), width=max(2, int(ww)), joint='curve'); k = ww * 0.68; d.ellipse([x1 - k, y1 - k, x1 + k, y1 + k], fill=(int(66 * g), int(56 * g), int(50 * g), 255)); x, y = x1, y1
-                if dep and i < n - 1 and (i or dep < 2):
+                f = i / n; a += (q.random() - 0.5) * 0.46 + (up - a) * 0.07; st = ln / n * (1.12 - 0.3 * f); x1, y1 = x + np.cos(a) * st, y + np.sin(a) * st; ww = max(SS * 1.5, w * (1 - 0.7 * f)); g = 0.74 + 0.4 * q.random()
+                if not (4 < x1 < C - 4 and 4 < y1 < C): return
+                d.line([(x, y), (x1, y1)], fill=(int(72 * g), int(62 * g), int(56 * g), 255), width=max(3, int(round(ww))), joint='curve'); k = ww * 0.62; d.ellipse([x1 - k, y1 - k, x1 + k, y1 + k], fill=(int(64 * g), int(54 * g), int(49 * g), 255)); x, y = x1, y1
+                if dep and i < n - 1 and (i or dep < 3):
                     for sd in (-1, 1):
-                        if q.random() < 0.86: shoot(x, y, a + sd * (0.62 + q.random() * 0.45), ln * (0.52 - 0.3 * f) * (0.75 + 0.5 * q.random()), ww * 0.6, dep - 1)
-                elif not dep and q.random() < 0.6: b = a + (0.9 if q.random() < 0.5 else -0.9); s2 = SS * (4 + 5 * q.random()); d.line([(x, y), (x + np.cos(b) * s2, y + np.sin(b) * s2)], fill=(92, 66, 54, 255), width=max(2, int(SS * 1.1)))
-            e = SS * 1.15; d.ellipse([x - e, y - e * 1.2, x + e, y + e * 1.2], fill=(96, 62, 50, 255)); left.append((x, y))
-        shoot(C * 0.5, C * 0.995, -np.pi / 2, C * 0.76, 6.5 * SS, 2)
-        for i in (7, 23): x, y = left[i % len(left)]; k = leaf_autumn(lv[i % len(lv)], q, 'brown'); place(im, tint(k, (0.7, 0.66, 0.62)), (x, y), np.pi / 2 + 0.2, C * 0.11, 0.42)
-        return im.resize((512, 512), Image.LANCZOS)
+                        if q.random() < (0.55, 0.62, 0.72, 0.9)[dep]: shoot(x, y, a + sd * (0.5 + q.random() * 0.55), ln * (0.62 - 0.34 * f) * (0.75 + 0.5 * q.random()), ww * 0.6, dep - 1)
+            e = SS * 1.2; d.ellipse([x - e, y - e * 1.2, x + e, y + e * 1.2], fill=(98, 62, 50, 255)); left.append((x, y))
+        shoot(C * 0.5, C * 0.995, -np.pi / 2, C * 0.78, 6.0 * SS, 3); shoot(C * 0.5, C * 0.985, -np.pi / 2 - 0.55, C * 0.62, 4.6 * SS, 2); shoot(C * 0.5, C * 0.985, -np.pi / 2 + 0.5, C * 0.64, 4.6 * SS, 2)
+        for i in (7, 123, 301): x, y = left[i % len(left)]; k = leaf_autumn(lv[i % len(lv)], q, 'brown'); place(im, tint(k, (0.7, 0.66, 0.62)), (x, y), np.pi / 2 + 0.2, C * 0.075, 0.42)
+        im = im.resize((512, 512), Image.LANCZOS); print('bare twig covers', round(float((np.asarray(im)[..., 3] > 100).mean()), 3)); return im
     sheet.paste(twig(['yellow', 'gold', 'yellow', 'green'], 15, 5), (0, 0)); sheet.paste(twig(['gold', 'brown', 'yellow'], 12, 6), (512, 0)); sheet.paste(bare(), (0, 512))
     for i in range(9):
         k = leaf_autumn(lv[i % len(lv)], r, ['yellow', 'gold', 'brown', 'gold', 'brown', 'yellow', 'brown', 'gold', 'brown'][i]); cell = Image.new('RGBA', (340, 340)); place(cell, k, (170, 322), -np.pi / 2, 300); cell = cell.rotate(float(r.random() * 360), resample=Image.BICUBIC).resize((170, 170), Image.LANCZOS); sheet.paste(cell, (512 + (i % 3) * 170, 512 + (i // 3) * 170))
@@ -206,3 +207,18 @@ if want('bush'):     # garden shrubs, 512 x 512 each, growing up from the bottom
             a, rr = q.random() * 6.28, R * np.sqrt(q.random()); px, py = x + np.cos(a) * rr, y + np.sin(a) * rr * 0.86; w = (2.2 + 1.6 * q.random()) * SS; k = (0.62 + 0.5 * (1 - (py - y + R) / (2 * R))) * (0.75 + 0.45 * q.random())
             for z in range(4): b2 = a + z * 1.57; d.ellipse([px + np.cos(b2) * w * 0.6 - w * 0.62, py + np.sin(b2) * w * 0.6 - w * 0.62, px + np.cos(b2) * w * 0.6 + w * 0.62, py + np.sin(b2) * w * 0.6 + w * 0.62], fill=g8(c0 * k))
     sheet.paste(im.resize((512, 512), Image.LANCZOS), (512, 512)); save(sheet, 'bush', 76)
+
+if want('thicket'):   # roadside brush in October, 512 x 512, about 1.9 m across: salmonberry and osoberry canes gone bare, red-brown, arching over each other, a few brown leaves still hanging
+    SS = 3; C = 512 * SS; q = np.random.default_rng(77); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); g8 = lambda c: tuple(int(max(0, min(255, v))) for v in c) + (255,); lv = pieces(Image.open(L + 'elliptic.albedo.avif').convert('RGBA'), 3000); ends = []
+    def cane(x, y, a, ln, w, dep, col):
+        n = 12 if dep == 2 else 6 if dep else 3; side = (np.sign(np.cos(a)) or 1) * np.clip(1.6 - 4 * abs(x / C - 0.5), -0.6, 1)
+        for i in range(n):
+            f = i / n; a += (q.random() - 0.5) * 0.24 + side * (0.02 + 0.09 * f if dep == 2 else 0.03); x1, y1 = x + np.cos(a) * ln / n, y + np.sin(a) * ln / n
+            if not (3 < x1 < C - 3 and 3 < y1 < C + 9): return
+            ww = max(SS * 1.2, w * (1 - 0.75 * f)); d.line([(x, y), (x1, y1)], fill=g8(np.array(col) * (0.62 + 0.5 * f + 0.25 * q.random())), width=max(3, int(round(ww))), joint='curve'); x, y = x1, y1
+            if dep and i > (1 if dep == 2 else 0) and q.random() < (0.85 if dep == 2 else 0.7): cane(x, y, a + (1 if q.random() < 0.5 else -1) * (0.5 + 0.5 * q.random()), ln * (0.34 - 0.16 * f) * (0.7 + 0.7 * q.random()), ww * 0.62, dep - 1, col)
+        ends.append((x, y))
+    for k in range(46):
+        f = k / 45; x = C * (0.5 + (q.random() - 0.5) * 0.5); lean = (x / C - 0.5) * 1.0 + (q.random() - 0.5) * 0.7; tone = q.random(); col = np.array([96, 58, 44]) * (1 - tone) + np.array([104, 84, 62]) * tone; cane(x, C + 4, -np.pi / 2 + lean, C * (0.5 + 0.52 * q.random()) * (0.75 + 0.25 * f), (3.0 + 2.2 * q.random()) * SS, 2, col * (0.45 + 0.6 * f))
+    for x, y in [ends[int(i)] for i in q.integers(0, len(ends), 90)]: g = 0.5 + 0.45 * q.random(); place(im, tint(lv[int(q.integers(0, len(lv)))], (g * 1.25, g * 0.62, g * 0.4), 0.6), (x, y), np.pi / 2 + (q.random() - 0.5) * 1.6, C * (0.035 + 0.025 * q.random()), 0.6)
+    im = im.resize((512, 512), Image.LANCZOS); print('thicket covers', round(float((np.asarray(im)[..., 3] > 100).mean()), 3)); save(im, 'thicket', 78)

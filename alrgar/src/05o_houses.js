@@ -313,7 +313,7 @@ function buildHouse(x, z, ang, r, plan = planHouse(r)) {
   // ---- doors ----
   houseDoor(F, doorX, dw, dh, { kind: doorK, color: fade(doorC), trim: tc, transom, lit: INS ? 4 : lit, hand: q() < 0.5 ? 1 : -1, q, ajar: INS });
   houseDoor(B, bx, bdw, 2.02, { kind: 'half', color: fade(q() < 0.5 ? trim0 : doorC), trim: tc, lit: q() < 0.5 ? lit : 0, hand: -1, q, cover: [COVER.cafe, 0.5] });
-  { const g = gAt(-bx, -d - 0.5); B.box('concreteV', bx, (g - 0.44) / 2, 0.5, 1.3, 0.36 - g, 1.0, C(0xa9a59b), 2); houseSteps(B, bx, 1.0, -0.04, floorY, 1.1, { kind: 'concrete', color: C(0xa9a59b), q }); wallLantern(B, bx + 0.72, 1.86, null); B.box('awning', bx, -0.032, 0.42, 0.66, 0.016, 0.42, C(0x4a3a2a)); }
+  { const g = gAt(-bx, -d - 0.5); B.box('concreteV', bx, (g - 0.44) / 2, 0.5, 1.3, 0.36 - g, 1.0, C(0xa9a59b), 2); F.back = { x: -bx, z: houseSteps(B, bx, 1.0, -0.04, floorY, 1.1, { kind: 'concrete', color: C(0xa9a59b), q }) + 0.3 }; wallLantern(B, bx + 0.72, 1.86, null); B.box('awning', bx, -0.032, 0.42, 0.66, 0.016, 0.42, C(0x4a3a2a)); }
   const num = plan.num ?? 100 + Math.floor(q() * 880); if (!AB || q() < 0.5) { const bd = q() < 0.5; if (under || (hp && craft)) houseNumber(subFrame(F, 0, 0, pd - (craft ? 0.18 : 0.05), 0), doorX, under ? H - 0.23 : 2.31, 0, num, bd); else houseNumber(F, doorX - 0.86, 1.66, 0, num, bd); }
   if (!AB) F.box('awning', doorX + 0.02, (hp ? -0.04 : -0.02) + 0.009, 0.46, 0.76, 0.018, 0.46, C([0x5a4632, 0x3a3a36, 0x6a4a30][Math.floor(q() * 3)]), 1, (q() - 0.5) * 0.12);
   // ---- porch or stoop ----

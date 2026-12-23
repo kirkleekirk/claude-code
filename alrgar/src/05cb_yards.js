@@ -78,7 +78,7 @@ function lawnSign(kind, G) {   // on two wires, or a proper post for the realtor
 function yardFree(p, ang, hw, hd, fall, near, shrubs, gap = 0.45) {
   const co = Math.cos(ang), si = Math.sin(ang), nx = Math.max(2, Math.ceil(hw * 2 / 0.7)), nz = Math.max(2, Math.ceil(hd * 2 / 0.7)); let lo = 1e9, hi = -1e9;
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const u = lerp(-hw, hw, i / nx), v = lerp(-hd, hd, j / nz), x = p.x + u * co + v * si, z = p.z - u * si + v * co; if (occGet(x, z)) return false; const n = nearestRoad(x, z); if (n && n.d - n.half < 1.5) return false; const y = drawnHeight(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); for (const c of near) if (gapTo(c, x, z) < gap) return false; for (const s of shrubs) if (Math.hypot(s.x - x, s.z - z) < 0.55 * s.s + 0.35) return false; }
-  const r = Math.hypot(hw, hd); if (hi - lo > fall || lo < WORLD.waterLevel + 0.8) return false; if (YARDS.spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r + r + 0.3)) return false;
+  const r = Math.hypot(hw, hd); if (hi - lo > fall || lo < WORLD.waterLevel + 0.8) return false; if (YARDS.spots.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < s.r + r + 0.3)) return false; if (SWINGS.some(([s]) => Math.hypot(s.x - p.x, s.z - p.z) < 1.9 + r)) return false;
   return !WALKS.some(([a, b]) => { const vx = b.x - a.x, vz = b.z - a.z, t = clamp(((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); return Math.hypot(p.x - a.x - vx * t, p.z - a.z - vz * t) < 0.9 + r; });
 }
 function buildYards() {
