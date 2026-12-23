@@ -91,37 +91,45 @@ function updateTraffic(dt) {
       c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); c.red.level = flash && ph ? 1 : 0; c.blue.level = flash && !ph ? 1 : 0; }
   });
 }
-// ---------- chimney smoke ----------
-const SMOKE = { mesh: null, srcs: [], timer: 0, N: 7 };
-function makeSmokeTex() {
-  const S = 128, c = mkCanvas(S), g = c.getContext('2d'); const gr = g.createRadialGradient(S / 2, S / 2, 2, S / 2, S / 2, S / 2);
-  gr.addColorStop(0, 'rgba(255,255,255,0.32)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
-  g.globalCompositeOperation = 'destination-in'; g.globalAlpha = 0.85; g.drawImage(NZ.fine, 0, 0, S, S); g.globalAlpha = 1;
-  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+// ---------- chimney smoke and steam: torn wisps that take the colour of the air behind them ----------
+const SMOKE = { mesh: null, srcs: [], timer: 0, N: 12, mat: null };   // a source is a Vector3; .steam = 1 for white steam, .big = how much larger the plume is
+function makeSmokeTex() {   // four different wisps: red the density, green which side of it the sky lights
+  const T = 128, S = T * 2, c = mkCanvas(S), g = c.getContext('2d'), im = g.createImageData(S, S), D = new Float32Array(T * T);
+  for (let k = 0; k < 4; k++) {
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const u = x / T * 2 - 1, v = y / T * 2 - 1, wx = fbm(x * 0.03, y * 0.03, 3, 40 + k) - 0.5, wy = fbm(x * 0.03, y * 0.03, 3, 60 + k) - 0.5, r = Math.hypot(u + wx * 0.7, v + wy * 0.7), n = fbm(x * 0.055 + wx * 2.5, y * 0.055 + wy * 2.5, 5, 80 + k * 7); D[y * T + x] = clamp((1 - r * 1.12) * 1.25, 0, 1) * clamp(0.1 + 1.5 * (n - 0.16), 0, 1) * smooth(1.0, 0.82, Math.max(Math.abs(u), Math.abs(v))); }
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const d = D[y * T + x], up = D[Math.max(0, y - 7) * T + Math.max(0, x - 3)], i = ((y + (k >> 1) * T) * S + x + (k & 1) * T) * 4; im.data[i] = d * 255; im.data[i + 1] = clamp(0.55 + (d - up) * 1.3, 0, 1) * 255; im.data[i + 2] = 0; im.data[i + 3] = 255; }
+  }
+  g.putImageData(im, 0, 0); const t = toTex(c, { srgb: false, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 function buildSmoke() {
-  const mat = new THREE.MeshLambertMaterial({ map: makeSmokeTex(), transparent: true, depthWrite: false, color: 0xaeaca6, side: THREE.DoubleSide });
-  mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#ifdef USE_INSTANCING_COLOR\n diffuseColor.a *= vColor.r;\n#endif'); };
-  mat.customProgramCacheKey = () => 'smoke';
+  if (SETTINGS.preset === 'low') SMOKE.N = 8;
+  const mat = SMOKE.mat = new THREE.MeshBasicMaterial({ map: makeSmokeTex(), transparent: true, depthWrite: false, color: 0xffffff });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = ( uv + vec2( mod( float( gl_InstanceID ), 2.0 ), mod( floor( float( gl_InstanceID ) / 2.0 ), 2.0 ) ) ) * 0.5;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', `vec4 px = texture2D( map, vMapUv );   // vColor: strength, age, steam
+      diffuseColor.a = vColor.r * smoothstep( vColor.g * 0.62, vColor.g * 0.62 + 0.5, px.r * 1.25 );
+      diffuseColor.rgb *= mix( vec3( 0.66, 0.69, 0.74 ), vec3( 1.5 ), vColor.b ) * mix( 0.7, 1.12, px.g );`); };
+  mat.customProgramCacheKey = () => 'smoke2';
   const n = 64 * SMOKE.N; SMOKE.mesh = new THREE.InstancedMesh(quadGeo(1, 1, 1, 0, 0, 1, 1), mat, n); SMOKE.mesh.frustumCulled = false; SMOKE.mesh.count = 0; SMOKE.mesh.renderOrder = 3;
   SMOKE.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(SMOKE.mesh);
 }
-const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _ss = new THREE.Vector3(), _sc = new THREE.Color();
+const _sm = new THREE.Matrix4(), _sp = new THREE.Vector3(), _ss = new THREE.Vector3(), _sc = new THREE.Color(), _sq = new THREE.Quaternion(), _sr = new THREE.Quaternion(), _sz = new THREE.Vector3(0, 0, 1);
 function updateSmoke(dt) {
   if (!SMOKE.mesh) return;
-  SMOKE.timer -= dt;
-  if (SMOKE.timer <= 0) { SMOKE.timer = 1.0; const cp = camera.position; SMOKE.srcs = SMOKE_SOURCES.map((p) => [p.distanceToSquared(cp), p]).filter((a) => a[0] < 220 * 220).sort((a, b) => a[0] - b[0]).slice(0, 64).map((a) => a[1]); }
-  const t = U.time.value, w = U.wind ? U.wind.value : { x: 1, y: 0.3 }, wl = Math.hypot(w.x, w.y) || 1; let n = 0;
-  const night = LOOK.night ?? 0, base = lerp(1.0, 0.35, night);
+  SMOKE.timer -= dt; const cp = camera.position;
+  if (SMOKE.timer <= 0) { SMOKE.timer = 1.0; SMOKE.srcs = SMOKE_SOURCES.map((p) => [p.distanceToSquared(cp) / (p.big || 1) ** 2, p]).filter((a) => a[0] < 220 * 220).sort((a, b) => a[0] - b[0]).slice(0, 64).map((a) => a[1]).sort((a, b) => b.distanceToSquared(cp) - a.distanceToSquared(cp)); }
+  const t = U.time.value, w = U.wind ? U.wind.value : { x: 1, y: 0.3 }, wl = Math.hypot(w.x, w.y) || 1, wx = w.x / wl, wz = w.y / wl; let n = 0;
+  const night = LOOK.night ?? 0, base = lerp(1.0, 0.55, night); SMOKE.mat.color.copy(scene.fog.color);
   for (let si = 0; si < SMOKE.srcs.length; si++) {
-    const src = SMOKE.srcs[si];
+    const src = SMOKE.srcs[si], big = src.big || 1, life = 11 * (0.6 + 0.4 * big), fade = 1 - smooth(130, 220, src.distanceTo(cp) / big), id = (src.x * 7.31 + src.z * 3.17) % 100; if (fade <= 0) continue;
     for (let k = 0; k < SMOKE.N; k++) {
-      const life = 9, a = ((t * 0.6 + k * life / SMOKE.N + si * 1.37) % life) / life; // 0..1
-      const drift = a * life * 0.55, rise = Math.sqrt(a) * 7.5;
-      _sp.set(src.x + (w.x / wl) * drift * 1.4 + Math.sin(t * 0.7 + k) * 0.3, src.y + rise, src.z + (w.y / wl) * drift * 1.4);
-      const sc = 1.0 + a * 5.5; _ss.set(sc, sc, sc); const fade = 1 - smooth(120, 220, _sp.distanceTo(camera.position));
-      _sm.compose(_sp, camera.quaternion, _ss); SMOKE.mesh.setMatrixAt(n, _sm);
-      _sc.setRGB(Math.min(1, a * 6) * (1 - a) * 0.9 * base * fade, 1, 1); SMOKE.mesh.setColorAt(n, _sc); n++;
+      const u = (t * 0.8 + k * life / SMOKE.N + Math.abs(id)) / life, a = u % 1, gen = Math.floor(u) * 1.7 + k * 2.4 + id;   // each puff differs from the one before it
+      const drift = (a * 0.45 + a * a * 0.9) * life * 0.95, rise = (1 - Math.exp(-a * 2.1)) * 5.2 * big, sway = Math.sin(t * 0.5 + src.x + a * 5) * a * 0.7 * big;
+      _sp.set(src.x + wx * drift - wz * sway + Math.sin(gen * 5.1) * a * 0.5 * big, src.y + rise + 0.12 * big, src.z + wz * drift + wx * sway + Math.cos(gen * 3.7) * a * 0.5 * big);
+      const sc = (0.55 + a * 5.2 + Math.sin(gen * 9.1) * a * 1.1) * big; _ss.set(sc, sc, sc);
+      _sr.setFromAxisAngle(_sz, gen * 4.3 + a * Math.sin(gen * 2.9) * 1.1); _sq.copy(camera.quaternion).multiply(_sr);
+      _sm.compose(_sp, _sq, _ss); SMOKE.mesh.setMatrixAt(n, _sm);
+      _sc.setRGB(Math.min(1, a * 9) * (1 - a) ** 1.25 * (src.steam ? 0.95 : 0.6) * base * fade, a, src.steam ? 1 : 0); SMOKE.mesh.setColorAt(n, _sc); n++;
     }
   }
   SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; if (SMOKE.mesh.instanceColor) SMOKE.mesh.instanceColor.needsUpdate = true;

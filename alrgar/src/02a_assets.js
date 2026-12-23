@@ -34,16 +34,16 @@ const SCAN = {};   // name -> { map, normalMap, gain } once loaded
 // and the brightness it should have under a white tint. neutral: how much of the scan's own hue is taken out, for surfaces whose tint names the finished colour (wood, roofing, paint).
 const SCAN_CAL = { asphalt: [0.051, 0.051, 0.048, 0.11, 0], concrete: [0.195, 0.185, 0.159, 0.3, 0], cement: [0.182, 0.171, 0.147, 0.27, 0], gravel: [0.106, 0.096, 0.078, 0.2, 0], grass: [0.097, 0.107, 0.034, 0.12, 0.22], duff: [0.084, 0.065, 0.027, 0.09, 0],
   sand: [0.181, 0.163, 0.122, 0.25, 0], rock: [0.106, 0.107, 0.085, 0.2, 0], brick: [0.125, 0.046, 0.031, 0.125, 0.2], bark: [0.071, 0.049, 0.033, 0.13, 0], barkmoss: [0.08, 0.076, 0.037, 0.11, 0],
-  wood: [0.132, 0.105, 0.072, 0.95, 0.75], roof: [0.065, 0.065, 0.054, 0.95, 0.7], siding: [0.455, 0.444, 0.434, 0.8, 0], shingle: [0.452, 0.445, 0.432, 0.8, 0] };
+  wood: [0.132, 0.105, 0.072, 0.95, 0.75], roof: [0.065, 0.065, 0.054, 0.95, 0.7], siding: [0.455, 0.444, 0.434, 0.8, 0], shingle: [0.452, 0.445, 0.432, 0.8, 0], deck: [0.149, 0.133, 0.105, 0.17, 0], iron: [0.246, 0.2465, 0.2465, 0.21, 0], rust: [0.128, 0.056, 0.027, 0.08, 0] };
 function scanGain(name, target, neutral) {   // -> [r, g, b] multipliers
   const c = SCAN_CAL[name]; if (!c) return null; const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], t = target ?? c[3], n = neutral ?? c[4]; return [0, 1, 2].map((k) => t / L * (1 + (L / c[k] - 1) * n));
 }
 async function loadScans(onProgress) {
-  const small = P().tex < 1024, half = { siding: 0, shingle: 0, brick: 0, bark: 512, barkmoss: 512, roof: 0 };
-  const names = ['asphalt', 'concrete', 'cement', 'siding', 'shingle', 'brick', 'wood', 'roof', 'gravel', 'grass', 'duff', 'sand', 'bark', 'barkmoss', 'rock']; let done = 0;
+  const small = P().tex < 1024, half = { bark: 512, barkmoss: 512, iron: 512, rust: 512 }, halfN = ['siding', 'shingle', 'brick', 'deck', 'iron', 'rust'];
+  const names = ['asphalt', 'concrete', 'cement', 'siding', 'shingle', 'brick', 'wood', 'roof', 'gravel', 'grass', 'duff', 'sand', 'bark', 'barkmoss', 'rock', 'deck', 'iron', 'rust']; let done = 0;
   await Promise.all(names.map(async (k) => {
     try {
-      const [a, b] = await Promise.all([packImage('tex/' + k, { width: small ? half[k] || 0 : 0 }), packImage('tex/' + k + '_n', { width: small && (k === 'siding' || k === 'shingle' || k === 'brick') ? 512 : 0 })]);
+      const [a, b] = await Promise.all([packImage('tex/' + k, { width: small ? half[k] || 0 : 0 }), packImage('tex/' + k + '_n', { width: small && halfN.includes(k) ? 512 : 0 })]);
       if (a && b) SCAN[k] = { map: bitmapTex(a), normalMap: panelTex(b), scan: k };
     } catch (e) { console.warn('scan ' + k, e.message); }
     if (onProgress) onProgress(++done / names.length);

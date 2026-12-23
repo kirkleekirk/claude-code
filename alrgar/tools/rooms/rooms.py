@@ -532,6 +532,41 @@ def taxidermy(k):
             u = a + 0.5 + q * 0.9; k.rod('wood', (u, y, 0.3), (u + 0.05, y + 0.32, 0.3), 0.03, '#6a4a2c'); c = k.r.choice(['#3a2c20', '#8a8a84', '#6a4a2a', '#1a1a1c']); k.ball('matte', u + 0.05, y + 0.48, 0.3, 0.12, c, sy=1.4); k.ball('matte', u + 0.05, y + 0.69, 0.33, 0.075, c); k.rod('gloss2', (u + 0.05, y + 0.68, 0.39), (u + 0.05, y + 0.66, 0.46), 0.016, '#c8a030', n=5); k.rod('matte', (u + 0.05, y + 0.38, 0.24), (u + 0.02, y + 0.22, 0.14), 0.05, c)
     k.display(k.dx, None, 0.4, extra=ex); k.globes(3, 2, y=2.75, r=0.12, e=13, col='#ffcf8a')
 
+def cannery(k):   # the canning floor of Ashgrove Cannery on the evening shift: two steel lines, a can track overhead, three retorts along the back
+    W, D = k.W, k.D; k.shell(W, 3.6, D, ('concrete', '#8e9490'), ('wood', '#b8b49c'), ('wood', '#7a6a50'), base='#4a5048')
+    for f in ('back', 'left', 'right'):
+        with k.wall(f) as L: k.box('gloss2', -L / 2, L / 2, 0.13, 1.35, 0, 0.02, '#5d7468'); k.box('gloss2', -L / 2, L / 2, 1.35, 1.4, 0, 0.04, '#c8c0a4')
+    for i in range(1, 10): k.box('wood', i * W / 10 - 0.09, i * W / 10 + 0.09, 3.32, 3.6, -D, 0, '#5c4c36')
+    for x in (W * 0.2, W * 0.4, W * 0.6, W * 0.8): [k.box('wood', x - 0.12, x + 0.12, 0, 3.4, -z - 0.12, -z + 0.12, '#6e5c42') for z in (3.9, 7.0)]
+    for z, belt in ((2.4, 1), (5.5, 0)):   # the lines
+        with k.at(W / 2, z):
+            a, b = -W / 2 + 1.0, W / 2 - 1.6; k.box('metal', a, b, 0.84, 0.9, -0.5, 0.5, '#b8bcbc'); k.box('metal', a, b, 0.9, 0.99, 0.47, 0.5, '#a8acac'); k.box('metal', a, b, 0.9, 0.99, -0.5, -0.47, '#a8acac'); k.box('matte', a, b, 0.9, 0.915, -0.2, 0.2, '#3a4240' if belt else '#c8c4b0'); k.box('gloss2', a + 0.2, b - 0.2, 0.28, 0.32, -0.4, 0.4, '#7a8280')
+            [k.box('metal', u - 0.03, u + 0.03, 0, 0.84, q * 0.42 - 0.03, q * 0.42 + 0.03, '#8a8e8e') for u in [a + 0.1 + i * (b - a - 0.2) / 9 for i in range(10)] for q in (-1, 1)]
+            if belt:
+                for i in range(46): u = a + 0.3 + i * (b - a - 0.6) / 46 + k.r.uniform(-0.05, 0.05); k.ball('gloss', u, 0.955, k.r.uniform(-0.12, 0.12), 0.2, k.r.choice(['#a8b4b8', '#94a2a8', '#b8b4ac', '#8898a0']), sy=0.24, n=10)
+                [k.cyl('gloss2', u, 0.9, 1.12, 0.36, 0.13, 0.16, c, n=14) for u, c in ((-6.2, '#e8e4d8'), (-2.1, '#d0a020'), (2.6, '#e8e4d8'), (6.0, '#3a6a9a'))]
+            else:
+                [k.cyl('metal', a + 0.2 + i * 0.105, 0.915, 1.015, q * 0.12, 0.045, None, k.r.choice(['#c8b060', '#c8c8c0', '#c84a34']), n=10) for i in range(int((b - a - 0.5) / 0.105)) for q in (-1, 1) if k.r.random() < 0.93]
+                k.box('gloss2', -1.1, 0.7, 0.9, 1.75, -0.44, 0.44, '#486a5e'); k.box('metal', -0.9, 0.5, 1.05, 1.5, 0.44, 0.47, '#c0c4c4'); k.cyl('metal', -0.2, 1.75, 2.1, 0, 0.26, 0.14, '#a8acac', n=18); k.cyl('gloss2', 0.9, 1.0, 1.5, 0.2, 0.17, None, '#8a2a20', n=16); k.box('emit3', 0.42, 0.52, 1.56, 1.64, 0.44, 0.47, '#ff5030')
+    with k.at(0, 4.3):   # the can track
+        for y, q in ((2.62, 0), (2.62, 0.1), (2.74, 0), (2.74, 0.1)): k.rod('metal', (0.6, y, q), (W - 1.4, y - 0.35, q), 0.011, '#b8bcbc')
+        [k.cyl('metal', 0.8 + i * 0.135, 2.625 - 0.35 * (0.2 + i * 0.135) / (W - 2) + 0.0, 2.73 - 0.35 * (0.2 + i * 0.135) / (W - 2), 0.05, 0.05, None, '#c8c8c0' if i % 7 else '#c8b060', n=10) for i in range(int((W - 2.4) / 0.135))]
+        [k.rod('metal', (u, 2.72 - 0.35 * u / W, 0.05), (u, 3.4, 0.05), 0.01, '#888888') for u in (2.5, 6.5, 10.5, 14.5)]
+    with k.wall('back') as L:   # the retorts: pressure cookers a man can walk into
+        for i, u in enumerate((-5.6, -2.4, 0.8)):
+            k.cyl('gloss2', u, 0.25, 2.05, 0.95, 0.86, None, '#6a706c', n=28); k.ball('gloss2', u, 2.05, 0.95, 0.86, '#6a706c', sy=0.34, n=18); [k.cyl('metal', u, y, y + 0.08, 0.95, 0.9, None, '#9a9e9a', n=28) for y in (0.32, 1.16, 1.96)]; k.cyl('metal', u, 2.3, 3.6, 0.95, 0.07, None, '#a87a50', n=12); k.cyl('metal', u + 0.42, 1.5, 1.55, 1.72, 0.1, None, '#e8e8e0', n=16, axis='w'); k.cyl('gloss2', u, 1.75, 1.8, 1.25, 0.24, None, '#a83020', n=18, axis='w'); k.poster(u - 0.4, 1.3, 0.5, 0.34, k.text([('No. ' + str(i + 1), 1)], (226, 218, 190), (40, 40, 40), 'block'), 1.79)
+        k.cyl('metal', 3.05, -8.0, 3.4, 0.4, 0.06, None, '#b8b4a4', n=12, axis='u')
+        k.poster(4.6, 2.35, 2.5, 0.95, k.text([('SAFETY FIRST', 1.5), ('41 DAYS WITHOUT AN ACCIDENT', 0.8)], (34, 92, 60), (240, 236, 220)), 0.04); k.door(7.6, '#5a6a60', sign=None)
+        for j in range(4): [k.box('matte', 3.1 + i * 0.46, 3.52 + i * 0.46, 0.14 + j * 0.31, 0.43 + j * 0.31, 0.15, 0.6, k.r.choice(['#b08a58', '#a88250', '#b89464'])) for i in range(7) if k.r.random() < 0.94]
+    with k.wall('left') as L:   # oilskins and boots by the door
+        k.box('wood', -2.6, 2.6, 1.72, 1.82, 0, 0.05, '#6a5a40')
+        for i in range(9): u = -2.4 + i * 0.6; c = k.r.choice(['#d8a81c', '#c89a18', '#d06a20', '#3a5a44']); k.box('gloss2', u - 0.2, u + 0.2, 0.72, 1.72, 0.05, 0.15, c); k.box('gloss2', u - 0.27, u - 0.2, 0.95, 1.6, 0.05, 0.13, c, shade=0.1); [k.cyl('gloss2', u + q * 0.1, 0, 0.36, 0.22, 0.055, 0.065, '#2a2c28', n=10) for q in (-1, 1)]
+    with k.wall('right') as L: k.shelf(L * 0.7, 2.2, 0.5, 4, ['can', 'parcel', 'can', 'parcel'], '#7a7c78', 'gloss2'); k.poster(L * 0.42, 1.9, 0.7, 0.9, k.text([('WASH', 1.4), ('YOUR', 1), ('HANDS', 1.4)], (240, 236, 222), (160, 30, 24)), 0.04)
+    for x, z, c in ((2.2, 1.1, '#7a94a0'), (3.7, 1.0, '#a87a50'), (W - 2.6, 1.1, '#7a94a0'), (W * 0.55, 1.0, '#7a94a0')):
+        with k.at(x, z, k.r.uniform(-8, 8)): k.box('gloss2', -0.6, 0.6, 0.1, 0.72, -0.45, 0.45, c); k.box('gloss2', -0.64, 0.64, 0.66, 0.74, -0.49, 0.49, c); k.box('gloss', -0.55, 0.55, 0.7, 0.75, -0.4, 0.4, '#aebcc2')
+    for i in range(6): [k.cone((i + 0.5) * W / 6, z, y=2.42, r=0.27, col='#26403a', e=34, lc='#ffd8a0') for z in (2.4, 5.5)]
+    k.tubes(4, 1, L=1.4, e=6, col='#e8f4ee', y=3.25, z0=7.2)
+
 def firehouse(k):
     W, D = k.W, k.D; k.shell(W, 3.6, D, ('concrete', '#a8a8a4'), ('plaster', '#c8c4b4'), ('plaster', '#dcd8cc'), (1.2, '#a82018'), base='#2a2a2a')
     for x in (W * 0.27, W * 0.73):
@@ -662,5 +697,6 @@ SHOPS = {   # key: (fn, w, depth, door x, front)
     'pharmacy': (pharmacy, 12, 8, 0, 'recess'), 'bait': (bait, 9, 7, 0, 'flush'), 'thrift': (thrift, 12, 7, 0, 'recess'), 'realty': (realty, 10, 7, -2.9, 'recess'), 'pizza': (pizza, 10, 8, 0, 'flush'), 'depot': (depot, 12, 7, 0, 'flush'), 'post': (post, 14, 7, 0, 'civic'), 'autoparts': (autoparts, 14, 7, 0, 'flush'),
     'grange': (hall, 20, 9, 0, 'civic'), 'optician': (optician, 8, 6, -2.2, 'flush'), 'cascade': (cascade, 10, 7, 2.9, 'flush'), 'sporting': (sporting, 14, 8, 0, 'recess'), 'dime': (dime, 16, 8, 0, 'recess'), 'fabric': (fabric, 10, 7, 0, 'recess'), 'mutual': (mutual, 9, 7, -2.5, 'flush'), 'moose': (moose, 16, 9, 0, 'civic'),
     'salon': (salon, 8, 7, -2.1, 'flush'), 'western': (western, 12, 7, 0, 'recess'), 'outlet': (outlet, 16, 8, 0, 'flush'), 'tvrepair': (tvrepair, 10, 7, 0, 'recess'), 'florist': (florist, 9, 7, -2.4, 'recess'), 'taxidermy': (taxidermy, 10, 7, 0, 'flush'), 'firehouse': (firehouse, 18, 9, 0, 'fire'),
-    'gasstore': (gasstore, 6.7, 5, 0, 'none'), 'classroom': (classroom, 9.7, 6, 0, 'none')}
+    'gasstore': (gasstore, 6.7, 5, 0, 'none'), 'classroom': (classroom, 9.7, 6, 0, 'none'),
+    'cannery': (cannery, 20, 9, 0, 'mill')}   # the last one sits in the free cells behind the homes
 HOMES = {n: (f, 4.4, 4.0) for n, f in dict(living1=living1, living2=living2, living3=living3, dining=dining, kitchen1=kitchen1, kitchen2=kitchen2, bed1=bed1, bed2=bed2, kid=kid, stairs=stairs, study=study, attic=attic, motel=motel, bath=bath).items()}

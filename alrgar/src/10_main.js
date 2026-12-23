@@ -19,7 +19,7 @@ async function boot() {
     setLoad(0.42, 'Raising Main Street'); buildTown(); occMarkColliders(); await nextFrame();
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); await nextFrame();
-    setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); finishTown(); finishCivic(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); await nextFrame();
+    setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); await nextFrame();
     setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildMystery(); adoptMeshes(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');

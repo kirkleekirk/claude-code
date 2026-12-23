@@ -179,6 +179,40 @@ if want('roof'):     # three-tab asphalt shingles, 3 m tile: 24 courses, moss cr
     c = v[..., None] * np.array([1.0, 0.985, 0.95]); m = flat(colour(E + 'aerial_grass_rock_2k_jpg/aerial_grass_rock_diff_2k.jpg', S), 120); m = mossy(m, (66, 74, 36)); mk = ss(0.66, 0.8, noise(S, 2, 24, 83, 1.0) * 0.72 + noise(S, 60, 300, 84, 0.2) * 0.2 + 0.2 * ss(0.3, 0.02, fy)); c = mix(c * lin(np.array(74 / 255)) / lum(c).mean(), m, mk * 0.9)
     h = fy * 1.6 - slot * 1.2 + mk * 0.9 + 0.12 * np.minimum(g, 2); save('roof', mean_to(c, (72, 72, 66)), slope(blur(h, 0.9), 0.75), 0.93 * np.ones((S, S)), nsize=512)
 
+# ---------------------------------------------------------------- the waterfront: decks, sheet iron, rusted plate
+def RUST(t):   # 0 dark scale, 0.5 brown, 1 the dusty orange of new rust
+    k = lambda *c: np.ones(t.shape + (1,)) * lin(np.array(c) / 255); return mix(mix(k(52, 36, 29), k(104, 66, 43), ss(0.1, 0.55, t)), k(150, 100, 64), ss(0.62, 1.0, t))
+if want('deck'):     # pier planks gone silver, 2 m tile, twelve boards running along u (wood_floor_deck, its stain graded out)
+    S = 1024; d = K + 'wood_floor_deck/wood_floor_deck'; c0 = colour(d + '_diff_1k.jpg', S); n = nrm(d + '_nor_gl_1k.jpg', S); L = lum(c0); r = np.random.default_rng(61); yy, xx = np.mgrid[0:S, 0:S]
+    row = gray(d + '_rough_1k.jpg', S).mean(1); hi = row > row.mean() + 1.2 * row.std(); lab, m = ndi.label(np.roll(hi, 40)); mid = sorted((int(round(v[0])) - 40) % S for v in ndi.center_of_mass(np.roll(hi, 40), lab, range(1, m + 1))); keep = [mid[0]]
+    for v in mid[1:]: keep += [v] if v - keep[-1] > 40 else []
+    ids = np.searchsorted(keep, np.arange(S)) % len(keep); dist = np.min([np.abs((np.arange(S) - k + S // 2) % S - S // 2) for k in keep], 0)
+    det = np.clip(L / np.maximum(blur(L, 26), 1e-4), 0.35, 1.9); tone = 0.78 + 0.42 * r.random(len(keep)); hue = r.normal(0, 1, len(keep)); v = tone[ids][:, None] * (0.42 + 0.58 * det ** 0.75); v *= 1 - 0.2 * noise((S, S), 2, 200, 62, 0.7, (0.18, 1)); v *= 0.88 + 0.24 * noise(S, 1, 9, 63, 1.0)
+    gap = ss(6.5, 2.6, dist[:, None] + (noise(S, 6, 200, 64, 0.6) - 0.5) * 3.0); jx = r.integers(0, S, len(keep)); joint = np.abs((xx - jx[ids][:, None] + S // 2) % S - S // 2); gap = np.maximum(gap, ss(3.2, 1.2, joint))
+    nail = np.zeros((S, S)); tops = np.array(keep)
+    for i, y0 in enumerate(tops):
+        h = (tops[(i + 1) % len(tops)] - y0) % S or S
+        for jj in range(4):
+            for f in (0.24, 0.76): X, Y = int(jj * 256 + 128 + r.normal(0, 4)), int(y0 + h * f + r.normal(0, 2)); nail = np.maximum(nail, ss(3.0, 1.4, np.hypot((xx - X + S // 2) % S - S // 2, (yy - Y + S // 2) % S - S // 2)))
+    bleed = np.clip(ndi.gaussian_filter(nail, (3, 14), mode='wrap') * 9, 0, 1); c = v[..., None] * (np.array([1.0, 0.955, 0.875]) + (hue[ids][:, None, None] * np.array([0.03, 0.0, -0.035]))); c *= (1 - 0.35 * bleed)[..., None]; c = mix(c, np.ones_like(c) * lin(np.array([58, 40, 30]) / 255) * 2.2, nail * 0.8)
+    alg = ss(0.56, 0.8, noise(S, 3, 70, 65, 0.9)) * (0.35 + 0.65 * ss(26, 5, dist)[:, None]); c = mix(c, c * np.array([0.62, 0.78, 0.42]), alg * 0.75); c *= (1 - 0.86 * gap)[..., None]
+    h = -gap * 2.0 - nail * 0.5; save('deck', mean_to(c, (108, 102, 91)), n * 0.7 * np.array([1, 1]) + slope(blur(h, 0.9), 0.6) + slope(blur(det, 0.7), 0.35), 0.86 - 0.05 * alg, nsize=768)
+if want('iron'):     # corrugated iron, ribs upright, 2.4 m tile: 32 waves, sheets of eight lapped at the edges, nail rows every 60 cm. The picture is bare zinc; where the rust sits goes in the third panel
+    S = 1024; r = np.random.default_rng(71); yy, xx = np.mgrid[0:S, 0:S]; wv = 2 * np.pi * xx / 32; streak = noise((S, S), 4, 260, 77, 0.8, (1, 11)); bloom = noise((S, S), 2, 160, 73, 0.7, (1, 5))   # (each sheet's own tone and its share of rust are dealt out by the shader, OXIDE in 03_render.js)
+    zinc = 0.36 * (0.88 + 0.24 * noise((S, S), 20, 300, 72, 0.4)) * (0.82 + 0.34 * bloom) * (1 - 0.24 * streak)
+    side = xx % 256; lap = ss(6, 1, side); end = (yy % 512); seed = np.zeros((S, S)); seed[ss(8, 2, np.abs(end - 4)) > 0.5] = 0.62; nails = np.zeros((S, S))
+    for ky in range(4):
+        for kx in range(16): X, Y = kx * 64 + 8, ky * 256 + 120 + r.normal(0, 3); dd = np.hypot((xx - X + S // 2) % S - S // 2, (yy - Y + S // 2) % S - S // 2); seed = np.maximum(seed, ss(5, 2, dd) * r.uniform(0.3, 1.0)); nails = np.maximum(nails, ss(4.2, 2.4, dd))
+    run = seed.copy(); acc = np.zeros(S)
+    for t in range(2 * S): y = t % S; acc = np.maximum(acc * 0.9915, seed[y]); run[y] = np.maximum(run[y], acc) if t >= S else run[y]
+    run = ndi.gaussian_filter(run, (6, 2.6), mode='wrap'); patchy = noise((S, S), 3, 60, 74, 1.0, (1, 3.0)); fine = noise((S, S), 30, 300, 75, 0.6, (1, 2))
+    p = 0.55 * patchy + 0.3 * streak + 0.5 * run * (0.5 + 0.7 * streak) + 0.12 * ss(18, 2, side) + 0.2 * ss(46, 4, end) * (0.4 + streak) + 0.14 * fine + 0.25 * nails; p = (np.argsort(np.argsort(p.ravel())) / (S * S - 1.0)).reshape(S, S)   # ranked: a sheet that keeps p > 1 - k is k rusted
+    c = zinc[..., None] * np.array([0.985, 1.0, 1.0]); c *= (0.8 + 0.2 * np.sin(wv))[..., None]; c *= (1 - 0.6 * lap)[..., None]; c *= (1 - 0.45 * ss(9, 1, end))[..., None]; c *= (1 - 0.35 * nails)[..., None]
+    n = np.stack([-np.cos(wv) * 0.62, np.zeros((S, S))], -1) + slope(blur(-lap * 1.2 - ss(5, 1, end) * 1.2 + nails * 0.8 + fine * 0.2, 0.8), 0.6); save('iron', c, n, p, nsize=768)
+if want('rust'):     # plate steel left in the rain, 2 m tile: layered scale, runs, the last flakes of grey paint
+    S = 768; a = noise((S, S), 1, 60, 81, 1.1, (1, 1.8)); b = noise((S, S), 24, 300, 82, 0.6); run = noise((S, S), 3, 240, 83, 0.85, (1, 8)); t = np.clip(0.06 + 0.4 * a + 0.4 * run + 0.18 * b, 0, 1); c = RUST(t); c *= (1 - 0.38 * ss(0.55, 0.95, noise((S, S), 1, 50, 84, 1.0, (1, 3))))[..., None]
+    pt = ss(0.82, 0.86, noise((S, S), 2, 60, 85, 1.0) + (b - 0.5) * 0.16); c = mix(c, np.ones_like(c) * lin(np.array([118, 120, 114]) / 255) * (0.75 + 0.3 * run)[..., None], pt * 0.8); h = 0.6 * a + 0.35 * b + pt * 0.5; save('rust', c, slope(blur(h, 1.0), 1.0), 0.9 - 0.25 * pt, q=62, nsize=384)
+
 # ---------------------------------------------------------------- bark and rock
 if want('bark'):     # conifer trunk: ridged, grey-brown (bark_brown_02 with the green and the pale strip graded out), 1 m tile
     d = E + 'bark_brown_02_2k_jpg/bark_brown_02'; S = 1024; c = flat(colour(d + '_diff_2k.jpg', S), 60); a = gray(d + '_ao_2k.jpg', S); g = lum(c)[..., None]; c = g * np.array([1.12, 0.95, 0.78]) * 0.75 + c * 0.25; c = c * (0.35 + 0.65 * a)[..., None]

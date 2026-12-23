@@ -6,16 +6,16 @@ const CIVIC = { panes: [], bay: null, dark: null };
 const darkGlass = () => CIVIC.dark || (CIVIC.dark = new THREE.MeshStandardMaterial({ color: 0x0b0e10, roughness: 0.07, metalness: 0, envMapIntensity: 1.0 }));   // a pane with nothing worth showing behind it
 function darkPane(F, a, b, c, d) { const m = new MeshBits(); m.quad(a, b, c, d); addStatic(m.geo(), darkGlass(), F.m); }
 function clearPane(F, x, y, z, w, h, ry = 0) { const g = new THREE.PlaneGeometry(w, h); g.rotateY(ry); g.translate(x, y, z); g.applyMatrix4(F.m); CIVIC.panes.push(g); }   // glass with real things behind it
-// ---------- lettering cut out of the sign sheet: only the letters, laid on whatever wall is there ----------
-function cutUV(text, aspect, font, fill, edge = null, weight = '400', wear = 0.25) {
-  const key = ['cut', text, aspect, font, fill, edge, weight].join('|'); if (SIGNA.cache.has(key)) return SIGNA.cache.get(key);
-  const { x0, y0, cw, ch, uv, full } = signCell(aspect), g = SIGNA.g; if (full) return uv; g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); g.clearRect(0, 0, cw, ch); g.globalAlpha = 0.04; g.fillStyle = edge || fill; g.fillRect(0, 0, cw, ch); g.globalAlpha = 1;   // the clear part carries the letters' colour, so their edges do not go dark
-  const sx = (cw / ch) / aspect; g.translate(cw / 2, ch / 2); g.scale(sx, 1); const size = fitFont(g, text, font, weight, cw * 0.96 / sx, ch * 0.86, 0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (edge) { g.strokeStyle = edge; g.lineWidth = Math.max(3, size * 0.1); g.strokeText(text, 0, size * 0.04); } g.fillStyle = fill; g.fillText(text, 0, size * 0.04);
-  g.restore(); if (wear) { g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = wear; g.drawImage(NZ.mid, x0, y0, 1024, 512); g.restore(); } SIGNA.cache.set(key, uv); return uv;
+// ---------- lettering on a sheet of its own: only the letters, laid on whatever wall is there ----------
+function cutUV(text, aspect, font, fill, edge = null, weight = '400', wear = 0.25, tall = 0, wide = 1) {   // wide: how far the painter may stretch the letters to fill the space
+  const key = ['cut', text, aspect, font, fill, edge, weight, tall, wide].join('|'); if (LETA.cache.has(key)) return LETA.cache.get(key);
+  const { x0, y0, cw, ch, uv, full } = signCell(aspect, tall, LETA), g = LETA.g; if (full) return uv; g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); g.clearRect(0, 0, cw, ch); g.globalAlpha = 0.04; g.fillStyle = edge || fill; g.fillRect(0, 0, cw, ch); g.globalAlpha = 1;   // the clear part carries the letters' colour, so their edges do not go dark
+  const sx = (cw / ch) / aspect; g.translate(cw / 2, ch / 2); g.scale(sx, 1); const size = fitFont(g, text, font, weight, cw * 0.96 / sx, ch * 0.86, 0); if (wide > 1) g.scale(clamp(cw * 0.96 / sx / Math.max(g.measureText(text).width, 1), 1, wide), 1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (edge) { g.strokeStyle = edge; g.lineWidth = Math.max(3, size * 0.1); g.strokeText(text, 0, size * 0.04); } g.fillStyle = fill; g.fillText(text, 0, size * 0.04);
+  g.restore(); if (wear) { g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = wear; for (let u = 0; u < cw; u += 1024) g.drawImage(NZ.mid, x0 + u, y0, 1024, 512); g.restore(); } LETA.cache.set(key, uv); return uv;
 }
-function cutLetters(F, x, y, z, w, h, text, font, fill, edge, weight, wear) {
+function cutLetters(F, x, y, z, w, h, text, font, fill, edge, weight, wear, tall, wide) {
   if (!CIVIC.letterMat) CIVIC.letterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, alphaTest: 0.5, alphaToCoverage: MSAA(), envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const uv = cutUV(text, w / h, font, fill, edge, weight, wear); addStatic(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), CIVIC.letterMat, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)));
+  const uv = cutUV(text, w / h, font, fill, edge, weight, wear, tall, wide); addStatic(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), CIVIC.letterMat, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)));
 }
 // ---------- a steel window set back in its opening: small lights; o.hop = [a, b]: rows a to b sit in a heavier frame that tilts open ----------
 function steelSash(F, x, y, w, h, cols, rows, o = {}) {
@@ -42,6 +42,8 @@ function sectionalDoor(F, x, w, h, z, o) {
     else { M.quad([x0, a, z], [x0 + w, a, z], [x0 + w, b, z], [x0, b, z]); for (let i = 0; i < o.cols; i++) M.ring(x0 + i * cw + 0.09, x0 + (i + 1) * cw - 0.09, a + 0.09, b - 0.09, 0.02, z, z + 0.012); } M.bar(x0, x0 + w, a - 0.004, a, z - 0.02, z, 'b'); }
   M.bar(x - 0.1, x + 0.1, rh * 0.5 - 0.02, rh * 0.5 + 0.02, z + 0.01, z + 0.05); M.put(F, 'paintedMetal', o.color); new MeshBits().bar(x0, x0 + w, 0, 0.03, z - 0.03, z + 0.01, 'ft').put(F, 'dark', C(0x1c1c1c));
 }
+// ---------- a thin band round the outside of a building (only the skin of it) ----------
+function bandRound(M, x0, x1, y0, y1, z0, z1, t = 0.03) { M.bar(x0, x1, y0, y1, z1 - t, z1, 'flrtb'); M.bar(x0, x1, y0, y1, z0, z0 + t, 'klrtb'); M.bar(x0, x0 + t, y0, y1, z0 + t, z1 - t, 'ltb'); M.bar(x1 - t, x1, y0, y1, z0 + t, z1 - t, 'rtb'); }
 // ---------- a flush steel door in a steel frame: o { color, trim, view: a small wired pane, push: a bar across it (a way out of a school), pair, hand } ----------
 function steelDoor(F, x, w, h, z, o) {
   const T = new MeshBits(), S = new MeshBits(), M = new MeshBits(), n = o.pair ? 2 : 1, lw = w / n, X0 = x - w / 2; T.ring(X0 - 0.05, X0 + w + 0.05, 0, h + 0.05, [0.05, 0.05, 0, 0.05], z - 0.03, z + 0.035, true); T.put(F, 'paintedMetal', o.trim);
@@ -104,7 +106,7 @@ function buildGasStation() {
   const WF = subFrame(F, 0, 0, zf, 0), bays = [[-4.25, -0.75], [0.5, 4.0]], office = [-10.6, -5.35];
   wallPanel(WF, K, -11, 5, -0.05, HP, 0, [[office[0], office[1], -0.05, 3.0], ...bays.map(([a, b]) => [a, b, -0.05, 3.15])], white, 1, 0.22);
   { const J = new MeshBits(), clear = (x, a, b) => ![[...office, 3.0], ...bays.map((v) => [...v, 3.15])].some(([p, r, t]) => x > p - 0.02 && x < r + 0.02 && a < t); for (let x = -11; x <= 5.01; x += 1.0) for (const [a, b] of [[0, 1.02], [1.02, 2.05], [2.05, 3.15], [3.15, HP]]) if (clear(x, a, b)) J.quad([x - 0.004, a, 0.004], [x + 0.004, a, 0.004], [x + 0.004, b, 0.004], [x - 0.004, b, 0.004]); for (const yy of [1.02, 2.05, 3.15]) { let s = -11; for (const [p, r] of [...(yy < 3.0 ? [office] : []), ...(yy < 3.15 ? bays : [])].sort((a, b) => a[0] - b[0])) { J.quad([s, yy - 0.004, 0.004], [p, yy - 0.004, 0.004], [p, yy + 0.004, 0.004], [s, yy + 0.004, 0.004]); s = r; } J.quad([s, yy - 0.004, 0.004], [5, yy - 0.004, 0.004], [5, yy + 0.004, 0.004], [s, yy + 0.004, 0.004]); } J.put(WF, 'dark', C(0x7a786e)); }
-  { const S = new MeshBits(); for (const [a, b] of [[3.3, 3.42], [3.47, 3.55], [3.6, 3.64]]) S.bar(-11.015, 5.015, a, b, zb - 0.015, zf + 0.015, 'flrktb'); S.put(F, K, red); }
+  { const S = new MeshBits(); for (const [a, b] of [[3.3, 3.42], [3.47, 3.55], [3.6, 3.64]]) bandRound(S, -11.015, 5.015, a, b, zb - 0.015, zf + 0.015); S.put(F, K, red); }
   cutLetters(WF, -8.0, 4.07, 0.012, 4.4, 0.8, "OLSEN'S", FONT_BLOCK, '#9a2a22'); cutLetters(WF, -2.5, 4.09, 0.012, 3.2, 0.5, 'LUBRICATION', FONT_BLOCK, '#9a2a22'); cutLetters(WF, 2.25, 4.09, 0.012, 3.0, 0.5, 'TIRE SERVICE', FONT_BLOCK, '#9a2a22');
   const SR = sideFrame(F, 1, 5), SL = sideFrame(F, -1, -11), BK = subFrame(F, 0, 0, zb, Math.PI), brickC = _white;   // SR: local x = -z; SL: local x = z; BK: local x = -x
   wallPanel(SR, 'brick', 5.25, 12.75, -0.05, HP, 0, [[6.6, 8.4, 1.5, 2.9], [9.6, 11.4, 1.5, 2.9]], brickC, 2, 0.2); for (const x of [7.5, 10.5]) steelSash(SR, x, 2.2, 1.8, 1.4, 4, 3, { rec: 0.12, clear: true, hop: [1, 2], color: C(0x4a5648) });
@@ -338,7 +340,7 @@ function buildChurchSign(F) { // the lawn board: glass doors over changeable let
 }
 // ---------- per frame / after the build ----------
 function finishCivic() {
-  if (CIVIC.letterMat) { CIVIC.letterMat.map = SIGNA.tex; CIVIC.letterMat.needsUpdate = true; }
+  if (CIVIC.letterMat) { CIVIC.letterMat.map = LETA.tex; CIVIC.letterMat.needsUpdate = true; }
   if (CIVIC.panes.length) { const g = BGU.mergeGeometries(CIVIC.panes.map((p) => p.index ? p.toNonIndexed() : p)); const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: 0x9ab0b0, roughness: 0.05, transparent: true, opacity: 0.16, envMapIntensity: 1.5, depthWrite: false })); m.renderOrder = 3; scene.add(m); CIVIC.panes = []; }
 }
 function updateCivic() {

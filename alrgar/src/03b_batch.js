@@ -22,7 +22,7 @@ function piece(geo, mat, sphere, { shadow = false, receive = true, layer = 0, na
 }
 const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
 // roughness, metalness, wood grain, how much the rain darkens it
-const SOLID = { trim: [0.62, 0, 0.3, 0.25], metal: [0.45, 0.85, 0, 0.6], paintedMetal: [0.5, 0.2, 0, 0.6], dark: [0.8, 0, 0, 0.5], awning: [0.85, 0, 0, 0.9] };
+const SOLID = { trim: [0.62, 0, 0.3, 0.25], metal: [0.45, 0.85, 0, 0.6], paintedMetal: [0.5, 0.2, 0, 0.6], dark: [0.8, 0, 0, 0.5], awning: [0.85, 0, 0, 0.9], gloss: [0.09, 0, 0, 0], mirror: [0.05, 0.62, 0, 0] };   // gloss: wet or moulded things; mirror: panes with nothing behind them
 function solidBucket(B) {
   const out = new Bucket('solid'); for (const [k, v] of Object.entries(SOLID)) { for (const g of B[k].geos) { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) a[i * 4 + j] = v[j] * 255; g.setAttribute('aPbr', new THREE.BufferAttribute(a, 4, true)); out.geos.push(g); } B[k].geos = []; } return out;
 }

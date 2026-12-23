@@ -234,7 +234,7 @@ function buildCars() { // parked cars on Main Street (driveway cars are added by
 
 function finishTown() {
   const B = TOWN.b;
-  SIGNA.tex = toTex(SIGNA.c, { srgb: true, repeat: false }); NEONA.tex = toTex(NEONA.c, { srgb: true, repeat: false });
+  SIGNA.tex = toTex(SIGNA.c, { srgb: true, repeat: false }); LETA.tex = toTex(LETA.c, { srgb: true, repeat: false }); NEONA.tex = toTex(NEONA.c, { srgb: true, repeat: false });
   for (const m of NEON_MATS) m.uniforms.map.value = NEONA.tex;
   const emissiveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true });
   TOWN.emissiveMat = emissiveMat;
@@ -243,7 +243,7 @@ function finishTown() {
   const fluorMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.35, emissive: 0xd0f0ff, emissiveIntensity: 0, vertexColors: true }); TOWN.fluorMat = fluorMat;
   const emissiveEveMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.3, emissive: 0xffb070, emissiveIntensity: 0, vertexColors: true }); TOWN.emissiveEveMat = emissiveEveMat;
   const signMat = wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 });
-  const map = { siding: MATS.siding, shingle: MATS.shingle, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
+  const map = { siding: MATS.siding, shingle: MATS.shingle, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, deck: MATS.deck, iron: MATS.iron, rust: MATS.rust, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
     slab: wetMat({ tex: TEX.concrete, vcol: true, wetScale: 0 }), pblock: wetMat({ tex: { normalMap: TEX.cement.normalMap, roughnessMap: TEX.cement.roughnessMap }, vcol: true, grime: true, roughness: 0.8, wetScale: 0 }),   // indoors: a dry floor, painted block
     ground: wetMat({ tex: TEX.ground, norm: 0.8, neutral: 0.55, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, norm: 0.75, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
   solidBucket(B).build(MATS.solid);

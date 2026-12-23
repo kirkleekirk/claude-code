@@ -278,6 +278,9 @@ function buildTextures() {   // scanned surfaces when they are packed in this fi
   TEX.gravel = SCAN.gravel || makeGravel(S / 2);
   TEX.roof = SCAN.roof || makeRoof(S / 2);
   TEX.rock = SCAN.rock || TEX.concrete;
+  TEX.deck = SCAN.deck || TEX.wood;     // planks lying across a pier
+  TEX.iron = SCAN.iron || TEX.roof;     // corrugated iron
+  TEX.rust = SCAN.rust || TEX.concrete; // plate gone to rust
   TEX.needles = makeNeedles();
   TEX.glow = makeGlowSprite();
 }

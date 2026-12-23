@@ -20,6 +20,8 @@ Built from photo scans by `tools/make_textures.py` (materials) and `tools/make_f
 | roof | drawn in code, grain from Poly Haven `concrete_floor_01`, moss from `aerial_grass_rock` | CC0 1.0 |
 | bark, barkmoss | Poly Haven `bark_brown_02`, `aerial_grass_rock` | CC0 1.0 |
 | rock | Poly Haven `mossy_rock` | CC0 1.0 |
+| deck (pier planks) | Poly Haven `wood_floor_deck` | CC0 1.0 |
+| iron, rust (sheet iron, rusted plate) | drawn in code | our own |
 | wear (cracks, tar, stains) | drawn in code | ours |
 | fir | twig cards of Poly Haven `fir_tree_01` (Rob Tuytel, Rico Cilliers) | CC0 1.0 |
 | maple | ambientCG `LeafSet010`, recoloured for late October | CC0 1.0 |

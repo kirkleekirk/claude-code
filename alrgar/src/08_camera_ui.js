@@ -38,10 +38,13 @@ function updateCamera(dt) {
   _mv.set(0, 0, 0).addScaledVector(_fwd, f).addScaledVector(_right, s);
   if (fly) { _mv.y += Math.sin(CAM.pitch) * f; _mv.y += ((k.Space ? 1 : 0) - (k.KeyC ? 1 : 0) + CAM.upDown); }
   CAM.vel.lerp(_mv.multiplyScalar(speed), 1 - Math.exp(-dt * (fly ? 4 : 10)));
-  const p = camera.position;
+  const p = camera.position, ox = p.x, oz = p.z;
   p.addScaledVector(CAM.vel, dt);
   if (!fly) {
     collide(p);
+    { // nobody walks off the edge of a pier: a big step down, or a small one into deep water, stops you or turns you along the edge
+      const foot = p.y - CAM.eye, edge = (x, z) => { const d = foot - groundHeight(x, z, foot); return d > 1.25 || (d > 0.45 && foot - d < WORLD.waterLevel + 0.15); };
+      if (edge(p.x, p.z)) { if (!edge(p.x, oz)) p.z = oz; else if (!edge(ox, p.z)) p.x = ox; else { p.x = ox; p.z = oz; } } }
     const moving = Math.hypot(CAM.vel.x, CAM.vel.z);
     CAM.bob += dt * moving * (run ? 2.2 : 3.2);
     const gy = groundHeight(p.x, p.z, p.y - CAM.eye) + CAM.eye + Math.sin(CAM.bob * 2) * 0.025 * Math.min(1, moving);

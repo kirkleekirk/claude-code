@@ -8,15 +8,17 @@ const HOURS = { none: 0, day: 1, eve: 2, late: 3, always: 4, home: 5 };
 
 // ---------- sign atlas (painted boards) and neon atlas ----------
 const SIGNA = { c: null, g: null, n: 0, W: 4096, H: 4096, k: 1, shelves: [], used: 0, tex: null, cache: new Map() };   // boards get as many pixels as their shape needs; phones use the same sheet at 0.62 size
+const LETA = { c: null, g: null, n: 0, W: 2048, H: 2048, k: 1, shelves: [], used: 0, tex: null, cache: new Map() };   // letters with nothing behind them, laid straight onto walls, hulls and gravestones
 const NEONA = { c: null, g: null, n: 0, W: 2048, H: 1024, cw: 512, ch: 128, tex: null };
 function initAtlases() {
   SIGNA.k = P().tex < 1024 ? 0.62 : 1; SIGNA.c = mkCanvas(Math.round(SIGNA.W * SIGNA.k), Math.round(SIGNA.H * SIGNA.k)); SIGNA.g = SIGNA.c.getContext('2d'); SIGNA.g.scale(SIGNA.k, SIGNA.k);
+  LETA.k = SIGNA.k; LETA.c = mkCanvas(Math.round(LETA.W * LETA.k), Math.round(LETA.H * LETA.k)); LETA.g = LETA.c.getContext('2d'); LETA.g.scale(LETA.k, LETA.k);
   NEONA.c = mkCanvas(NEONA.W, NEONA.H); NEONA.g = NEONA.c.getContext('2d'); NEONA.g.fillStyle = '#000'; NEONA.g.fillRect(0, 0, NEONA.W, NEONA.H);
 }
 function atlasCell(A) { const i = A.n++; const cols = A.W / A.cw; const col = i % cols, row = Math.floor(i / cols); const x0 = col * A.cw, y0 = row * A.ch; return { x0, y0, uv: [x0 / A.W, 1 - (y0 + A.ch) / A.H, (x0 + A.cw) / A.W, 1 - y0 / A.H] }; }
-function signCell(aspect, tall = 0) {   // shelf packing
-  const A = SIGNA, h = tall || (aspect > 16 ? 88 : aspect > 9 ? 104 : aspect === 6.5 ? 80 : aspect > 5 ? 112 : aspect > 2.2 ? 128 : 144), w = Math.min(A.W - 8, Math.max(96, Math.round(h * aspect / 8) * 8)); let s = A.shelves.find((q) => q.h === h && q.x + w <= A.W);
-  if (!s) { if (A.used + h > A.H) { console.warn('sign atlas full'); return { x0: 0, y0: A.H + 8, cw: w, ch: h, uv: [0, 0, 0.001, 0.001], full: true }; } s = { y: A.used, h, x: 0 }; A.used += h; A.shelves.push(s); }
+function signCell(aspect, tall = 0, A = SIGNA) {   // shelf packing
+  const h = tall || (aspect > 16 ? 88 : aspect > 9 ? 104 : aspect === 6.5 ? 80 : aspect > 5 ? 112 : aspect > 2.2 ? 128 : 144), w = Math.min(A.W - 8, Math.max(96, Math.round(h * aspect / 8) * 8)); let s = A.shelves.find((q) => q.h === h && q.x + w <= A.W);
+  if (!s) { if (A.used + h > A.H) { console.warn((A === SIGNA ? 'sign' : 'lettering') + ' atlas full'); return { x0: 0, y0: A.H + 8, cw: w, ch: h, uv: [0, 0, 0.001, 0.001], full: true }; } s = { y: A.used, h, x: 0 }; A.used += h; A.shelves.push(s); }
   const x0 = s.x, y0 = s.y; s.x += w; A.n++; return { x0, y0, cw: w, ch: h, uv: [(x0 + 1) / A.W, 1 - (y0 + h - 1) / A.H, (x0 + w - 1) / A.W, 1 - (y0 + 1) / A.H] };
 }
 function fitFont(g, text, family, weight, maxW, maxH, spacing = 0) {
@@ -126,7 +128,7 @@ class Frame {
 }
 const TOWN = { b: {}, glass: null, lamps: [] };
 function initTown() {
-  for (const k of ['siding', 'shingle', 'brick', 'trim', 'wood', 'roof', 'metal', 'paintedMetal', 'dark', 'awning', 'concreteV', 'signs', 'concrete', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve', 'slab', 'pblock']) TOWN.b[k] = new Bucket(k);
+  for (const k of ['siding', 'shingle', 'brick', 'trim', 'wood', 'roof', 'metal', 'paintedMetal', 'dark', 'awning', 'concreteV', 'signs', 'concrete', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve', 'slab', 'pblock', 'deck', 'iron', 'rust', 'gloss', 'mirror']) TOWN.b[k] = new Bucket(k);
   TOWN.glass = new GlassBuilder();
 }
 const C = (hex) => new THREE.Color(hex);

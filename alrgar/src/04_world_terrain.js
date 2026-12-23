@@ -239,7 +239,7 @@ const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
   let h = drawnHeight(x, z);
   const n = nearestRoad(x, z); if (n && n.d < n.half + 0.2) h = Math.max(h, n.y + 0.05);
-  for (const p of PLATFORMS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
+  for (const p of PLATFORMS) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
   for (const p of RAMPS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
   return Math.max(h, WORLD.waterLevel - 0.3);
 }
@@ -478,7 +478,7 @@ function buildMaterials() {
   MATS.roadRes = wetMat({ tex: TEX.asphalt, fray: 0.24, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
   MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
   MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.52, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
-  MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, polygonOffset: true });
+  MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
   MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.68, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });
@@ -489,6 +489,9 @@ function buildMaterials() {
   MATS.trim = wetMat({ grime: true, tex: { normalMap: TEX.wood.normalMap }, vcol: true, roughness: 0.62, wetDark: 0.9, wetRough: 0.6, wetScale: 0.4, normalScale: 0.3 });
   MATS.wood = wetMat({ grime: true, tex: TEX.wood, vcol: true, wetDark: 0.72, wetRough: 0.6, wetScale: 0.7 });
   MATS.roof = wetMat({ moss: true, tex: TEX.roof, vcol: true, roughness: 0.92, wetDark: 0.72, wetRough: 0.66, wetReflect: 0.08, wetScale: 1.0 });
+  MATS.deck = wetMat({ tex: TEX.deck, vcol: true, puddles: 0.25, wetDark: 0.58, wetRough: 0.5, wetReflect: 0.16, normalScale: 1.1 });
+  MATS.iron = wetMat({ grime: true, tex: TEX.iron, vcol: true, metalness: 0.3, wetDark: 0.72, wetRough: 0.6, wetScale: 0.8 });
+  MATS.rust = wetMat({ tex: TEX.rust, vcol: true, wetDark: 0.66, wetRough: 0.55, wetScale: 0.8 });
   MATS.metal = wetMat({ vcol: true, roughness: 0.45, metalness: 0.85, wetRough: 0.6, wetScale: 0.6 });
   MATS.paintedMetal = wetMat({ vcol: true, roughness: 0.5, metalness: 0.2, wetRough: 0.6, wetScale: 0.6 });
   MATS.dark = wetMat({ vcol: true, roughness: 0.8, wetScale: 0.5 });

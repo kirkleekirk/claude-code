@@ -59,7 +59,7 @@ function buildCast() {
   const st = (pos, yaw, hours, mode, extra = {}) => person(Object.assign({ pos: pos.clone(), yaw, hours, mode, still: true }, extra));
   if (PARK.benches) PARK.benches.forEach((b, i) => st(b.clone().setY(0.15), Math.atan2(-Math.sign(b.x), 0), i ? [10, 17] : [12, 19.5], 'sit', { top: i ? 0x6a3a2a : 0x3a4a6a, hair: 0xb0a890 }));
   { const rialto = SHOPS.find((s) => /GUTTED SALMON/i.test(s.s.sign || '')) || SHOPS[Math.floor(SHOPS.length / 2)]; const p = rialto.F.P(rialto.s.w / 2 - 0.7, 0.0, 0.9); st(p, Math.atan2(-Math.sign(p.x), 0.3), [19, 25.3], 'smoke', { top: 0x2a2a2a, hat: 0x1c2a44 }); const p2 = rialto.F.P(-rialto.s.w / 2 + 1.2, 0.0, 1.4); st(p2, Math.atan2(-Math.sign(p2.x), -0.4), [20, 24], 'idle', { top: 0x5a1a22 }); }
-  st(new THREE.Vector3(MARINA.x0 - 12.5, 0.65, MARINA.z + 1.1), Math.PI / 2, [5, 11.5], 'fish', { top: 0xc8a020, hat: 0xc8a020 });
+  st(MARINA.fish.clone(), Math.PI, [5, 11.5], 'fish', { top: 0xc8a020, hat: 0xc8a020 });
   st(new THREE.Vector3(23.2, 0, -241.5), 0.4, [6, 23], 'idle', { top: 0x8a6a40, hat: 0x8a2a22 });
   st(new THREE.Vector3(CANNERY.pos.x - 24.5, CANNERY.pos.y + 0.18, CANNERY.pos.z + 8), -Math.PI / 2, [16, 23.5], 'smoke', { top: 0x3a5a5a, hat: 0x1a1a1a });
   if (DINER.F) { const D = DINER, fy = D.floorY, b2 = D.seats.booths[1], b4 = D.seats.booths[3];

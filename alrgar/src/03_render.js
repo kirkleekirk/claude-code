@@ -202,7 +202,7 @@ function wetMat(o = {}) {
   if (o.tex) { if (o.tex.map) m.map = o.tex.map; if (o.tex.normalMap) m.normalMap = o.tex.normalMap; if (o.tex.roughnessMap) m.roughnessMap = o.tex.roughnessMap; }
   const gain = o.tex && o.tex.scan ? scanGain(o.tex.scan, o.norm, o.neutral) : null, sp = !!o.splat; if (gain && !sp) { m.color.r *= gain[0]; m.color.g *= gain[1]; m.color.b *= gain[2]; }
   if (o.fray) { m.alphaTest = 0.02; m.alphaToCoverage = true; }
-  const pkN = !!(m.normalMap && m.normalMap.userData.packedN), paint = pkN && o.tex.map && (o.tex === SCAN.siding || o.tex === SCAN.shingle), wear = !!o.markings && !!SCAN.wear && pkN, splat = !!o.splat && pkN && ['duff', 'gravel', 'sand', 'rock'].every((k) => SCAN[k]);
+  const pkN = !!(m.normalMap && m.normalMap.userData.packedN), paint = pkN && o.tex.map && (o.tex === SCAN.siding || o.tex === SCAN.shingle), wear = !!o.markings && !!SCAN.wear && pkN, splat = !!o.splat && pkN && ['duff', 'gravel', 'sand', 'rock'].every((k) => SCAN[k]), oxide = pkN && !!SCAN.rust && o.tex === SCAN.iron;
   if (o.normalScale !== undefined) m.normalScale.set(o.normalScale, o.normalScale);
   if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity ?? 1; }
   if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }
@@ -211,11 +211,11 @@ function wetMat(o = {}) {
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}`;
+  m.customProgramCacheKey = () => `wet${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY });
     sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
-    if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1;
+    if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1; if (oxide) sh.uniforms.tRust = { value: SCAN.rust.map };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWP; ${splat ? 'attribute vec4 aMix; varying vec4 vMix;' : ''}${o.mixed ? 'attribute vec4 aPbr; varying vec4 vPbr;' : ''}${o.fray ? 'attribute float aEdge; varying float vEdge;' : ''}
@@ -232,10 +232,11 @@ function wetMat(o = {}) {
     if (pkN) sh.fragmentShader = sh.fragmentShader
       .replace('#include <map_fragment>', splat ? SPLAT_GLSL : `vec3 pkS = texture2D( normalMap, vNormalMapUv ).xyz;   // normal x, normal y, roughness
         #include <map_fragment>`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        ' + (o.mixed ? 'roughnessFactor = vPbr.x * mix( 1.0, pkS.z, step( 0.01, vPbr.z ) );' : 'roughnessFactor *= pkS.z;') + (wear ? ' roughnessFactor *= 1.0 - 0.35 * tarMask;' : ''))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        ' + (o.mixed ? 'roughnessFactor = vPbr.x * mix( 1.0, pkS.z, step( 0.01, vPbr.z ) );' : oxide ? 'roughnessFactor *= mix( 0.5, 0.94, oxR );' : 'roughnessFactor *= pkS.z;') + (wear ? ' roughnessFactor *= 1.0 - 0.35 * tarMask;' : ''))
       .replace('#include <normal_fragment_maps>', `{ vec2 pn = pkS.xy * 2.0 - 1.0; vec3 mapN = vec3( pn * ${o.mixed ? 'vPbr.z' : 'normalScale'}, sqrt( max( 0.05, 1.0 - dot( pn, pn ) ) ) ); ${wear ? 'mapN.xy *= 1.0 - 0.75 * tarMask;' : ''} normal = normalize( tbn * mapN ); }
         #include <wet_normals>`);
     else sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#include <wet_normals>');
+    if (oxide) sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n        metalnessFactor *= 1.0 - oxR;');
     if (o.mixed) sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n        metalnessFactor = vPbr.y;').replace('#include <roughnessmap_fragment>', pkN ? '#include <roughnessmap_fragment>' : '#include <roughnessmap_fragment>\n        roughnessFactor = vPbr.x;');
     if (paint) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix( mix( vColor.rgb, vec3( 0.5 ), 0.55 ), vColor.rgb, clamp( ( diffuseColor.a - 0.12 ) / 0.6, 0.0, 1.0 ) ); diffuseColor.a = 1.0;   // the house colour is on the paint; where it has gone, dull grey cedar shows
         #include <color_fragment_wet>`);
@@ -243,7 +244,7 @@ function wetMat(o = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWP; ${o.mixed ? 'varying vec4 vPbr;' : ''}${o.fray ? 'varying float vEdge;' : ''}
-        ${wear ? 'uniform sampler2D uWear; float tarMask = 0.0;' : ''}
+        ${wear ? 'uniform sampler2D uWear; float tarMask = 0.0;' : ''}${oxide ? 'uniform sampler2D tRust; float oxR = 0.0;' : ''}
         ${splat ? 'varying vec4 vMix; uniform sampler2D tDuff, tDuffN, tGrav, tGravN, tSand, tSandN, tRock, tRockN;' : ''}
         uniform float uTime; uniform float uWet; uniform float uRain; uniform float uPudTh; uniform float uWetDark;
         uniform sampler2D uNoise; uniform vec4 uWetP; uniform vec4 uRoadP;
@@ -258,6 +259,13 @@ function wetMat(o = {}) {
         float paintMask = 0.0;
         float macro = texture2D( uNoise, vWP.xz * 0.0125 ).r;
         diffuseColor.rgb *= 0.84 + 0.32 * macro;
+        ${oxide ? `{   // sheet iron: every sheet has its own tone and its own share of rust, more in some reaches of the wall than others. The redder the tint it is built with, the more of it has gone
+          vec2 sid = floor( vMapUv * vec2( 4.0, 2.0 ) ); vec3 hs = fract( sin( vec3( dot( sid, vec2( 12.9898, 78.233 ) ), dot( sid, vec2( 39.346, 11.135 ) ), dot( sid, vec2( 73.156, 52.235 ) ) ) ) * 4375.8545 );
+          float wide = texture2D( uNoise, vec2( vWP.x + vWP.z, vWP.y * 0.7 + vWP.x * 0.3 ) * 0.019 ).g, share = clamp( 0.14 + 1.7 * ( 1.0 - vColor.b / max( vColor.r, 0.01 ) ) + ( wide - 0.5 ) * 1.1 + ( hs.x - 0.5 ) * 0.42, 0.02, 0.97 );
+          oxR = smoothstep( 1.0 - share - 0.1, 1.0 - share + 0.14, pkS.z );
+          vec3 zc = diffuseColor.rgb / max( vColor.rgb, vec3( 0.01 ) ), rc = texture2D( tRust, vMapUv * 1.2 + hs.yz * 0.7 ).rgb * vec3( ${(SCAN.rust ? scanGain('rust', 0.075) : [1, 1, 1]).map((v) => v.toFixed(3)).join(', ')} );
+          float rib = clamp( dot( zc, vec3( 0.333 ) ) * 5.0, 0.45, 1.25 );
+          diffuseColor.rgb = mix( zc * ( 0.8 + 0.36 * hs.y ), rc * rib * ( 0.75 + 0.6 * hs.z ), oxR ) * vColor.r; }` : ''}
         ${o.moss ? `{   // moss: in the damp patches of a roof, thicker on the north side
           vec3 wn = inverseTransformDirection( normalize( vNormal ), viewMatrix ); float mg = texture2D( uNoise, vWP.xz * 0.043 ).g * 0.5 + texture2D( uNoise, vWP.xz * 0.21 + 0.3 ).b * 0.34 + texture2D( uNoise, vWP.zx * 1.3 ).g * 0.16;
           float ms = smoothstep( 0.57, 0.76, mg - 0.05 * wn.z ) * step( 0.2, wn.y ) * step( 0.5, vWP.y ), g2 = dot( diffuseColor.rgb, vec3( 0.333 ) );

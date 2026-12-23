@@ -51,9 +51,9 @@ def sheet(out, file, names):
 def pack(out, root):
     import rooms, numpy as np
     from PIL import Image
-    shops, homes = list(rooms.SHOPS), list(rooms.HOMES); sw, sh = CELL['shop']; hw, hh = CELL['home']; n1 = math.ceil(len(shops) / COLS); n2 = math.ceil(len(homes) / (COLS * 2)); W, H = COLS * sw, (n1 + n2) * sh; A, Z, J = Image.new('RGB', (W, H)), Image.new('L', (W, H), 0), []
+    shops, homes = list(rooms.SHOPS), list(rooms.HOMES); sw, sh = CELL['shop']; hw, hh = CELL['home']; n1 = len(shops) // COLS; late = shops[n1 * COLS:]; assert len(homes) + 2 * len(late) <= math.ceil(len(homes) / (COLS * 2)) * COLS * 2; n2 = math.ceil(len(homes) / (COLS * 2)); W, H = COLS * sw, (n1 + n2) * sh; A, Z, J = Image.new('RGB', (W, H)), Image.new('L', (W, H), 0), []
     for i, n in enumerate(shops + homes):
-        s = spec(n); w, h = s['px']; q = i if n in rooms.SHOPS else i - len(shops); x, y = (q % COLS * sw, q // COLS * sh) if n in rooms.SHOPS else (q % (COLS * 2) * hw, n1 * sh + q // (COLS * 2) * hh); im = Image.open(f'{out}/{n}.png').resize((w, h), Image.LANCZOS); A.paste(im, (x, y)); Z.paste(Image.open(f'{out}/{n}_q.png'), (x, y))
+        s = spec(n); w, h = s['px']; q = i if n in rooms.SHOPS else i - len(shops); x, y = (q % COLS * sw, q // COLS * sh) if n in rooms.SHOPS else (q % (COLS * 2) * hw, n1 * sh + q // (COLS * 2) * hh); x, y = (W - sw * (len(late) - late.index(n)), H - sh) if n in late else (x, y); im = Image.open(f'{out}/{n}.png').resize((w, h), Image.LANCZOS); A.paste(im, (x, y)); Z.paste(Image.open(f'{out}/{n}_q.png'), (x, y))
         a = np.asarray(im, np.float32) / 255; l = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4); avg = np.minimum(l / (1 - 0.98 * l), 3).mean((0, 1))
         J.append(f"  {n}: [" + ', '.join(f'{v:.5f}'.rstrip('0').rstrip('.') for v in ((x + 1.5) / W, 1 - (y + h - 1.5) / H, (w - 3) / W, (h - 3) / H)) + f", {s['W']:.2f}, {s['H']}, {s['D']}, {s['C']:.2f}, {s['door']}, '{s['front']}', " + ', '.join(f'{v:.3f}' for v in avg) + '],')
     d = root + '/assets/rooms'; os.makedirs(d, exist_ok=True); A.save(d + '/pic.webp', quality=int(os.environ.get('Q', 62)), method=6); Z.save(d + '/z.webp', lossless=True, quality=100, method=6)
