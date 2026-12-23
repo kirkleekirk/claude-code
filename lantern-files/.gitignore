@@ -1,0 +1,5 @@
+# generated files: rebuild with the scripts, or see the delivered copies
+out/
+audio/*.wav
+audio/voice/
+__pycache__/
