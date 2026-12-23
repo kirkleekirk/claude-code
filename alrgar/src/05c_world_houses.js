@@ -179,7 +179,7 @@ function buildStreetSigns() {
     if (!['res', 'front', 'lane', 'rural', 'gravel'].includes(r.spec.style)) continue;
     for (const end of [false, true]) {
       const cr = crossRoadAt(r, end); if (!cr) continue;
-      const S = r.S, j = end ? Math.max(0, S.length - 6) : Math.min(5, S.length - 1), q0 = S[j];
+      const S = r.S; let j = end ? Math.max(0, S.length - 6) : Math.min(5, S.length - 1); if (r.spec.was && !end) while (j < 30 && !offRoads(S[j].x + S[j].tz * (r.spec.half + 1.7), S[j].z - S[j].tx * (r.spec.half + 1.7), 0.8)) j++; const q0 = S[j];   // the spur leaves at a slant: step along until the post is clear of both
       const tx = end ? -q0.tx : q0.tx, tz = end ? -q0.tz : q0.tz;                // pointing away from the junction
       const sx = q0.x + tz * (r.spec.half + 1.7), sz = q0.z - tx * (r.spec.half + 1.7);
       if (occGet(sx, sz) >= 3) continue;

@@ -141,14 +141,16 @@ function zoneFromRoads(p) {
   if (Math.abs(p.x - CANNERY.pos.x) < 40 && Math.abs(p.z - CANNERY.pos.z) < 30) return { name: 'Ashgrove Cannery', sub: 'The Waterfront' };
   if (p.x > MARINA.x0 - 40 && Math.abs(p.z - MARINA.z) < 30) return { name: 'Alrgar Marina', sub: 'The Waterfront' };
   if (Math.abs(p.x) < 30 && p.z > -215 && p.z < 215) return { name: 'Main Street', sub: 'Alrgar, Oregon' };
+  if (CABIN.pos && Math.hypot(p.x - CABIN.pos.x, p.z - CABIN.pos.z) < 26) return { name: 'Gus Fairweather’s Cabin', sub: 'Hollow Pine Woods' };
   const n = nearestRoad(p.x, p.z);
+  if (n && n.road.spec.id === 'gus' && n.d < 40) return { name: 'Logging Spur 4', sub: 'Hollow Pine Woods' };
   if (n && n.d < n.half + 30) { const nm = n.road.spec.name; const sub = n.road.spec.style === 'hwy' ? 'Hollow Sound' : (p.x < 0 ? 'West Hill, Alrgar' : 'East Side, Alrgar'); return { name: nm, sub }; }
   if (p.x < -60) return { name: 'Hollow Pine Woods', sub: 'Alrgar Island' };
   return { name: 'Alrgar', sub: 'Hollow Sound, Oregon' };
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt); updateRooms(dt);
+  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateRooms(dt);
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (audioOn()) harborSounds(dt);
 }

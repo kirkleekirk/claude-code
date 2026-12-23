@@ -82,7 +82,7 @@ function underCell(ci, cj) {
     const nr = nearestRoad(x, z), d = nr ? nr.d - nr.half : 99; if (d < 1.2) continue; const s = Math.min(x - shoreX(z), mainlandX(z) - x); if (s > -3) continue;
     const lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), wild = 1 - lawn, patch = fbm(x * 0.07, z * 0.07, 2, 61), y = () => drawnHeight(x, z) - 0.04; let id = null, f = 1;
     if (s > -15) id = a < 0.62 ? 'dry' : a < 0.74 ? 'weed' : a < 0.8 ? 'tuft' : null;                                                                    // the bluff above the beach
-    else if (wild > 0.5 && d < 5.5) { if (a > 0.86 && d > 3.0) id = 'fern'; else if (a < 0.1) id = 'weed'; else continue; }  // the verge: its grass comes below
+    else if (wild > 0.5 && d < 5.5 && !(nr && nr.road.spec.was)) { if (a > 0.86 && d > 3.0) id = 'fern'; else if (a < 0.1) id = 'weed'; else continue; }  // the verge: its grass comes below
     else if (wild > 0.5) id = a < 0.05 + 0.34 * smooth(0.36, 0.62, patch) ? 'fern' : a > 0.44 && a < 0.46 + 0.16 * smooth(0.42, 0.66, 1 - patch) ? 'salal' : a > 0.68 && a < 0.79 ? 'stick' : a > 0.79 && a < 0.86 ? 'tuft' : a > 0.985 ? (b < 0.4 ? 'stump' : 'log') : null;
     else { const wall = occGet(x + 2, z) === 2 || occGet(x - 2, z) === 2 || occGet(x, z + 2) === 2 || occGet(x, z - 2) === 2; if (!paved(x, z) && (wall ? a < 0.3 : a < 0.014 * smooth(0.62, 0.8, patch))) { id = b < 0.6 ? 'tuft' : b < 0.92 ? 'dry' : 'weed'; f = wall ? 0.42 : 0.26; } }   // lawns: only what the mower misses
     if (!id) continue; const w = (b - 0.5) * 0.14;

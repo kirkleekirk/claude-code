@@ -40,6 +40,8 @@
 05i_world_north.js
 05j_world_motel.js
 05k_world_motel_rooms.js
+05y_cabin.js
+05ya_cabin_inside.js
 06_world_nature.js
 06b_undergrowth.js
 07_weather_time.js

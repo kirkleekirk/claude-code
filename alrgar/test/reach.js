@@ -12,4 +12,7 @@
  reach('tomb door',P(CEMETERY.F,0,30),P(CEMETERY.F,0,-13.6));
  reach('Molly',P(CEMETERY.F,0,20),P(CEMETERY.F,4.1,-10.6));
  reach('ferry apron',[206,-500],[228,-534],70);
+ const SP=(t)=>{const S=ROADS.find(r=>r.spec.id==='gus').S,q=S.find(o=>o.s>=t)||S[S.length-1];return [q.x,q.z];};
+ reach('spur gate',SP(3),SP(40),60); reach('past the fallen fir',SP(78),SP(112),60); for (const [a,b] of [[112,150],[150,192],[192,236]]) reach('spur '+a+' to '+b+' m',SP(a),SP(b),60);
+ reach('cabin stove',SP(236),P(CABIN.F,0.4,1.6),60); reach('cabin sink',P(CABIN.F,0.4,1.6),P(CABIN.F,0.6,-3.4),20); reach('outhouse',SP(236),P(CABIN.F,9.0,2.0),60);
  return out.join('\n'); })()

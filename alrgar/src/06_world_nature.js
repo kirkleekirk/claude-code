@@ -160,6 +160,8 @@ function alphaMipFix(mat, maxMip = 4.0) {
   return mat;
 }
 const FOREST = { list: null, hi: null, imp: null, last: new THREE.Vector3(1e9, 0, 0), timer: 0 };
+const CLEARINGS = [];   // ground claimed after the town was laid out: { x, z, r } or a test f(x, z, s). The forest leaves it open without changing any other tree
+const lateClaim = (x, z, s) => { const n = nearestRoad(x, z); return (!!n && !!n.road.spec.was && n.d < n.half + 1.5 + 1.4 * s) || CLEARINGS.some((c) => (c.f ? c.f(x, z, s) : Math.hypot(c.x - x, c.z - z) < c.r + 1.3 * s)); };
 function scatterForest() {
   const r = mulberry32(8080), pts = [];
   const step = 8.2;
@@ -176,10 +178,12 @@ function scatterForest() {
     if (r() > dens) continue;
     const s = (0.62 + r() * 0.62 + (1 - town) * 0.18) * lerp(1, 0.72, Math.max(open, town));
     if (!occDiskFree(px, pz, 1.6 + 2.0 * s)) continue;              // never on a road, a house, a yard tree or the beach
-    const ry = r() * 6.28; if (YARDS.spots.some((y) => Math.hypot(y.x - px, y.z - pz) < y.r + 0.9 + 1.1 * s)) continue;   // somebody keeps a boat there
+    const ry = r() * 6.28; if (lateClaim(px, pz, s)) continue; if (YARDS.spots.some((y) => Math.hypot(y.x - px, y.z - pz) < y.r + 0.9 + 1.1 * s)) continue;   // somebody keeps a boat there
     pts.push({ x: px, y: drawnHeight(px, pz) - 0.12, z: pz, s, ry });
   }
   for (const y of YARDS.spots) occDisk(y.x, y.z, Math.max(1, y.r), 2);
+  { const q = mulberry32(4711), spec = ROAD_SPECS.find((o) => o.was); for (const o of oldLine(spec)) for (let k = 0; k < 2; k++) { const x = o.x + (q() - 0.5) * 9, z = o.z + (q() - 0.5) * 9, s = 0.72 + q() * 0.62, n = nearestRoad(x, z); if (lateClaim(x, z, s) || (n && n.d < n.half + 4.5 + 2 * s) || pts.some((p) => Math.abs(p.x - x) < 6 && Math.hypot(p.x - x, p.z - z) < 5.6)) continue; pts.push({ x, y: drawnHeight(x, z) - 0.12, z, s, ry: q() * 6.28 }); } }   // the wood has closed over the old line
+  occSettle();
   for (const f of FIR_SPOTS) pts.push({ x: f.x, y: drawnHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
@@ -195,7 +199,7 @@ function layFallen(geos, tex) {
   if (!ROADFIRS.length) return;
   const wood = wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.72, wetRough: 0.7, wetReflect: 0.05, wetScale: 0.6, normalScale: 1.2 }), leaf = foliageMat({ map: tex, vcol: true, fold: 0.5, under: 0.62, sheen: 0.22, rough: 0.8, color: FIRLOOK.color, env: FIRLOOK.env, thin: 0.3, spread: 0.52 }), soil = wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, roughness: 1, wetDark: 0.7, wetRough: 0.92, wetReflect: 0, wetScale: 0.8, normalScale: 2.6 });
   const top = (x, z) => Math.max(groundHeight(x, z), drawnHeight(x, z)), v = new THREE.Vector3(), nv = new THREE.Vector3();
-  ROADFIRS.forEach((f, fi) => {
+  const low = P().tex < 1024; ROADFIRS.forEach((f, fi) => {
     const r = mulberry32(5150 + fi), ki = fi % 2, K = FIR_KINDS[ki], s = f.len / K.H, dir = f.b.clone().sub(f.a).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.28)), g = geos[ki].clone(), P = g.attributes.position, N = g.attributes.normal, cut = g.groups[0].count;
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i); if (i < cut) v.y = Math.max(v.y, -0.1); v.multiplyScalar(s).applyQuaternion(q).add(f.a); nv.fromBufferAttribute(N, i).applyQuaternion(q); const gy = top(v.x, v.z), leafy = i >= cut;
@@ -209,11 +213,11 @@ function layFallen(geos, tex) {
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const p = base + i * 3 + j; L.idx.push(p, p + 1, p + 3, p + 1, p + 4, p + 3); } }
     const bits = new THREE.Mesh(bufGeo(L), leaf); bits.receiveShadow = true; scene.add(bits);
     // the root plate: a ragged disc of earth and stones, roots splayed and snapped
-    const side = new THREE.Vector3(-dir.z, 0, dir.x), up = new THREE.Vector3().crossVectors(side, dir).multiplyScalar(-1); if (up.y < 0) up.negate(); const E = meshBuf(), ns = 44, R0 = 1.75, ph = r() * 6, C0 = f.a.clone().addScaledVector(dir, -0.15); C0.y += 0.25;
-    const rim = (a) => R0 * (1 + 0.13 * Math.sin(a * 3 + ph) + 0.09 * Math.sin(a * 7 + ph * 2) + 0.05 * Math.sin(a * 13)) * (1 - 0.12 * Math.sin(a)), at = (a, q2, d) => C0.clone().addScaledVector(side, Math.cos(a) * q2 * rim(a)).addScaledVector(up, Math.sin(a) * q2 * rim(a)).addScaledVector(dir, d);
-    const RG = [...Array.from({ length: 11 }, (_, i) => [i / 10.4, 0]), [1.0, 1], [0.95, 1.6], [0.72, 2], [0.42, 2.4], [0.16, 3]];
+    const side = new THREE.Vector3(-dir.z, 0, dir.x), up = new THREE.Vector3().crossVectors(side, dir).multiplyScalar(-1); if (up.y < 0) up.negate(); const E = meshBuf(), ns = low ? 44 : 72, R0 = 1.75, ph = r() * 6, C0 = f.a.clone().addScaledVector(dir, -0.15); C0.y += 0.25;
+    const rim = (a) => R0 * (1 + 0.05 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 7 + ph * 2) + 0.045 * Math.sin(a * 13 + ph) + 0.03 * Math.sin(a * 23)) * (1 - 0.1 * Math.sin(a)), at = (a, q2, d) => C0.clone().addScaledVector(side, Math.cos(a) * q2 * rim(a)).addScaledVector(up, Math.sin(a) * q2 * rim(a)).addScaledVector(dir, d);
+    const RG = [...Array.from({ length: 11 }, (_, i) => [i / 10.4, 0]), [1.0, 1], [0.95, 1.6], [0.87, 1.74], [0.8, 1.86], [0.72, 2], [0.64, 2.107], [0.56, 2.213], [0.49, 2.307], [0.42, 2.4], [0.33, 2.6], [0.24, 2.82], [0.16, 3]];
     RG.forEach(([q2, d], i) => { for (let k = 0; k <= ns; k++) { const a = (k % ns) / ns * 6.28318, X = Math.cos(a) * q2 * R0, Y = Math.sin(a) * q2 * R0, n1 = fbm(X * 1.5 + 7 + d, Y * 1.5 + 3, 3, 61 + fi) - 0.5, n2 = fbm(X * 5.2 + d * 3, Y * 5.2, 2, 83 + fi) - 0.5, out = d ? lerp(-0.2, 0.62, d / 3) : -0.5 + 0.34 * Math.pow(q2, 3);
-      const p = at(a, q2 * (1 + 0.16 * n2), out + (d < 2.4 ? n1 * 0.62 + n2 * 0.3 : 0)); E.pos.push(p.x, p.y, p.z); E.uv.push(X * 0.9 + d * 0.3, Y * 0.9); const c = clamp(0.5 + n1 * 1.1 + n2 * 1.3 - (d ? 0.08 : 0), 0.16, 1.05), wet = 0.5 + 0.5 * n1; E.col.push(c * 0.74, c * lerp(0.6, 0.54, wet), c * lerp(0.46, 0.36, wet)); if (i && k) { const p2 = i * (ns + 1) + k, p1 = p2 - ns - 1; E.idx.push(p1 - 1, p1, p2 - 1, p1, p2, p2 - 1); } } });
+      const p = at(a, q2 * (1 + 0.16 * n2), out + (!d ? n1 * 0.62 + n2 * 0.34 : d < 2.9 ? n1 * 0.12 + n2 * 0.2 + (fbm(X * 9, Y * 9, 2, 97) - 0.5) * 0.24 : 0)); E.pos.push(p.x, p.y, p.z); E.uv.push(X * 0.9 + d * 0.3, Y * 0.9); const c = clamp((d ? 0.86 : 0.5) + n1 * 1.1 + n2 * 1.5, 0.2, 1.35), wet = 0.5 + 0.5 * n1; const old = d >= 1.6 ? smooth(0.3, 0.62, fbm(X * 2.3 + 1, Y * 2.3, 2, 71) + 0.12) : 0; E.col.push(c * lerp(0.74, 0.6, old), c * lerp(lerp(0.6, 0.54, wet), 0.66, old), c * lerp(lerp(0.46, 0.36, wet), 0.34, old)); /* the side towards the trunk is the old forest floor, moss and all */ if (i && k) { const p2 = i * (ns + 1) + k, p1 = p2 - ns - 1; E.idx.push(p1 - 1, p1, p2 - 1, p1, p2, p2 - 1); } } });
     const eg = new THREE.BufferGeometry(); for (const [k, q2, m] of [['position', E.pos, 3], ['uv', E.uv, 2], ['color', E.col, 3]]) eg.setAttribute(k, new THREE.Float32BufferAttribute(q2, m));
     eg.setIndex(E.idx); eg.computeVertexNormals(); if (new THREE.Vector3().fromBufferAttribute(eg.attributes.normal, (ns + 1) * 3 + 5).dot(dir) > 0) { const ix = []; for (let i = 0; i < E.idx.length; i += 3) ix.push(E.idx[i + 1], E.idx[i], E.idx[i + 2]); eg.setIndex(ix); eg.computeVertexNormals(); }
     { const n = eg.attributes.normal, P2 = eg.attributes.position; for (let i = 0; i < RG.length; i++) { const p1 = i * (ns + 1), p2 = p1 + ns, w = new THREE.Vector3(n.getX(p1) + n.getX(p2), n.getY(p1) + n.getY(p2), n.getZ(p1) + n.getZ(p2)).normalize(); n.setXYZ(p1, w.x, w.y, w.z); n.setXYZ(p2, w.x, w.y, w.z); } void P2; }
@@ -222,6 +226,13 @@ function layFallen(geos, tex) {
       for (let i = 0; i <= nseg; i++) { const t = i / nseg, rr3 = r0 * (1 - 0.86 * t); e2.crossVectors(d, e1).normalize(); const e3 = new THREE.Vector3().crossVectors(e2, d).normalize(); for (let k = 0; k <= ks; k++) { const w = k / ks * 6.28318, n = e2.clone().multiplyScalar(Math.cos(w)).addScaledVector(e3, Math.sin(w)); T.pos.push(p.x + n.x * rr3, Math.max(p.y + n.y * rr3, top(p.x, p.z) - 0.1), p.z + n.z * rr3); T.nor.push(n.x, n.y, n.z); T.uv.push(k / ks * 0.6, t * len2 / 1.2); const c = 0.62 - 0.22 * t; T.col.push(c, c * 0.86, c * 0.72); if (i && k) { const p2 = base + i * (ks + 1) + k, p1 = p2 - ks - 1; T.idx.push(p1 - 1, p2 - 1, p1, p1, p2 - 1, p2); } }
         p = p.clone().addScaledVector(d, len2 / nseg); d.addScaledVector(dir, bend * (0.4 + t)).addScaledVector(side, tw * Math.sin(t * 5 + a)); d.y -= r0 < 0.02 ? 0.22 : 0.07; d.normalize(); } };
     for (let k = 0; k < 74; k++) { const a = k * 2.4 + (r() - 0.5) * 0.5, big = k < 9, mid = k < 28; root(a, big ? 0.3 + r() * 0.2 : mid ? 0.45 + r() * 0.35 : 0.2 + r() * 0.75, big ? 1.5 + r() * 0.8 : mid ? 0.7 + r() * 0.9 : 0.3 + r() * 0.7, big ? 0.07 + r() * 0.035 : mid ? 0.022 + r() * 0.025 : 0.006 + r() * 0.009, big ? (r() - 0.35) * 0.3 : (r() - 0.6) * 0.7, (r() - 0.5) * (big ? 0.6 : 1.2)); }
+    // from the trunk the great roots run out over the old floor and snap at the rim; hair roots hang from it all the way round
+    const face = (u) => (u < 0.16 ? 0.66 : u < 0.42 ? lerp(0.62, 0.456, (u - 0.16) / 0.26) : u < 0.72 ? lerp(0.456, 0.347, (u - 0.42) / 0.3) : u < 0.95 ? lerp(0.347, 0.237, (u - 0.72) / 0.23) : u < 1 ? lerp(0.237, 0.07, (u - 0.95) / 0.05) : 0.07 - (u - 1) * 1.1);
+    const run = (a0, u0, u1, r0, r1, wig) => { const n = 9, ks = 7, base = T.pos.length / 3, w1 = r() * 6, C = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = lerp(u0, u1, t); return at(a0 + wig * Math.sin(t * 3.4 + w1) * t, u, face(u) + 0.02 + 0.05 * Math.sin(t * 7 + w1)); });
+      for (let i = 0; i <= n; i++) { const t = i / n, d = C[Math.min(n, i + 1)].clone().sub(C[Math.max(0, i - 1)]).normalize(), e2 = new THREE.Vector3().crossVectors(d, dir).normalize(), e3 = new THREE.Vector3().crossVectors(e2, d).normalize(), rr = lerp(r0, r1, Math.pow(t, 0.7)) * (1 + 0.12 * Math.sin(i * 2.3 + w1)); for (let k = 0; k <= ks; k++) { const w = k / ks * 6.28318, nn = e2.clone().multiplyScalar(Math.cos(w)).addScaledVector(e3, Math.sin(w)); T.pos.push(C[i].x + nn.x * rr, Math.max(C[i].y + nn.y * rr, top(C[i].x, C[i].z) - 0.1), C[i].z + nn.z * rr); T.nor.push(nn.x, nn.y, nn.z); T.uv.push(k / ks * 0.8, t * 1.6); const c = 0.66 - 0.2 * t; T.col.push(c, c * 0.88, c * 0.74); if (i && k) { const p2 = base + i * (ks + 1) + k, p1 = p2 - ks - 1; T.idx.push(p1 - 1, p2 - 1, p1, p1, p2 - 1, p2); } } } };
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + (r() - 0.5) * 0.35, big = k % 3 !== 1; run(a, 0.1, 0.95 + r() * 0.42, big ? 0.13 + r() * 0.05 : 0.08, 0.02 + r() * 0.02, 0.5 * (r() - 0.5)); if (big) run(a + (r() < 0.5 ? -1 : 1) * (0.16 + r() * 0.12), 0.45, 1.0 + r() * 0.35, 0.05, 0.012, 0.5 * (r() - 0.5)); }
+    for (let k = 0, n = low ? 26 : 60; k < n; k++) { const u = 0.2 + r() * 0.6; run(r() * 6.283, u, u + 0.25 + r() * 0.45, 0.008 + r() * 0.016, 0.003, 1.6 * (r() - 0.5)); }   // a net of finer ones between
+    for (let k = 0; k < 64; k++) root(r() * 6.283, 0.86 + r() * 0.14, 0.25 + r() * 0.75, 0.006 + r() * 0.012, (r() - 0.3) * 0.5, (r() - 0.5) * 1.4);
     const rt = new THREE.Mesh(bufGeo(T), wood); wood.side = THREE.DoubleSide; rt.castShadow = rt.receiveShadow = true; scene.add(rt);
   });
 }

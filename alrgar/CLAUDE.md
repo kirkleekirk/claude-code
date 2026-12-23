@@ -116,6 +116,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05ia_span_ends.js` | The ends of the Widow's Span: abutments and bridge seats, arched parapets, the 1931 end posts with their lanterns, sidewalk ramps, joints, the pipe railing. `agedCast(geo, colour, foot, seed)` colours old cast concrete with streaks and moss. `roadsideDress(…, bridge)` bolts the guardrail to the posts |
 | `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), the shell of Lorraine's office (walk-in, real glass, hinged door and bell; its inside is in 05x), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
 | `05k_world_motel_rooms.js` | Room 9's shell, door, salt lines, curtain, fogged mirror, the shower that runs by itself, the dying porch bulb (its furniture is in 05x), `updateMotel()` (sign stutter, office hours and door, shower, buzz, `STATE.indoor`) |
+| `05y_cabin.js` | **Checkpoint 8:** Hollow Pine Woods. `CABIN`: the site at the end of Logging Spur 4, Gus's A-frame from outside (roof, boarded glass with the painted mark, deck, steps, door), the yard (wood, radio mast, outhouse), `spurDress` (gate, SPUR 4 board, log deck, fallen fir), and the night events in `updateCabin`: knocks, the door that opens by itself, small wet footprints, the soaked page, eyes at the tree line. For tests: `CABIN.open`, `CABIN.haunt`, `CABIN.gaze`, `CABIN.quiet` |
+| `05ya_cabin_inside.js` | Inside the cabin (the sixth and last `Room`): loft, stove, footlocker with Old Testament, the spirit box on the map table, rotary phone, every picture frame turned to the wall, salt lines. Clue positions are in `CABIN.clues`. Daylight inside comes up when you step in (`CABIN.room.o.sky`) |
 | `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
 | `06b_undergrowth.js` | Ferns, salal, litter, grass blades near the camera |
 | `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
@@ -275,6 +277,7 @@ These are learned the hard way. Follow them.
 - **Put things on `drawnHeight(x, z)`** (the ground as the triangles draw it). `terrainHeight` is for deciding where.
 - `FLATS` pads can be turned (`ry`). `MEADOWS` makes the terrain itself a lawn. A new `openMark` re-rolls the whole forest, because they share one random sequence.
 - The town's layout depends on the order of `rand()`, `rr()` and `pick()` calls. When you rebuild something old, keep its calls or everything after it moves. New things use their own `mulberry32`.
+- **Claiming land after the town was laid out:** push a test to `CLEARINGS` (the forest skips those trees without re-rolling the rest) and mark `OCC` in `occSettle()`, never before the forest. A road that is moved keeps its old line in `was`, so the town's layout still sees the old one. Compare a list of everything's position before and after.
 - `UNDERS` darkens the ground below decks. `dryBox` keeps rain out from under a roof.
 - `TOWN.b.steel` is painted steel rusting through (the tint is the paint). `TOWN.b.rock` is laid stone. `riverRock()` builds a river-rock stack stone by stone. `strut(..., ends, true)` lays the wood grain along a timber.
 - `BEACH_CLEAR` keeps loose boulders and driftwood off built ground. `addWeed()` plants a weed by hand.
@@ -304,6 +307,8 @@ These are learned the hard way. Follow them.
 
 | 6 | **The big redo** (his request: "anything and everything you can do better"): light, ground, trees, cars, people, shops, houses, gas station, school, church, harbour, mill, water tower, cemetery, ferry dock, memorial, bandstand, pay phone, and the insides of the diner, the motel office and Room 9 (`docs/checkpoints/checkpoint-6`) | In progress. "This all looks really good" |
 
+| 8 | Hollow Pine Woods: Logging Spur 4, the fallen fir, Gus's cabin outside and in, its nights (`docs/checkpoints/checkpoint-8`) | Built, waiting for Shneegle's verdict |
+
 Checkpoint 4 contains:
 
 - **Lantern Hours Diner** (−26, −322):
@@ -332,7 +337,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Loop Road woods and Gus's cabin spur, the Mount Kettle glow.
+- The Mount Kettle glow.
 - Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
@@ -348,7 +353,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
 1. **Get Shneegle's verdict on checkpoint 5** (and 4) and fix what he flags. Known leftovers:
    - The aerial view shows a very uniform mainland forest.
    - The pickup model's bed is short, so the tarp is subtle.
-2. **Loop Road and Hollow Pine Woods.** 1 km of forest road and a 300 m logging spur up to Gus Fairweather's cabin. The current `gus` road is about 150 m; extend it.
+2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Rising fog at the slice edges; Mount Kettle's silhouette always visible over the ridge, with a faint red glow at night after the prologue.
 4. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
 

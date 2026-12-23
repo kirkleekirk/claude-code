@@ -57,6 +57,8 @@ function lookAtYP(from, to) { const d = new THREE.Vector3().subVectors(to, from)
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // motel-local camera helper: (lx, lz) are metres in the Driftwood frame, h = eye height above ground (or absolute y when abs)
 function mshot(lx, lz, h, ax, az, ah, abs) { const F = MOTEL.F, p = F.P(lx, 0, lz), q = F.P(ax, 0, az); p.y = abs ? h : groundHeight(p.x, p.z) + h; q.y = abs ? ah : groundHeight(q.x, q.z) + ah; return { pos: p, at: q }; }
+const cshot = (x0, z0, h0, x1, z1, y1) => { const F = CABIN.F, p = F.P(x0, 0, z0); if (h0 === null) p.y = groundHeight(p.x, p.z) + 1.62; else p.y = F.m.elements[13] + h0; return { pos: p, at: F.P(x1, y1, z1) }; };   // from the cabin's own frame; null: standing on the ground there
+const sshot = (s0, o0, h0, s1, o1, h1) => { const S = ROADS.find((r) => r.spec.id === 'gus').S, at = (s, o, h) => { const q = S.find((v) => v.s >= s) || S[S.length - 1]; return V3(q.x - q.tz * o, q.y + h, q.z + q.tx * o); }; return { pos: at(s0, o0, h0), at: at(s1, o1, h1) }; };   // along the spur
 const SHOTS = [
   { id: 'main-dusk', name: 'Main Street, dusk rain', ref: 'street', pos: V3(-1.4, 1.7, 172), at: V3(-0.2, 2.4, 40), hour: 17.55, rain: 0.55, fog: 0.15, mode: 'walk' },
   { id: 'main-night', name: 'Main Street, night', pos: V3(2.4, 1.65, 52), at: V3(-1.5, 2.6, -40), hour: 22.4, rain: 0.4, fog: 0.1, mode: 'walk' },
@@ -93,6 +95,14 @@ const SHOTS = [
   { id: 'room9-bath', name: 'Room 9, the bathroom mirror', fn: () => mshot(24.75, -26.6, 1.55, 26.5, -26.65, 1.42), hour: 3.1, rain: 0.3, fog: 0.1, mode: 'walk' },
   { id: 'gus-truck', name: 'Out back: Gus\'s truck', fn: () => mshot(-13, -48, 1.6, -4, -42.8, 1.2), hour: 18.4, rain: 0.25, fog: 0.15, mode: 'walk' },
   { id: 'gus-truck-day', name: 'Gus\'s truck, close', fn: () => mshot(-9.5, -47.5, 1.3, -4, -42.8, 0.9), hour: 14.2, rain: 0.1, fog: 0.05, mode: 'walk' },
+  { id: 'spur-gate', name: 'Spur 4, the gate', fn: () => sshot(2, 1.0, 1.6, 34, 0, 1.6), hour: 15.6, rain: 0.1, fog: 0.35, mode: 'walk' },
+  { id: 'spur-fir', name: 'Spur 4, the fallen fir', fn: () => sshot(76, -0.6, 1.6, 97, 0.6, 1.3), hour: 17.9, rain: 0.15, fog: 0.45, mode: 'walk' },
+  { id: 'cabin-dusk', name: 'Gus\'s cabin, dusk', fn: () => cshot(-1.2, 18.5, null, 0, 0, 2.3), hour: 17.75, rain: 0.1, fog: 0.4, mode: 'walk' },
+  { id: 'cabin-day', name: 'Gus\'s cabin, day', fn: () => cshot(5.4, 15.5, null, -0.3, 1, 1.9), hour: 13.2, rain: 0.05, fog: 0.15, mode: 'walk' },
+  { id: 'cabin-night', name: 'Gus\'s cabin, night', fn: () => cshot(1.6, 13.5, null, 0.2, 0, 2.0), hour: 22.2, rain: 0.2, fog: 0.4, mode: 'walk' },
+  { id: 'cabin-in', name: 'Inside Gus\'s cabin', fn: () => cshot(1.15, 3.9, 1.6, -1.1, -1.4, 1.15), hour: 14.0, rain: 0.1, fog: 0.1, mode: 'walk' },
+  { id: 'cabin-locker', name: 'The footlocker', fn: () => cshot(-0.55, 0.85, 1.25, -1.62, 0.85, 0.24), hour: 14.0, rain: 0.1, fog: 0.1, mode: 'walk' },
+  { id: 'cabin-radio', name: 'The spirit box', fn: () => cshot(-0.75, 2.45, 1.42, -1.3, 3.75, 0.82), hour: 21.5, rain: 0.2, fog: 0.3, mode: 'walk' },
   { id: 'motel-aerial', name: 'Aerial, the motel', fn: () => mshot(24, 20, 64, -6, -28, 0, true), hour: 15.6, rain: 0.0, fog: 0.0, fogScale: 0.22, mode: 'fly' },
   { id: 'diner-night', name: 'Lantern Hours, after closing', fn: () => { const p = V3(-6.6, 0, -307.2); p.y = groundHeight(p.x, p.z) + 1.5; return { pos: p, at: V3(-26, DINER.floorY + 2.9, -319.5) }; }, hour: 21.2, rain: 0.3, fog: 0.2, mode: 'walk' },
   { id: 'diner-dusk', name: 'Lantern Hours, the neon coming on', fn: () => { const p = V3(-4.2, 0, -331.5); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(-26, DINER.floorY + 2.6, -316.5) }; }, hour: 18.35, rain: 0.15, fog: 0.12, mode: 'walk' },

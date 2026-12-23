@@ -143,7 +143,8 @@ const ROAD_SPECS = [
   { id: 'east3', name: '3rd Street', style: 'res', half: 3.4, pts: [[6, 0], [44, 1], [76, -1], [130, -8], [196, -16]] },
   { id: 'east4', name: '4th Street', style: 'res', half: 3.4, pts: [[6, 70], [44, 71], [82, 72]] },
   { id: 'east5', name: '5th Street', style: 'res', half: 3.4, pts: [[6, 140], [40, 141], [73, 139], [112, 146], [150, 140]] },
-  { id: 'gus', name: 'Logging Spur 4', style: 'gravel', half: 2.2, pts: [[-371, -42], [-420, -38], [-470, -20], [-515, -8]] },
+  { id: 'gus', name: 'Logging Spur 4', style: 'gravel', half: 2.2, bulb: 6, pts: [[-371.6, -6], [-381, 14], [-398, 34], [-418, 51], [-436, 69], [-451, 88], [-462.5, 110], [-468, 134], [-467.5, 160], [-469, 184], [-476, 203]],
+    was: [[-371, -42], [-420, -38], [-470, -20], [-515, -8]] },   // was: where it ran before. The forest draws its trees from one long row of random numbers, so it still counts along the old line (occSettle puts things right afterwards)
   { id: 'hwyMain', name: 'Highway 9', style: 'hwy', half: 3.7, pts: [[545, -503], [600, -502.5], [662, -497], [740, -486]] },
 ];
 const ROADS = []; // {spec, S: [{x,y,z,s,tx,tz}], len}
@@ -281,8 +282,14 @@ function occRect(cx, cz, w, d, ang, v, test = false) { // oriented rectangle, an
   }
   return true;
 }
+const oldLine = (spec) => { const c = new THREE.CatmullRomCurve3(spec.was.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.max(2, Math.ceil(c.getLength() / 2)); return c.getSpacedPoints(n); };
+const offRoads = (x, z, m) => ROADS.every((r) => r.S.every((o) => Math.hypot(o.x - x, o.z - z) > r.spec.half + m));
+function occSettle() {   // once the forest stands: free the old line, mark the new one
+  for (const r of ROADS) { if (!r.spec.was) continue; const m = r.spec.half + 1.5; for (const q of oldLine(r.spec)) for (let u = -m; u <= m; u += 1) for (let v = -m; v <= m; v += 1) { const i = occIdx(q.x + u, q.z + v), n = nearestRoad(q.x + u, q.z + v); if (i >= 0 && OCC.a[i] === 1 && (!n || n.d > n.half + 2.2)) OCC.a[i] = 0; } for (const q of r.S) occDisk(q.x, q.z, m, 1); if (r.spec.bulb) { const e = r.S[r.S.length - 1]; occDisk(e.x, e.z, r.spec.bulb + 1.5, 1); } }
+  if (CABIN.F) { const s = SITES.find((o) => o.name === 'cabin'); occRect(s.cx, s.cz, s.hx * 2, s.hz * 2, s.ry, 2); for (const c of CABIN.keep) if (!nearestRoad(c.cx, c.cz) || nearestRoad(c.cx, c.cz).d > 4) occRect(c.cx, c.cz, c.hx * 2, c.hz * 2, c.ry, 2); for (const p of CABIN.path) occDisk(p.x, p.z, 1.2, 4); }
+}
 function occMarkRoads() {
-  for (const r of ROADS) { const m = r.spec.half + (r.spec.style === 'gravel' ? 1.5 : 2.2); for (const q of r.S) occDisk(q.x, q.z, m, 1); if (r.spec.bulb) { const e = r.S[r.S.length - 1]; occDisk(e.x, e.z, r.spec.bulb + 2.2, 1); } }
+  for (const r of ROADS) { const m = r.spec.half + (r.spec.style === 'gravel' ? 1.5 : 2.2); for (const q of r.spec.was ? oldLine(r.spec) : r.S) occDisk(q.x, q.z, m, 1); if (r.spec.bulb && !r.spec.was) { const e = r.S[r.S.length - 1]; occDisk(e.x, e.z, r.spec.bulb + 2.2, 1); } }
   // Main Street with sidewalks
   occRect(0, 0, 20, 420, 0, 1);
   // water
@@ -364,11 +371,11 @@ function buildTerrain() {
   const mixFn = (x, h, z, slope, c, w) => {
     const nr = nearestRoad(x, z), lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9, meadowAt(x, z)), 0, 1), s = Math.min(x - shoreX(z), mainlandX(z) - x), patch = fbm(x * 0.05, z * 0.05, 3, 22), big = fbm(x * 0.017, z * 0.017, 2, 21);
     w[0] = clamp((1 - lawn) * (0.35 + 1.1 * smooth(0.3, 0.6, big)) + lawn * 0.55 * smooth(0.56, 0.74, patch), 0, 1);
-    w[1] = nr ? (1 - smooth(nr.half + 0.9, nr.half + 2.6 + (patch - 0.5) * 2.4, nr.d)) : 0;
+    const spur = nr && nr.road.spec.was ? 1 - smooth(9, 22, nr.d) : 0; w[1] = nr ? (1 - smooth(nr.half + 0.9, nr.half + 2.6 + (patch - 0.5) * 2.4, nr.d)) * (1 - 0.86 * spur) : 0; if (spur > 0) w[0] = lerp(w[0], 0.55 + 0.45 * smooth(0.35, 0.6, patch), spur);
     w[2] = smooth(-5, 0.5, s); w[3] = smooth(0.2, 0.42, slope) * (1 - 0.6 * w[2]);
     const v = 0.8 + 0.42 * fbm(x * 0.13 + 3, z * 0.13, 2, 25), dry = smooth(0.5, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * lawn, wet = smooth(3, 11, s);
     c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
-    const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); c.multiplyScalar(1 - 0.46 * canopy);   // it is dark under the firs
+    const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); if (spur > 0) w[3] *= 1 - 0.6 * spur; c.multiplyScalar(1 - 0.46 * Math.max(canopy, spur * 0.7));   // it is dark under the firs
     const bank = smooth(-19, -14, s) * (1 - smooth(-5.5, -2.5, s)); if (bank > 0) { w[0] = lerp(w[0], smooth(0.4, 0.62, fbm(x * 0.21, z * 0.21 + h * 0.3, 2, 27)), bank); w[3] = lerp(w[3], smooth(0.56, 0.7, fbm(x * 0.11 + 5, z * 0.11, 2, 28)), bank * 0.85); c.multiplyScalar(lerp(1, 0.8, bank)); }   // the cut bank above the beach: grass, bare earth and rock in patches
     const u = underShade(x, z, h); if (u < 1) { c.multiplyScalar(u); w[0] = Math.max(w[0], Math.min(1, 1.6 * (1 - u)) * (1 - w[2])); }   // and bare under a floor
   };
@@ -481,12 +488,12 @@ function roadGeo(pts, half, { y = 0.02, follow = false, tile = 4, step = 2 } = {
 }
 
 // ribbon along road samples, following their heights; lateral/along metres in roadUV
-function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0, loose = 0, road = null) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half; loose > 0: a frayed edge that wide (see wetMat fray)
+function ribbonGeo(S, half, yOff = 0.05, tile = 4, inner = 0, edgeY = 0, loose = 0, road = null, clip = null) {   // inner > 0: a cambered strip, flat to +-inner, then falling to edgeY at +-half; loose > 0: a frayed edge that wide (see wetMat fray)
   // road: a paved surface; the third road coordinate says how clear a spot is of other roads (no paint, gutters or worn edges inside a junction), and what lies wholly under a bigger road is left out
-  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length, bulb = road && road.spec.bulb ? S[S.length - 1] : null;
+  const pos = [], nor = [], uv = [], ruv = [], ed = [], idx = [], hid = [], lw = Math.min(loose * 1.6, half * 0.9), LAT = clip ? Array.from({ length: 7 }, (_, i) => half * (i / 3 - 1)) : inner ? [-half, -inner, inner, half] : loose ? [-half, lw - half, half - lw, half] : road ? [-half, -half * 0.4, half * 0.4, half] : [-half, half], n = LAT.length, bulb = road && road.spec.bulb ? S[S.length - 1] : null;
   for (let i = 0; i < S.length; i++) {
     const p = S[i], nx = -p.tz, nz = p.tx; let under = !!road;
-    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, Math.min(otherRoad(x, z, road), bulb ? Math.hypot(x - bulb.x, z - bulb.z) - road.spec.bulb : 99)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * (1 - ruv[ruv.length - 1]) : 9); }
+    for (const l of LAT) { const x = p.x + nx * l, z = p.z + nz * l; pos.push(x, p.y + (inner && Math.abs(l) > inner ? edgeY : yOff), z); nor.push(0, 1, 0); uv.push(x / tile, z / tile); ruv.push(l, p.s, road ? smooth(-0.2, 1.4, Math.min(otherRoad(x, z, road), bulb ? Math.hypot(x - bulb.x, z - bulb.z) - road.spec.bulb : 99)) : 1); if (under && otherRoad(x, z, road, true) > -0.45) under = false; if (loose) ed.push(clip && i < 24 ? Math.min(half - Math.abs(l), otherRoad(x, z, clip) + 0.75 * loose + 0.35) : half - Math.abs(l)); else ed.push(road ? half - Math.abs(l) + 0.7 * (1 - ruv[ruv.length - 1]) : 9); }
     hid.push(under);
   }
   for (let i = 0; i < S.length - 1; i++) if (!(hid[i] && hid[i + 1])) for (let k = 0; k < n - 1; k++) { const b = i * n + k; idx.push(b, b + 1, b + n, b + 1, b + n + 1, b + n); }
@@ -512,10 +519,11 @@ function patchGeo(mat, [cx, cz, hx, hz], cell, sdf, Y, o = {}) {
 function buildRoadNetwork() {
   for (const r of ROADS) {
     const st = r.spec.style, half = r.spec.half;
-    const mat = st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
-    if (st === 'gravel') addStatic(ribbonGeo(r.S, half + 0.35, 0.03, 2.5, 0, 0, 0.55), mat); else { addStatic(ribbonGeo(r.S, half, 0.042 + 0.004 * roadRank(r) - 0.0015 * Math.min(2, roadUnder(r)), 4, 0, 0, 0, r), mat); }
+    const mat = r.spec.was ? MATS.spur : st === 'hwy' ? MATS.roadHwy : st === 'front' ? MATS.roadFront : st === 'gravel' ? MATS.gravelRoad : st === 'rural' ? MATS.roadRural : MATS.roadRes;
+    if (st === 'gravel') addStatic(ribbonGeo(r.S, half + 0.35, 0.03, 2.5, 0, 0, 0.55, null, r.spec.was ? r : null), mat); else { addStatic(ribbonGeo(r.S, half, 0.042 + 0.004 * roadRank(r) - 0.0015 * Math.min(2, roadUnder(r)), 4, 0, 0, 0, r), mat); }
+    if (r.spec.was) for (const o of [-0.84, 0.84]) addStatic(ribbonGeo(r.S.slice(4).map((p) => { const k = o + 0.1 * Math.sin(p.s * 0.21 + o) + 0.05 * Math.sin(p.s * 0.6); return { ...p, x: p.x - p.tz * k, z: p.z + p.tx * k }; }), 0.36, 0.045, 2.5, 0, 0, 0.3, null, r), MATS.rut);   // two ruts
     if (r.spec.bulb) { const e = r.S[r.S.length - 1], R = r.spec.bulb, dist = (x, z) => Math.hypot(x - e.x, z - e.z); patchGeo(mat, [e.x, e.z, R, R], 1.0, (x, z) => dist(x, z) - R, (x, z) => bulbAt(r, x, z).y + 0.05, { road: half, along: -50 });
-      patchGeo(MATS.shoulder, [e.x, e.z, R + 1.6, R + 1.6], 1.0, (x, z) => Math.max(dist(x, z) - R - 1.55, half + 0.1 - bulbAt(r, x, z).d), (x, z) => bulbAt(r, x, z).y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, dist(x, z)), { edge: true, tile: 2.5 }); }
+      patchGeo(r.spec.was ? MATS.spurEdge : MATS.shoulder, [e.x, e.z, R + 1.6, R + 1.6], 1.0, (x, z) => Math.max(dist(x, z) - R - 1.55, half + 0.1 - bulbAt(r, x, z).d), (x, z) => bulbAt(r, x, z).y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, dist(x, z)), { edge: true, tile: 2.5 }); }
   }
 }
 
@@ -529,6 +537,9 @@ function buildMaterials() {
   MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
   MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.52, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
   MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
+  MATS.spur = wetMat({ color: 0x8f8069, tex: TEX.gravel, fray: 0.7, puddles: 0.45, reflect: refl, wetDark: 0.6, wetRough: 0.6, wetReflect: 0.18, normalScale: 0.9, polygonOffset: true });   // a logging road: old gravel gone to earth
+  MATS.spurEdge = wetMat({ color: 0x867861, tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.66, wetRough: 0.74, wetReflect: 0.08, normalScale: 1.2, polygonOffset: true });
+  MATS.rut = wetMat({ color: 0x6b5c49, tex: TEX.gravel, fray: 0.6, puddles: 1.25, reflect: refl, wetDark: 0.55, wetRough: 0.42, wetReflect: 0.3, normalScale: 0.6, polygonOffset: true }); MATS.rut.polygonOffsetUnits = -8;
   MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.68, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
