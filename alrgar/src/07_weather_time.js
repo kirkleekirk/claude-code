@@ -119,7 +119,7 @@ function applyTimeAndWeather(dt) {
   // grade
   if (gradePass) {
     const gu = gradePass.uniforms;
-    gu.uSat.value = k.sat; gu.uContrast.value = k.con; gu.uGamma.value.setScalar(k.gam); gu.uLift.value.set(...k.lift); gu.uGain.value.set(...k.gain);
+    gu.uSat.value = k.sat; gu.uDim.value = STATE.indoor ? 0 : smooth(0.3, 0.95, k.night); gu.uContrast.value = k.con; gu.uGamma.value.setScalar(k.gam); gu.uLift.value.set(...k.lift); gu.uGain.value.set(...k.gain);
     gu.uShadowTint.value.set(...k.sh); gu.uHighTint.value.set(...k.hi); gu.uVignette.value = k.vig; gu.uGrain.value = SETTINGS.grain ? 0.04 : 0.0;
   }
   VOL.density = 0.06 * fogMul * (0.6 + k.night * 0.6) * (1 + rain * 0.4) * (STATE.indoor ? 0.3 : 1);

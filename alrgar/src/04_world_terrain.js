@@ -30,6 +30,11 @@ function quadGeo(w, h, tile = 1, u0 = 0, v0 = 0, u1 = null, v1 = null) { // faci
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([U0, V0, U1, V0, U1, V1, U0, V1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
 }
+function poleGeo(rTop, rBot, h, seg = 8, tile = 1, open = false) { // a round pole, post or log for the wood bucket: wrapped in the middle of the scan, there and back again, so it has no seam and none of the saw marks of the planks beside it
+  const g = cylGeo(rTop, rBot, h, seg, tile, open), uv = g.attributes.uv, n = (seg + 1) * 2, folds = Math.max(1, Math.round(Math.PI * 2 * Math.max(rTop, rBot) / (0.84 * tile)));
+  for (let i = 0; i < n; i++) { const a = (i % (seg + 1)) / seg * folds % 1; uv.setX(i, 0.3 + 0.42 * (1 - Math.abs(2 * a - 1))); }
+  return g;
+}
 function cylGeo(rTop, rBot, h, seg = 8, tile = 1, open = false) {
   const g = new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open);
   const uv = g.attributes.uv; const circ = Math.PI * 2 * Math.max(rTop, rBot);

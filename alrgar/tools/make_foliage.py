@@ -99,8 +99,8 @@ if want('under'):
     for i in range(n):
         t = i / (n - 1); y = H * (0.95 - 0.92 * t); env = np.interp(t, [0, 0.08, 0.3, 0.75, 1], [0.25, 0.6, 1.0, 0.62, 0.06]) * W * 0.47
         for sd in (-1, 1):
-            ln = env * (0.9 + 0.2 * r.random()); up = 0.24 + 0.4 * t; wd = (6.4 - 2.6 * t) * SS; x0 = W / 2; tip = (x0 + sd * ln, y - ln * up); c = np.array([46, 74, 30]) * (0.72 + 0.5 * r.random()) * (0.85 + 0.25 * t)
-            if r.random() < 0.05: c = np.array([112, 84, 40])
+            ln = env * (0.9 + 0.2 * r.random()); up = 0.24 + 0.4 * t; wd = (6.4 - 2.6 * t) * SS; x0 = W / 2; tip = (x0 + sd * ln, y - ln * up); c = np.array([56, 76, 34]) * (0.76 + 0.42 * r.random()) * (0.85 + 0.25 * t)
+            if r.random() < 0.014: c = np.array([92, 78, 42])
             k = np.linspace(0, 1, 13); ax = x0 + sd * ln * k; ay = y - ln * up * k ** 1.25; prof = wd * np.sin(np.clip(k * 1.05 + 0.12, 0, 1) * np.pi) ** 0.6; tooth = 1 + 0.22 * (np.arange(13) % 2)
             d.polygon([(a, b - p * q) for a, b, p, q in zip(ax, ay, prof, tooth)] + [(a, b + p * 0.75 * q) for a, b, p, q in list(zip(ax, ay, prof, tooth))[::-1]], fill=g8(c)); d.line(list(zip(ax, ay)), fill=g8(c * 1.32), width=SS)
     d.line([(W / 2, H), (W / 2, H * 0.04)], fill=(92, 84, 44, 255), width=4 * SS); sheet.paste(im.resize((256, 1024), Image.LANCZOS), (0, 0))

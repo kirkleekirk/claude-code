@@ -188,6 +188,41 @@ function scatterForest() {
   pts.forEach((p, i) => { q.setFromAxisAngle(UP, p.ry); m.compose(pv.set(p.x, p.y, p.z), q, sv.set(p.s, p.s * (0.92 + (i % 7) * 0.025), p.s)); m.toArray(FOREST.mats, i * 16); });
 }
 const FOREST_EXCLUDE = [];
+// The firs that came down across the road at the edges of the map: real trees laid on their side, the boughs underneath crushed flat, the root plate torn up with its earth.
+function layFallen(geos, tex) {
+  if (!ROADFIRS.length) return;
+  const wood = wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.72, wetRough: 0.7, wetReflect: 0.05, wetScale: 0.6, normalScale: 1.2 }), leaf = foliageMat({ map: tex, vcol: true, fold: 0.5, under: 0.62, sheen: 0.22, rough: 0.8, color: FIRLOOK.color, env: FIRLOOK.env, thin: 0.3, spread: 0.52 }), soil = wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, roughness: 1, wetDark: 0.7, wetRough: 0.92, wetReflect: 0, wetScale: 0.8, normalScale: 2.6 });
+  const top = (x, z) => Math.max(groundHeight(x, z), drawnHeight(x, z)), v = new THREE.Vector3(), nv = new THREE.Vector3();
+  ROADFIRS.forEach((f, fi) => {
+    const r = mulberry32(5150 + fi), ki = fi % 2, K = FIR_KINDS[ki], s = f.len / K.H, dir = f.b.clone().sub(f.a).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.28)), g = geos[ki].clone(), P = g.attributes.position, N = g.attributes.normal, cut = g.groups[0].count;
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i); if (i < cut) v.y = Math.max(v.y, -0.1); v.multiplyScalar(s).applyQuaternion(q).add(f.a); nv.fromBufferAttribute(N, i).applyQuaternion(q); const gy = top(v.x, v.z), leafy = i >= cut;
+      if (leafy) { nv.multiplyScalar(0.45); nv.y += 0.75; nv.normalize(); const lift = v.y - gy; if (lift < 0.35) v.y = gy + 0.03 + 0.32 * Math.exp((lift - 0.35) * 0.8) * (0.55 + 0.45 * Math.sin(v.x * 3.1 + v.z * 2.3)); else v.y -= 0.12 * (lift - 0.35); } else if (v.y < gy - 0.25) v.y = gy - 0.25;
+      P.setXYZ(i, v.x, v.y, v.z); N.setXYZ(i, nv.x, nv.y, nv.z);
+    }
+    g.computeBoundingSphere(); const tree = new THREE.Mesh(g, [wood, leaf]); tree.castShadow = tree.receiveShadow = true; scene.add(tree);
+    // broken boughs strewn over the asphalt
+    const L = meshBuf(); for (let k = 0; k < 15; k++) { const t = 0.3 + 0.55 * r(), sd = (r() < 0.5 ? -1 : 1) * (1.8 + r() * 4.2), cx = lerp(f.a.x, f.b.x, t) - dir.z * sd, cz = lerp(f.a.z, f.b.z, t) + dir.x * sd, a = r() * 6.28, l = 0.45 + r() * 1.1, w = l * 0.3, ca = Math.cos(a), sa = Math.sin(a), base = L.pos.length / 3, c = 0.6 + r() * 0.4;
+      for (const u of [0, 0.5, 1]) for (const o of [-1, 0, 1]) { const x = cx + ca * (u - 0.5) * l - sa * o * w, z = cz + sa * (u - 0.5) * l + ca * o * w; L.pos.push(x, top(x, z) + 0.035 + (o ? 0 : 0.05) * Math.sin(u * 3.1), z); L.nor.push(0, 1, 0); L.uv.push(0.02 + u * 0.97, 0.75 + o * 0.246); L.col.push(c, c, c); }
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const p = base + i * 3 + j; L.idx.push(p, p + 1, p + 3, p + 1, p + 4, p + 3); } }
+    const bits = new THREE.Mesh(bufGeo(L), leaf); bits.receiveShadow = true; scene.add(bits);
+    // the root plate: a ragged disc of earth and stones, roots splayed and snapped
+    const side = new THREE.Vector3(-dir.z, 0, dir.x), up = new THREE.Vector3().crossVectors(side, dir).multiplyScalar(-1); if (up.y < 0) up.negate(); const E = meshBuf(), ns = 44, R0 = 1.75, ph = r() * 6, C0 = f.a.clone().addScaledVector(dir, -0.15); C0.y += 0.25;
+    const rim = (a) => R0 * (1 + 0.13 * Math.sin(a * 3 + ph) + 0.09 * Math.sin(a * 7 + ph * 2) + 0.05 * Math.sin(a * 13)) * (1 - 0.12 * Math.sin(a)), at = (a, q2, d) => C0.clone().addScaledVector(side, Math.cos(a) * q2 * rim(a)).addScaledVector(up, Math.sin(a) * q2 * rim(a)).addScaledVector(dir, d);
+    const RG = [...Array.from({ length: 11 }, (_, i) => [i / 10.4, 0]), [1.0, 1], [0.95, 1.6], [0.72, 2], [0.42, 2.4], [0.16, 3]];
+    RG.forEach(([q2, d], i) => { for (let k = 0; k <= ns; k++) { const a = (k % ns) / ns * 6.28318, X = Math.cos(a) * q2 * R0, Y = Math.sin(a) * q2 * R0, n1 = fbm(X * 1.5 + 7 + d, Y * 1.5 + 3, 3, 61 + fi) - 0.5, n2 = fbm(X * 5.2 + d * 3, Y * 5.2, 2, 83 + fi) - 0.5, out = d ? lerp(-0.2, 0.62, d / 3) : -0.5 + 0.34 * Math.pow(q2, 3);
+      const p = at(a, q2 * (1 + 0.16 * n2), out + (d < 2.4 ? n1 * 0.62 + n2 * 0.3 : 0)); E.pos.push(p.x, p.y, p.z); E.uv.push(X * 0.9 + d * 0.3, Y * 0.9); const c = clamp(0.5 + n1 * 1.1 + n2 * 1.3 - (d ? 0.08 : 0), 0.16, 1.05), wet = 0.5 + 0.5 * n1; E.col.push(c * 0.74, c * lerp(0.6, 0.54, wet), c * lerp(0.46, 0.36, wet)); if (i && k) { const p2 = i * (ns + 1) + k, p1 = p2 - ns - 1; E.idx.push(p1 - 1, p1, p2 - 1, p1, p2, p2 - 1); } } });
+    const eg = new THREE.BufferGeometry(); for (const [k, q2, m] of [['position', E.pos, 3], ['uv', E.uv, 2], ['color', E.col, 3]]) eg.setAttribute(k, new THREE.Float32BufferAttribute(q2, m));
+    eg.setIndex(E.idx); eg.computeVertexNormals(); if (new THREE.Vector3().fromBufferAttribute(eg.attributes.normal, (ns + 1) * 3 + 5).dot(dir) > 0) { const ix = []; for (let i = 0; i < E.idx.length; i += 3) ix.push(E.idx[i + 1], E.idx[i], E.idx[i + 2]); eg.setIndex(ix); eg.computeVertexNormals(); }
+    { const n = eg.attributes.normal, P2 = eg.attributes.position; for (let i = 0; i < RG.length; i++) { const p1 = i * (ns + 1), p2 = p1 + ns, w = new THREE.Vector3(n.getX(p1) + n.getX(p2), n.getY(p1) + n.getY(p2), n.getZ(p1) + n.getZ(p2)).normalize(); n.setXYZ(p1, w.x, w.y, w.z); n.setXYZ(p2, w.x, w.y, w.z); } void P2; }
+    const earth = new THREE.Mesh(eg, soil); earth.castShadow = earth.receiveShadow = true; scene.add(earth);
+    const T = meshBuf(), root = (a, q0, len2, r0, bend, tw) => { const nseg = 6, ks = 6, base = T.pos.length / 3; let p = at(a, q0, -0.3), d = at(a, 1, -0.3).sub(C0).setLength(1).addScaledVector(dir, -0.15 - 0.55 * r()).normalize(); const e1 = dir.clone(), e2 = new THREE.Vector3();
+      for (let i = 0; i <= nseg; i++) { const t = i / nseg, rr3 = r0 * (1 - 0.86 * t); e2.crossVectors(d, e1).normalize(); const e3 = new THREE.Vector3().crossVectors(e2, d).normalize(); for (let k = 0; k <= ks; k++) { const w = k / ks * 6.28318, n = e2.clone().multiplyScalar(Math.cos(w)).addScaledVector(e3, Math.sin(w)); T.pos.push(p.x + n.x * rr3, Math.max(p.y + n.y * rr3, top(p.x, p.z) - 0.1), p.z + n.z * rr3); T.nor.push(n.x, n.y, n.z); T.uv.push(k / ks * 0.6, t * len2 / 1.2); const c = 0.62 - 0.22 * t; T.col.push(c, c * 0.86, c * 0.72); if (i && k) { const p2 = base + i * (ks + 1) + k, p1 = p2 - ks - 1; T.idx.push(p1 - 1, p2 - 1, p1, p1, p2 - 1, p2); } }
+        p = p.clone().addScaledVector(d, len2 / nseg); d.addScaledVector(dir, bend * (0.4 + t)).addScaledVector(side, tw * Math.sin(t * 5 + a)); d.y -= r0 < 0.02 ? 0.22 : 0.07; d.normalize(); } };
+    for (let k = 0; k < 74; k++) { const a = k * 2.4 + (r() - 0.5) * 0.5, big = k < 9, mid = k < 28; root(a, big ? 0.3 + r() * 0.2 : mid ? 0.45 + r() * 0.35 : 0.2 + r() * 0.75, big ? 1.5 + r() * 0.8 : mid ? 0.7 + r() * 0.9 : 0.3 + r() * 0.7, big ? 0.07 + r() * 0.035 : mid ? 0.022 + r() * 0.025 : 0.006 + r() * 0.009, big ? (r() - 0.35) * 0.3 : (r() - 0.6) * 0.7, (r() - 0.5) * (big ? 0.6 : 1.2)); }
+    const rt = new THREE.Mesh(bufGeo(T), wood); wood.side = THREE.DoubleSide; rt.castShadow = rt.receiveShadow = true; scene.add(rt);
+  });
+}
 function buildForest() {
   scatterForest();
   const tex = firCardTex(), low = P().tex < 1024;
@@ -195,6 +230,7 @@ function buildForest() {
   const barkMat = windify(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.72, wetRough: 0.7, wetReflect: 0.05, wetScale: 0.6, normalScale: 1.2 }), 0.4);
   const geos = FIR_KINDS.map((k) => makeFir(k, low ? 0.8 : 1)); FOREST.tris = geos.map((g) => g.attributes.position.count / 3);
   FOREST.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [barkMat, needleMat], k === 3 ? 24 : P().nearTrees); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
+  layFallen(geos, tex);
   const impTex = bakeImpostors(FIRIMP, geos, (k, unlit) => [unlit(TEX.bark.map, false), unlit(tex, true)]), quad = new THREE.PlaneGeometry(2, 2); FOREST.impTex = impTex;
   FOREST.look = new THREE.InstancedBufferAttribute(new Float32Array(FOREST.list.length), 1); FOREST.look.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aLook', FOREST.look);
   FOREST.imp = new THREE.InstancedMesh(quad, impostorMat(impTex, FIRIMP), FOREST.list.length); FOREST.imp.frustumCulled = false; FOREST.imp.count = 0; scene.add(FOREST.imp);

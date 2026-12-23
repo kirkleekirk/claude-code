@@ -123,7 +123,7 @@ const WALKS = []; const HDBG = { skip: 0, occ: 0, low: 0, slope: 0, ok: 0 };
 // ---------- poles and wires along residential streets ----------
 function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang }); perch('crow', 'pole', { x, y: y + h, z });
-  F.add('wood', cylGeo(0.12, 0.175, h + 0.6, 8, 1.2), 0, h / 2 - 0.3, 0, pc);
+  F.add('wood', poleGeo(0.12, 0.175, h + 0.6, 8, 1.2), 0, h / 2 - 0.3, 0, pc);
   F.box('wood', 0, 9.8, 0, 2.3, 0.11, 0.11, pc, 1);
   for (const dx of [-0.95, 0.95]) F.add('paintedMetal', cylGeo(0.05, 0.06, 0.2, 6), dx, 9.96, 0, C(0x6a8a7a));
   if (lamp) {
@@ -191,7 +191,7 @@ function buildStreetSigns() {
         const so = new THREE.CircleGeometry(0.38, 8); so.rotateZ(Math.PI / 8); const p = so.attributes.position, uv = so.attributes.uv;
         for (let i = 0; i < p.count; i++) { const u = 0.5 + p.getX(i) / 0.38 * 0.5 * stop.k, v = 0.5 + p.getY(i) / 0.38 * 0.5; uv.setXY(i, lerp(stop.uv[0], stop.uv[2], u), lerp(stop.uv[1], stop.uv[3], v)); }
         TOWN.b.signs.addMatrix(so, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.2, 0.06)), _white);
-        const back = cylGeo(0.385, 0.385, 0.03, 8, 1); back.rotateX(Math.PI / 2); back.rotateZ(Math.PI / 8); F.add('paintedMetal', back, 0, 2.2, 0.03, C(0x8a8e90));
+        const back = cylGeo(0.385, 0.385, 0.03, 8, 1); back.rotateX(Math.PI / 2); back.rotateZ(Math.PI / 8); F.add('metal', back, 0, 2.2, 0.03, C(0x77777a));
       }
     }
   }

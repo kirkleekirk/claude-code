@@ -241,11 +241,11 @@ function buildMotel() {
   { const run = 2.55, drop = 0.34, ang = Math.atan2(drop, run), len = Math.hypot(run, drop), yHi = FL + WH - 0.3, yc = yHi - drop / 2, zB1 = FZ + NB * RW + 0.6;
     F.box('roof', (XA0 - 0.1 + XB0 + 0.1) / 2, yc + 0.07, FZ + run / 2, XB0 - XA0 + 0.2, 0.12, len, roofCol(), 3, 0, ang); F.box('trim', (XA0 + XB0) / 2, yc, FZ + run / 2, XB0 - XA0 + 0.16, 0.03, len - 0.04, C(0xb9b19c), 1, 0, ang); { const M = new MeshBits(), P = subFrame(F, 0, yc - 0.016, FZ + run / 2, 0), t = Math.tan(ang); for (let x = XA0; x < XB0; x += 0.61) M.face([x, -t * -run / 2, -run / 2], [x + 0.012, -t * -run / 2, -run / 2], [x + 0.012, -t * run / 2, run / 2], [x, -t * run / 2, run / 2], [0, -1, 0]); M.put(P, 'dark', C(0x6a6456)); } F.box('trim', (XA0 - 0.6 + XB0 + 0.1) / 2, yHi - drop - 0.08, FZ + run, XB0 - XA0 + 0.7, 0.26, 0.1, fasc, 1);
     F.box('wood', (XA0 + XB0 + 0.2) / 2, FL + 2.4, FZ + run - 0.45, XB0 - XA0 + 0.4, 0.2, 0.24, C(0x4a3a2e), 1);
-    for (let k = 0; k <= NA - 2; k += 2) { const x = XA0 + k * RW; F.add('wood', cylGeo(0.1, 0.13, 2.4, 8, 1), x, FL + 1.2, FZ + run - 0.45, postC); colO(F, x - 0.18, x + 0.18, FZ + run - 0.63, FZ + run - 0.27); }
-    F.add('wood', cylGeo(0.1, 0.13, 2.4, 8, 1), XB0 - 2.0, FL + 1.2, FZ + run - 0.45, postC); colO(F, XB0 - 2.18, XB0 - 1.82, FZ + run - 0.63, FZ + run - 0.27);
+    for (let k = 0; k <= NA - 2; k += 2) { const x = XA0 + k * RW; F.add('wood', poleGeo(0.1, 0.13, 2.4, 8, 1), x, FL + 1.2, FZ + run - 0.45, postC); colO(F, x - 0.18, x + 0.18, FZ + run - 0.63, FZ + run - 0.27); }
+    F.add('wood', poleGeo(0.1, 0.13, 2.4, 8, 1), XB0 - 2.0, FL + 1.2, FZ + run - 0.45, postC); colO(F, XB0 - 2.18, XB0 - 1.82, FZ + run - 0.63, FZ + run - 0.27);
     F.box('roof', XB0 - run / 2, yc + 0.07, FZ + (zB1 - FZ) / 2, len, 0.12, zB1 - FZ, roofCol(), 3, 0, 0, ang); F.box('trim', XB0 - run / 2, yc, FZ + (zB1 - FZ) / 2, len - 0.04, 0.03, zB1 - FZ - 0.04, C(0xb9b19c), 1, 0, 0, ang); F.box('trim', XB0 - run, yHi - drop - 0.08, FZ + (zB1 - FZ) / 2, 0.1, 0.26, zB1 - FZ, fasc, 1);
     F.box('wood', XB0 - 2.1, FL + 2.4, FZ + (zB1 - FZ) / 2, 0.24, 0.2, zB1 - FZ - 0.2, C(0x4a3a2e), 1);
-    for (const z of [FZ + 2 * RW, FZ + 4 * RW]) { F.add('wood', cylGeo(0.1, 0.13, 2.4, 8, 1), XB0 - 2.1, FL + 1.2, z, postC); colO(F, XB0 - 2.28, XB0 - 1.92, z - 0.18, z + 0.18); } }
+    for (const z of [FZ + 2 * RW, FZ + 4 * RW]) { F.add('wood', poleGeo(0.1, 0.13, 2.4, 8, 1), XB0 - 2.1, FL + 1.2, z, postC); colO(F, XB0 - 2.28, XB0 - 1.92, z - 0.18, z + 0.18); } }
   // ---------- the rooms
   const lampAnchors = [];
   for (let k = 1; k <= NA; k++) { const x = XA0 + (k - 0.5) * RW, RF = new Frame(...F.P(x, FL, FZ).toArray(), ry); M.pos['r' + k] = F.P(x, FL, FZ + 2.4);
@@ -324,7 +324,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
     F.box('slab', (x0 + x1) / 2, (FL - 0.3) / 2, (zc0 + zc1) / 2, x1 - x0, FL + 0.3, zc1 - zc0, C(0xa9a59b), 2.1); platO(F, x0, x1, zc0, zc1, y0 + FL); dryBox(F, x0, x1, zc0, zc1, FL + 3.0);
     F.box('roof', (x0 + x1) / 2, FL + 3.1, (zc0 + zc1) / 2, x1 - x0 + 0.4, 0.14, zc1 - zc0 + 0.4, C(0x3c3f3a), 3, 0, 0.03); { const w = x1 - x0 + 0.36, l = zc1 - zc0 + 0.36, M3 = new MeshBits(), Q = subFrame(F, (x0 + x1) / 2, FL + 3.012, (zc0 + zc1) / 2, 0), t = Math.tan(0.03); F.box('trim', (x0 + x1) / 2, FL + 3.026, (zc0 + zc1) / 2, w, 0.02, l, C(0xb9b19c), 1, 0, 0.03); for (let u = -w / 2 + 0.2; u < w / 2; u += 0.4) M3.face([u, t * l / 2, -l / 2], [u + 0.012, t * l / 2, -l / 2], [u + 0.012, -t * l / 2, l / 2], [u, -t * l / 2, l / 2], [0, -1, 0]); M3.put(Q, 'dark', C(0x6a6456)); } F.box('trim', (x0 + x1) / 2, FL + 3.0, zc1 + 0.2, x1 - x0 + 0.4, 0.4, 0.12, C(MC.fascia), 1);
     F.box('wood', (x0 + x1) / 2, FL + 2.76, zc1 - 0.4, x1 - x0, 0.26, 0.26, C(0x4a3a2e), 1);
-    for (const px of [-26.6, -21.2, -15.6]) { F.add('wood', cylGeo(0.11, 0.14, 2.7, 8, 1), px, FL + 1.35, zc1 - 0.4, C(MC.post)); colO(F, px - 0.2, px + 0.2, zc1 - 0.6, zc1 - 0.2); }
+    for (const px of [-26.6, -21.2, -15.6]) { F.add('wood', poleGeo(0.11, 0.14, 2.7, 8, 1), px, FL + 1.35, zc1 - 0.4, C(MC.post)); colO(F, px - 0.2, px + 0.2, zc1 - 0.6, zc1 - 0.2); }
     for (const px of [-24.6, -17.6]) { F.box('fluor', px, FL + 2.96, zF + 2.6, 1.5, 0.05, 0.3, C(0xffffff)); F.box('paintedMetal', px, FL + 3.01, zF + 2.6, 1.56, 0.07, 0.36, C(0xb8b8b0)); addAnchor({ pos: F.P(px, FL + 2.9, zF + 2.6), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.8, 0.95, 1.0), power: 115, angle: 1.2, penumbra: 0.85, distance: 14, glow: 0.07, kind: 'fluor', group: 'street' }); }
     F.box('trim', -19.2, FL + 2.56, zF + 0.5, 2.2, 0.5, 0.06, C(0x1a2c2c), 1); for (const s of [-0.85, 0.85]) F.box('metal', -19.2 + s, FL + 2.94, zF + 0.5, 0.02, 0.3, 0.02, C(0x2a2c2c)); F.neon(-19.2, FL + 2.56, zF + 0.55, 2.0, 0.48, neonUV('OFFICE', '#ff5a4a', 'block', 4.2, '#ffe0d8'), 4.2, [16.4, 31.6], 0xff5a4a, 0, 0);
     mq(F, -18.45, FL + 1.52, zF + 0.054, 0.46, 0.2, M.uv.bell, 0, 'bSign'); } // (the bell card by the door)
@@ -391,7 +391,7 @@ function buildMotelLot(F, y0) {
   carAt(-24.0, -17.2, F.ry + Math.PI / 2 + 0.3, 'sedan', 0x5a5048);
   // two lamps on wooden poles, mercury-vapour, one at the front of the lot and one in the crook of the L
   for (const [lx, lz, ar] of [[-5.5, -13.5, 0.6], [11.5, -21.0, -2.2]]) { const p = F.P(lx, 0, lz), y = drawnHeight(p.x, p.z), B = TOWN.b, d = F.D(1, 0, 0).applyAxisAngle(UP, ar);
-    B.wood.add(cylGeo(0.12, 0.17, 8.6, 8), p.x, y + 4.3, p.z, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), p.x + d.x * 0.6, y + 8.55, p.z + d.z * 0.6, Math.atan2(-d.z, d.x), C(0x5a5a58));
+    B.wood.add(poleGeo(0.12, 0.17, 8.6, 8), p.x, y + 4.3, p.z, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), p.x + d.x * 0.6, y + 8.55, p.z + d.z * 0.6, Math.atan2(-d.z, d.x), C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), p.x + d.x * 1.1, y + 8.5, p.z + d.z * 1.1, Math.atan2(-d.z, d.x), C(0x8d9094));
     if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ roughness: 0.3, color: 0xc4c8c6, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);
     addAnchor({ pos: new THREE.Vector3(p.x + d.x * 1.1, y + 8.3, p.z + d.z * 1.1), dir: new THREE.Vector3(0.1, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 400, angle: 1.05, penumbra: 0.65, distance: 30, glow: 0.45, kind: 'mercury', group: 'street' });

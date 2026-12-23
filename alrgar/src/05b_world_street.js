@@ -143,7 +143,7 @@ function buildWireMesh() { // camera-facing ribbons, widened to at least one pix
 const LAMP_GEOS = [];
 function buildPole(x, z, opts = {}) {
   const B = TOWN.b, h = 11.2, pc = C(0x6a5a4a);
-  B.wood.add(cylGeo(0.12, 0.17, h, 8, 1.2), x, h / 2, z, 0, pc);
+  B.wood.add(poleGeo(0.12, 0.17, h, 8, 1.2), x, h / 2, z, 0, pc);
   B.wood.add(boxGeo(2.5, 0.11, 0.11, 1), x, 10.3, z, 0, pc);
   B.wood.add(boxGeo(1.6, 0.1, 0.1, 1), x, 9.1, z, 0, pc);
   for (const dx of [-1.05, 0, 1.05]) B.paintedMetal.add(cylGeo(0.05, 0.06, 0.2, 6), x + dx, 10.452, z, 0, C(0x6a8a7a));

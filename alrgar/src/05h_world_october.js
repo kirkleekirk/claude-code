@@ -44,7 +44,7 @@ function scarecrow(x, z, ry, shirt, arms) {   // work shirt and overalls stuffed
   const y = drawnHeight(x, z), F = new Frame(x, y, z, ry), r = mulberry32(Math.round(x * 13 + z * 7)), K = 'awning', S = C(shirt), D = C(0x35445c), H = C(0x2c2620), sack = C(0xa8926a), st = C(0xc8a45c), up = new THREE.Vector3(0, 1, 0);
   const limb = (a, b, r0, r1, col, bk = K) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), g = new THREE.CylinderGeometry(r1, r0, L, 10, 4, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = 1 + 0.12 * Math.sin(p.getY(i) * 31 + p.getX(i) * 17) * (Math.abs(p.getY(i)) < L * 0.49 ? 1 : 0.3); p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); g.computeVertexNormals(); F.add(bk, g, 0, 0, 0, col); };
   const tuft = (px, py, pz, dx, dy, dz, n = 9, l = 0.2) => { for (let i = 0; i < n; i++) { const d = new THREE.Vector3(dx + (r() - 0.5) * 1.1, dy + (r() - 0.5) * 0.8, dz + (r() - 0.5) * 1.1).normalize(), L = l * (0.6 + r() * 0.7), g = new THREE.CylinderGeometry(0.002, 0.006, L, 3, 1, true); g.translate(0, L / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d)); F.add('wood', g, px + (r() - 0.5) * 0.08, py, pz + (r() - 0.5) * 0.08, st); } };
-  F.add('wood', cylGeo(0.04, 0.055, 2.05, 8), 0, 1.0, -0.06, C(0x8a7a66)); limb([-0.78, 1.7, -0.05], [0.78, 1.66, -0.05], 0.03, 0.024, C(0x8a7a66), 'wood');
+  F.add('wood', poleGeo(0.04, 0.055, 2.05, 8), 0, 1.0, -0.06, C(0x8a7a66)); limb([-0.78, 1.7, -0.05], [0.78, 1.66, -0.05], 0.03, 0.024, C(0x8a7a66), 'wood');
   { const g = lathe([[0.17, 1.02], [0.2, 1.1], [0.215, 1.3], [0.23, 1.5], [0.21, 1.64], [0.13, 1.74], [0.07, 1.78]], 14); g.scale(1.12, 1, 0.68); F.add(K, g, 0, 0, 0, S); }   // shirt
   limb([-0.17, 1.66, 0], [-0.66, 1.6, 0.0], 0.1, 0.075, C(arms)); limb([0.17, 1.66, 0], [0.66, 1.56, 0.0], 0.1, 0.075, C(arms)); tuft(-0.68, 1.59, 0, -1, -0.5, 0); tuft(0.68, 1.55, 0, 1, -0.6, 0);
   { const g = lathe([[0.19, 0.84], [0.205, 0.9], [0.205, 1.12]], 14); g.scale(1.14, 1, 0.74); F.add(K, g, 0, 0, 0, D); F.box(K, 0, 1.28, 0.152, 0.24, 0.34, 0.012, D, 1); for (const s of [-1, 1]) { F.box(K, s * 0.1, 1.56, 0.135, 0.04, 0.26, 0.01, D, 1, 0, -0.24); limb([s * 0.1, 0.92, 0], [s * 0.13, 0.42, 0.02 * s], 0.115, 0.085, D); tuft(s * 0.13, 0.43, 0, 0, -1, 0, 8, 0.16); F.add('metal', cylGeo(0.012, 0.012, 0.01, 8), s * 0.1, 1.43, 0.162, C(0xb09a60), 0, Math.PI / 2); } F.box(K, 0, 1.31, 0.162, 0.13, 0.12, 0.006, D.clone().multiplyScalar(0.8), 1); }   // overalls
@@ -133,7 +133,7 @@ function bannerTex() {
 }
 const BANNERS = [];
 function buildFestivalBanner(z) {
-  const B = TOWN.b; for (const sx of [-1, 1]) { B.wood.add(cylGeo(0.1, 0.13, 8.4, 8), sx * 6.7, 4.2, z, 0, C(0x5a4a3a)); COLLIDERS.push({ x0: sx * 6.7 - 0.15, x1: sx * 6.7 + 0.15, z0: z - 0.15, z1: z + 0.15 }); }
+  const B = TOWN.b; for (const sx of [-1, 1]) { B.wood.add(poleGeo(0.1, 0.13, 8.4, 8), sx * 6.7, 4.2, z, 0, C(0x5a4a3a)); COLLIDERS.push({ x0: sx * 6.7 - 0.15, x1: sx * 6.7 + 0.15, z0: z - 0.15, z1: z + 0.15 }); }
   BANNERS.push(z); addWire(new THREE.Vector3(-6.7, 7.9, z), new THREE.Vector3(6.7, 7.9, z), 0.12, 0.012);
 }
 function pennants(z, r) {

@@ -610,10 +610,10 @@ const VOL = { density: 1 };
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
     uSat: { value: 0.85 }, uContrast: { value: 1.05 }, uShadowTint: { value: new THREE.Vector3(1, 1, 1) }, uHighTint: { value: new THREE.Vector3(1, 1, 1) },
-    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 } },
   vertexShader: FS_VERT,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uShadowTint, uHighTint; uniform float uSat, uContrast, uVignette, uGrain, uTime, uAspect, uCA, uLetterbox; uniform vec2 uRes;
+    uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uShadowTint, uHighTint; uniform float uSat, uContrast, uVignette, uGrain, uTime, uAspect, uCA, uLetterbox, uDim; uniform vec2 uRes;
     varying vec2 vUv;
     float h12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
     void main() {
@@ -623,7 +623,9 @@ const GradeShader = {
       c = max( c * uGain + uLift * ( 1.0 - c ), 0.0 );
       c = pow( c, 1.0 / uGamma );
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-      c = mix( vec3( l ), c, uSat );
+      float mx = max( c.r, max( c.g, c.b ) ), dim = uDim * ( 1.0 - smoothstep( 0.14, 0.56, mx ) );   // in the dark the eye loses colour, green first of all; whatever a lamp or a neon tube lights keeps it
+      c.g -= dim * 0.45 * max( 0.0, c.g - max( c.r, c.b ) );
+      c = mix( vec3( l ), c, uSat * ( 1.0 - 0.42 * dim ) );
       { vec3 k = clamp( c, 0.0, 1.0 ), lo = 0.44 * pow( k / 0.44, vec3( uContrast ) ), hi = 1.0 - 0.56 * pow( ( 1.0 - k ) / 0.56, vec3( uContrast ) ); c = mix( lo, hi, step( 0.44, k ) ); }   // an S-curve: shadows get deeper without ever clipping to black
       c *= mix( uShadowTint, uHighTint, smoothstep( 0.05, 0.75, l ) );
       float v = length( dc * vec2( uAspect, 1.0 ) );

@@ -5,7 +5,7 @@
 const BOAT = { solid: [], letters: [], lamps: [], web: [], webNow: [], n: 0 };
 const WEED = 0x2b2d21, PILE = 0x6e6152;
 function logPile(x, z, top, r = 0.19, seg = 7) {   // a tarred log: dark and weedy below the high-tide line
-  const w = WORLD.waterLevel, b = Math.max(drawnHeight(x, z) - 0.5, w - 1.6), t = Math.min(top, w + 0.9), W = TOWN.b.wood; if (b < t) W.add(cylGeo(r * 1.07, r * 1.14, t - b, seg, 1, top > t + 0.001), x, (t + b) / 2, z, 0, C(WEED)); const y0 = Math.max(b, t); if (y0 < top) W.add(cylGeo(r, r * 1.07, top - y0, seg, 1), x, (top + y0) / 2, z, 0, C(PILE));
+  const w = WORLD.waterLevel, b = Math.max(drawnHeight(x, z) - 0.5, w - 1.6), t = Math.min(top, w + 0.9), W = TOWN.b.wood; if (b < t) W.add(poleGeo(r * 1.07, r * 1.14, t - b, seg, 1, top > t + 0.001), x, (t + b) / 2, z, 0, C(WEED)); const y0 = Math.max(b, t); if (y0 < top) W.add(poleGeo(r, r * 1.07, top - y0, seg, 1), x, (top + y0) / 2, z, 0, C(PILE));
 }
 function steelPile(x, z, top) { const b = WORLD.waterLevel - 1.6; TOWN.b.metal.add(cylGeo(0.15, 0.15, top - b, 12, 1, true), x, (top + b) / 2, z, 0, C(0x5c5a55)); TOWN.b.trim.add(lathe([[0.148, 0], [0.17, 0.004], [0.17, 0.06], [0.02, 0.24], [0, 0.244]], 12), x, top - 0.045, z, 0, C(0xd4d2ca)); TOWN.b.dark.add(cylGeo(0.158, 0.158, 0.9, 12, 1, true), x, WORLD.waterLevel + 0.2, z, 0, C(0x24271c)); }
 function deckTop(F, x0, x1, z0, z1, Y, run = 'z', o = {}) {   // planks; run: the way the boards lie. Y: a height, or a function of local x. Laid in bays that end on a beam, each cut from another stretch of the picture
@@ -175,7 +175,7 @@ function gravelLot(cx, cz, hx, hz, seed) {   // a yard of potholed gravel that r
   surface('gravel', cx, cz, hx, hz); patchGeo(MATS.gravelRoad, [cx, cz, hx + 1.5, hz + 1.5], 0.9, sdf, (x, z) => drawnHeight(x, z) + 0.045, { edge: true, tile: 2.5 }); for (let x = cx - hx - 1; x < cx + hx + 1; x += 0.45) for (let z = cz - hz - 1; z < cz + hz + 1; z += 0.45) if (sdf(x, z) < -0.25) PAVED.add(pavedKey(x, z)); occRect(cx, cz, hx * 2, hz * 2, 0, 4); return sdf;
 }
 function yardCar(kind, x, z, ry, col) { placeCar('truck', x, z, ry, col, { kind, slope: true, prop: true }); COLLIDERS.push(obbOf(new Frame(x, 0, z, ry), -1.0, 1.0, -2.6, 2.6)); }
-function pillar(F, x, z, y0, y1, r, col, bucket = 'wood') { F.add(bucket, cylGeo(r, r * 1.12, y1 - y0, 8, 1), x, (y0 + y1) / 2, z, C(col)); }
+function pillar(F, x, z, y0, y1, r, col, bucket = 'wood') { F.add(bucket, (bucket === 'wood' ? poleGeo : cylGeo)(r, r * 1.12, y1 - y0, 8, 1), x, (y0 + y1) / 2, z, C(col)); }
 
 // =====================================================================================
 // THE MARINA

@@ -170,7 +170,7 @@ function buildDiner() {
   { const px = -8.2, pz = -303.4, py = drawnHeight(px, pz), PF = new Frame(px, py, pz, -Math.PI / 2);
     gusPhone(PF); addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
     DINER.phone.set(px, py, pz); }
-  for (const [lx, lz] of [[-12.5, -334], [-14.5, -306.5]]) { const y = drawnHeight(lx, lz); B.wood.add(cylGeo(0.12, 0.17, 9, 8), lx, y + 4.5, lz, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), lx + 0.6, y + 8.95, lz, 0, C(0x5a5a58));
+  for (const [lx, lz] of [[-12.5, -334], [-14.5, -306.5]]) { const y = drawnHeight(lx, lz); B.wood.add(poleGeo(0.12, 0.17, 9, 8), lx, y + 4.5, lz, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), lx + 0.6, y + 8.95, lz, 0, C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.3, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }
     addAnchor({ pos: new THREE.Vector3(lx + 1.1, y + 8.7, lz), dir: new THREE.Vector3(0.15, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 430, angle: 1.05, penumbra: 0.65, distance: 32, glow: 0.5, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: lx - 0.25, x1: lx + 0.25, z0: lz - 0.25, z1: lz + 0.25 }); }
@@ -335,13 +335,10 @@ function buildCheckpoint() {
   CHECK.eli.set(q.x - q.tx * 3.2 - q.tz * 1.6, 0, q.z - q.tz * 3.2 + q.tx * 1.6); CHECK.eli.y = groundHeight(CHECK.eli.x, CHECK.eli.z); CHECK.eliYaw = Math.atan2(-q.tx, -q.tz) + 0.25;
   edgeBlock(M, M.S.length - 7, 1);
 }
+const ROADFIRS = [];   // laid down with the forest (layFallen in 06_world_nature), which owns the trees
 function fallenTree(x, z, ang, len = 24) { // a fir across the road, roots torn up on one side
-  const B = TOWN.b, dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
-  const a = new THREE.Vector3(x, 0, z).addScaledVector(dir, -len / 2), b = new THREE.Vector3(x, 0, z).addScaledVector(dir, len / 2);
-  a.y = groundHeight(a.x, a.z) + 0.75; b.y = groundHeight(b.x, b.z) + 0.3;
-  const g = cylGeo(0.62, 0.26, len, 10, 1.5); g.rotateX(Math.PI / 2); const m = new THREE.Matrix4().lookAt(b, a, UP); m.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); B.wood.addMatrix(g, m, C(0x5a4636));
-  const root = cylGeo(1.7, 1.5, 0.6, 12, 1); root.rotateX(Math.PI / 2); const rm = new THREE.Matrix4().lookAt(b, a, UP); rm.setPosition(a.x, a.y + 0.3, a.z); B.dark.addMatrix(root, rm, C(0x3a2e24));
-  for (let k = 0; k < 11; k++) { const t = 0.25 + k * 0.065, p = new THREE.Vector3().lerpVectors(a, b, t), side = (k % 2 ? 1 : -1), up = 0.6 + (k % 3) * 0.35; segBox('wood', p, p.clone().add(new THREE.Vector3(-dir.z * side * (2.2 - t), up, dir.x * side * (2.2 - t))), 0.08, 0.08, C(0x4a3a2a)); }
+  const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)), a = new THREE.Vector3(x, 0, z).addScaledVector(dir, -len / 2), b = new THREE.Vector3(x, 0, z).addScaledVector(dir, len / 2);
+  a.y = groundHeight(a.x, a.z) + 0.85; b.y = groundHeight(b.x, b.z) + 0.55; ROADFIRS.push({ a, b, len });
   const n = Math.ceil(len / 1.5); for (let k = 0; k <= n; k++) { const p = new THREE.Vector3().lerpVectors(a, b, k / n); COLLIDERS.push({ x0: p.x - 0.7, x1: p.x + 0.7, z0: p.z - 0.7, z1: p.z + 0.7 }); }
 }
 function edgeBlock(road, i, dirSign) { // where the slice ends: a fallen fir and a barricade, the road closed past it
