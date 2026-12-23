@@ -13,9 +13,9 @@ function cutUV(text, aspect, font, fill, edge = null, weight = '400', wear = 0.2
   const sx = (cw / ch) / aspect; g.translate(cw / 2, ch / 2); g.scale(sx, 1); const size = fitFont(g, text, font, weight, cw * 0.96 / sx, ch * 0.86, 0); if (wide > 1) g.scale(clamp(cw * 0.96 / sx / Math.max(g.measureText(text).width, 1), 1, wide), 1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; if (edge) { g.strokeStyle = edge; g.lineWidth = Math.max(3, size * 0.1); g.strokeText(text, 0, size * 0.04); } g.fillStyle = fill; g.fillText(text, 0, size * 0.04);
   g.restore(); if (wear) { g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = wear; for (let u = 0; u < cw; u += 1024) g.drawImage(NZ.mid, x0 + u, y0, 1024, 512); g.restore(); } LETA.cache.set(key, uv); return uv;
 }
+const cutMat = () => (CIVIC.letterMat ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, alphaTest: 0.5, alphaToCoverage: MSAA(), envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 function cutLetters(F, x, y, z, w, h, text, font, fill, edge, weight, wear, tall, wide) {
-  if (!CIVIC.letterMat) CIVIC.letterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, alphaTest: 0.5, alphaToCoverage: MSAA(), envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const uv = cutUV(text, w / h, font, fill, edge, weight, wear, tall, wide); addStatic(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), CIVIC.letterMat, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)));
+  const uv = cutUV(text, w / h, font, fill, edge, weight, wear, tall, wide); addStatic(quadGeo(w, h, 1, uv[0], uv[1], uv[2], uv[3]), cutMat(), F.m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)));
 }
 // ---------- a steel window set back in its opening: small lights; o.hop = [a, b]: rows a to b sit in a heavier frame that tilts open ----------
 function steelSash(F, x, y, w, h, cols, rows, o = {}) {

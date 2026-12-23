@@ -5,6 +5,17 @@
 const TEX = {};
 let MAX_ANISO = 1;
 function mkCanvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function makeEndGrain(S = 256) {   // a sawn log seen end-on: growth rings, the dark heart, checks where it dried, a rim of bark
+  const c = mkCanvas(S), g = c.getContext('2d'), img = g.createImageData(S, S), d = img.data, r = mulberry32(77), checks = Array.from({ length: 8 }, () => [r() * 6.283, 0.4 + r() * 0.5, 0.012 + r() * 0.022]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, rr = Math.hypot(u, v), a = Math.atan2(v, u), q = rr * (1 + 0.035 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 7 + 2)), n = fbm(u * 4 + 9, v * 4, 3, 78), late = smooth(0.35, 1, 0.5 + 0.5 * Math.sin(q * 132 * (1 + 0.25 * q) + n * 5)), i = (y * S + x) * 4;
+    let k = 0.84 + 0.34 * n - 0.26 * late + 0.05 * Math.sin((u * 0.5 + v) * 60), heart = 1 - smooth(0.45, 0.62, q + (n - 0.5) * 0.2); let R = lerp(158, 132, heart) * k, G = lerp(134, 98, heart) * k, B = lerp(104, 70, heart) * k;
+    for (const [ca, len, w] of checks) { let da = Math.abs(((a - ca - 0.12 * Math.sin(q * 7 + ca)) % 6.2832 + 9.4248) % 6.2832 - 3.1416) * rr; if (q < len && da < w * (1 - q / len) + 0.004) { R *= 0.3; G *= 0.28; B *= 0.26; } }
+    if (q > 0.915) { const b = 0.7 + 0.6 * n; R = 62 * b; G = 50 * b; B = 40 * b; } else if (q > 0.895) { R *= 0.55; G *= 0.5; B *= 0.45; }
+    d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); return toTex(c, { srgb: true, repeat: false });
+}
 function noiseTile(size, period, oct, seed, contrast = 1.6) {
   const c = mkCanvas(size), g = c.getContext('2d'), img = g.createImageData(size, size), d = img.data;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -278,6 +289,7 @@ function buildTextures() {   // scanned surfaces when they are packed in this fi
   TEX.gravel = SCAN.gravel || makeGravel(S / 2);
   TEX.roof = SCAN.roof || makeRoof(S / 2);
   TEX.rock = SCAN.rock || TEX.concrete;
+  TEX.logEnd = { map: makeEndGrain(P().tex < 1024 ? 128 : 256) };
   TEX.deck = SCAN.deck || TEX.wood;     // planks lying across a pier
   TEX.iron = SCAN.iron || TEX.roof;     // corrugated iron
   TEX.rust = SCAN.rust || TEX.concrete; // plate gone to rust

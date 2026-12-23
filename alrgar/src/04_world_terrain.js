@@ -315,6 +315,10 @@ function buildShoulders() {
       const g = new THREE.BufferGeometry(); for (const [n, a, m] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['roadUV', ruv, 3], ['aEdge', ed, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, m)); g.setIndex(idx); if (!idx.length) continue;
       const A = new THREE.Vector3(...pos.slice(idx[0] * 3, idx[0] * 3 + 3)), B = new THREE.Vector3(...pos.slice(idx[1] * 3, idx[1] * 3 + 3)), D = new THREE.Vector3(...pos.slice(idx[2] * 3, idx[2] * 3 + 3)); if (B.sub(A).cross(D.sub(A)).y < 0) g.setIndex(idx.map((v, i) => (i % 3 === 1 ? idx[i + 1] : i % 3 === 2 ? idx[i - 1] : v))); g.computeVertexNormals(); addStatic(g, MATS.shoulder); } }
 }
+const UNDERS = [];   // the dark below decks and floors on piles: { x0, x1, z0, z1, y or f(x) }
+function underShade(x, z, h) {   // how much of the sky is left there: 1 in the open, a quarter well in under a low deck
+  let s = 0; for (const u of UNDERS) { const y = u.f ? u.f(x) : u.y; if (h > y - 0.05 || x < u.x0 - 9 || x > u.x1 + 9) continue; const d = Math.min(x - u.x0, u.x1 - x, z - u.z0, u.z1 - z), H = Math.max(0.6, y - h); s = Math.max(s, smooth(-0.5 * H, 1.4 * H, d)); } return 1 - 0.76 * s;
+}
 const LAWNS = [];   // mix(x, h, z, slope, colour, weights): the ground's make-up at a spot; LAWNS: { x0, x1, z0, z1, y(x, z) } grass laid over a graded lot
 function buildTerrain() {
   const cMoss = linCol(0x6f7848), cDuff = linCol(0x7a6a4c), cRock = linCol(0x6f6c66), cSand = linCol(0x8f8878), cWetSand = linCol(0x5f5a50), cVerge = linCol(0x66783e), cLawn = linCol(0x5c7634), cLawn2 = linCol(0x7a7a44), cGravel = linCol(0x8a857a), cDry = linCol(0x8e8450);
@@ -327,6 +331,7 @@ function buildTerrain() {
     const v = 0.8 + 0.42 * fbm(x * 0.13 + 3, z * 0.13, 2, 25), dry = smooth(0.5, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * lawn, wet = smooth(3, 11, s);
     c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); c.multiplyScalar(1 - 0.46 * canopy);   // it is dark under the firs
+    const u = underShade(x, z, h); if (u < 1) { c.multiplyScalar(u); w[0] = Math.max(w[0], Math.min(1, 1.6 * (1 - u)) * (1 - w[2])); }   // and bare under a floor
   };
   TERRA.mix = mixFn;
   const colorFn = (x, h, z, slope, c, w) => {
@@ -340,6 +345,7 @@ function buildTerrain() {
     c.lerp(cRock, smooth(0.22, 0.5, slope));
     c.multiplyScalar(0.86 + 0.3 * fbm(x * 0.13 + 3, z * 0.13, 2, 25)).lerp(cDry, smooth(0.56, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * 0.4 * (1 - smooth(0.2, 0.45, slope)));   // mid-scale patchiness: lighter dry grass, darker damp hollows
     const s = Math.min(x - shoreX(z), mainlandX(z) - x); c.lerp(cSand, smooth(-4, 1, s)); c.lerp(cWetSand, smooth(6, 13, s)); // whichever shore is nearer: the island's or the mainland's
+    c.multiplyScalar(underShade(x, z, h));
   };
   const mat = wetMat({ tex: TEX.ground, vcol: true, splat: true, puddles: 0.1, wetDark: 0.72, wetRough: 0.86, wetReflect: 0.04, normalScale: SCAN.grass ? 1.1 : 0.8, envI: 0.55 });
   // detailed town grid (3 m), base grid (12.5 m), horizon ring (80 m); each sinks where a finer one exists

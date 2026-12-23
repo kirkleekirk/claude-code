@@ -16,7 +16,7 @@ function buildMystery() {
   POLES.forEach((p) => { if (r() < 0.07) { const F = new Frame(p.x, p.y, p.z, p.ang); addSigil(F.P(-0.175, 1.1 + r() * 0.4, 0), F.D(-1, 0, 0), 0.24); } });
   for (const t of YARD_TREES) if (t.kind === 1 && r() < 0.05) { const nr = nearestRoad(t.x, t.z); if (!nr) continue; const q = nr.road.S[nr.i], d = new THREE.Vector3(q.x - t.x, 0, q.z - t.z).normalize(); addSigil(new THREE.Vector3(t.x, terrainHeight(t.x, t.z) + 1.5, t.z).addScaledVector(d, 0.21 * t.s + 0.02), d, 0.3); }
   if (CEMETERY.crypt) { const d = new THREE.Vector3().subVectors(CEMETERY.center, CEMETERY.crypt).setY(0).normalize(); addSigil(CEMETERY.crypt.clone().add(new THREE.Vector3(0, 1.9, 0)).addScaledVector(d, 0.2), d, 0.5); }
-  addSigil(new THREE.Vector3(MILL.pos.x - 11.2, MILL.pos.y + 2.2, MILL.pos.z + 9), new THREE.Vector3(-1, 0, 0), 1.3);
+  addSigil(new THREE.Vector3(MILL.pos.x - 11.025, MILL.pos.y + 2.35, MILL.pos.z - 2.2), new THREE.Vector3(-1, 0, 0), 1.5);   // on the mill, facing the gate
   if (MYST.sigils.length) { const m = new THREE.Mesh(BGU.mergeGeometries(MYST.sigils, false), new THREE.MeshStandardMaterial({ map: sigilTex(), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3 })); m.renderOrder = 2; scene.add(m); }
   // the lamp nearest the cemetery lane never quite stays on
   let best = 1e9; for (const a of LIGHTS.anchors) if (a.kind === 'sodium' && CEMETERY.gate) { const d = a.pos.distanceTo(CEMETERY.gate); if (d < best) { best = d; MYST.lamp = a; } }

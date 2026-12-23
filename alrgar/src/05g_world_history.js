@@ -143,8 +143,7 @@ function buildBandstand(l) {
   COLLIDERS.push({ x0: cx - R, x1: cx + R, z0: cz - R, z1: cz + R }); PLATFORMS.push({ x0: cx - R, x1: cx + R, z0: cz - R, z1: cz + R, y: 0.92 });
   PARK.bandstand = F.P(0, 1.0, 0);
 }
-// ---------- the Ashgrove mill: dead since 1987, fenced, rotting into the Sound ----------
-const MILL = { pos: new THREE.Vector3(), burner: new THREE.Vector3() };
+// ---------- chain-link (the mill's own story is in 05r_mill.js) ----------
 const CHAIN = [];
 function addChain(a, b, h) { // a run of chain-link between two ground points, h tall
   const len = Math.hypot(b.x - a.x, b.z - a.z), g = new THREE.BufferGeometry(), u = len / 0.32, v = h / 0.32;
@@ -152,49 +151,9 @@ function addChain(a, b, h) { // a run of chain-link between two ground points, h
   const n = new THREE.Vector3(-(b.z - a.z), 0, b.x - a.x).normalize(); g.setAttribute('normal', new THREE.Float32BufferAttribute([n.x, 0, n.z, n.x, 0, n.z, n.x, 0, n.z, n.x, 0, n.z], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, u, 0, u, v, 0, v], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); CHAIN.push(g.toNonIndexed());
 }
-function chainTex() { const S = 128, c = mkCanvas(S), g = c.getContext('2d'); g.clearRect(0, 0, S, S); g.strokeStyle = 'rgba(150,152,150,1)'; g.lineWidth = 2.2;
-  for (let k = -S; k <= 2 * S; k += S / 4) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + S, S); g.stroke(); g.beginPath(); g.moveTo(k, S); g.lineTo(k + S, 0); g.stroke(); }
-  const t = toTex(c, { srgb: true, repeat: true }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-function buildMill() {
-  const B = TOWN.b, zc = -405, sx = shoreX(zc), front = ROADS.find((r) => r.spec.id === 'front');
-  let fx = 0, best = 1e9; for (const q of front.S) { const d = Math.abs(q.z - zc); if (d < best) { best = d; fx = q.x; } }
-  const x0 = Math.max(fx + 16, sx - 30), L = 70, W = 22, H = 11, xc = x0 + W / 2, deckY = Math.max(addFlat(x0 - 4, zc, 14, L + 10, 8) + 0.2, 0.5);
-  // the big sawmill shed, half on land, half on pilings; corrugated walls, roof with panels gone
-  const F = new Frame(xc, deckY, zc, 0); const wallC = C(0x7a6a5a), rust = C(0x8a4a2a);
-  B.wood.add(boxGeo(W + 10, 0.4, L + 8, 2), xc + 4, deckY - 0.2, zc, 0, C(0x5a5048));
-  for (let x = x0 - 2; x <= x0 + W + 8; x += 4) for (let z = zc - L / 2 - 3; z <= zc + L / 2 + 3; z += 4) if (terrainHeight(x, z) < deckY - 0.5) pilings(B, x, z, deckY - 0.3, 0.25);
-  F.box('metal', -W / 2, H / 2, 0, 0.12, H, L, wallC, 2); F.box('metal', W / 2, H / 2, 0, 0.12, H, L, wallC, 2);
-  F.box('metal', 0, H / 2, -L / 2, W, H, 0.12, wallC, 2); F.box('metal', 0, H / 2, L / 2, W, H, 0.12, wallC, 2);
-  const rise = 4.5, half = W / 2 + 0.5, ang = Math.atan2(rise, W / 2), r = mulberry32(1987);
-  for (let k = 0; k < 14; k++) { if (r() < 0.22) continue; const z = -L / 2 + (k + 0.5) * L / 14; for (const sg of [-1, 1]) if (r() > 0.12) F.box('roof', sg * half / 2, H + rise / 2, z, half / Math.cos(ang), 0.1, L / 14 + 0.05, r() < 0.5 ? rust : C(0x6a5a4e), 2, 0, 0, sg * -ang); }
-  for (let k = 0; k < 15; k++) F.box('wood', 0, H + 0.2, -L / 2 + k * L / 14, W, 0.3, 0.25, C(0x4a3a2e), 1);
-  for (const zz of [L / 2, -L / 2]) F.add('metal', triPrism(W, rise, 0.12, 2), 0, H, zz - Math.sign(zz) * 0.06, wallC);
-  // broken clerestory windows and a few gaping wall panels
-  for (let k = -5; k <= 5; k++) for (const sg of [-1, 1]) { const z = k * 6; if (r() < 0.3) F.box('dark', sg * (W / 2 + 0.07), 7.8, z, 0.04, 1.6, 3.6, C(0x0c0c0c), 1); else TOWN.glass.add(F.P(sg * (W / 2 + 0.08), 7.8, z), F.D(sg, 0, 0), 3.4, 1.4, 3, 4, 0); }
-  for (let k = 0; k < 4; k++) F.box('dark', -W / 2 - 0.08, 2.6, -L / 2 + 8 + k * 16, 0.04, 5, 4.5, C(0x080808), 1);
-  const sF = new Frame(x0 - 0.12, deckY, zc, -Math.PI / 2); sF.sign(0, 9.6, 0.02, 20, 1.6, signUV('ASHGROVE TIMBER CO.', 'block', 12.5, '#5a5048', '#cfc6b0', 'MILL No. 1'));
-  // the wigwam burner: rusted steel cone with a wire-mesh cap, on a brick ring
-  const bx = x0 + W / 2, bz = zc + L / 2 + 26, by = drawnHeight(bx, bz);
-  addFlat(bx, bz, 22, 22, 6);
-  B.brick.add(cylGeo(9.6, 9.8, 1.4, 28, 2), bx, by + 0.5, bz, 0, C(0x9a6a5a));
-  const cone = cylGeo(2.2, 9.2, 22, 28, 2); B.paintedMetal.add(cone, bx, by + 1.2 + 11, bz, 0, C(0x7a3e22));
-  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; segBox('metal', new THREE.Vector3(bx + Math.cos(a) * 9.3, by + 1.2, bz + Math.sin(a) * 9.3), new THREE.Vector3(bx + Math.cos(a) * 2.3, by + 23.2, bz + Math.sin(a) * 2.3), 0.12, 0.12, C(0x5a2a18)); }
-  const cap = new THREE.SphereGeometry(2.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2); B.metal.add(cap, bx, by + 23.2, bz, 0, C(0x3a2a22));
-  B.dark.add(boxGeo(2.4, 2.6, 0.3), bx - 9.1, by + 2.4, bz, 0, C(0x0a0a0a));
-  // conveyor from the mill to the burner
-  segBox('metal', F.P(0, 9, L / 2), new THREE.Vector3(bx, by + 17, bz - 6), 1.4, 1.0, C(0x5a4a3e));
-  for (const t of [0.3, 0.65]) { const p = new THREE.Vector3().lerpVectors(F.P(0, 9, L / 2), new THREE.Vector3(bx, by + 17, bz - 6), t); B.metal.add(boxGeo(0.4, p.y - drawnHeight(p.x, p.z), 0.4), p.x, (p.y + drawnHeight(p.x, p.z)) / 2, p.z, 0, C(0x5a4a3e)); }
-  // log-pond pilings marching out into the water
-  for (let k = 0; k < 70; k++) { const z = zc - L / 2 + r() * (L + 60), x = sx + 12 + r() * 70; if (terrainHeight(x, z) > -5) continue; const h = 0.5 + r() * 2.5; B.wood.add(cylGeo(0.2, 0.26, h + 3, 6), x, WORLD.waterLevel + h / 2 - 1.5, z, 0, C(0x3a3028), (r() - 0.5) * 0.15, (r() - 0.5) * 0.15); }
-  // chain-link fence along Front Street with the sign everyone ignores
-  const f0 = new THREE.Vector3(x0 - 9, 0, zc - L / 2 - 6), f1 = new THREE.Vector3(x0 - 9, 0, bz + 14);
-  for (let z = f0.z; z < f1.z; z += 3) { const y0 = drawnHeight(f0.x, z), y1 = drawnHeight(f0.x, z + 3); B.metal.add(cylGeo(0.04, 0.04, 2.1, 6), f0.x, y0 + 1.0, z, 0, C(0x8a8a86));
-    if (Math.abs(z - zc) > 4) addChain(new THREE.Vector3(f0.x, y0, z), new THREE.Vector3(f0.x, y1, z + 3), 2.0); B.metal.add(cylGeo(0.025, 0.025, 3.0, 5), f0.x, (y0 + y1) / 2 + 2.0, z + 1.5, 0, C(0x8a8a86), Math.PI / 2); }
-  { const sp = new THREE.Vector3(f0.x - 0.05, drawnHeight(f0.x, zc - 8), zc - 8); const SF2 = new Frame(sp.x, sp.y, sp.z, -Math.PI / 2); SF2.sign(0, 1.4, 0.03, 1.4, 0.9, signUV('NO TRESPASSING', 'block', 1.55, '#e8e4da', '#9a2a22', 'ASHGROVE TIMBER CO.')); }
-  // a log truck nobody came back for
-  placeCar('truck', x0 - 4, zc + 12, 0.3, 0x6a4a32, { slope: true });
-  occRect(xc + 4, zc + 14, W + 30, L + 70, 0, 2); openMark(xc, zc, 60, 1);
-  COLLIDERS.push({ x0: x0, x1: x0 + W, z0: zc - L / 2, z1: zc + L / 2 }, { x0: bx - 9.5, x1: bx + 9.5, z0: bz - 9.5, z1: bz + 9.5 });
-  MILL.pos.set(xc, deckY, zc); MILL.burner.set(bx, by, bz);
+function chainTex() {   // galvanised wire, woven: every strand goes over one and under the next. One tile is 0.32 m, five diamonds
+  const S = 256, n = 5, c = mkCanvas(S), g = c.getContext('2d'), p = S / n, seg = (x0, y0, x1, y1) => { for (const [w, col, o] of [[4.4, '#4e5250', 0], [3.0, '#878c8a', -0.3], [1.1, '#c2c7c4', -0.8]]) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { g.beginPath(); g.moveTo(x0 + dx + o, y0 + dy + o); g.lineTo(x1 + dx + o, y1 + dy + o); g.stroke(); } } };
+  g.clearRect(0, 0, S, S); for (const pass of [0, 1]) for (let i = 0; i < n * 2; i++) for (let j = 0; j < n * 2; j++) { if ((i + j) % 2) continue; const x = i * p / 2, y = j * p / 2, up = (i % 2) ^ pass; if (up) seg(x, y, x + p / 2, y + p / 2); else seg(x + p / 2, y, x, y + p / 2); }
+  const t = toTex(c, { srgb: true, repeat: true }); return t;
 }
 function buildHistory() { buildGhostSigns(); buildMarker(); buildMemorialPark(); buildMill(); }

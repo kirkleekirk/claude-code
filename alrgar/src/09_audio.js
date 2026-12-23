@@ -31,8 +31,8 @@ function startAudio() {
 }
 function updateAudio(dt) {
   if (!AUDIO.ctx) return; const t = AUDIO.ctx.currentTime, r = STATE.rain;
-  const ins = STATE.indoor ? 1 : 0; // indoors the hiss drops away and the rain drums on the roof instead
-  AUDIO.rainG.gain.setTargetAtTime(r * (ins ? 0.12 : 0.55), t, 0.4); AUDIO.roofG.gain.setTargetAtTime(r * (ins ? 0.6 : 0.35), t, 0.4);
+  const I = MILL.inside, c = camera.position, shed = I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, ins = STATE.indoor || shed ? 1 : 0; // indoors the hiss drops away and the rain drums on the roof instead
+  AUDIO.rainG.gain.setTargetAtTime(r * (ins ? 0.12 : 0.55), t, 0.4); AUDIO.roofG.gain.setTargetAtTime(r * (shed ? 0.95 : ins ? 0.6 : 0.35), t, 0.4);
   const gust = 0.5 + 0.5 * Math.sin(U.time.value * 0.23) * Math.sin(U.time.value * 0.071 + 1);
   AUDIO.windG.gain.setTargetAtTime((0.08 + gust * (0.1 + r * 0.25)) * (ins ? 0.35 : 1), t, 0.8); AUDIO.windF.frequency.setTargetAtTime(250 + gust * 500, t, 0.8);
 }
