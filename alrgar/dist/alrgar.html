@@ -1197,7 +1197,8 @@ class FogLightPass extends Pass {
           sum += max( dot( v, N ) - 0.004 * z - 0.02, 0.0 ) / ( vv + 0.06 ) * smoothstep( 9.0, 2.0, vv );
         }
         float ao = clamp( 1.0 - sum * 0.21, 0.0, 1.0 ), q = clamp( z / AO_FAR, 0.0, 0.9999 ) * 255.0;
-        gl_FragColor = vec4( pow( ao, 1.25 ), floor( q ) / 255.0, fract( q ), 1.0 );
+        ao = pow( ao, 1.25 ); ao += 0.28 * ( 1.0 - ao ) * ( 1.0 - ao );   // even the tightest corner still gets some light
+        gl_FragColor = vec4( ao, floor( q ) / 255.0, fract( q ), 1.0 );
       }` });
     this.aoBlurU = { tAO: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) } };
     this.aoBlur = new THREE.ShaderMaterial({ uniforms: this.aoBlurU, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
@@ -2661,6 +2662,20 @@ function propCan(F, kind = 0) {   // yard cans: galvanised steel or green plasti
   if (kind === 0) { const n = 12, R = 0.24, m = new MeshBits(), c = C(0xa8aeb0); for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * 6.283, b = (i + 1) / (n * 2) * 6.283, r0 = R * (i % 2 ? 0.975 : 1.0), r1 = R * (i % 2 ? 1.0 : 0.975); m.quad([Math.sin(a) * r0 * 0.9, 0.0, Math.cos(a) * r0 * 0.9], [Math.sin(b) * r1 * 0.9, 0.0, Math.cos(b) * r1 * 0.9], [Math.sin(b) * r1, 0.66, Math.cos(b) * r1], [Math.sin(a) * r0, 0.66, Math.cos(a) * r0]); } m.put(F, 'metal', c); F.add('metal', lathe([[0.268, 0.63], [0.272, 0.67], [0.25, 0.69], [0.16, 0.735], [0, 0.755]], 18), 0, 0, 0, c.clone().multiplyScalar(1.08)); F.box('metal', 0, 0.775, 0, 0.13, 0.016, 0.022, c); for (const s of [-1, 1]) { F.box('metal', s * 0.055, 0.762, 0, 0.012, 0.03, 0.022, c); F.box('metal', s * 0.262, 0.5, 0, 0.02, 0.018, 0.13, c); } }
   else { const c = C(kind === 1 ? 0x2f4a3a : 0x4a4038); F.add('paintedMetal', lathe([[0, 0.0], [0.19, 0.0], [0.2, 0.02], [0.245, 0.6], [0.262, 0.605], [0.262, 0.64]], 16), 0, 0, 0, c); F.add('paintedMetal', lathe([[0.275, 0.615], [0.278, 0.655], [0.26, 0.67], [0.12, 0.72], [0.1, 0.735], [0, 0.74]], 16), 0, 0, 0, c.clone().multiplyScalar(0.85)); F.box('paintedMetal', 0, 0.755, 0, 0.12, 0.03, 0.03, c); for (const s of [-1, 1]) F.box('paintedMetal', s * 0.262, 0.56, 0, 0.03, 0.03, 0.12, c); }
 }
+// ---------- a sheet of hand-painted boards. store: { cells, sheet, mat }; cell(id, x, y, w, h, colour, draw, age, bare, nails) paints one, board(F, id, …, { store }) puts it up ----------
+function paintedSheet(store, W, H, seed) {
+  const k = P().tex < 1024 ? 0.6 : 1, c = mkCanvas(W * k, H * k), g = c.getContext('2d'), r = mulberry32(seed); g.scale(k, k);
+  const T = (t, x, y, px, font, col, o = {}) => { g.font = `${o.w || 400} ${px}px ${font}`; g.fillStyle = col; g.textAlign = o.a || 'center'; g.textBaseline = 'alphabetic'; const m = g.measureText(t).width; if (o.max && m > o.max) { g.save(); g.translate(x, y); g.scale(o.max / m, 1); g.fillText(t, 0, 0); g.restore(); } else g.fillText(t, x, y); };
+  const cell = (id, x, y, w, h, bg, draw, age = 1, bare = '#6f675a', nails = true) => {
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = bg; g.fillRect(0, 0, w, h); draw(w, h);
+    const pat = (n, sx, sy, mode, a) => { const p = g.createPattern(n, 'repeat'); p.setTransform(new DOMMatrix([sx, 0, 0, sy, r() * 500, r() * 500])); g.globalCompositeOperation = mode; g.globalAlpha = a; g.fillStyle = p; g.fillRect(0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+    pat(NZ.low, 1.7, 2.1, 'multiply', 0.32 * age); pat(NZ.streak, 0.8, 1.4, 'overlay', 0.45 * age);
+    for (let i = 0; i < 26 * age * (w * h / 60000 + 0.4); i++) { const X = r() * w, Y = r() < 0.6 ? (r() < 0.5 ? r() ** 2 * h * 0.3 : h - r() ** 2 * h * 0.3) : r() * h, n = 3 + r() * 9; g.fillStyle = bare; g.globalAlpha = 0.75; g.beginPath(); for (let m = 0; m < 9; m++) { const a = m / 9 * 6.283, d = n * (0.35 + r() * 0.8); g[m ? 'lineTo' : 'moveTo'](X + Math.cos(a) * d * 1.8, Y + Math.sin(a) * d * 0.7); } g.fill(); g.globalAlpha = 1; }   // paint gone
+    if (nails) for (const X of [w * 0.04, w * 0.96, ...(w > 700 ? [w * 0.35, w * 0.65] : [])]) for (const Y of [h * 0.1, h * 0.9]) { g.fillStyle = '#3a2214'; g.beginPath(); g.arc(X, Y, 2.6, 0, 7); g.fill(); const L = h * (0.12 + 0.3 * r()), G = g.createLinearGradient(0, Y, 0, Y + L); G.addColorStop(0, 'rgba(96,48,20,0.62)'); G.addColorStop(1, 'rgba(96,48,20,0)'); g.fillStyle = G; g.fillRect(X - 2.4, Y, 4.8, L); }   // nails, weeping rust
+    g.restore(); const e = 1.5; store.cells[id] = [(x + e) / W, 1 - (y + h - e) / H, (x + w - e) / W, 1 - (y + e) / H]; };
+  const done = (o = {}) => { store.canvas = c; store.mat = wetMat({ tex: { map: toTex(c, { srgb: true, repeat: false }) }, vcol: true, roughness: 0.72, wetDark: 0.72, wetRough: 0.5, wetScale: 0.6, ...o }); return store.sheet = new Bucket('painted boards'); };
+  return { g, T, cell, done, r };
+}
 // ---------- lamp heads ----------
 function cobraHead(x, y, z, dx, dz, big = 1) {   // points along (dx, dz), a cast housing with a prismatic bowl under it
   const F = new Frame(x, y, z, Math.atan2(dx, dz)), c = C(0x9a9ea0), g = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(0.17 * big, 0.12 * big, 0.38 * big); F.add('metal', g, 0, 0, 0, c); const u = new THREE.CircleGeometry(1, 14); u.rotateX(Math.PI / 2); u.scale(0.17 * big, 1, 0.38 * big); F.add('metal', u, 0, 0, 0, c.clone().multiplyScalar(0.6)); F.add('metal', cylGeo(0.035, 0.05, 0.22, 8), 0, 0.02, -0.42 * big, c, 0, Math.PI / 2, 0);
@@ -2806,9 +2821,9 @@ function billboardTexture(kind) {
   g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.35; g.drawImage(NZ.mid, 0, 0, 1024, 1024); g.globalAlpha = 0.4; g.drawImage(NZ.streak, 0, 0, 1024, 384);
   return toTex(c, { srgb: true, repeat: false });
 }
-function buildBillboard(side, z, kind) {
+function buildBillboard(side, z, kind, at = 14) {
   const sx = side === 'E' ? 1 : -1, ry = side === 'E' ? -Math.PI / 2 : Math.PI / 2;
-  const F = new Frame(sx * 14, 0, z, ry);
+  const F = new Frame(sx * at, 0, z, ry);
   for (const x of [-3.2, 0, 3.2]) F.box('wood', x, 3.2, -0.2, 0.22, 6.4, 0.22, C(0x8a7a66), 1);
   F.box('wood', 0, 5.0, -0.05, 9.0, 3.6, 0.12, C(0x5a4a3a), 1);
   F.box('wood', 0, 3.05, 0.4, 9.0, 0.08, 0.6, C(0x6a5a4a), 1);
@@ -2964,7 +2979,7 @@ function buildTown() {
   initTown(); initAtlases();
   layoutSide(MAIN_EAST, 'E'); layoutSide(MAIN_WEST, 'W');
   buildMainStreet(); buildPolesAndWires(); buildProps(); buildCars();
-  buildBillboard('E', 118, 'ashgrove');
+  buildBillboard('W', 129, 'ashgrove', 11.2);
 }
 // =====================================================================================
 // CARS — nine body styles of the sixties to the nineties, each built from its real proportions: a side curve, a plan curve and a section,
@@ -5058,15 +5073,7 @@ const FERRY = { pos: new THREE.Vector3(), end: new THREE.Vector3(), locket: new 
 // ---------- one sheet for every painted board down here ----------
 const LOST = ['Capt. A. Sather', 'J. Tolliver', 'W. Crowe', 'Dorothy Larsen', 'Robert E. Pike', 'L. Hollis', 'Mrs. L. Hollis', 'Earl Bergstrom', 'Ruth Bergstrom', 'Carl Lindqvist', 'Inga Lindqvist', 'P. McCready', 'Thos. Duckworth', 'Helen Duckworth', 'M. O’Rourke', 'F. Halvorsen', 'Rev. S. Moss', 'Nora Finch', 'George Abbott', 'Alice Abbott', 'Abbott, infant', 'H. Nakamura', 'Edith Pruitt', 'Vernon Tate', 'Lottie Tate', 'Roy Kessler', 'D. Marsh', 'W. Turner', 'Ada Novak', 'Jos. Novak', 'One unknown'];
 function ferrySheet() {
-  const k = P().tex < 1024 ? 0.6 : 1, c = mkCanvas(1024 * k), g = c.getContext('2d'), r = mulberry32(3159); g.scale(k, k);
-  const T = (t, x, y, px, font, col, o = {}) => { g.font = `${o.w || 400} ${px}px ${font}`; g.fillStyle = col; g.textAlign = o.a || 'center'; g.textBaseline = 'alphabetic'; const m = g.measureText(t).width; if (o.max && m > o.max) { g.save(); g.translate(x, y); g.scale(o.max / m, 1); g.fillText(t, 0, 0); g.restore(); } else g.fillText(t, x, y); };
-  const cell = (id, x, y, w, h, bg, draw, age = 1, bare = '#6f675a') => {
-    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = bg; g.fillRect(0, 0, w, h); draw(w, h);
-    const pat = (n, sx, sy, mode, a) => { const p = g.createPattern(n, 'repeat'); p.setTransform(new DOMMatrix([sx, 0, 0, sy, r() * 500, r() * 500])); g.globalCompositeOperation = mode; g.globalAlpha = a; g.fillStyle = p; g.fillRect(0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
-    pat(NZ.low, 1.7, 2.1, 'multiply', 0.32 * age); pat(NZ.streak, 0.8, 1.4, 'overlay', 0.45 * age);
-    for (let i = 0; i < 26 * age * (w * h / 60000 + 0.4); i++) { const X = r() * w, Y = r() < 0.6 ? (r() < 0.5 ? r() ** 2 * h * 0.3 : h - r() ** 2 * h * 0.3) : r() * h, n = 3 + r() * 9; g.fillStyle = bare; g.globalAlpha = 0.75; g.beginPath(); for (let m = 0; m < 9; m++) { const a = m / 9 * 6.283, d = n * (0.35 + r() * 0.8); g[m ? 'lineTo' : 'moveTo'](X + Math.cos(a) * d * 1.8, Y + Math.sin(a) * d * 0.7); } g.fill(); g.globalAlpha = 1; }   // paint gone
-    for (const X of [w * 0.04, w * 0.96, ...(w > 700 ? [w * 0.35, w * 0.65] : [])]) for (const Y of [h * 0.1, h * 0.9]) { g.fillStyle = '#3a2214'; g.beginPath(); g.arc(X, Y, 2.6, 0, 7); g.fill(); const L = h * (0.12 + 0.3 * r()), G = g.createLinearGradient(0, Y, 0, Y + L); G.addColorStop(0, 'rgba(96,48,20,0.62)'); G.addColorStop(1, 'rgba(96,48,20,0)'); g.fillStyle = G; g.fillRect(X - 2.4, Y, 4.8, L); }   // nails, weeping rust
-    g.restore(); const e = 1.5; FERRY.cells[id] = [(x + e) / 1024, 1 - (y + h - e) / 1024, (x + w - e) / 1024, 1 - (y + e) / 1024]; };
+  const { g, T, cell, done } = paintedSheet(FERRY, 1024, 1024, 3159);
   cell('name', 0, 0, 1024, 128, '#d9d3c0', (w, h) => { g.strokeStyle = '#23423c'; g.lineWidth = 7; g.strokeRect(11, 11, w - 22, h - 22); T('HOLLOW SOUND FERRY', w / 2, h * 0.73, 88, FONT_WEST, '#23423c', { max: w - 80 }); }, 1.2);
   cell('sea', 0, 132, 1024, 150, '#2b4a42', (w, h) => { T('ALRGAR', w / 2, h * 0.84, 150, FONT_BLOCK, '#d6d0be', { max: w * 0.62 }); T('EST.', w * 0.09, h * 0.62, 44, FONT_BLOCK, '#bdb7a4'); T('1889', w * 0.91, h * 0.62, 44, FONT_BLOCK, '#bdb7a4'); }, 1.6);
   cell('times', 0, 288, 460, 340, '#e2dcc8', (w, h) => {
@@ -5082,10 +5089,10 @@ function ferrySheet() {
   cell('load', 476, 860, 200, 160, '#d6b23a', (w, h) => { g.strokeStyle = '#1e1c18'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16); T('LOAD LIMIT', w / 2, 56, 42, FONT_BLOCK, '#1e1c18', { max: w - 36 }); T('10 TONS', w / 2, 102, 46, FONT_BLOCK, '#1e1c18', { max: w - 36 }); T('ONE TRUCK AT A TIME', w / 2, 136, 20, FONT_BLOCK, '#1e1c18', { max: w - 36 }); }, 1.3);
   cell('tickets', 682, 924, 240, 60, '#23423c', (w, h) => T('TICKETS', w / 2, 47, 48, FONT_BLOCK, '#ddd4ba'), 0.9); cell('back', 682, 860, 124, 60, '#d8cfb4', (w, h) => { T('BACK IN', w / 2, 26, 24, FONT_BLOCK, '#2a2620'); T('5 MINUTES', w / 2, 51, 25, FONT_BLOCK, '#7a2418'); }, 0.5);
   cell('tide', 962, 288, 60, 512, '#dcd8cc', (w, h) => { for (let i = 0; i < 9; i++) { const y = h - (i + 0.5) * h / 9; T(String(i), w * 0.36, y + 16, 46, FONT_BLOCK, '#1f1d1a'); g.fillStyle = '#1f1d1a'; for (let j = 0; j < 5; j++) g.fillRect(w - (j ? 14 : 22), y + 12 - j * h / 45, j ? 14 : 22, 4); } const G = g.createLinearGradient(0, h, 0, h * 0.35); G.addColorStop(0, 'rgba(30,34,20,0.92)'); G.addColorStop(1, 'rgba(40,44,26,0)'); g.fillStyle = G; g.fillRect(0, 0, w, h); }, 1.2);
-  FERRY.mat = wetMat({ tex: { map: toTex(c, { srgb: true, repeat: false }) }, vcol: true, roughness: 0.72, wetDark: 0.72, wetRough: 0.5, wetScale: 0.6 }); return FERRY.sheet = new Bucket('ferry boards');
+  return done();
 }
 function board(F, id, x, y, z, w, h, o = {}) {   // a painted board: the picture in front, wood behind it, battens on the back
-  const [u0, v0, u1, v1] = FERRY.cells[id], t = o.t ?? 0.025, g = quadGeo(w, h, 1, u0, v0, u1, v1); g.translate(x, y, z + t + 0.002); FERRY.sheet.addMatrix(g, F.m, o.tint || _white); if (t) { const M = new MeshBits(); M.bar(x - w / 2, x + w / 2, y - h / 2, y + h / 2, z, z + t, 'lrtbk'); if (o.batten) for (const s of [-0.3, 0.3]) M.bar(x + s * w - 0.04, x + s * w + 0.04, y - h / 2 - (o.foot || 0), y + h / 2 - 0.03, z - 0.05, z, 'lrkb'); M.put(F, 'wood', C(0x6e6557)); }
+  const st = o.store || FERRY, [u0, v0, u1, v1] = st.cells[id], t = o.t ?? 0.025, g = quadGeo(w, h, 1, u0, v0, u1, v1); g.translate(x, y, z + t + 0.002); st.sheet.addMatrix(g, F.m, o.tint || _white); if (t) { const M = new MeshBits(); M.bar(x - w / 2, x + w / 2, y - h / 2, y + h / 2, z, z + t, 'lrtbk'); if (o.batten) for (const s of [-0.3, 0.3]) M.bar(x + s * w - 0.04, x + s * w + 0.04, y - h / 2 - (o.foot || 0), y + h / 2 - 0.03, z - 0.05, z, 'lrkb'); M.put(F, 'wood', C(0x6e6557)); }
 }
 // ---------- parts ----------
 function rod(F, bucket, a, b, r, col, seg = 7, open = true, r2 = r) { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), l = D.length(), g = cylGeo(r2, r, l, seg, 1, open); g.applyMatrix4(new THREE.Matrix4().compose(A.addScaledVector(D, 0.5), new THREE.Quaternion().setFromUnitVectors(UP, D.clone().normalize()), ONE)); TOWN.b[bucket].addMatrix(g, F.m, col); }
@@ -5224,6 +5231,161 @@ function buildFerryDock() {
   addStatic(ribbonGeo(Q, 1.05, 0.05, 2.5, 0, 0, 0.4), wetMat({ tex: SCAN.duff || TEX.ground, color: 0xcfc4b4, fray: 0.4, puddles: 1.0, wetDark: 0.55, wetRough: 0.3, wetReflect: 0.18, polygonOffset: true }));
   Q.forEach((p, i) => occDisk(p.x, p.z, i < 8 ? 2.4 : 1.6, 4));
   occRect(sx + 6, zc, 46, 34, 0, 3); FERRY.pos.set(ax, ay, zc);
+}
+
+// =====================================================================================
+// WORLD — the two green lots on Main Street (the Loggers' Memorial and the bandstand), the pay phone at the edge of the diner's lot,
+// and what gathers on the side walls of the shops
+// =====================================================================================
+const PARKS = { cells: {}, sheet: null, mat: null };
+const FALLEN = ['Anders Lund|1886', 'Wm. Duckworth|1888', 'P. Kessler|1891', 'Two men, not known|1893', 'Olaf Halvorsen|1896', 'Thos. Tolliver|1899', 'J. B. Crowe|1902', 'Einar Lindqvist|1905', 'Chas. Marsh|1907', 'Ned Pruitt|1911', 'Sven Halvorsen|1911', 'M. O’Rourke, Sr.|1914', 'Aug. Bergstrom|1919', 'L. Novak|1926', 'Harold Tate|1931', 'Ray Duckworth|1938', 'E. Pelletier|1947', 'Walt Rook|1953', 'D. Kessler|1961', 'Gene Tolliver|1966', 'Carl Marsh, Jr.|1974', 'Dale Pruitt|1986'];
+function parkSheet() {
+  const { g, T, cell, done, r } = paintedSheet(PARKS, 1024, 1024, 1924);
+  const bronze = (w, h) => { const G = g.createLinearGradient(0, 0, w, h); G.addColorStop(0, '#5e4c2e'); G.addColorStop(0.5, '#483920'); G.addColorStop(1, '#57472b'); g.fillStyle = G; g.fillRect(0, 0, w, h); g.strokeStyle = '#a88c54'; g.lineWidth = 4; g.strokeRect(9, 9, w - 18, h - 18); }, e = (t, x, y, px, f, o) => { T(t, x + 1, y + 1.4, px, f, 'rgba(14,10,4,0.8)', o); T(t, x, y, px, f, '#c4a86c', o); };
+  cell('names', 0, 0, 470, 376, '#4a3a22', (w, h) => { bronze(w, h); e('TO THE MEN OF THE WOODS', w / 2, 52, 33, FONT_SERIF, { w: 600, max: w - 50 }); e('WHO WENT UP THE HILL AND DID NOT COME DOWN', w / 2, 77, 15.5, FONT_SERIF, { w: 600, max: w - 60 }); FALLEN.forEach((n, i) => { const q = i < 11 ? 0 : 1, j = i - q * 11, [a, b] = n.split('|'); e(a, 30 + q * 214, 110 + j * 22, 17.5, FONT_SERIF, { a: 'left', w: 500, max: 146 }); e(b, 222 + q * 218, 110 + j * 22, 17.5, FONT_SERIF, { a: 'right', w: 500 }); }); e('ERECTED BY SUBSCRIPTION · 1924', w / 2, 358, 14, FONT_SERIF, { w: 600 }); }, 0.4, '#3f5a4c', false);
+  cell('fire', 476, 0, 340, 376, '#4a3a22', (w, h) => { bronze(w, h); e('THE MILL FIRE', w / 2, 56, 36, FONT_SERIF, { w: 600, max: w - 50 }); e('OCTOBER 31, 1922', w / 2, 86, 21, FONT_SERIF, { w: 600 }); e('THE NIGHT SHIFT', w / 2, 122, 18, FONT_SERIF, { w: 600 }); ['Jos. Abbott', 'F. Bergstrom', 'Karl Finch', 'I. Halvorsen', 'Geo. Larsen', 'T. Nakamura', 'Emil Novak', 'S. Pike', 'H. Turner'].forEach((n, i) => e(n, w / 2, 150 + i * 21, 18, FONT_SERIF, { w: 500 })); e('The whistle blew till morning', w / 2, 352, 16.5, FONT_SERIF, { w: 'italic 500' }); }, 0.4, '#3f5a4c', false);
+  cell('lost', 476, 382, 340, 250, '#4a3a22', (w, h) => { bronze(w, h); e('THE CONSTANCE', w / 2, 58, 33, FONT_SERIF, { w: 600, max: w - 50 }); e('OCTOBER 31, 1959', w / 2, 88, 21, FONT_SERIF, { w: 600 }); e('THIRTY-ONE SOULS', w / 2, 126, 20, FONT_SERIF, { w: 600 }); e('Their names are on the stone', w / 2, 168, 18, FONT_SERIF, { w: 'italic 500' }); e('at the old ferry landing', w / 2, 191, 18, FONT_SERIF, { w: 'italic 500' }); }, 0.4, '#3f5a4c', false);
+  cell('blank', 822, 0, 196, 230, '#8a7040', (w, h) => { const G = g.createLinearGradient(0, 0, w, h); G.addColorStop(0, '#a5884e'); G.addColorStop(0.5, '#8a6f3c'); G.addColorStop(1, '#9c8049'); g.fillStyle = G; g.fillRect(0, 0, w, h); g.strokeStyle = '#c8aa68'; g.lineWidth = 3; g.strokeRect(7, 7, w - 14, h - 14); }, 0.12, '#8a7040', false);   // the fourth tablet: newer than the others, put up already, nothing on it
+  cell('wall', 0, 382, 470, 250, '#5a3d26', (w, h) => { g.fillStyle = '#4c3320'; for (let i = 1; i < 4; i++) g.fillRect(0, i * h / 4 - 1, w, 2); T('THE LAST BIG LOG', w / 2, 58, 43, FONT_BLOCK, '#dfcf9e', { max: w - 50 }); T('DOUGLAS FIR · CUT NOVEMBER 14, 1986', w / 2, 90, 20, FONT_BLOCK, '#dfcf9e', { max: w - 60 }); [['It was a seedling in 1491. It stood through two fires, and it was', 0], ['two hundred and thirty-one feet tall. It took two men eleven', 1], ['hours by hand. They asked to do it that way.', 2]].forEach(([t, i]) => T(t, w / 2, 128 + i * 25, 18, FONT_SERIF, '#d2c290', { w: 600, max: w - 56 })); T('ASHGROVE TIMBER CO.', w / 2, 222, 20, FONT_BLOCK, '#b8a878'); }, 0.8, '#7a6248');
+  cell('rings', 0, 638, 380, 380, '#8a6a46', (w) => { const c = w / 2; for (let i = 96; i > 0; i--) { const R = i * 1.95 + r() * 0.8, v = 0.8 + r() * 0.34, dk = i % 1 === 0 ? 1 : 0; g.fillStyle = `rgb(${172 * v | 0},${134 * v | 0},${92 * v | 0})`; g.beginPath(); for (let k = 0; k <= 60; k++) { const a = k / 60 * 6.283, d = R * (1 + 0.022 * Math.sin(a * 3 + 1) + 0.016 * Math.sin(a * 5 + 2)); g[k ? 'lineTo' : 'moveTo'](c + Math.cos(a) * d, c + Math.sin(a) * d); } g.fill(); if (dk) { g.strokeStyle = `rgba(84,50,24,${0.3 + r() * 0.35})`; g.lineWidth = 0.7 + r() * 0.8; g.stroke(); } } for (let i = 0; i < 15; i++) { const a = r() * 6.283, d0 = r() * 40, d1 = 110 + r() * 80; g.strokeStyle = 'rgba(44,26,14,0.75)'; g.lineWidth = 1 + r() * 2.2; g.beginPath(); g.moveTo(c + Math.cos(a) * d0, c + Math.sin(a) * d0); g.lineTo(c + Math.cos(a + 0.05) * (d0 + d1) / 2, c + Math.sin(a + 0.05) * (d0 + d1) / 2); g.lineTo(c + Math.cos(a) * d1, c + Math.sin(a) * d1); g.stroke(); }
+    [['1491', 12], ['1776', 74], ['1804', 86], ['1885', 118], ['1922', 138], ['1959', 158], ['1986', 176]].forEach(([t, d], i) => { const a = -0.62 + i * 0.045, X = c + Math.cos(a) * d, Y = c + Math.sin(a) * d; g.fillStyle = '#d8d2c0'; g.fillRect(X - 15, Y - 20 - (i % 2) * 14, 30, 13); T(t, X, Y - 9.5 - (i % 2) * 14, 12, FONT_BLOCK, '#2a2620'); g.fillStyle = '#b02a1c'; g.beginPath(); g.arc(X, Y - 3, 2.6, 0, 7); g.fill(); }); }, 0.7, '#4a3624', false);
+  cell('fest', 386, 638, 630, 112, '#c98a34', (w, h) => { g.fillStyle = '#1e1a16'; g.fillRect(0, 0, w, 7); g.fillRect(0, h - 7, w, 7); T('FOUNDERS’ DAY CONCERT', w / 2, 61, 52, FONT_WEST, '#221a12', { max: w - 60 }); T('THURSDAY OCTOBER 31 · 7 O’CLOCK · ALRGAR GRANGE BAND', w / 2, 91, 22, FONT_BLOCK, '#221a12', { max: w - 60 }); }, 0.35, '#8a7a5a', false);
+  cell('dial', 386, 756, 170, 170, '#1a1b1c', (w) => { const c = w / 2; g.fillStyle = '#d6d2c4'; g.beginPath(); g.arc(c, c, 84, 0, 7); g.fill(); g.fillStyle = '#1c1d1e'; g.beginPath(); g.arc(c, c, 33, 0, 7); g.fill(); g.fillStyle = '#e4e0d0'; g.beginPath(); g.arc(c, c, 27, 0, 7); g.fill(); T('KETTLE', c, c - 3, 13, FONT_BLOCK, '#222'); T('5-0143', c, c + 13, 14, FONT_BLOCK, '#222'); ['1', '2|ABC', '3|DEF', '4|GHI', '5|JKL', '6|MNO', '7|PRS', '8|TUV', '9|WXY', '0|OPER'].forEach((t, i) => { const a = -(0.78 + i * 0.475), X = c + Math.cos(a) * 60, Y = c + Math.sin(a) * 60, [n, l] = t.split('|'); T(n, X, Y + (l ? 11 : 7), 19, FONT_BLOCK, '#1e1f20'); if (l) T(l, X, Y - 5, 9, FONT_BLOCK, '#8a1c18'); }); }, 0.3, '#888', false);
+  cell('card', 562, 756, 180, 120, '#dcd8c8', (w, h) => { g.fillStyle = '#1f3f7a'; g.fillRect(0, 0, w, 25); T('DIAL TONE FIRST', w / 2, 20, 20, FONT_BLOCK, '#eee8d8'); T('LOCAL CALLS 25¢', w / 2, 53, 25, FONT_BLOCK, '#22201c'); T('Deposit coins before dialing', w / 2, 72, 11.5, FONT_SERIF, '#22201c', { w: 600 }); T('EMERGENCY 911 · NO COIN', w / 2, 92, 15, FONT_BLOCK, '#8a1c18'); T('Hollow Sound Telephone Co.', w / 2, 110, 11, FONT_SERIF, '#22201c', { w: 600 }); }, 0.6, '#a8a08a', false);
+  cell('book', 748, 756, 120, 160, '#c9a83a', (w, h) => { T('HOLLOW SOUND', w / 2, 34, 19, FONT_BLOCK, '#1c1a16', { max: 104 }); T('DIRECTORY', w / 2, 60, 24, FONT_BLOCK, '#1c1a16', { max: 104 }); T('1996', w / 2, 116, 46, FONT_BLOCK, '#1c1a16'); T('white and yellow pages', w / 2, 142, 10.5, FONT_SERIF, '#1c1a16', { w: 600 }); }, 0.9, '#8a7430', false);
+  cell('notice', 386, 932, 480, 86, '#33463a', (w, h) => T('PUBLIC NOTICES', w / 2, 64, 58, FONT_BLOCK, '#ddd4b4', { max: w - 60 }), 0.9);
+  return done();
+}
+
+// ---------- the memorial ----------
+const brickWalk = () => PARKS.walk || (PARKS.walk = wetMat({ tex: TEX.brick, color: 0x9c8478, neutral: 0.25, puddles: 0.35, reflect: P().reflect !== false, wetDark: 0.55, wetRough: 0.4, wetReflect: 0.3, normalScale: 1.2, polygonOffset: true }));
+function parkBench(F, x, z, turn = 0) {   // cast-iron ends with a scroll, oak slats
+  const S = subFrame(F, x, 0, z, turn), W = [new MeshBits(), new MeshBits()], I = new MeshBits(); for (let k = 0; k < 5; k++) W[k % 2].strut([-0.86, 0.448 - Math.abs(k - 1.6) * 0.006, 0.19 - k * 0.088], [0.86, 0.448 - Math.abs(k - 1.6) * 0.006, 0.19 - k * 0.088], 0.074, 0.03, true, true); for (let k = 0; k < 4; k++) { const t = k / 3; W[(k + 1) % 2].strut([-0.86, 0.54 + t * 0.3, -0.235 - t * 0.085], [0.86, 0.54 + t * 0.3, -0.235 - t * 0.085], 0.028, 0.076, true, true); } W[0].put(S, 'wood', C(0x6f5238)); W[1].put(S, 'wood', C(0x624832));
+  const line = (P, w, h) => { for (let i = 0; i < P.length - 1; i++) I.strut(P[i], P[i + 1], w, h); }; for (const s of [-0.78, 0, 0.78]) { line([[s, 0, 0.24], [s, 0.16, 0.185], [s, 0.42, 0.2], [s, 0.428, -0.18], [s, 0.6, -0.27], [s, 0.88, -0.355]], 0.045, 0.034); line([[s, 0, -0.32], [s, 0.18, -0.2], [s, 0.42, -0.16]], 0.045, 0.034); if (s) line([[s, 0.42, 0.2], [s, 0.6, 0.21], [s, 0.655, 0.16], [s, 0.65, -0.1], [s, 0.62, -0.26]], 0.05, 0.03); } I.put(S, 'iron', C(0x3a3c3a)); colO(S, -0.9, 0.9, -0.34, 0.24);
+}
+function parkLamp(F, x, z) {   // a cast post with a fluted foot, one opal globe
+  F.add('paintedMetal', lathe([[0.19, 0], [0.19, 0.05], [0.15, 0.09], [0.135, 0.42], [0.155, 0.45], [0.1, 0.52], [0.058, 0.6], [0.045, 2.5], [0.075, 2.56], [0.05, 2.62], [0.05, 3.1], [0.1, 3.16], [0.12, 3.24]], 14), x, 0, z, C(0x26302b)); globeLamp(F, x, 3.12, z, 0.21, 0.05); F.add('paintedMetal', lathe([[0.09, 0], [0.05, 0.05], [0.015, 0.09], [0, 0.13]], 10), x, 3.69, z, C(0x26302b)); colO(F, x - 0.18, x + 0.18, z - 0.18, z + 0.18);
+}
+function bigLog(F, x, z, turn, q) {   // the last old-growth fir off the hill, the crosscut still standing in the kerf
+  const S = subFrame(F, x, 0, z, turn), R = 0.84, L = 2.7, cy = R * 0.97 + 0.2, B = new MeshBits(); for (const u of [-0.85, 0.85]) { B.strut([u, 0.1, -0.95], [u, 0.1, 0.95], 0.26, 0.28, true, true); for (const s of [-1, 1]) B.strut([u, 0.29, s * 0.46], [u, 0.29, s * 0.82], 0.24, 0.16, true, true); } B.put(S, 'wood', C(0x5c5244));
+  const g = makeLogGeo(1986, { sides: 26, rings: 6, taper: 0.03, bend: 0.0, rep: [4, 2], end: [0.6, 0.46, 0.33] }); addStatic(g, PARKS.bark || (PARKS.bark = wetMat({ tex: TEX.bark, vcol: true, color: 0xb4a698, normalScale: 1.8, wetDark: 0.6, wetRough: 0.55 })), S.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(0, cy, 0), new THREE.Quaternion(), new THREE.Vector3(L, R, R))));
+  for (const s of [-1, 1]) { const [u0, v0, u1, v1] = PARKS.cells.rings, n = 30, D = [], um = (u0 + u1) / 2, vm = (v0 + v1) / 2, k = s > 0 ? 0.97 : 1, m = new MeshBits(), X = s * (L / 2 + 0.012), P2 = (a) => { const w = R * k * (1 + 0.06 * Math.sin(a * 3) + 0.05 * Math.sin(a * 5)) * 0.97; return [[X, cy + Math.cos(a) * w, Math.sin(a) * w], [um + Math.sin(a) * s * (u1 - u0) * 0.49, vm + Math.cos(a) * (v1 - v0) * 0.49]]; }; for (let i = 0; i < n; i++) { const a = P2(i / n * 6.28318), b = P2((i + 1) / n * 6.28318); m.face([X, cy, 0], a[0], b[0], b[0], [s, 0, 0], [[um, vm], a[1], b[1], b[1]]); } PARKS.sheet.addMatrix(m.geo(), S.m, C(0xd8ccc0)); }
+  // the saw: ten feet of two-man crosscut, a third of the way in and left there
+  { const M = new MeshBits(), H = new MeshBits(), K = new MeshBits(), x0 = 0.42, y0 = cy + R * 0.62, hl = 1.3, n = 46, top = (z) => y0 + 0.2 - 0.05 * (z / hl) ** 2, bot = (z) => y0 + 0.02 + 0.045 * (z / hl) ** 2; for (let i = 0; i < n; i++) { const a = lerp(-hl, hl, i / n), b = lerp(-hl, hl, (i + 1) / n), t = i % 5 === 4 ? 0.0 : 0.028; for (const s of [-1, 1]) { M.face([x0 + s * 0.003, bot(a), a], [x0 + s * 0.003, bot(b), b], [x0 + s * 0.003, top(b), b], [x0 + s * 0.003, top(a), a], [s, 0, 0], null, 1); if (t) M.face([x0 + s * 0.003, bot(a), a + 0.005], [x0 + s * 0.003, bot(a) - t, (a + b) / 2], [x0 + s * 0.003, bot(b), b - 0.005], [x0 + s * 0.003, bot(b), b - 0.005], [s, 0, 0], null, 1); } M.face([x0 - 0.003, top(a), a], [x0 + 0.003, top(a), a], [x0 + 0.003, top(b), b], [x0 - 0.003, top(b), b], [0, 1, 0], null, 1); }
+    M.put(S, 'rust', C(0xb8aca0), 1); for (const s of [-1, 1]) S.add('wood', lathe([[0.012, 0], [0.019, 0.02], [0.017, 0.2], [0.021, 0.3], [0.012, 0.33], [0, 0.335]], 10), x0, y0 + 0.02, s * (hl + 0.012), C(0x7a5c3c)); const N = 14, R1 = R * 1.045; for (let i = 0; i < N; i++) { const a = lerp(-0.95, 0.95, i / N), b = lerp(-0.95, 0.95, (i + 1) / N), w = 0.014, p = (t, u) => [x0 + u, cy + Math.cos(t) * R1 * (1 + 0.045 * Math.sin(t * 3)), Math.sin(t) * R1]; K.face(p(a, -w), p(a, w), p(b, w), p(b, -w), [0, 1, 0]); } K.put(S, 'dark', C(0x0c0906), 2); H.bar(x0 - 0.05, x0 + 0.05, y0 + 0.17, y0 + 0.21, -0.03, 0.03, 'flrtbk'); H.put(S, 'wood', C(0x8a7456)); }
+  colO(S, -L / 2, L / 2, -R, R); const E = subFrame(S, L / 2 + 0.95, 0, 0.75, 1.02); for (const s of [-1, 1]) E.box('wood', s * 0.42, 0.4, 0, 0.09, 0.9, 0.09, C(0x6a5640), 1); const T2 = tilted(E, 0, 0.92, 0.02, 0, -0.62); board(T2, 'wall', 0, 0, 0, 1.0, 0.532, { t: 0.04, store: PARKS }); colO(E, -0.5, 0.5, -0.15, 0.15);
+}
+function buildMemorial(l) {
+  const cx = l.x, cz = l.z, F = new Frame(cx, 0.15, cz, -Math.sign(cx) * Math.PI / 2), q = mulberry32(1924), B = TOWN.b, sg = Math.sign(cx), hw = l.w / 2; l.used = true;
+  const lz = (x) => sg * (cx - x), lx = (z) => sg * (z - cz), walk = (x, z) => Math.min(Math.max(Math.abs(lx(z)) - 0.98, Math.abs(lz(x) - 3.1) - 6.7), Math.hypot(lx(z), lz(x) + 6) - 3.15);
+  lawnPatch(cx - sg * 0.45, 0.17, cz, l.w - 0.9, 18.9, Math.PI / 2, 0.35); LAWNS[LAWNS.length - 1].in = (x, z) => walk(x, z) > 0.12;
+  patchGeo(brickWalk(), [cx, cz, 10, 4], 0.5, walk, () => 0.198, { tile: 2.2 });
+  { const M = new MeshBits(), t = 0.09; for (const s of [-1, 1]) M.bar(s > 0 ? 0.98 : -0.98 - t, s > 0 ? 0.98 + t : -0.98, -0.12, 0.068, -3.06, 9.8, 'lrt', 3); const n = 44; for (let i = 0; i < n; i++) { const a = i / n * 6.28318, b = (i + 1) / n * 6.28318, m = (a + b) / 2; if (Math.abs(Math.sin(m)) * 3.2 < 1.05 && Math.cos(m) > 0) continue; const p = (R, A, y) => [Math.sin(A) * R, y, -6 + Math.cos(A) * R]; M.face(p(3.15, a, 0.068), p(3.15 + t, a, 0.068), p(3.15 + t, b, 0.068), p(3.15, b, 0.068), [0, 1, 0], null, 3); M.face(p(3.15 + t, a, -0.1), p(3.15 + t, b, -0.1), p(3.15 + t, b, 0.068), p(3.15 + t, a, 0.068), [Math.sin(m), 0, Math.cos(m)], null, 3); M.face(p(3.15, a, 0.0), p(3.15, b, 0.0), p(3.15, b, 0.068), p(3.15, a, 0.068), [-Math.sin(m), 0, -Math.cos(m)], null, 3); } M.put(F, 'concreteV', C(0x8d887c)); }
+  // the stone: two rock-faced steps, a die with a bronze on each side, the shaft in six drums
+  { const M = new MeshBits(), z0 = -6, keep = B.grave, G = B.grave = new Bucket('park stone'), O = subFrame(F, 0, 0, z0, 0), ring = (y0, y1, h, n, rough) => { const st = 2 * h / n, g = 0.006; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i > 0 && j > 0 && i < n - 1 && j < n - 1) continue; stoneBlock(M, 'grey', -h + i * st + g, -h + (i + 1) * st - g, y0, y1, -h + j * st + g, -h + (j + 1) * st - g, q, rough); } };
+    ring(-0.25, 0.27, 1.62, 3, 0.022); ring(0.27, 0.55, 1.18, 2, 0.02); stoneBlock(M, 'grey', -0.84, 0.84, 0.55, 0.88, -0.84, 0.84, q, 0.018); stoneBlock(M, 'grey', -0.66, 0.66, 0.88, 2.16, -0.66, 0.66, q); stoneBlock(M, 'grey', -0.76, 0.76, 2.16, 2.3, -0.76, 0.76, q); stoneTaper(M, 'grey', 2.3, 2.42, 0.7, 0.52, q);
+    let y = 2.42; for (let i = 0; i < 6; i++) { const h = 0.78 - i * 0.02, r0 = lerp(0.43, 0.27, (y - 2.42) / 4.4), r1 = lerp(0.43, 0.27, (y + h - 2.42) / 4.4); stoneTaper(M, 'grey', y, y + h - 0.008, r0, r1, q); stoneTaper(M, 'grey', y + h - 0.008, y + h, r1 - 0.012, r1 - 0.012, q); y += h; } stoneTaper(M, 'grey', y, y + 0.44, lerp(0.43, 0.27, (y - 2.42) / 4.4), 0, q);
+    M.put(O, 'grave', new THREE.Color(1.35, 1.35, 1.32), 3); G.build(CEMETERY.mat, { shadow: true }); if (keep) B.grave = keep; else delete B.grave; colO(O, -1.2, 1.2, -1.2, 1.2);
+    [['names', 1.12, 0.896], ['fire', 0.92, 1.017], ['blank', 0.72, 0.845], ['lost', 1.08, 0.794]].forEach(([id, w, h], k) => { const S = subFrame(O, 0, 0, 0, k * Math.PI / 2); board(S, id, 0, 1.54, 0.662, w, h, { t: 0.018, store: PARKS }); for (const u of [-1, 1]) for (const v of [-1, 1]) S.add('metal', new THREE.SphereGeometry(0.013, 8, 6), u * (w / 2 - 0.045), 1.54 + v * (h / 2 - 0.045), 0.683, C(k === 2 ? 0xb8965a : 0x8a6e3a)); });
+    cutLetters(O, 0, 0.715, 0.866, 1.52, 0.125, 'WE DO NOT LEAVE · WE ARE NOT LEFT', FONT_SERIF, '#1d1c19', '#1d1c19', '600', 0.02);
+    { const S = tilted(O, 0, 3.05, 0.405, 0, -0.036), A = new MeshBits(), br = C(0x7a6236); for (const s of [-1, 1]) { rod(S, 'metal', [-s * 0.2, -0.26, s * 0.008], [s * 0.2, 0.26, s * 0.008], 0.013, br, 7, false); const c = [s * 0.165, 0.215], d = [0.61 * s, 0.79], n = [0.79, -0.61 * s]; const p = (a, b) => [c[0] + d[0] * a + n[0] * b, c[1] + d[1] * a + n[1] * b, 0.03 + s * 0.004]; A.face(p(-0.035, -0.04), p(-0.065, s > 0 ? 0.13 : -0.13), p(0.065, s > 0 ? 0.13 : -0.13), p(0.035, -0.04), [0, 0, 1]); A.face(p(-0.03, 0.04), p(-0.03, -0.05), p(0.03, -0.05), p(0.03, 0.04), [0, 0, 1]); } A.put(S, 'metal', br, 1); }
+    // what people have left on the steps
+    wreathStand(F, 1.02, 0.045, z0 + 1.98, -0.12, C(0xb0641e), q); mumPot(O, -0.92, 0.55, 0.98, C(0xb8601c), q, 1.1); mumPot(O, -1.36, 0.27, 1.34, C(0x8a2a20), q, 1.0); mumPot(O, 1.36, 0.27, 1.3, C(0xc9a030), q, 1.0); bouquet(O, 0.3, 0.555, 1.02, 0.6, C(0xcfc6b0), q); for (const [u, v] of [[-0.35, 1.03], [-0.22, 0.99], [0.62, 1.05]]) votive(O, u, 0.55, v);
+    O.add('metal', lathe([[0.165, 0], [0.168, 0.006], [0.115, 0.022], [0.108, 0.06], [0.09, 0.105], [0.05, 0.135], [0, 0.142]], 18), 0.86, 0.55, 0.98, C(0x9a9a92)); }   // a tin hat
+  // the front: river rock and a cap, open where the walk comes in
+  for (const s of [-1, 1]) { const a = 1.42, b = hw - 0.3, c = s * (a + b) / 2, h = (b - a) / 2, z = 8.7; riverRock(F, c, z, h, () => 0.17, -0.15, 0.46, q, { size: [0.09, 0.19], mortar: C(0x6f6b62) }); F.box('concreteV', c, 0.495, z, h * 2 + 0.1, 0.07, 0.46, C(0x9a958a), 3); riverRock(F, s * 1.42, z, 0.29, () => 0.29, -0.15, 0.98, q, { size: [0.09, 0.17], mortar: C(0x6f6b62) }); F.box('concreteV', s * 1.42, 1.02, z, 0.74, 0.09, 0.74, C(0x9a958a), 3); F.add('concreteV', cylGeo(0.0, 0.42, 0.1, 4, 1).rotateY(Math.PI / 4), s * 1.42, 1.115, z, C(0x9a958a)); colO(F, s > 0 ? 1.1 : -b, s > 0 ? b : -1.1, z - 0.3, z + 0.3); }
+  bigLog(F, -4.0, 2.6, -1.02, q);
+  for (const s of [-1, 1]) { parkBench(F, s * 3.35, -3.2); PARK.benches.push(F.P(s * 3.35, 0.45, -3.2)); const lp = F.P(s * 1.75, 0, 1.2); parkLamp(F, s * 1.75, 1.2); addAnchor({ pos: new THREE.Vector3(lp.x, 3.5, lp.z), color: new THREE.Color(1.0, 0.75, 0.48), power: 55, distance: 14, glow: 0.3, kind: 'globe', group: 'street' }); }
+  propFlagpole(subFrame(F, 4.9, 0, -7.4, 0), ['us'], 8.2);
+  for (const [x, z, s] of [[-4.5, -8.2, 1.25], [-3.1, -9.0, 1.05], [3.0, -9.0, 1.1], [5.9, -5.2, 0.9], [-5.9, -5.4, 0.95], [5.7, 7.4, 0.8], [4.1, 7.6, 0.7]]) { const p = F.P(x, 0, z); SHRUBS.push({ x: p.x, z: p.z, s }); }
+  YARD_TREES.push(...[F.P(-hw + 2.2, 0, -12), F.P(hw - 2.2, 0, -11)].map((p) => ({ x: p.x, z: p.z, s: 1.05, kind: 0 }))); PARK.memorial = F.P(0, 1.5, -6);
+}
+function noticeBoard(F) {   // the town's papers under a little roof; the posters themselves are pinned on in 05h
+  const M = new MeshBits(), post = C(0x574534); for (const s of [-1, 1]) { M.taper(s * 1.02, -0.02, -0.2, 2.12, 0.06, 0.06); M.strut([s * 1.02, 1.86, 0.03], [s * 1.02, 2.14, 0.24], 0.06, 0.06); M.strut([s * 1.02, 1.86, -0.07], [s * 1.02, 2.14, -0.28], 0.06, 0.06); } M.bar(-1.06, 1.06, 0.86, 0.95, -0.05, 0.05, 'flrtbk'); M.bar(-1.06, 1.06, 1.98, 2.07, -0.05, 0.05, 'flrtbk'); M.put(F, 'wood', post); F.box('wood', 0, 1.46, -0.018, 1.98, 1.02, 0.05, C(0x8c7354), 1); board(F, 'notice', 0, 2.2, 0.0, 1.1, 0.197, { store: PARKS, t: 0.02 });
+  const R = new MeshBits(), h = 0.42; for (const s of [-1, 1]) { R.face([-1.25, 2.13, s * h], [1.25, 2.13, s * h], [1.25, 2.38, 0], [-1.25, 2.38, 0], [0, 0.85, s * 0.52], null, 3); R.face([-1.25, 2.11, s * h], [1.25, 2.11, s * h], [1.25, 2.36, 0], [-1.25, 2.36, 0], [0, -0.85, -s * 0.52], null, 3); } R.put(F, 'roof', C(0x5c5a50)); const E = new MeshBits(); for (const s of [-1, 1]) for (const u of [-1.25, 1.25]) E.strut([u, 2.12, s * h], [u, 2.37, 0], 0.03, 0.07); for (const s of [-1, 1]) E.strut([-1.26, 2.12, s * h], [1.26, 2.12, s * h], 0.03, 0.07); E.put(F, 'trim', C(0x5f5142)); colO(F, -1.1, 1.1, -0.15, 0.15);
+}
+
+// ---------- the bandstand ----------
+function fanBunting(F, x, y, z, r, cols) {   // a pleated half-round of cotton, wet and a little limp
+  const n = 14, bands = [[0.0, 0.42], [0.42, 0.72], [0.72, 1.0]]; bands.forEach(([a, b], k) => { const M = new MeshBits(); for (let i = 0; i < n; i++) { const t0 = Math.PI + i / n * Math.PI, t1 = Math.PI + (i + 1) / n * Math.PI, z0 = i % 2 ? 0.035 : 0.008, z1 = i % 2 ? 0.008 : 0.035, p = (R, t, zz) => [x + Math.cos(t) * R * r, y + Math.sin(t) * R * r * 0.94, z + 0.012 + zz * R]; for (const s of [1, -1]) { const o = s > 0 ? 0 : -0.004, sh = (v) => [v[0], v[1], v[2] + o]; M.face(sh(p(a, t0, z0)), sh(p(b, t0, z0)), sh(p(b, t1, z1)), sh(p(a, t1, z1)), [0, 0.1, s]); } } M.put(F, 'awning', C(cols[k]), 1); });
+}
+function buildBandstand(l) {
+  const B = TOWN.b, cx = l.x, cz = l.z, sg = Math.sign(cx), F = new Frame(cx, 0.15, cz, -sg * Math.PI / 2), q = mulberry32(1911), N = 8, A = (k) => (k + 0.5) * Math.PI / 4, R = 3.5, ap = R * Math.cos(Math.PI / 8), side = 2 * R * Math.sin(Math.PI / 8), fl = 0.86, yb = fl + 2.62, white = C(0xcfc9b8), dim = C(0xbdb6a4), green = C(0x3f5247); l.used = true;
+  lawnPatch(cx - sg * 0.45, 0.17, cz, l.w - 0.9, 18.9, Math.PI / 2, 0.35); LAWNS[LAWNS.length - 1].in = (x, z) => Math.hypot(x - cx, z - cz) > R && !(Math.abs(z - cz) < 1.1 && (x - cx) * -sg > 0);
+  const V = (k, r, y) => [Math.cos(A(k)) * r, y, Math.sin(A(k)) * r], OF = (k, r = ap) => { const a = (k + 1) * Math.PI / 4; return subFrame(F, Math.cos(a) * r, 0, Math.sin(a) * r, Math.PI / 2 - a); };   // OF(k): the frame of the side between posts k and k + 1; the steps are at side 1
+  // floor: boards across, cut to the eight sides
+  { const w = 0.115, K = [new MeshBits(), new MeshBits(), new MeshBits()], hz = (x) => { const t = Math.abs(x), v = R * Math.cos(Math.PI / 8) + 0.16, s = (side + 0.13) / 2; return t <= s ? v : Math.max(0, v - (t - s)); }; for (let i = -31; i <= 30; i++) { const a = i * w + 0.004, b = (i + 1) * w - 0.004, z0 = hz(a), z1 = hz(b); if (z0 <= 0.02 || z1 <= 0.02) continue; const o = q() * 4; K[Math.floor(q() * 3)].face([a, fl, z0], [b, fl, z1], [b, fl, -z1], [a, fl, -z0], [0, 1, 0], [[o, z0], [o + w, z1], [o + w, -z1], [o, -z0]]); } [0x8c8a80, 0x7f7d74, 0x96938a].forEach((c, i) => K[i].put(F, 'wood', C(c), 2)); new MeshBits().quad([-2.9, fl - 0.02, 2.9], [2.9, fl - 0.02, 2.9], [2.9, fl - 0.02, -2.9], [-2.9, fl - 0.02, -2.9]).put(F, 'dark', C(0x14120f)); }
+  for (let k = 0; k < N; k++) { const S = OF(k), h = side / 2, front = k === 1;
+    // skirt, floor edge, brick pier at the corner
+    S.box('trim', 0, fl - 0.075, 0.13, side + 0.13, 0.15, 0.05, white, 1); if (!front) latticePanel(S, -h + 0.24, h - 0.24, 0.04, fl - 0.2, 0.02, dim); else S.box('dark', 0, 0.4, -0.02, side, 0.8, 0.02, C(0x100f0d)); { const c = V(k, R + 0.0, 0), G = subFrame(F, c[0], 0, c[2], Math.PI / 2 - A(k)); G.box('brick', 0, 0.3, 0, 0.44, 0.92, 0.36, C(0xb0a49c), 2); }
+    // posts turned on a lathe, brackets, the beam and its row of spindles
+    { const c = V(k, R - 0.12, 0), G = subFrame(F, c[0], 0, c[2], Math.PI / 2 - A(k)), P1 = new MeshBits(); P1.taper(0, 0, fl, fl + 0.98, 0.075, 0.075); P1.taper(0, 0, yb - 0.5, yb, 0.075, 0.075); P1.bar(-0.1, 0.1, fl, fl + 0.12, -0.1, 0.1, 'flrtk'); P1.put(G, 'trim', white); G.add('trim', lathe(TURNED.map(([r, t]) => [r * 1.12, lerp(fl + 0.98, yb - 0.5, t)]), 12), 0, 0, 0, white); }
+    const iz = -0.12 * Math.cos(Math.PI / 8) - 0.02, hp = (R - 0.12) * Math.sin(Math.PI / 8), U = new MeshBits(); U.bar(-hp - 0.03, hp + 0.03, yb - 0.02, yb + 0.2, iz - 0.07, iz + 0.07, 'fkb'); U.bar(-hp, hp, yb - 0.31, yb - 0.27, iz - 0.03, iz + 0.03, 'fktb'); for (let i = 1; i < 17; i++) { const u = lerp(-hp, hp, i / 17); U.taper(u, iz, yb - 0.27, yb - 0.02, 0.012, 0.012); }
+    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const pt = (j) => { const a = j / 5 * Math.PI / 2; return [s * (hp - 0.07 - 0.46 * (1 - Math.sin(a))), yb - 0.31 - 0.4 * (1 - Math.cos(a))]; }, a = pt(i), b = pt(i + 1); U.strut([a[0], a[1], iz], [b[0], b[1], iz], 0.035, 0.05); if (i === 2) U.strut([a[0], a[1], iz], [s * (hp - 0.07), yb - 0.33, iz], 0.03, 0.035); } U.put(S, 'trim', white);
+    if (!front) { const G = new MeshBits(); railRun(G, -hp + 0.07, iz, hp - 0.07, iz, fl + 0.02, { kind: 'pickets', q }); G.put(S, 'trim', white); colO(S, -h, h, iz - 0.09, iz + 0.12); if (k !== 5) for (const s of [-1, 1]) fanBunting(S, s * hp * 0.48, fl + 0.87, iz + 0.05, 0.56, [0x1f1c1a, 0xb8661e, 0xcfc6ae]); } }
+  board(OF(1), 'fest', 0, yb + 0.08, -0.03, 2.42, 0.43, { store: PARKS, t: 0.004 });
+  // the steps down to the grass
+  { const zz = ap + 0.17, n = 5, W = 2.0, rise = fl / n, run = 0.3, K = new MeshBits(), S2 = new MeshBits(); for (let i = 1; i < n; i++) { const y = fl - i * rise, z = zz + (i - 1) * run; K.strut([-W / 2, y - 0.02, z + run / 2 + 0.01], [W / 2, y - 0.02, z + run / 2 + 0.01], run + 0.03, 0.04, true, true); S2.quad([-W / 2, y - rise, z + run], [W / 2, y - rise, z + run], [W / 2, y - 0.03, z + run], [-W / 2, y - 0.03, z + run]); } K.put(F, 'wood', C(0x85837a)); S2.quad([-W / 2, fl - rise, zz], [W / 2, fl - rise, zz], [W / 2, fl, zz], [-W / 2, fl, zz]); for (const s of [-1, 1]) { const x = s * (W / 2 + 0.03), z1 = zz + (n - 1) * run; S2.strut([x, fl - 0.12, zz], [x, 0.02, z1 + 0.12], 0.05, 0.26, true); S2.taper(x, z1 - 0.05, 0, 1.0, 0.045, 0.045); S2.bar(x - 0.06, x + 0.06, 1.0, 1.035, z1 - 0.11, z1 + 0.01, 'flrtbk'); S2.strut([x, fl + 0.9, zz - 0.2], [x, rise + 0.78, z1 - 0.05], 0.075, 0.045); S2.strut([x, fl + 0.12, zz - 0.2], [x, rise + 0.02, z1 - 0.05], 0.04, 0.05); for (let i = 1; i < 11; i++) { const t = i / 11, z = lerp(zz - 0.15, z1 - 0.05, t), y = lerp(fl - 0.02, rise - 0.12, t); S2.taper(x, z, y + 0.15, y + 0.9, 0.014, 0.014); } colO(F, x - 0.06, x + 0.06, zz - 0.2, z1 + 0.02); } S2.put(F, 'trim', white); rampO(F, -W / 2, W / 2, zz - 0.05, zz + n * run, (z) => 0.15 + lerp(fl, 0, clamp((z - zz + 0.12) / (n * run), 0, 1))); }
+  for (let k = 0; k < 4; k++) platO(subFrame(F, 0, 0, 0, k * Math.PI / 4), -side / 2, side / 2, -ap - 0.15, ap + 0.15, 0.15 + fl);
+  // roof: a bell-cast eave, shingles, tin on the hips, a little louvred lantern, and a salmon that turns with the wind
+  { const Rf = new MeshBits(), H = new MeshBits(), Cg = new MeshBits(), E = new MeshBits(), Pn = [[R + 0.78, yb + 0.06], [R - 0.05, yb + 0.42], [1.75, yb + 1.3], [0.56, yb + 2.0]]; for (let k = 0; k < N; k++) { let v = 0; for (let i = 0; i < 3; i++) { const [r0, y0] = Pn[i], [r1, y1] = Pn[i + 1], a = V(k, r0, y0), b = V(k + 1, r0, y0), c = V(k + 1, r1, y1), d = V(k, r1, y1), m = (k + 1) * Math.PI / 4, c8 = Math.cos(Math.PI / 8), L = Math.hypot((r0 - r1) * c8, y1 - y0), ny = (r0 - r1) * c8 / L, nr = (y1 - y0) / L, w0 = r0 * Math.sin(Math.PI / 8), w1 = r1 * Math.sin(Math.PI / 8); Rf.face(a, b, c, d, [Math.cos(m) * nr, ny, Math.sin(m) * nr], [[-w0 / 3, v / 3], [w0 / 3, v / 3], [w1 / 3, (v + L) / 3], [-w1 / 3, (v + L) / 3]]); H.strut([a[0], a[1] + 0.012, a[2]], [d[0], d[1] + 0.012, d[2]], 0.13, 0.03); v += L; }
+      const e0 = V(k, R + 0.79, 0), e1 = V(k + 1, R + 0.79, 0), m = (k + 1) * Math.PI / 4; E.strut([e0[0], yb + 0.0, e0[2]], [e1[0], yb + 0.0, e1[2]], 0.035, 0.15); const S = OF(k); for (let i = 0; i < 4; i++) { const u = lerp(-1.2, 1.2, i / 3); S.box('trim', u, yb + 0.13, 0.4, 0.05, 0.09, 0.86, dim, 1, 0, 0.0); }
+      const c0 = [0, yb + 0.17, 0], n0 = V(k, R + 0.1, yb + 0.17), n1 = V(k + 1, R + 0.1, yb + 0.17), hw = (R + 0.1) * Math.sin(Math.PI / 8), hr = (R + 0.1) * Math.cos(Math.PI / 8); Cg.face(n0, n1, c0, c0, [0, -1, 0], [[0, 0], [hw * 2, 0], [hw, hr], [hw, hr]]); const o0 = V(k, R + 0.78, yb + 0.055), o1 = V(k + 1, R + 0.78, yb + 0.055), q0 = V(k, R - 0.05, yb + 0.2), q1 = V(k + 1, R - 0.05, yb + 0.2); Cg.face(o0, o1, q1, q0, [0, -1, 0]); }
+    Rf.put(F, 'roof', C(0x59685c)); H.put(F, 'metal', C(0x6d756e)); Cg.put(F, 'siding', C(0x9fb2ac).multiplyScalar(1.8)); E.put(F, 'trim', white);
+    const y0 = yb + 1.92, L = new MeshBits(), G = new MeshBits(); for (let k = 0; k < N; k++) { const a = V(k, 0.5, y0), b = V(k + 1, 0.5, y0), m = (k + 1) * Math.PI / 4; L.face(a, b, [b[0], y0 + 0.62, b[2]], [a[0], y0 + 0.62, a[2]], [Math.cos(m), 0, Math.sin(m)]); const S = subFrame(F, Math.cos(m) * 0.5 * 0.924, 0, Math.sin(m) * 0.5 * 0.924, Math.PI / 2 - m); louvre(S, 0, y0 + 0.36, 0.3, 0.38, dim); const c = V(k, 0.72, y0 + 0.6), d = V(k + 1, 0.72, y0 + 0.6); G.face(c, d, [0, y0 + 1.28, 0], [0, y0 + 1.28, 0], [Math.cos(m) * 0.7, 0.7, Math.sin(m) * 0.7], null, 3); G.face(c, d, [0, y0 + 0.66, 0], [0, y0 + 0.66, 0], [0, -1, 0], null, 3); } L.put(F, 'trim', white); G.put(F, 'roof', C(0x59685c)); F.add('metal', lathe([[0.07, 0], [0.05, 0.05], [0.09, 0.12], [0.04, 0.18], [0.014, 0.22], [0.01, 0.95], [0, 0.96]], 12), 0, y0 + 1.24, 0, C(0x9a8a58));
+    const W2 = subFrame(F, 0, y0 + 1.95, 0, 0.7), Fi = new MeshBits(), sh = [[-0.42, 0.0], [-0.3, 0.075], [-0.05, 0.11], [0.2, 0.07], [0.3, 0.02], [0.43, 0.11], [0.4, 0], [0.43, -0.09], [0.3, -0.015], [0.2, -0.06], [-0.05, -0.09], [-0.3, -0.055]]; for (const s of [-1, 1]) for (let i = 1; i < 6; i++) { const a = sh[i], b = sh[i + 1] || sh[6], c = sh[12 - i], d = sh[11 - i] || sh[6]; Fi.face([a[0], a[1], s * 0.008], [b[0], b[1], s * 0.008], [i === 5 ? 0.4 : d[0], i === 5 ? 0 : d[1], s * 0.008], [c ? c[0] : -0.42, c ? c[1] : 0, s * 0.008], [0, 0, s]); if (i === 1) Fi.face([-0.42, 0, s * 0.008], [-0.3, 0.075, s * 0.008], [-0.3, -0.055, s * 0.008], [-0.3, -0.055, s * 0.008], [0, 0, s]); } Fi.put(W2, 'metal', C(0x9a8a58), 1); rod(W2, 'metal', [-0.6, 0, 0], [0.55, 0, 0], 0.008, C(0x9a8a58)); }
+  // waiting for the band: four folding chairs, stands, a microphone, one speaker on a pole
+  { const chair = (x, z, t) => { const S = subFrame(F, x, fl, z, t), I = new MeshBits(); for (const s of [-1, 1]) { I.strut([s * 0.2, 0, 0.2], [s * 0.2, 0.8, -0.2], 0.022, 0.022); I.strut([s * 0.18, 0, -0.2], [s * 0.18, 0.44, 0.17], 0.022, 0.022); } I.put(S, 'metal', C(0x6a6458)); S.add('paintedMetal', roundBox(0.38, 0.02, 0.36, 0.05, 1), 0, 0.43, 0.0, C(0x6f6552)); const G = tilted(S, 0, 0.7, -0.165, 0, -0.45); G.add('paintedMetal', roundBox(0.38, 0.17, 0.016, 0.006, 1), 0, -0.07, 0, C(0x6f6552)); }; chair(-1.5, -0.6, 0.75); chair(-0.55, -1.35, 0.3); chair(0.6, -1.3, -0.25); chair(1.5, -0.5, -0.8);
+    for (const [x, z, t] of [[-0.95, 0.05, 0.6], [0.2, -0.45, 0], [1.0, 0.1, -0.7]]) { const S = subFrame(F, x, fl, z, t), I = new MeshBits(); for (let i = 0; i < 3; i++) { const a = i * 2.094; I.strut([0, 0.16, 0], [Math.sin(a) * 0.24, 0.0, Math.cos(a) * 0.24], 0.014, 0.014); } I.taper(0, 0, 0.1, 1.05, 0.008, 0.008); I.put(S, 'metal', C(0x2c2e30)); tilted(S, 0, 1.12, 0.02, Math.PI, -0.35).box('dark', 0, 0, 0, 0.46, 0.32, 0.012, C(0x1a1b1c), 1); }
+    F.add('metal', lathe([[0.13, 0], [0.13, 0.02], [0.02, 0.04], [0.011, 0.06], [0.011, 1.45], [0, 1.45]], 14), 0.1, fl, 1.0, C(0x8a8c8c)); rod(F, 'metal', [0.1, fl + 1.44, 1.0], [0.1, fl + 1.53, 1.1], 0.016, C(0x4a4c4c), 8, false, 0.026); }
+  { const n = 9; for (let k = 0; k < N; k++) for (let i = 0; i < n; i++) { const a = V(k, R + 0.76, 0), b = V(k + 1, R + 0.76, 0), t = (i + 0.5) / n; F.add('bulbEve', new THREE.SphereGeometry(0.032, 7, 5), lerp(a[0], b[0], t), yb - 0.12, lerp(a[2], b[2], t), C(0xffffff)); F.box('dark', lerp(a[0], b[0], t), yb - 0.08, lerp(a[2], b[2], t), 0.028, 0.045, 0.028, C(0x1c221e)); } }
+  // the festival's strings out to the corners of the lot
+  for (const [ex, ez] of [[-l.w / 2 + 0.8, -8], [l.w / 2 - 0.8, -8], [-l.w / 2 + 0.8, 8.4], [l.w / 2 - 0.8, 8.4]]) { const n = 11, end = F.P(ex, 3.35, ez), d = Math.atan2(ez, ex), top = F.P(Math.cos(d) * (R + 0.7), yb + 0.1, Math.sin(d) * (R + 0.7)); rod(F, 'wood', [ex, -0.3, ez], [ex, 3.45, ez], 0.05, C(0x6a5c4a), 8, false, 0.042); colO(F, ex - 0.08, ex + 0.08, ez - 0.08, ez + 0.08); for (let k = 1; k < n; k++) { const t = k / n, p = new THREE.Vector3().lerpVectors(top, end, t); p.y -= 0.35 * 4 * t * (1 - t) + 0.07; B.bulbEve.add(new THREE.SphereGeometry(0.036, 7, 5), p.x, p.y, p.z, 0, _white); B.dark.add(boxGeo(0.03, 0.05, 0.03), p.x, p.y + 0.045, p.z, 0, C(0x1c221e)); } addWire(top, end, 0.35, 0.008); }
+  addAnchor({ pos: F.P(0, 3.2, 0), color: new THREE.Color(1.0, 0.78, 0.5), power: 46, distance: 13, glow: 0.2, kind: 'string', group: 'street' }); dryBox(F, -R * 0.9, R * 0.9, -R * 0.9, R * 0.9, yb); PARK.bandstand = F.P(0, 1.0, 0);
+}
+function buildMemorialPark() {
+  const lots = LOTS.filter((l) => l.w >= 10).sort((a, b) => b.w - a.w); if (!lots.length) return; parkSheet(); buildMemorial(lots[0]); if (lots[1]) buildBandstand(lots[1]);
+}
+// ---------- the pay phone: where Gus made his last call ----------
+function gusPhone(F) {   // local +z is where the caller stands
+  const st = C(0x9da1a2), blue = C(0x24477c), bl = C(0x17181a), K = 'paintedMetal'; if (!PARKS.sheet) parkSheet();
+  F.box('concreteV', 0, 0.03, 0.05, 1.15, 0.2, 1.05, C(0x8f8a7f), 3); F.box(K, 0, 0.53, -0.2, 0.17, 0.84, 0.13, st, 1); F.box(K, 0, 0.14, -0.2, 0.32, 0.02, 0.26, st, 1); for (const [u, v] of [[-0.12, -0.29], [0.12, -0.29], [-0.12, -0.11], [0.12, -0.11]]) F.add('metal', cylGeo(0.013, 0.013, 0.03, 6), u, 0.16, v, C(0x6a5a4a));
+  // the hood: steel at the back, sides glazed above the waist, corners rounded over
+  { const M = new MeshBits(), S = new MeshBits(), x = 0.39, y0 = 0.94, y1 = 2.04, zb = -0.28, zf = 0.24; M.bar(-x, x, y0, y1, zb, zb + 0.025, 'fklr'); for (const s of [-1, 1]) { const a = s > 0 ? x - 0.02 : -x, b = a + 0.02; M.bar(a, b, y0 + 0.1, 1.2, zb, zf, 'flrtb'); M.bar(a, b, 1.2, y1, zb, zb + 0.07, 'flr'); M.bar(a, b, 1.2, y1, zf - 0.05, zf, 'flrk'); S.bar(a - 0.004, b + 0.004, 1.17, 1.22, zb, zf + 0.004, 'flrtb'); clearPane(F, s * (x - 0.01), (1.22 + y1) / 2, (zb + zf) / 2, zf - zb - 0.12, y1 - 1.22, Math.PI / 2); S.strut([s * (x - 0.01), y0 + 0.1, zf], [s * (x - 0.01), y0, zf - 0.18], 0.02, 0.02); } M.put(F, K, st); S.put(F, K, blue);
+    F.box(K, 0, 0.955, -0.06, 0.74, 0.03, 0.4, st, 1); F.box(K, 0, 2.05, 0.0, 0.8, 0.03, 0.62, st, 1); F.add(K, roundBox(0.86, 0.06, 0.68, 0.03, 2), 0, 2.32, 0.0, blue); F.box('dark', 0, 2.18, 0.0, 0.76, 0.27, 0.58, C(0x101418)); }
+  // the light: a tube behind three printed faces and through a slot under the hood
+  { const W = 512, H = 128, c = mkCanvas(W, H), g = c.getContext('2d'); g.fillStyle = '#27508e'; g.fillRect(0, 0, 440, H); g.fillStyle = '#c9ccc8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `400 100px ${FONT_BLOCK}`; g.fillText('PHONE', 252, 70); g.lineWidth = 15; g.lineCap = 'round'; g.strokeStyle = '#c9ccc8'; g.beginPath(); g.arc(72, 96, 46, Math.PI * 1.22, Math.PI * 1.78); g.stroke(); for (const a of [1.22, 1.78]) { g.beginPath(); g.arc(72 + Math.cos(Math.PI * a) * 44, 96 + Math.sin(Math.PI * a) * 38 + 14, 13, 0, 7); g.fill(); } g.fillStyle = '#fff'; g.fillRect(448, 0, 64, H); const t = toTex(c, { srgb: true, repeat: false });
+    DINER.phoneMat = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35 }); const u = 440 / W, q = [], add = (geo, m) => { geo.applyMatrix4(m); q.push(geo.toNonIndexed ? (geo.index ? geo.toNonIndexed() : geo) : geo); }, I = new THREE.Matrix4(); add(quadGeo(0.8, 0.24, 1, 0.005, 0.02, u - 0.01, 0.98), I.clone().makeTranslation(0, 2.185, 0.312)); for (const s of [-1, 1]) add(quadGeo(0.6, 0.24, 1, 0.24, 0.02, u - 0.01, 0.98), I.clone().makeRotationY(s * Math.PI / 2).setPosition(s * 0.402, 2.185, 0.0)); { const b = quadGeo(0.6, 0.05, 1, 0.9, 0.1, 0.98, 0.9); b.rotateX(Math.PI / 2); add(b, I.clone().makeTranslation(0, 2.032, 0.06)); } const m = new THREE.Mesh(BGU.mergeGeometries(q, false), DINER.phoneMat); m.applyMatrix4(F.m); scene.add(m); }
+  // the set: one slot, a rotary dial, a chrome face worn bright round the coin return
+  { const x = 0.06, zb = -0.255; F.add('gloss', roundBox(0.2, 0.54, 0.15, 0.018, 2), x, 1.13, zb + 0.075, bl); const z = zb + 0.152, M = new MeshBits(); M.bar(x - 0.088, x + 0.088, 1.47, 1.655, z - 0.004, z + 0.004, 'flrtb'); M.bar(x - 0.088, x + 0.088, 1.145, 1.24, z - 0.004, z + 0.005, 'flrtb'); M.bar(x + 0.03, x + 0.062, 1.6, 1.63, z + 0.004, z + 0.014, 'flrtb'); M.bar(x - 0.075, x - 0.02, 1.165, 1.215, z + 0.005, z + 0.02, 'flrtb'); M.put(F, 'metal', C(0xb9bcbc), 1); F.box('dark', x + 0.046, 1.615, z + 0.0145, 0.004, 0.022, 0.002, C(0x050505)); F.add('metal', cylGeo(0.014, 0.014, 0.012, 14).rotateX(Math.PI / 2), x + 0.046, 1.56, z + 0.01, C(0xc8caca)); F.add('metal', cylGeo(0.016, 0.016, 0.01, 14).rotateX(Math.PI / 2), x + 0.05, 1.19, z + 0.008, C(0x8a8478)); board(F, 'card', x - 0.03, 1.565, z + 0.003, 0.1, 0.067, { store: PARKS, t: 0 });
+    const [u0, v0, u1, v1] = PARKS.cells.dial, yd = 1.36, D = new THREE.CircleGeometry(0.066, 28), uv = D.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, lerp(u0, u1, 0.5 + (uv.getX(i) - 0.5) * 0.98), lerp(v0, v1, 0.5 + (uv.getY(i) - 0.5) * 0.98)); D.translate(x, yd, z + 0.004); PARKS.sheet.addMatrix(D, F.m, _white); const sh = new THREE.Shape(); sh.absarc(0, 0, 0.0635, 0, 6.28318); for (let i = 0; i < 10; i++) { const a = 0.78 + i * 0.475, h = new THREE.Path(); h.absarc(Math.cos(a) * 0.047, Math.sin(a) * 0.047, 0.0092, 0, 6.28318); sh.holes.push(h); } { const h = new THREE.Path(); h.absarc(0, 0, 0.022, 0, 6.28318); sh.holes.push(h); } const wh = new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: false, curveSegments: 10 }); F.add('metal', wh, x, yd, z + 0.012, C(0xb9bcbc)); F.box('metal', x + 0.06, yd - 0.03, z + 0.016, 0.012, 0.035, 0.012, C(0xc8caca), 1, 0, 0, 0.9);
+    // the handset on its hook, the armoured cord
+    F.box('metal', x - 0.115, 1.6, z - 0.06, 0.03, 0.02, 0.07, C(0xb0b3b3), 1); const H = tilted(F, x - 0.14, 1.52, z - 0.03, 0, 0.0, 0.04), hs = bl; H.add('gloss', roundBox(0.036, 0.22, 0.028, 0.012, 2), 0, -0.13, 0.012, hs); for (const s of [-1, 1]) H.add('gloss', lathe([[0, -0.03], [0.03, -0.028], [0.033, -0.01], [0.028, 0.012], [0, 0.018]], 16).rotateX(Math.PI / 2), 0, s > 0 ? 0.075 : -0.115, -0.008, hs); F.add('metal', tubeAlong([[x - 0.14, 1.38, z - 0.03], [x - 0.15, 1.25, z - 0.01], [x - 0.135, 1.06, z + 0.03], [x - 0.09, 1.0, z + 0.04], [x - 0.05, 1.05, z + 0.02], [x - 0.045, 1.15, z - 0.03]], 0.0062, 26, 7), 0, 0, 0, C(0x9a9c9c)); }
+  // the directory on its swivel, pages gone fat with damp; what callers scratched while they waited
+  { const S = tilted(F, 0.12, 0.93, -0.02, 0, 0.12); S.box('dark', 0, -0.17, 0, 0.235, 0.3, 0.06, C(0x1a1c1e), 1); S.box('trim', 0, -0.322, 0, 0.215, 0.012, 0.045, C(0xb8ae90)); board(S, 'book', 0, -0.165, 0.03, 0.2, 0.267, { store: PARKS, t: 0.003 }); } cutLetters(F, -0.24, 1.74, -0.252, 0.15, 0.06, '3:12', FONT_BLOCK, '#4c5052', '#4c5052', '400', 0.12); cutLetters(F, -0.2, 1.88, -0.252, 0.26, 0.045, 'DO NOT ANSWER', FONT_BLOCK, '#4c5052', '#4c5052', '400', 0.15);
+  F.add('metal', cylGeo(0.022, 0.022, 0.86, 8), 0.13, 0.52, -0.24, C(0x8a8c88)); colO(F, -0.42, 0.42, -0.32, 0.26);
+}
+
+// ---------- the sides of the shops, where they face an open lot or a cross street ----------
+function sideDress(sh, lx, o) {   // o: { door: colour, wins: [[t, variant, lit]], escape, q }; t runs from the street to the back
+  const { s, H, Hp, d, brick } = sh, W2 = s.w / 2, S = sideFrame(sh.F, lx, lx * W2), U = (t) => lx * t, q = o.q, trim = PAINTS[s.trim] || C(0xd8d2c2), two = H > 6, RM = s.room, galv = C(0x8d918f), old = C(0x74736c);
+  // the foot of the wall, a leader at each end from the scupper to the ground
+  S.box('concreteV', U(d / 2), 0.12, 0.012, d - 0.04, 0.6, 0.05, C(brick ? 0x8a857a : 0x76726a), 3); for (const t of [0.75, d - 0.7]) { const u = U(t), top = brick ? H + 0.1 : H - 0.12, M = new MeshBits(); M.bar(u - 0.15, u + 0.15, top - 0.12, top + 0.14, 0.0, 0.2, 'flrtb'); M.taper(u, 0.1, top - 0.3, top - 0.12, 0.05, 0.12); M.put(S, 'metal', galv); rod(S, 'metal', [u, 0.62, 0.085], [u, top - 0.28, 0.085], 0.045, galv, 9); rod(S, 'paintedMetal', [u, -0.05, 0.095], [u, 0.66, 0.095], 0.056, old, 9); for (let y = 1.5; y < top - 0.5; y += 1.9) S.box('metal', u, y, 0.06, 0.15, 0.035, 0.12, galv, 1); }
+  // upstairs windows in proper frames
+  if (o.wins.length) { const wy = (H - 4.3) / 2 + 4.3; for (const [t, variant, lit] of o.wins) { sashWin(S, U(t), wy, 1.0, 1.5, { trim, variant, lit, casing: brick ? 0.06 : 0.1 }); if (brick) { S.box('concreteV', U(t), wy + 0.93, 0.03, 1.36, 0.2, 0.1, C(0xa39c8e), 1); S.box('concreteV', U(t), wy - 0.86, 0.05, 1.32, 0.11, 0.15, C(0xa39c8e), 1); } } }
+  if (brick && two) for (let t = 1.7; t < d - 1; t += 3.3) { const M = new MeshBits(), u = U(t), y = 4.22; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28318 + 1.5708, b = (i + 1) / 10 * 6.28318 + 1.5708, r0 = i % 2 ? 0.055 : 0.14, r1 = i % 2 ? 0.14 : 0.055; M.face([u, y, 0.05], [u + Math.cos(a) * r0, y + Math.sin(a) * r0, 0.004], [u + Math.cos(b) * r1, y + Math.sin(b) * r1, 0.004], [u, y, 0.05], [Math.cos((a + b) / 2) * 0.35, Math.sin((a + b) / 2) * 0.35, 0.87]); } M.put(S, 'iron', C(0x4a3a30), 1); }
+  // the back way in: a step, a door, a shade on a bent pipe
+  { const u = U(d - 2.6); if (brick) steelDoor(S, u, 0.95, 2.08, 0.02, { color: o.door, trim: o.door.clone().multiplyScalar(0.7), hand: lx }); else { const M = new MeshBits(), T = new MeshBits(); for (let i = 0; i < 6; i++) M.bar(u - 0.46 + i * 0.1535 + 0.003, u - 0.46 + (i + 1) * 0.1535 - 0.003, 0.05, 2.05, 0, 0.03, 'flrt'); for (const y of [0.4, 1.1, 1.8]) M.bar(u - 0.44, u + 0.44, y - 0.06, y + 0.06, 0.03, 0.05, 'flrtb'); M.put(S, 'trim', o.door); T.ring(u - 0.56, u + 0.56, 0.03, 2.16, [0.095, 0.095, 0, 0.1], 0, 0.05); T.bar(u - 0.62, u + 0.62, 2.16, 2.2, 0, 0.09); T.put(S, 'trim', trim); S.box('metal', u + lx * 0.38, 1.0, 0.055, 0.05, 0.14, 0.03, C(0x5a564c), 1); }
+    S.box('concreteV', u, -0.05, 0.4, 1.35, 0.24, 0.8, C(0x8a857a), 3); S.add('metal', tubeAlong([[u, 2.62, 0.0], [u, 2.72, 0.16], [u, 2.72, 0.34], [u, 2.6, 0.42]], 0.012, 12, 6), 0, 0, 0, C(0x2c3430)); enamelShade(S, u, 2.42, 0.42, 0x2c3a34, 0.17, 'bulb'); addAnchor({ pos: S.P(u, 2.36, 0.44), color: new THREE.Color(1.0, 0.72, 0.42), power: 10, distance: 8, glow: 0.02, kind: 'porch', group: 'street' }); }
+  // power and gas
+  { const u = U(d - 4.4), top = Math.min(H - 0.5, 5.6); S.box('paintedMetal', u, 1.45, 0.07, 0.24, 0.46, 0.12, C(0x8c908c), 1); S.add('metal', cylGeo(0.088, 0.088, 0.03, 16).rotateX(Math.PI / 2), u, 1.52, 0.14, C(0xa0a4a2)); S.add('gloss', new THREE.SphereGeometry(0.078, 14, 8, 0, 6.2832, 0, Math.PI / 2).rotateX(Math.PI / 2), u, 1.52, 0.15, C(0x6c7678)); rod(S, 'metal', [u, 1.68, 0.06], [u, top, 0.06], 0.024, galv, 8); S.add('metal', lathe([[0.03, 0], [0.05, 0.05], [0.055, 0.1], [0, 0.17]], 10), u, top, 0.07, galv); rod(S, 'metal', [u, -0.1, 0.06], [u, 1.22, 0.06], 0.018, galv, 7); S.box('paintedMetal', u + 0.36, 1.35, 0.055, 0.2, 0.34, 0.1, C(0x7c807c), 1); rod(S, 'metal', [u + 0.12, 1.4, 0.05], [u + 0.26, 1.4, 0.05], 0.014, galv, 6);
+    const v = U(d - 5.7), g = C(0x7d8582); rod(S, 'metal', [v - 0.18, -0.1, 0.16], [v - 0.18, 0.74, 0.16], 0.018, g, 7); S.add('paintedMetal', lathe([[0, -0.02], [0.07, -0.018], [0.075, 0], [0.07, 0.018], [0, 0.02]], 14).rotateX(Math.PI / 2), v - 0.18, 0.62, 0.17, g); rod(S, 'metal', [v - 0.18, 0.74, 0.16], [v + 0.12, 0.74, 0.16], 0.018, g, 7); S.add('paintedMetal', roundBox(0.25, 0.3, 0.17, 0.03, 1), v + 0.02, 0.34, 0.16, g); rod(S, 'metal', [v + 0.12, 0.74, 0.16], [v + 0.12, 0.74, 0.0], 0.018, g, 7); }
+  // small windows high in the wall: barred, bricked up or whitewashed; a grease duct where somebody cooks
+  for (let t = 3.6, i = 0; t < d - 6.6; t += 3.7, i++) { if (o.ghost) break; const u = U(t + q() * 0.5), k = q(); if (brick && k < 0.55) { S.box('brick', u, 1.9, -0.012, 0.98, 1.3, 0.04, C(0x9a8c84), 2); S.box('concreteV', u, 1.2, 0.04, 1.14, 0.1, 0.13, C(0x9c9588), 1); const A = new MeshBits(); for (let j = 0; j < 9; j++) A.bar(u - 0.54 + j * 0.12 + 0.004, u - 0.54 + (j + 1) * 0.12 - 0.004, 2.55, 2.79, 0.0, 0.022, 'flrtb', 2); A.put(S, 'brick', C(0xc8beb6)); } else if (k < 0.85) { sashWin(S, u, 2.35, 0.85, 0.66, { trim, fixed: true, muntin: [3, 1], variant: 3, lit: 1, casing: brick ? 0.05 : 0.09 }); if (brick || k < 0.7) { const I = new MeshBits(); for (let j = 0; j < 7; j++) I.taper(u - 0.42 + j * 0.14, 0.1, 1.94, 2.76, 0.007, 0.007); for (const y of [2.02, 2.68]) I.bar(u - 0.5, u + 0.5, y - 0.012, y + 0.012, 0.092, 0.108, 'fktb'); for (const e of [-0.5, 0.5]) for (const y of [2.02, 2.68]) I.strut([u + e, y, 0.1], [u + e, y, 0], 0.02, 0.02); I.put(S, 'iron', C(0x3a342e), 1); } } }
+  if (['donuts', 'pizza', 'bar', 'diner'].includes(RM)) { const u = U(d - 7.4), top = Hp + 0.9; S.box('metal', u, 2.95, 0.2, 0.46, 0.5, 0.4, galv, 1); S.box('metal', u, (3.2 + top) / 2, 0.24, 0.32, top - 3.2, 0.32, galv, 1); for (let y = 4.0; y < top; y += 1.2) S.box('metal', u, y, 0.24, 0.35, 0.03, 0.35, galv, 1); S.box('metal', u, top + 0.16, 0.24, 0.46, 0.04, 0.46, galv, 1); } else if (!o.ghost) louvre(S, U(d - 7.2), H - 0.95 > 3 ? 3.0 : 2.8, 0.55, 0.42, C(0x8a8a80));
+  // the fire escape: a grated landing on brackets, pipe rail, a ladder that stops short of the ground
+  if (o.escape) { const u0 = U(1.25), u1 = U(4.0), a = Math.min(u0, u1), b = Math.max(u0, u1), y = 4.5, z1 = 1.02, I = new MeshBits(), G = new MeshBits(); for (let i = 0; i <= 17; i++) { const z = 0.05 + i * (z1 - 0.05) / 17; G.bar(a, b, y - 0.03, y, z - 0.012, z + 0.012, 'ftb'); } for (let i = 0; i <= 6; i++) { const u = lerp(a, b, i / 6); G.bar(u - 0.012, u + 0.012, y - 0.05, y - 0.03, 0, z1, 'lrb'); } for (const u of [a + 0.02, (a + b) / 2, b - 0.02]) { I.strut([u, y - 0.06, 0], [u, y - 0.06, z1], 0.05, 0.05); I.strut([u, y - 0.95, 0.02], [u, y - 0.08, z1 - 0.08], 0.04, 0.04); } for (const u of [a, (a + b) / 2, b]) I.taper(u, z1, y - 0.06, y + 1.02, 0.018, 0.018); for (const h of [0.5, 1.0]) { I.strut([a, y + h, z1], [b, y + h, z1], 0.03, 0.03); for (const u of [a, b]) I.strut([u, y + h, 0], [u, y + h, z1], 0.03, 0.03); } const lz = z1 - 0.2; for (const e of [0.35, 0.8]) I.strut([U(4.0) - lx * e, 2.35, lz], [U(4.0) - lx * e, y + 0.9, lz], 0.02, 0.045); for (let v = 2.5; v < y; v += 0.3) I.strut([U(4.0) - lx * 0.35, v, lz], [U(4.0) - lx * 0.8, v, lz], 0.02, 0.02); G.put(S, 'iron', C(0x3c3732), 1); I.put(S, 'iron', C(0x3c3732)); }
+  if (q() < 0.75) { const p = S.P(U(d - 1.25), 0, 0.42); propCan(new Frame(p.x, 0.15, p.z, q() * 6), q() < 0.6 ? 0 : 1); if (q() < 0.5) for (let k = 0; k < 3; k++) S.box('paintedMetal', U(d - 3.75) + (k % 2) * 0.02, 0.16 + k * 0.29, 0.26, 0.33, 0.28, 0.33, C([0x8a2a22, 0x2a4a8a, 0x8a7a2a][k]), 1); }
 }
 
 // =====================================================================================
@@ -5493,35 +5655,34 @@ const GHOST_TEXTS = [
 ];
 function buildGhostSigns() {
   const bySide = { E: [], W: [] }; for (const sh of SHOPS) bySide[sh.side].push(sh);
-  let gi = 0; const r = mulberry32(1922);
+  let gi = 0; const r = mulberry32(1922), DRESS = [];
   for (const side of ['E', 'W']) {
     const L = bySide[side].sort((a, b) => a.z0 - b.z0);
     L.forEach((sh, i) => {
-      // north wall: local +x; south wall: local -x. Exposed when the neighbour is lower or missing.
-      for (const [lx, nb] of [[1, L[i - 1]], [-1, L[i + 1]]]) {
-        const touching = nb && (lx > 0 ? Math.abs(nb.z0 + nb.s.w - sh.z0) < 0.6 : Math.abs(sh.z0 + sh.s.w - nb.z0) < 0.6);
+      // the wall towards the shop before this one (smaller z) is local -x on the east side, +x on the west. Exposed when the neighbour is lower or missing.
+      const lo = side === 'E' ? -1 : 1; for (const [lx, nb] of [[lo, L[i - 1]], [-lo, L[i + 1]]]) {
+        const touching = nb && (lx === lo ? Math.abs(nb.z0 + nb.s.w - sh.z0) < 0.6 : Math.abs(sh.z0 + sh.s.w - nb.z0) < 0.6);
         const low = touching ? nb.H : 0, exposed = sh.H - low;
         // corner buildings at the cross streets get a cornerstone
         if (!touching && sh.brick) { const yrs = ['1889', '1904', '1911', '1923', '1923', '1926', '1931']; const yr = yrs[Math.floor(r() * yrs.length)];
           sh.F.box('concreteV', lx * (sh.s.w / 2 - 0.35), 0.45, 0.03, 0.62, 0.5, 0.08, C(0xb0a898), 1);
           sh.F.sign(lx * (sh.s.w / 2 - 0.35), 0.45, 0.08, 0.56, 0.42, signUV(yr, 'serif', 1.33, '#b0a898', '#4a463e')); }
-        if (!touching) { const F = sh.F, X = lx * (sh.s.w / 2), n = F.D(lx, 0, 0), wy = sh.H > 6 ? (sh.H - 4.3) / 2 + 4.3 : 0;
-          if (wy) for (let z = -2.4; z > -sh.d + 1.8; z -= 3.3) TOWN.glass.add(F.P(X + lx * 0.012, wy, z), n, 1.05, 1.5, 3, r() < 0.5 ? 5 : 3, r() < 0.6 ? 5 : 2);
-          F.box('dark', X + lx * 0.03, 1.05, -sh.d + 2.6, 0.06, 2.1, 1.0, C(pick([0x3a2a1e, 0x2a3a2a, 0x5a2a22])), 1); F.box('trim', X + lx * 0.05, 2.2, -sh.d + 2.6, 0.08, 0.12, 1.2, C(0xd8d2c4), 1);
-          F.box('bulb', X + lx * 0.12, 2.45, -sh.d + 2.6, 0.14, 0.18, 0.14, C(0xffffff), 1); addAnchor({ pos: F.P(X + lx * 0.4, 2.35, -sh.d + 2.6), color: new THREE.Color(1.0, 0.72, 0.42), power: 10, distance: 8, glow: 0.02, kind: 'porch', group: 'street' });
-          F.add('metal', cylGeo(0.05, 0.05, sh.H, 6), X + lx * 0.07, sh.H / 2, -0.7, C(0x7a7c7a)); F.box('paintedMetal', X + lx * 0.09, 1.5, -sh.d + 4.4, 0.12, 0.4, 0.3, C(0x8a8c88), 1);
-          if (sh.H > 6 && r() < 0.5) { for (let k = 0; k < 2; k++) F.box('metal', X + lx * 0.6, 4.6 + k * 0.02, -3.0 - k * 0.0, 1.1, 0.05, 2.6, C(0x2a2a28), 1); F.box('metal', X + lx * 1.12, 5.1, -3.0, 0.04, 1.0, 2.6, C(0x2a2a28), 1); segBox('metal', F.P(X + lx * 0.6, 4.6, -4.2), F.P(X + lx * 0.6, 0.6, -6.2), 0.6, 0.04, C(0x2a2a28)); } }
+        let dress = null;   // the draws from r and pick stay in the order they always had
+        if (!touching) { const wins = []; if (sh.H > 6) for (let z = -2.4; z > -sh.d + 1.8; z -= 3.3) { const v = r() < 0.5 ? 5 : 3, lit = r() < 0.6 ? 5 : 2; wins.push([-z, v, lit]); }
+          dress = { wins, door: C(pick([0x3a2a1e, 0x2a3a2a, 0x5a2a22])), escape: sh.H > 6 && r() < 0.5, ghost: false, q: mulberry32(Math.round(sh.z0 * 10) * 3 + lx + (side === 'E' ? 5000 : 9000)) }; DRESS.push([sh, lx, dress]); }
         if (exposed < 3.2 || (!sh.brick && r() < 0.6) || gi >= GHOST_TEXTS.length * 2) continue;
         if (r() < 0.35) continue;
         const w = Math.min(sh.d - 2.4, 13), h = Math.min(exposed - 1.2, 5.5); if (w < 5 || h < 2.2) continue;
-        const uv = ghostUV(GHOST_TEXTS[gi % GHOST_TEXTS.length]); gi++;
+        const uv = ghostUV(GHOST_TEXTS[gi % GHOST_TEXTS.length]); gi++; if (dress) dress.ghost = true;
         const y = low + 0.5 + (exposed - 0.9) / 2;
         addGhost(sh.F.P(lx * (sh.s.w / 2 + 0.015), y, -sh.d / 2), sh.F.D(lx, 0, 0), w, h, uv);
       }
     });
   }
+  for (const [sh, lx, o] of DRESS) sideDress(sh, lx, o);
 }
 function finishGhosts() {
+  if (PARKS.sheet) PARKS.sheet.build(PARKS.mat, { shadow: false });
   if (CHAIN.length) { const m = new THREE.Mesh(BGU.mergeGeometries(CHAIN, false), alphaMipFix(new THREE.MeshStandardMaterial({ map: chainTex(), alphaTest: 0.35, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }), 2.0)); scene.add(m); }
   if (!GHOSTA.quads.length) return;
   const tex = toTex(GHOSTA.c, { srgb: true, repeat: false });
@@ -5550,52 +5711,8 @@ function buildMarker() {
   m.position.copy(F.P(0, 1.62, 0.005)); m.quaternion.setFromAxisAngle(UP, -Math.PI / 2 + 0.5); m.receiveShadow = true; scene.add(m);
   COLLIDERS.push({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 });
 }
-// ---------- Loggers' Memorial park and the bandstand in the empty lots ----------
+// ---------- the Loggers' Memorial and the bandstand stand in 05u_park.js ----------
 const PARK = { lamps: [], benches: [] };
-function buildMemorialPark() {
-  const lots = LOTS.filter((l) => l.w >= 10).sort((a, b) => b.w - a.w);
-  if (!lots.length) return;
-  const B = TOWN.b, l = lots[0], sx = Math.sign(l.x), cx = l.x, cz = l.z, ry = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-  const F = new Frame(cx, 0.15, cz, ry); l.used = true;
-  lawnPatch(cx, 0.17, cz, l.w - 1.2, 18, Math.PI / 2, 0.35);
-  // granite obelisk on a stepped base
-  F.box('concreteV', 0, 0.2, -6, 3.2, 0.4, 3.2, C(0x8e8a84), 2); F.box('concreteV', 0, 0.6, -6, 2.2, 0.4, 2.2, C(0x86827c), 2);
-  const ob = cylGeo(0.34, 0.62, 6.4, 4, 1.5); ob.rotateY(Math.PI / 4); F.add('concreteV', ob, 0, 4.0, -6, C(0x9a968e));
-  const tip = cylGeo(0.0, 0.34, 0.6, 4, 1); tip.rotateY(Math.PI / 4); F.add('concreteV', tip, 0, 7.5, -6, C(0x9a968e));
-  F.sign(0, 1.75, -6 + 0.58, 0.95, 1.1, signUV('LOGGERS MEMORIAL', 'serif', 0.86, '#6a5a3a', '#e0c88a', '1885 · 1922 · 1959'));
-  F.sign(0, 1.75, -6 - 0.58, 0.95, 1.1, signUV('THE CONSTANCE', 'serif', 0.86, '#6a5a3a', '#e0c88a', '31 SOULS · OCT 31 1959'));
-  // brick path, benches, flagpole, two lamps
-  F.box('concreteV', 0, 0.18, -1.5, 1.6, 0.06, 8.5, C(0x8a5a48), 2);
-  for (const bx of [-3.2, 3.2]) { const BF = (lx, lz) => { for (let k = 0; k < 4; k++) F.box('wood', lx, 0.45, lz - 0.15 + k * 0.1, 1.7, 0.035, 0.085, C(0x6a4a32), 1); for (let k = 0; k < 3; k++) F.box('wood', lx, 0.62 + k * 0.14, lz - 0.24, 1.7, 0.1, 0.035, C(0x6a4a32), 1); for (const s2 of [-0.75, 0.75]) { F.box('metal', lx + s2, 0.23, lz, 0.05, 0.46, 0.46, C(0x1a1c1c), 1); F.box('metal', lx + s2, 0.66, lz - 0.24, 0.05, 0.5, 0.05, C(0x1a1c1c), 1); F.box('metal', lx + s2, 0.68, lz + 0.02, 0.05, 0.04, 0.5, C(0x1a1c1c), 1); } };
-    BF(bx, -3.2); PARK.benches.push(F.P(bx, 0.45, -3.2)); }
-  { const fp = F.P(4.6, 0, -8.5); B.metal.add(cylGeo(0.06, 0.09, 10, 8), fp.x, 5.15, fp.z, 0, C(0xd8d8d0)); }
-  for (const lx of [-2.2, 2.2]) { const lp = F.P(lx, 0, 0.4); B.metal.add(cylGeo(0.06, 0.09, 3.4, 8), lp.x, 1.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(new THREE.SphereGeometry(0.24, 12, 8), lp.x, 3.7, lp.z, 0, C(0xffe0b0));
-    addAnchor({ pos: new THREE.Vector3(lp.x, 3.65, lp.z), color: new THREE.Color(1.0, 0.75, 0.48), power: 55, distance: 14, glow: 0.3, kind: 'globe', group: 'street' }); }
-  COLLIDERS.push({ x0: F.P(0, 0, -6).x - 1.2, x1: F.P(0, 0, -6).x + 1.2, z0: F.P(0, 0, -6).z - 1.2, z1: F.P(0, 0, -6).z + 1.2 });
-  YARD_TREES.push(...[F.P(-(l.w / 2) + 2.2, 0, -12), F.P(l.w / 2 - 2.2, 0, -11)].map((p) => ({ x: p.x, z: p.z, s: 1.05, kind: 0 })));
-  PARK.memorial = F.P(0, 1.5, -6);
-  if (lots[1]) buildBandstand(lots[1]);
-}
-function buildBandstand(l) {
-  const B = TOWN.b, cx = l.x, cz = l.z, R = 3.6, H = 2.7, F = new Frame(cx, 0.15, cz, Math.PI / 2); l.used = true;
-  lawnPatch(cx, 0.17, cz, l.w - 1.2, 18, Math.PI / 2, 0.35);
-  dryBox(F, -R * 0.85, R * 0.85, -R * 0.85, R * 0.85, 0.85 + H);
-  const oct = cylGeo(R + 0.3, R + 0.3, 0.8, 8, 2); F.add('concreteV', oct, 0, 0.4, 0, C(0xe8e4da));
-  const floor = cylGeo(R + 0.25, R + 0.25, 0.1, 8, 2); F.add('wood', floor, 0, 0.85, 0, C(0x8a7a66));
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8, px = Math.cos(a) * R, pz = Math.sin(a) * R; F.box('trim', px, 0.85 + H / 2, pz, 0.16, H, 0.16, C(0xf0ece4), 1);
-    const a2 = a + Math.PI / 4; if (k !== 2) segBox('trim', F.P(px, 1.65, pz), F.P(Math.cos(a2) * R, 1.65, Math.sin(a2) * R), 0.06, 0.08, C(0xf0ece4)); }
-  const roof = cylGeo(0.15, R + 0.75, 1.7, 8, 2); roof.rotateY(Math.PI / 8); F.add('roof', roof, 0, 0.85 + H + 0.85, 0, C(0x3a4a3e));
-  F.add('trim', cylGeo(0.05, 0.05, 1.2, 6), 0, 0.85 + H + 2.2, 0, C(0xd8c060));
-  // festival string lights from the bandstand peak to the corners of the lot
-  for (const [ex, ez] of [[-l.w / 2 + 1, -8], [l.w / 2 - 1, -8], [-l.w / 2 + 1, 8], [l.w / 2 - 1, 8]]) {
-    const top = F.P(0, 0.85 + H + 1.6, 0), end = F.P(ex, 3.2, ez); F.add('wood', cylGeo(0.06, 0.08, 3.3, 6), ex, 1.65, ez, C(0x5a4a3a));
-    const n = 10; for (let k = 1; k < n; k++) { const t = k / n, p = new THREE.Vector3().lerpVectors(top, end, t); p.y -= Math.sin(t * Math.PI) * 0.45; B.emissive.add(new THREE.SphereGeometry(0.07, 6, 4), p.x, p.y, p.z, 0, C(0xffe8b0)); }
-    addWire(top, end, 0.45, 0.008);
-  }
-  addAnchor({ pos: F.P(0, 3.0, 0), color: new THREE.Color(1.0, 0.78, 0.5), power: 40, distance: 13, glow: 0.25, kind: 'string', group: 'street' });
-  COLLIDERS.push({ x0: cx - R, x1: cx + R, z0: cz - R, z1: cz + R }); PLATFORMS.push({ x0: cx - R, x1: cx + R, z0: cz - R, z1: cz + R, y: 0.92 });
-  PARK.bandstand = F.P(0, 1.0, 0);
-}
 // ---------- chain-link (the mill's own story is in 05r_mill.js) ----------
 const CHAIN = [];
 function addChain(a, b, h) { // a run of chain-link between two ground points, h tall
@@ -5719,7 +5836,7 @@ function buildOctober() {
   }
   // downtown doorways, the gas station, the school, the park
   for (const sh of SHOPS) { if (r() > 0.4) continue; const fy = sh.side === 'E' ? -Math.PI / 2 : Math.PI / 2, p = sh.F.P((r() < 0.5 ? -1 : 1) * (sh.s.w / 2 - 0.9), 0.0, 0.7); pumpkinAt(p, r() < 0.5, 1.2, fy); if (r() < 0.35) { OCT.bales.push({ x: p.x, y: p.y, z: p.z, ry: fy }); pumpkinAt(new THREE.Vector3(p.x, p.y + 0.45, p.z), true, 1.1, fy); lanternLight(new THREE.Vector3(p.x, p.y + 0.45, p.z)); } }
-  if (PARK.bandstand) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, p = new THREE.Vector3(PARK.bandstand.x + Math.cos(a) * 4.4, 0.17, PARK.bandstand.z + Math.sin(a) * 4.4); if (k % 2) { OCT.bales.push({ x: p.x, y: 0.175, z: p.z, ry: a }); pumpkinAt(p.clone().setY(0.62), true, 1.3, a + Math.PI / 2); lanternLight(p.clone().setY(0.62)); } else pumpkinAt(p, false, 1.6); }
+  if (PARK.bandstand) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, p = new THREE.Vector3(PARK.bandstand.x + Math.cos(a) * 4.7, 0.17, PARK.bandstand.z + Math.sin(a) * 4.7 + (k === 4 ? 1.9 : 0)); if (k % 2) { OCT.bales.push({ x: p.x, y: 0.175, z: p.z, ry: a }); pumpkinAt(p.clone().setY(0.62), true, 1.3, a + Math.PI / 2); lanternLight(p.clone().setY(0.62)); } else pumpkinAt(p, false, 1.6); }
   // scarecrows: the ball field, a few yards
   const crow = (x, z, ry) => { const a = pick([0x7a2a24, 0x3f5a40, 0x54487a]), b = pick([0x7a2a24, 0x3f5a40]); scarecrow(x, z, ry, a, a === 0x54487a ? a : b); };
   crow(92, 72, -1.2); crow(141, 70, 1.4);
@@ -5730,9 +5847,8 @@ function buildOctober() {
   // posters on the poles, facing the street; a bulletin board by the memorial
   POLES.forEach((p, i) => { if (r() > 0.42) return; const F = new Frame(p.x, p.y, p.z, p.ang); const k = r(), idx = k < 0.34 ? (r() < 0.5 ? 0 : 9) : k < 0.44 ? 4 : k < 0.52 ? 2 : k < 0.6 ? 3 : k < 0.66 ? 5 : k < 0.72 ? 1 : k < 0.78 ? 7 : k < 0.84 ? 8 : k < 0.9 ? 6 : k < 0.95 ? 10 : 11;
     addPoster(F.P(-0.2, 1.75 + r() * 0.15, 0), F.D(-1, 0, 0), idx, 0.36, (r() - 0.5) * 0.08); if (r() < 0.3) addPoster(F.P(-0.205, 1.25, 0.02), F.D(-1, 0, 0), r() < 0.5 ? 0 : 2, 0.33, (r() - 0.5) * 0.1); });
-  if (PARK.memorial) { const m = PARK.memorial, sx = Math.sign(m.x), F = new Frame(sx * 9.6, 0.15, m.z + 6.5, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
-    for (const lx of [-0.9, 0.9]) F.box('wood', lx, 1.0, 0, 0.1, 2.0, 0.1, C(0x5a3a22), 1); F.box('wood', 0, 1.45, -0.02, 2.0, 1.1, 0.06, C(0x8a6a48), 1); F.box('roof', 0, 2.08, 0, 2.3, 0.06, 0.4, C(0x3a2a1e), 2, 0, 0.3);
-    [0, 2, 4, 5, 6, 10, 11, 9].forEach((idx, k) => addPoster(F.P(-0.7 + (k % 4) * 0.47, 1.68 - Math.floor(k / 4) * 0.52, 0.02), F.D(0, 0, 1), idx, 0.34, (r() - 0.5) * 0.1)); }
+  if (PARK.memorial) { const m = PARK.memorial, sx = Math.sign(m.x), F = new Frame(sx * 9.55, 0.15, m.z + 4.3, sx > 0 ? -Math.PI / 2 : Math.PI / 2); noticeBoard(F);
+    [0, 2, 4, 5, 6, 10, 11, 9].forEach((idx, k) => addPoster(F.P(-0.7 + (k % 4) * 0.47, 1.72 - Math.floor(k / 4) * 0.5, 0.012), F.D(0, 0, 1), idx, 0.34, (r() - 0.5) * 0.1)); }
   // the festival banner and pennants over Main Street
   buildFestivalBanner(-104); buildFestivalBanner(102);
   for (const z of [-170, -40, 32, 172]) pennants(z, r);
@@ -5965,18 +6081,14 @@ function buildDiner() {
   F.box('wood', -1.9, 0.45, 0.85, 1.8, 0.06, 0.45, C(0x6a4a32), 1); F.box('wood', -1.9, 0.75, 1.05, 1.8, 0.35, 0.05, C(0x6a4a32), 1); for (const sx of [-0.75, 0.75]) F.box('metal', -1.9 + sx, 0.22, 0.85, 0.06, 0.44, 0.4, C(0x1a1c1c), 1);
   // ---- the lot: the payphone at the far corner by the road (forty paces from the door), two mercury lamps, the roadside sign
   { const px = -8.2, pz = -303.4, py = drawnHeight(px, pz), PF = new Frame(px, py, pz, -Math.PI / 2);
-    PF.box('metal', 0, 0.78, -0.05, 0.12, 1.56, 0.12, C(0x6a6a66), 1); PF.box('paintedMetal', 0, 1.55, 0.06, 0.5, 0.75, 0.32, C(0x8a9094), 1); PF.box('dark', 0, 1.5, 0.23, 0.24, 0.52, 0.05, C(0x111111), 1);
-    PF.box('dark', -0.18, 1.62, 0.25, 0.08, 0.36, 0.08, C(0x1a1a1a), 1); PF.box('metal', 0.14, 1.72, 0.23, 0.1, 0.06, 0.04, chrome, 1);
-    PF.box('paintedMetal', 0, 2.22, 0.08, 0.84, 0.08, 0.66, C(0x2a4a8a), 1); PF.sign(0, 2.07, 0.42, 0.76, 0.17, signUV('TELEPHONE', 'block', 4.4, '#2a4a8a', '#ffffff'));
-    DINER.phoneMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xdff2ff, emissiveIntensity: 0 }); { const m = new THREE.Mesh(boxGeo(0.52, 0.03, 0.32), DINER.phoneMat); m.applyMatrix4(PF.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.165, 0.08))); scene.add(m); }
-    addAnchor({ pos: PF.P(0, 2.05, 0.45), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
-    DINER.phone.set(px, py, pz); COLLIDERS.push({ x0: px - 0.35, x1: px + 0.35, z0: pz - 0.35, z1: pz + 0.35 }); }
+    gusPhone(PF); addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
+    DINER.phone.set(px, py, pz); }
   for (const [lx, lz] of [[-12.5, -334], [-14.5, -306.5]]) { const y = drawnHeight(lx, lz); B.wood.add(cylGeo(0.12, 0.17, 9, 8), lx, y + 4.5, lz, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), lx + 0.6, y + 8.95, lz, 0, C(0x5a5a58));
-    B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }
+    B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.3, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }
     addAnchor({ pos: new THREE.Vector3(lx + 1.1, y + 8.7, lz), dir: new THREE.Vector3(0.15, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 430, angle: 1.05, penumbra: 0.65, distance: 32, glow: 0.5, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: lx - 0.25, x1: lx + 0.25, z0: lz - 0.25, z1: lz + 0.25 }); }
   { const sx0 = -6.0, sz0 = -310.6, y = drawnHeight(sx0, sz0), ry = 0.25, SF = new Frame(sx0, y, sz0, ry), SB = new Frame(sx0, y, sz0, ry + Math.PI);
-    for (const sx of [-1.4, 1.4]) { SF.add('metal', cylGeo(0.12, 0.14, 7.6, 8), sx, 3.8, 0, C(0x3a3a3a)); const p = SF.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.2, x1: p.x + 0.2, z0: p.z - 0.2, z1: p.z + 0.2 }); }
+    for (const sx of [-1.4, 1.4]) { SF.add('steel', cylGeo(0.12, 0.14, 7.6, 14), sx, 3.8, 0, C(0x7c8580)); const p = SF.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.2, x1: p.x + 0.2, z0: p.z - 0.2, z1: p.z + 0.2 }); }
     SF.box('paintedMetal', 0, 6.4, 0, 4.4, 2.0, 0.5, panel, 1); SF.box('metal', 0, 7.45, 0, 4.5, 0.1, 0.56, chrome, 1); SF.box('metal', 0, 5.35, 0, 4.5, 0.08, 0.56, chrome, 1);
     const uv = neonUV('Lantern Hours', pink, 'script', 3.2, pinkCore);
     for (const S of [SF, SB]) { S.neon(0, 6.45, 0.27, 4.0, 1.25, uv, 6, [16.4, 31.2], 0xff4fa8, 0, S === SF ? 60 : 0); if (S === SF) NEONS[NEONS.length - 1].anchor.glow = 0.07; tubeSign(S, 0, 6.45, 0.255, 4.0, 1.25, 'Lantern Hours', 3.2); }
@@ -6537,7 +6649,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
   mq(F, -22.0, FL + 1.75, zL0 - 0.03, 0.8, 0.5, M.uv.fishing, Math.PI); mq(F, -16.6, FL + 1.8, zL0 - 0.03, 0.6, 0.38, M.uv.rates, Math.PI);
   mq(F, lx1 - 0.02, FL + 1.65, zL0 - 2.3, 0.5, 0.66, M.uv.calendar, -Math.PI / 2);
   // light inside: a tube and a warm bulb over the counter (the 'blink' group, driven by the office hours)
-  M.lobbyTubeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xd8f0ff, emissiveIntensity: 0 });
+  M.lobbyTubeMat = new THREE.MeshStandardMaterial({ roughness: 0.4, color: 0xc9cecc, emissive: 0xd8f0ff, emissiveIntensity: 0 });
   for (const z of [zL0 - 1.8, zB + 2.4]) dinerMesh(boxGeo(1.6, 0.04, 0.3), M.lobbyTubeMat, F, -19.2, FL + 2.74, z, 0, false);
   M.lobbyLights = [addAnchor({ pos: F.P(-19.2, FL + 2.7, zL0 - 1.7), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.85, 0.96, 1.0), power: 55, angle: 1.3, penumbra: 0.9, distance: 10, glow: 0.0, kind: 'fluor', group: 'blink' }),
     addAnchor({ pos: F.P(-19.2, FL + 2.7, zB + 2.4), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.86, 0.62), power: 30, angle: 1.3, penumbra: 0.9, distance: 8, glow: 0.0, kind: 'diner', group: 'blink' })];
@@ -6593,7 +6705,7 @@ function buildMotelLot(F, y0) {
   for (const [lx, lz, ar] of [[-5.5, -13.5, 0.6], [11.5, -21.0, -2.2]]) { const p = F.P(lx, 0, lz), y = drawnHeight(p.x, p.z), B = TOWN.b, d = F.D(1, 0, 0).applyAxisAngle(UP, ar);
     B.wood.add(cylGeo(0.12, 0.17, 8.6, 8), p.x, y + 4.3, p.z, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), p.x + d.x * 0.6, y + 8.55, p.z + d.z * 0.6, Math.atan2(-d.z, d.x), C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), p.x + d.x * 1.1, y + 8.5, p.z + d.z * 1.1, Math.atan2(-d.z, d.x), C(0x8d9094));
-    if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);
+    if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ roughness: 0.3, color: 0xc4c8c6, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);
     addAnchor({ pos: new THREE.Vector3(p.x + d.x * 1.1, y + 8.3, p.z + d.z * 1.1), dir: new THREE.Vector3(0.1, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 400, angle: 1.05, penumbra: 0.65, distance: 30, glow: 0.45, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: p.x - 0.25, x1: p.x + 0.25, z0: p.z - 0.25, z1: p.z + 0.25 }); }
   // wheel stops, a puddle of old oil, the leaf litter that gathers against the curb
@@ -6698,7 +6810,7 @@ function buildRoom9(F, y0) {
   mq(RF, DX, 2.4, 0.075, 0.27, 0.19, M.uv.num[8]);                          // the number plate
   // the bug light over the door: its bulb is switched by code (the porch light on this room is the one that dies)
   RF.box('metal', DX, 2.62, 0.14, 0.2, 0.06, 0.2, C(0x3a3a38), 1);
-  R.bulbMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffd890, emissiveIntensity: 0 });
+  R.bulbMat = new THREE.MeshStandardMaterial({ roughness: 0.4, color: 0xcfcabd, emissive: 0xffd890, emissiveIntensity: 0 });
   { const b = dinerMesh(boxGeo(0.12, 0.17, 0.12), R.bulbMat, RF, DX, 2.5, 0.14, 0, false); R.bulb = b; }
   R.porch = addAnchor({ pos: RF.P(DX, 2.4, 0.5), color: new THREE.Color(1.0, 0.82, 0.44), power: 15, distance: 9.5, glow: 0.035, kind: 'porch', group: 'blink' });
   // ---------- surfaces: carpet, paper, ceiling, bathroom tile (own materials, so Room 9 keeps its own light)
@@ -8195,7 +8307,7 @@ const SHOTS = [
   { id: 'school-day', name: 'Water Street by the school', pos: V3(78.6, 1.65, -8), at: V3(104, 3.0, 50), ground: true, hour: 11.2, rain: 0.0, fog: 0.04, mode: 'walk' },
   { id: 'main-thursday', name: 'Main Street, a Thursday in October', pos: V3(-7.6, 1.85, 64), at: V3(-3.0, 2.6, -40), hour: 12.6, rain: 0.0, fog: 0.02, mode: 'walk' },
   { id: 'marker', name: 'The historical marker', pos: V3(6.65, 1.75, -211.8), at: V3(10.6, 1.6, -214), hour: 15.4, rain: 0.0, fog: 0.03, mode: 'walk' },
-  { id: 'bandstand-night', name: 'The bandstand, festival lights', pos: V3(5.5, 1.85, -133), at: V3(19, 2.2, -151), hour: 21.0, rain: 0.0, fog: 0.08, mode: 'walk' },
+  { id: 'bandstand-night', name: 'The bandstand, festival lights', pos: V3(6.4, 1.75, -156), at: V3(19, 2.5, -150.6), hour: 21.0, rain: 0.0, fog: 0.08, mode: 'walk' },
   { id: 'mill-dusk', name: 'The old Ashgrove mill', pos: V3(168.5, 1.7, -296), at: V3(186, 9, -362), ground: true, hour: 17.7, rain: 0.1, fog: 0.15, mode: 'walk' },
   { id: 'ins-3am', name: '3 A.M. on Cedar Street', fn: () => { const h = HOUSES.find((q) => q.insomniac); const f = V3(Math.sin(h.ang), 0, Math.cos(h.ang)); const p = V3(h.x, 0, h.z).addScaledVector(f, 24); p.y = groundHeight(p.x, p.z) + 1.7; return { pos: p, at: V3(h.x, h.floorY + 2.2, h.z) }; }, hour: 3.0, rain: 0.05, fog: 0.15, mode: 'walk' },
   { id: 'cemetery-fog', name: 'Pioneer Cemetery', fn: () => ({ pos: CEMETERY.inside.clone().add(V3(0, 1.65, 0)), at: CEMETERY.crypt.clone().add(V3(0, 1.6, 0)) }), ground: false, hour: 17.95, rain: 0.0, fog: 0.3, mode: 'walk' },
@@ -8216,13 +8328,15 @@ const SHOTS = [
   { id: 'diner-dusk', name: 'Lantern Hours, the neon coming on', fn: () => { const p = V3(-4.2, 0, -331.5); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(-26, DINER.floorY + 2.6, -316.5) }; }, hour: 18.35, rain: 0.15, fog: 0.12, mode: 'walk' },
   { id: 'diner-inside', name: 'Booth six', fn: () => ({ pos: DINER.F.P(-9.7, 1.55, -3.9), at: DINER.F.P(1.6, 0.95, -1.4) }), hour: 17.6, rain: 0.4, fog: 0.1, mode: 'walk' },
   { id: 'diner-day', name: 'Lantern Hours, noon', fn: () => { const p = V3(2.6, 0, -302); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(-26, DINER.floorY + 3.2, -322.5) }; }, hour: 12.6, rain: 0.0, fog: 0.05, mode: 'walk' },
-  { id: 'hwy9-day', name: 'Highway 9, the coast road', fn: () => { const R = ROADS.find((r) => r.spec.id === 'hwyN'), a = R.S[131], b = R.S[172]; return { pos: V3(a.x - a.tz * 1.7, a.y + 1.45, a.z + a.tx * 1.7), at: V3(b.x - b.tz * 0.6, b.y + 2.6, b.z + b.tx * 0.6) }; }, hour: 16.65, rain: 0.25, fog: 0.12, mode: 'walk' },
+  { id: 'hwy9-day', name: 'Highway 9, the coast road', fn: () => { const R = ROADS.find((r) => r.spec.id === 'hwyN'), a = R.S[131], b = R.S[172]; return { pos: V3(a.x - a.tz * 1.7, a.y + 1.45, a.z + a.tx * 1.7), at: V3(b.x - b.tz * 0.6, b.y + 2.6, b.z + b.tx * 0.6) }; }, hour: 14.4, rain: 0.1, fog: 0.12, mode: 'walk' },
   { id: 'welcome-dusk', name: 'Welcome to Alrgar', fn: () => { const R = ROADS.find((r) => r.spec.id === 'hwyN'), a = R.S[R.S.length - 4], b = R.S[R.S.length - 18]; return { pos: V3(a.x - a.tz * -1.75, a.y + 1.35, a.z + a.tx * -1.75), at: V3(b.x - b.tz * -7.5, b.y + 1.6, b.z + b.tx * -7.5) }; }, hour: 17.25, rain: 0.3, fog: 0.12, mode: 'walk' },
   { id: 'bridge-dusk', name: "The Widow's Span at dusk", fn: () => { const p = V3(BRIDGE.a.x - 26, 0, BRIDGE.zc + 1.75); p.y = groundHeight(p.x, p.z) + 1.55; return { pos: p, at: V3(BRIDGE.a.x + 70, BRIDGE.a.y + 5.0, BRIDGE.zc + 0.6) }; }, hour: 18.05, rain: 0.2, fog: 0.14, mode: 'walk' },
   { id: 'checkpoint-night', name: 'The checkpoint, bridge closed', fn: () => { const p = V3(BRIDGE.b.x + 1.5, 0, BRIDGE.zc + 2.2); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(CHECK.pos.x + 8, CHECK.pos.y + 1.0, CHECK.pos.z - 0.5) }; }, hour: 21.8, rain: 0.45, fog: 0.16, mode: 'walk' },
   { id: 'checkpoint-dusk', name: 'Deputy Haskett\'s checkpoint', fn: () => { const p = V3(CHECK.pos.x + 24, 0, CHECK.pos.z - 2.6); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(CHECK.pos.x - 6, CHECK.pos.y + 1.4, CHECK.pos.z + 0.6) }; }, hour: 16.7, rain: 0.25, fog: 0.1, mode: 'walk' },
   { id: 'bridge-plate', name: "The Widow's Span, name plate", fn: () => { const p = V3(BRIDGE.a.x - 7, 0, BRIDGE.zc + 1.75); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(BRIDGE.a.x + 24, BRIDGE.a.y + 6.4, BRIDGE.zc + 0.4) }; }, hour: 17.6, rain: 0.1, fog: 0.08, mode: 'walk' },
   { id: 'ferry-dock', name: 'The Old Ferry Dock', fn: () => { const p = V3(FERRY.pos.x - 2.5, 0, -512); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(FERRY.pos.x + 16, FERRY.pos.y + 2.0, FERRY.pos.z - 6) }; }, hour: 16.9, rain: 0.1, fog: 0.38, mode: 'walk' },
+  { id: 'memorial', name: 'The Loggers’ Memorial', pos: V3(11.2, 1.75, 121.4), at: V3(22.5, 2.7, 117), hour: 18.3, rain: 0.1, fog: 0.12, mode: 'walk' },
+  { id: 'gus-phone', name: 'The pay phone, 3:12', fn: () => { const p = V3(-10.6, 0, -301.9); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(-8.2, groundHeight(-8.2, -303.4) + 1.35, -303.4) }; }, hour: 3.2, rain: 0.5, fog: 0.25, mode: 'walk' },
   { id: 'ferry-shed', name: 'The ferry ticket shed, night rain', fn: () => { const p = V3(218.6, 0, -537.4); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(216.1, FERRY.pos.y + 1.45, -545) }; }, hour: 20.8, rain: 0.45, fog: 0.3, mode: 'walk' },
   { id: 'constance', name: 'For the thirty-one', fn: () => { const p = V3(217.2, 0, -529.6); p.y = groundHeight(p.x, p.z) + 1.55; return { pos: p, at: V3(213.5, FERRY.pos.y + 0.75, -531.5) }; }, hour: 18.2, rain: 0.15, fog: 0.2, mode: 'walk' },
   { id: 'span-below', name: 'Under the Widow\'s Span', fn: () => { const p = V3(FERRY.pos.x + 9, 0, FERRY.pos.z + 1); p.y = groundHeight(p.x, p.z) + 1.6; return { pos: p, at: V3(BRIDGE.a.x + 120, BRIDGE.a.y + 4, BRIDGE.zc) }; }, hour: 15.9, rain: 0.05, fog: 0.22, mode: 'walk' },

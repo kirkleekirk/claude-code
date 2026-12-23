@@ -97,9 +97,9 @@ function billboardTexture(kind) {
   g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.35; g.drawImage(NZ.mid, 0, 0, 1024, 1024); g.globalAlpha = 0.4; g.drawImage(NZ.streak, 0, 0, 1024, 384);
   return toTex(c, { srgb: true, repeat: false });
 }
-function buildBillboard(side, z, kind) {
+function buildBillboard(side, z, kind, at = 14) {
   const sx = side === 'E' ? 1 : -1, ry = side === 'E' ? -Math.PI / 2 : Math.PI / 2;
-  const F = new Frame(sx * 14, 0, z, ry);
+  const F = new Frame(sx * at, 0, z, ry);
   for (const x of [-3.2, 0, 3.2]) F.box('wood', x, 3.2, -0.2, 0.22, 6.4, 0.22, C(0x8a7a66), 1);
   F.box('wood', 0, 5.0, -0.05, 9.0, 3.6, 0.12, C(0x5a4a3a), 1);
   F.box('wood', 0, 3.05, 0.4, 9.0, 0.08, 0.6, C(0x6a5a4a), 1);
@@ -255,5 +255,5 @@ function buildTown() {
   initTown(); initAtlases();
   layoutSide(MAIN_EAST, 'E'); layoutSide(MAIN_WEST, 'W');
   buildMainStreet(); buildPolesAndWires(); buildProps(); buildCars();
-  buildBillboard('E', 118, 'ashgrove');
+  buildBillboard('W', 129, 'ashgrove', 11.2);
 }

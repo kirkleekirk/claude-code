@@ -185,18 +185,14 @@ function buildDiner() {
   F.box('wood', -1.9, 0.45, 0.85, 1.8, 0.06, 0.45, C(0x6a4a32), 1); F.box('wood', -1.9, 0.75, 1.05, 1.8, 0.35, 0.05, C(0x6a4a32), 1); for (const sx of [-0.75, 0.75]) F.box('metal', -1.9 + sx, 0.22, 0.85, 0.06, 0.44, 0.4, C(0x1a1c1c), 1);
   // ---- the lot: the payphone at the far corner by the road (forty paces from the door), two mercury lamps, the roadside sign
   { const px = -8.2, pz = -303.4, py = drawnHeight(px, pz), PF = new Frame(px, py, pz, -Math.PI / 2);
-    PF.box('metal', 0, 0.78, -0.05, 0.12, 1.56, 0.12, C(0x6a6a66), 1); PF.box('paintedMetal', 0, 1.55, 0.06, 0.5, 0.75, 0.32, C(0x8a9094), 1); PF.box('dark', 0, 1.5, 0.23, 0.24, 0.52, 0.05, C(0x111111), 1);
-    PF.box('dark', -0.18, 1.62, 0.25, 0.08, 0.36, 0.08, C(0x1a1a1a), 1); PF.box('metal', 0.14, 1.72, 0.23, 0.1, 0.06, 0.04, chrome, 1);
-    PF.box('paintedMetal', 0, 2.22, 0.08, 0.84, 0.08, 0.66, C(0x2a4a8a), 1); PF.sign(0, 2.07, 0.42, 0.76, 0.17, signUV('TELEPHONE', 'block', 4.4, '#2a4a8a', '#ffffff'));
-    DINER.phoneMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xdff2ff, emissiveIntensity: 0 }); { const m = new THREE.Mesh(boxGeo(0.52, 0.03, 0.32), DINER.phoneMat); m.applyMatrix4(PF.m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.165, 0.08))); scene.add(m); }
-    addAnchor({ pos: PF.P(0, 2.05, 0.45), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
-    DINER.phone.set(px, py, pz); COLLIDERS.push({ x0: px - 0.35, x1: px + 0.35, z0: pz - 0.35, z1: pz + 0.35 }); }
+    gusPhone(PF); addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
+    DINER.phone.set(px, py, pz); }
   for (const [lx, lz] of [[-12.5, -334], [-14.5, -306.5]]) { const y = drawnHeight(lx, lz); B.wood.add(cylGeo(0.12, 0.17, 9, 8), lx, y + 4.5, lz, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), lx + 0.6, y + 8.95, lz, 0, C(0x5a5a58));
-    B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }
+    B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.3, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }
     addAnchor({ pos: new THREE.Vector3(lx + 1.1, y + 8.7, lz), dir: new THREE.Vector3(0.15, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 430, angle: 1.05, penumbra: 0.65, distance: 32, glow: 0.5, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: lx - 0.25, x1: lx + 0.25, z0: lz - 0.25, z1: lz + 0.25 }); }
   { const sx0 = -6.0, sz0 = -310.6, y = drawnHeight(sx0, sz0), ry = 0.25, SF = new Frame(sx0, y, sz0, ry), SB = new Frame(sx0, y, sz0, ry + Math.PI);
-    for (const sx of [-1.4, 1.4]) { SF.add('metal', cylGeo(0.12, 0.14, 7.6, 8), sx, 3.8, 0, C(0x3a3a3a)); const p = SF.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.2, x1: p.x + 0.2, z0: p.z - 0.2, z1: p.z + 0.2 }); }
+    for (const sx of [-1.4, 1.4]) { SF.add('steel', cylGeo(0.12, 0.14, 7.6, 14), sx, 3.8, 0, C(0x7c8580)); const p = SF.P(sx, 0, 0); COLLIDERS.push({ x0: p.x - 0.2, x1: p.x + 0.2, z0: p.z - 0.2, z1: p.z + 0.2 }); }
     SF.box('paintedMetal', 0, 6.4, 0, 4.4, 2.0, 0.5, panel, 1); SF.box('metal', 0, 7.45, 0, 4.5, 0.1, 0.56, chrome, 1); SF.box('metal', 0, 5.35, 0, 4.5, 0.08, 0.56, chrome, 1);
     const uv = neonUV('Lantern Hours', pink, 'script', 3.2, pinkCore);
     for (const S of [SF, SB]) { S.neon(0, 6.45, 0.27, 4.0, 1.25, uv, 6, [16.4, 31.2], 0xff4fa8, 0, S === SF ? 60 : 0); if (S === SF) NEONS[NEONS.length - 1].anchor.glow = 0.07; tubeSign(S, 0, 6.45, 0.255, 4.0, 1.25, 'Lantern Hours', 3.2); }

@@ -40,35 +40,34 @@ const GHOST_TEXTS = [
 ];
 function buildGhostSigns() {
   const bySide = { E: [], W: [] }; for (const sh of SHOPS) bySide[sh.side].push(sh);
-  let gi = 0; const r = mulberry32(1922);
+  let gi = 0; const r = mulberry32(1922), DRESS = [];
   for (const side of ['E', 'W']) {
     const L = bySide[side].sort((a, b) => a.z0 - b.z0);
     L.forEach((sh, i) => {
-      // north wall: local +x; south wall: local -x. Exposed when the neighbour is lower or missing.
-      for (const [lx, nb] of [[1, L[i - 1]], [-1, L[i + 1]]]) {
-        const touching = nb && (lx > 0 ? Math.abs(nb.z0 + nb.s.w - sh.z0) < 0.6 : Math.abs(sh.z0 + sh.s.w - nb.z0) < 0.6);
+      // the wall towards the shop before this one (smaller z) is local -x on the east side, +x on the west. Exposed when the neighbour is lower or missing.
+      const lo = side === 'E' ? -1 : 1; for (const [lx, nb] of [[lo, L[i - 1]], [-lo, L[i + 1]]]) {
+        const touching = nb && (lx === lo ? Math.abs(nb.z0 + nb.s.w - sh.z0) < 0.6 : Math.abs(sh.z0 + sh.s.w - nb.z0) < 0.6);
         const low = touching ? nb.H : 0, exposed = sh.H - low;
         // corner buildings at the cross streets get a cornerstone
         if (!touching && sh.brick) { const yrs = ['1889', '1904', '1911', '1923', '1923', '1926', '1931']; const yr = yrs[Math.floor(r() * yrs.length)];
           sh.F.box('concreteV', lx * (sh.s.w / 2 - 0.35), 0.45, 0.03, 0.62, 0.5, 0.08, C(0xb0a898), 1);
           sh.F.sign(lx * (sh.s.w / 2 - 0.35), 0.45, 0.08, 0.56, 0.42, signUV(yr, 'serif', 1.33, '#b0a898', '#4a463e')); }
-        if (!touching) { const F = sh.F, X = lx * (sh.s.w / 2), n = F.D(lx, 0, 0), wy = sh.H > 6 ? (sh.H - 4.3) / 2 + 4.3 : 0;
-          if (wy) for (let z = -2.4; z > -sh.d + 1.8; z -= 3.3) TOWN.glass.add(F.P(X + lx * 0.012, wy, z), n, 1.05, 1.5, 3, r() < 0.5 ? 5 : 3, r() < 0.6 ? 5 : 2);
-          F.box('dark', X + lx * 0.03, 1.05, -sh.d + 2.6, 0.06, 2.1, 1.0, C(pick([0x3a2a1e, 0x2a3a2a, 0x5a2a22])), 1); F.box('trim', X + lx * 0.05, 2.2, -sh.d + 2.6, 0.08, 0.12, 1.2, C(0xd8d2c4), 1);
-          F.box('bulb', X + lx * 0.12, 2.45, -sh.d + 2.6, 0.14, 0.18, 0.14, C(0xffffff), 1); addAnchor({ pos: F.P(X + lx * 0.4, 2.35, -sh.d + 2.6), color: new THREE.Color(1.0, 0.72, 0.42), power: 10, distance: 8, glow: 0.02, kind: 'porch', group: 'street' });
-          F.add('metal', cylGeo(0.05, 0.05, sh.H, 6), X + lx * 0.07, sh.H / 2, -0.7, C(0x7a7c7a)); F.box('paintedMetal', X + lx * 0.09, 1.5, -sh.d + 4.4, 0.12, 0.4, 0.3, C(0x8a8c88), 1);
-          if (sh.H > 6 && r() < 0.5) { for (let k = 0; k < 2; k++) F.box('metal', X + lx * 0.6, 4.6 + k * 0.02, -3.0 - k * 0.0, 1.1, 0.05, 2.6, C(0x2a2a28), 1); F.box('metal', X + lx * 1.12, 5.1, -3.0, 0.04, 1.0, 2.6, C(0x2a2a28), 1); segBox('metal', F.P(X + lx * 0.6, 4.6, -4.2), F.P(X + lx * 0.6, 0.6, -6.2), 0.6, 0.04, C(0x2a2a28)); } }
+        let dress = null;   // the draws from r and pick stay in the order they always had
+        if (!touching) { const wins = []; if (sh.H > 6) for (let z = -2.4; z > -sh.d + 1.8; z -= 3.3) { const v = r() < 0.5 ? 5 : 3, lit = r() < 0.6 ? 5 : 2; wins.push([-z, v, lit]); }
+          dress = { wins, door: C(pick([0x3a2a1e, 0x2a3a2a, 0x5a2a22])), escape: sh.H > 6 && r() < 0.5, ghost: false, q: mulberry32(Math.round(sh.z0 * 10) * 3 + lx + (side === 'E' ? 5000 : 9000)) }; DRESS.push([sh, lx, dress]); }
         if (exposed < 3.2 || (!sh.brick && r() < 0.6) || gi >= GHOST_TEXTS.length * 2) continue;
         if (r() < 0.35) continue;
         const w = Math.min(sh.d - 2.4, 13), h = Math.min(exposed - 1.2, 5.5); if (w < 5 || h < 2.2) continue;
-        const uv = ghostUV(GHOST_TEXTS[gi % GHOST_TEXTS.length]); gi++;
+        const uv = ghostUV(GHOST_TEXTS[gi % GHOST_TEXTS.length]); gi++; if (dress) dress.ghost = true;
         const y = low + 0.5 + (exposed - 0.9) / 2;
         addGhost(sh.F.P(lx * (sh.s.w / 2 + 0.015), y, -sh.d / 2), sh.F.D(lx, 0, 0), w, h, uv);
       }
     });
   }
+  for (const [sh, lx, o] of DRESS) sideDress(sh, lx, o);
 }
 function finishGhosts() {
+  if (PARKS.sheet) PARKS.sheet.build(PARKS.mat, { shadow: false });
   if (CHAIN.length) { const m = new THREE.Mesh(BGU.mergeGeometries(CHAIN, false), alphaMipFix(new THREE.MeshStandardMaterial({ map: chainTex(), alphaTest: 0.35, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }), 2.0)); scene.add(m); }
   if (!GHOSTA.quads.length) return;
   const tex = toTex(GHOSTA.c, { srgb: true, repeat: false });
@@ -97,52 +96,8 @@ function buildMarker() {
   m.position.copy(F.P(0, 1.62, 0.005)); m.quaternion.setFromAxisAngle(UP, -Math.PI / 2 + 0.5); m.receiveShadow = true; scene.add(m);
   COLLIDERS.push({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.6, z1: z + 1.6 });
 }
-// ---------- Loggers' Memorial park and the bandstand in the empty lots ----------
+// ---------- the Loggers' Memorial and the bandstand stand in 05u_park.js ----------
 const PARK = { lamps: [], benches: [] };
-function buildMemorialPark() {
-  const lots = LOTS.filter((l) => l.w >= 10).sort((a, b) => b.w - a.w);
-  if (!lots.length) return;
-  const B = TOWN.b, l = lots[0], sx = Math.sign(l.x), cx = l.x, cz = l.z, ry = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-  const F = new Frame(cx, 0.15, cz, ry); l.used = true;
-  lawnPatch(cx, 0.17, cz, l.w - 1.2, 18, Math.PI / 2, 0.35);
-  // granite obelisk on a stepped base
-  F.box('concreteV', 0, 0.2, -6, 3.2, 0.4, 3.2, C(0x8e8a84), 2); F.box('concreteV', 0, 0.6, -6, 2.2, 0.4, 2.2, C(0x86827c), 2);
-  const ob = cylGeo(0.34, 0.62, 6.4, 4, 1.5); ob.rotateY(Math.PI / 4); F.add('concreteV', ob, 0, 4.0, -6, C(0x9a968e));
-  const tip = cylGeo(0.0, 0.34, 0.6, 4, 1); tip.rotateY(Math.PI / 4); F.add('concreteV', tip, 0, 7.5, -6, C(0x9a968e));
-  F.sign(0, 1.75, -6 + 0.58, 0.95, 1.1, signUV('LOGGERS MEMORIAL', 'serif', 0.86, '#6a5a3a', '#e0c88a', '1885 · 1922 · 1959'));
-  F.sign(0, 1.75, -6 - 0.58, 0.95, 1.1, signUV('THE CONSTANCE', 'serif', 0.86, '#6a5a3a', '#e0c88a', '31 SOULS · OCT 31 1959'));
-  // brick path, benches, flagpole, two lamps
-  F.box('concreteV', 0, 0.18, -1.5, 1.6, 0.06, 8.5, C(0x8a5a48), 2);
-  for (const bx of [-3.2, 3.2]) { const BF = (lx, lz) => { for (let k = 0; k < 4; k++) F.box('wood', lx, 0.45, lz - 0.15 + k * 0.1, 1.7, 0.035, 0.085, C(0x6a4a32), 1); for (let k = 0; k < 3; k++) F.box('wood', lx, 0.62 + k * 0.14, lz - 0.24, 1.7, 0.1, 0.035, C(0x6a4a32), 1); for (const s2 of [-0.75, 0.75]) { F.box('metal', lx + s2, 0.23, lz, 0.05, 0.46, 0.46, C(0x1a1c1c), 1); F.box('metal', lx + s2, 0.66, lz - 0.24, 0.05, 0.5, 0.05, C(0x1a1c1c), 1); F.box('metal', lx + s2, 0.68, lz + 0.02, 0.05, 0.04, 0.5, C(0x1a1c1c), 1); } };
-    BF(bx, -3.2); PARK.benches.push(F.P(bx, 0.45, -3.2)); }
-  { const fp = F.P(4.6, 0, -8.5); B.metal.add(cylGeo(0.06, 0.09, 10, 8), fp.x, 5.15, fp.z, 0, C(0xd8d8d0)); }
-  for (const lx of [-2.2, 2.2]) { const lp = F.P(lx, 0, 0.4); B.metal.add(cylGeo(0.06, 0.09, 3.4, 8), lp.x, 1.85, lp.z, 0, C(0x1a1c1c)); B.emissive.add(new THREE.SphereGeometry(0.24, 12, 8), lp.x, 3.7, lp.z, 0, C(0xffe0b0));
-    addAnchor({ pos: new THREE.Vector3(lp.x, 3.65, lp.z), color: new THREE.Color(1.0, 0.75, 0.48), power: 55, distance: 14, glow: 0.3, kind: 'globe', group: 'street' }); }
-  COLLIDERS.push({ x0: F.P(0, 0, -6).x - 1.2, x1: F.P(0, 0, -6).x + 1.2, z0: F.P(0, 0, -6).z - 1.2, z1: F.P(0, 0, -6).z + 1.2 });
-  YARD_TREES.push(...[F.P(-(l.w / 2) + 2.2, 0, -12), F.P(l.w / 2 - 2.2, 0, -11)].map((p) => ({ x: p.x, z: p.z, s: 1.05, kind: 0 })));
-  PARK.memorial = F.P(0, 1.5, -6);
-  if (lots[1]) buildBandstand(lots[1]);
-}
-function buildBandstand(l) {
-  const B = TOWN.b, cx = l.x, cz = l.z, R = 3.6, H = 2.7, F = new Frame(cx, 0.15, cz, Math.PI / 2); l.used = true;
-  lawnPatch(cx, 0.17, cz, l.w - 1.2, 18, Math.PI / 2, 0.35);
-  dryBox(F, -R * 0.85, R * 0.85, -R * 0.85, R * 0.85, 0.85 + H);
-  const oct = cylGeo(R + 0.3, R + 0.3, 0.8, 8, 2); F.add('concreteV', oct, 0, 0.4, 0, C(0xe8e4da));
-  const floor = cylGeo(R + 0.25, R + 0.25, 0.1, 8, 2); F.add('wood', floor, 0, 0.85, 0, C(0x8a7a66));
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8, px = Math.cos(a) * R, pz = Math.sin(a) * R; F.box('trim', px, 0.85 + H / 2, pz, 0.16, H, 0.16, C(0xf0ece4), 1);
-    const a2 = a + Math.PI / 4; if (k !== 2) segBox('trim', F.P(px, 1.65, pz), F.P(Math.cos(a2) * R, 1.65, Math.sin(a2) * R), 0.06, 0.08, C(0xf0ece4)); }
-  const roof = cylGeo(0.15, R + 0.75, 1.7, 8, 2); roof.rotateY(Math.PI / 8); F.add('roof', roof, 0, 0.85 + H + 0.85, 0, C(0x3a4a3e));
-  F.add('trim', cylGeo(0.05, 0.05, 1.2, 6), 0, 0.85 + H + 2.2, 0, C(0xd8c060));
-  // festival string lights from the bandstand peak to the corners of the lot
-  for (const [ex, ez] of [[-l.w / 2 + 1, -8], [l.w / 2 - 1, -8], [-l.w / 2 + 1, 8], [l.w / 2 - 1, 8]]) {
-    const top = F.P(0, 0.85 + H + 1.6, 0), end = F.P(ex, 3.2, ez); F.add('wood', cylGeo(0.06, 0.08, 3.3, 6), ex, 1.65, ez, C(0x5a4a3a));
-    const n = 10; for (let k = 1; k < n; k++) { const t = k / n, p = new THREE.Vector3().lerpVectors(top, end, t); p.y -= Math.sin(t * Math.PI) * 0.45; B.emissive.add(new THREE.SphereGeometry(0.07, 6, 4), p.x, p.y, p.z, 0, C(0xffe8b0)); }
-    addWire(top, end, 0.45, 0.008);
-  }
-  addAnchor({ pos: F.P(0, 3.0, 0), color: new THREE.Color(1.0, 0.78, 0.5), power: 40, distance: 13, glow: 0.25, kind: 'string', group: 'street' });
-  COLLIDERS.push({ x0: cx - R, x1: cx + R, z0: cz - R, z1: cz + R }); PLATFORMS.push({ x0: cx - R, x1: cx + R, z0: cz - R, z1: cz + R, y: 0.92 });
-  PARK.bandstand = F.P(0, 1.0, 0);
-}
 // ---------- chain-link (the mill's own story is in 05r_mill.js) ----------
 const CHAIN = [];
 function addChain(a, b, h) { // a run of chain-link between two ground points, h tall

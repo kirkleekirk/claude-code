@@ -531,7 +531,8 @@ class FogLightPass extends Pass {
           sum += max( dot( v, N ) - 0.004 * z - 0.02, 0.0 ) / ( vv + 0.06 ) * smoothstep( 9.0, 2.0, vv );
         }
         float ao = clamp( 1.0 - sum * 0.21, 0.0, 1.0 ), q = clamp( z / AO_FAR, 0.0, 0.9999 ) * 255.0;
-        gl_FragColor = vec4( pow( ao, 1.25 ), floor( q ) / 255.0, fract( q ), 1.0 );
+        ao = pow( ao, 1.25 ); ao += 0.28 * ( 1.0 - ao ) * ( 1.0 - ao );   // even the tightest corner still gets some light
+        gl_FragColor = vec4( ao, floor( q ) / 255.0, fract( q ), 1.0 );
       }` });
     this.aoBlurU = { tAO: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) } };
     this.aoBlur = new THREE.ShaderMaterial({ uniforms: this.aoBlurU, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `

@@ -94,6 +94,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05q_harbor.js` | Marina, boats, harbormaster, cannery |
 | `05r_mill.js` | Walk-in sawmill, burner, chain-link fence, water tower |
 | `05t_ferry.js` | The Old Ferry Dock: landing, transfer span, lifting frame, wing walls, ticket shed, the Constance stone. `FERRY.end` and `FERRY.locket` mark where Molly stands and where the locket sits |
+| `05u_park.js` | The Loggers' Memorial, the walk-in bandstand, the diner's pay phone (`gusPhone`), and `sideDress()`: doors, windows, meters, gutters and fire escapes on the exposed side walls of the shops. The memorial's fourth tablet is blank on purpose |
 | `05s_cemetery.js` | Pioneer Cemetery: the list of graves (`GRAVES`), stone carving, iron, the Ashgrove tomb |
 | `05d_world_greenery.js` | Deciduous trees (`makeDecidGeo` kinds: 0 maple, 1 alder, 2 roadside maple leaning over the road), `YARD_TREES`, shrubs, rocks, driftwood |
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
@@ -277,7 +278,7 @@ These are learned the hard way. Follow them.
 | 4 | The north end (`docs/checkpoints/checkpoint-4`), contents below | Built; verdict not recorded here |
 | 5 | The Driftwood Motor Lodge and the polish items (`docs/checkpoints/checkpoint-5`), contents below | **Built, waiting for Shneegle's verdict** |
 
-| 6 | **The big redo** (his request: "anything and everything you can do better"): light, ground, trees, cars, people, shops, houses, gas station, school, church, harbour, mill, water tower, cemetery (`docs/checkpoints/checkpoint-6`) | In progress. "This all looks really good" |
+| 6 | **The big redo** (his request: "anything and everything you can do better"): light, ground, trees, cars, people, shops, houses, gas station, school, church, harbour, mill, water tower, cemetery, ferry dock, memorial, bandstand, pay phone (`docs/checkpoints/checkpoint-6`) | In progress. "This all looks really good" |
 
 Checkpoint 4 contains:
 

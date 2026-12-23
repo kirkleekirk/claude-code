@@ -107,7 +107,7 @@ function buildOctober() {
   }
   // downtown doorways, the gas station, the school, the park
   for (const sh of SHOPS) { if (r() > 0.4) continue; const fy = sh.side === 'E' ? -Math.PI / 2 : Math.PI / 2, p = sh.F.P((r() < 0.5 ? -1 : 1) * (sh.s.w / 2 - 0.9), 0.0, 0.7); pumpkinAt(p, r() < 0.5, 1.2, fy); if (r() < 0.35) { OCT.bales.push({ x: p.x, y: p.y, z: p.z, ry: fy }); pumpkinAt(new THREE.Vector3(p.x, p.y + 0.45, p.z), true, 1.1, fy); lanternLight(new THREE.Vector3(p.x, p.y + 0.45, p.z)); } }
-  if (PARK.bandstand) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, p = new THREE.Vector3(PARK.bandstand.x + Math.cos(a) * 4.4, 0.17, PARK.bandstand.z + Math.sin(a) * 4.4); if (k % 2) { OCT.bales.push({ x: p.x, y: 0.175, z: p.z, ry: a }); pumpkinAt(p.clone().setY(0.62), true, 1.3, a + Math.PI / 2); lanternLight(p.clone().setY(0.62)); } else pumpkinAt(p, false, 1.6); }
+  if (PARK.bandstand) for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, p = new THREE.Vector3(PARK.bandstand.x + Math.cos(a) * 4.7, 0.17, PARK.bandstand.z + Math.sin(a) * 4.7 + (k === 4 ? 1.9 : 0)); if (k % 2) { OCT.bales.push({ x: p.x, y: 0.175, z: p.z, ry: a }); pumpkinAt(p.clone().setY(0.62), true, 1.3, a + Math.PI / 2); lanternLight(p.clone().setY(0.62)); } else pumpkinAt(p, false, 1.6); }
   // scarecrows: the ball field, a few yards
   const crow = (x, z, ry) => { const a = pick([0x7a2a24, 0x3f5a40, 0x54487a]), b = pick([0x7a2a24, 0x3f5a40]); scarecrow(x, z, ry, a, a === 0x54487a ? a : b); };
   crow(92, 72, -1.2); crow(141, 70, 1.4);
@@ -118,9 +118,8 @@ function buildOctober() {
   // posters on the poles, facing the street; a bulletin board by the memorial
   POLES.forEach((p, i) => { if (r() > 0.42) return; const F = new Frame(p.x, p.y, p.z, p.ang); const k = r(), idx = k < 0.34 ? (r() < 0.5 ? 0 : 9) : k < 0.44 ? 4 : k < 0.52 ? 2 : k < 0.6 ? 3 : k < 0.66 ? 5 : k < 0.72 ? 1 : k < 0.78 ? 7 : k < 0.84 ? 8 : k < 0.9 ? 6 : k < 0.95 ? 10 : 11;
     addPoster(F.P(-0.2, 1.75 + r() * 0.15, 0), F.D(-1, 0, 0), idx, 0.36, (r() - 0.5) * 0.08); if (r() < 0.3) addPoster(F.P(-0.205, 1.25, 0.02), F.D(-1, 0, 0), r() < 0.5 ? 0 : 2, 0.33, (r() - 0.5) * 0.1); });
-  if (PARK.memorial) { const m = PARK.memorial, sx = Math.sign(m.x), F = new Frame(sx * 9.6, 0.15, m.z + 6.5, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
-    for (const lx of [-0.9, 0.9]) F.box('wood', lx, 1.0, 0, 0.1, 2.0, 0.1, C(0x5a3a22), 1); F.box('wood', 0, 1.45, -0.02, 2.0, 1.1, 0.06, C(0x8a6a48), 1); F.box('roof', 0, 2.08, 0, 2.3, 0.06, 0.4, C(0x3a2a1e), 2, 0, 0.3);
-    [0, 2, 4, 5, 6, 10, 11, 9].forEach((idx, k) => addPoster(F.P(-0.7 + (k % 4) * 0.47, 1.68 - Math.floor(k / 4) * 0.52, 0.02), F.D(0, 0, 1), idx, 0.34, (r() - 0.5) * 0.1)); }
+  if (PARK.memorial) { const m = PARK.memorial, sx = Math.sign(m.x), F = new Frame(sx * 9.55, 0.15, m.z + 4.3, sx > 0 ? -Math.PI / 2 : Math.PI / 2); noticeBoard(F);
+    [0, 2, 4, 5, 6, 10, 11, 9].forEach((idx, k) => addPoster(F.P(-0.7 + (k % 4) * 0.47, 1.72 - Math.floor(k / 4) * 0.5, 0.012), F.D(0, 0, 1), idx, 0.34, (r() - 0.5) * 0.1)); }
   // the festival banner and pennants over Main Street
   buildFestivalBanner(-104); buildFestivalBanner(102);
   for (const z of [-170, -40, 32, 172]) pennants(z, r);

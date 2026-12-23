@@ -353,7 +353,7 @@ function buildMotelOffice(F, y0, B, roofCol) {
   mq(F, -22.0, FL + 1.75, zL0 - 0.03, 0.8, 0.5, M.uv.fishing, Math.PI); mq(F, -16.6, FL + 1.8, zL0 - 0.03, 0.6, 0.38, M.uv.rates, Math.PI);
   mq(F, lx1 - 0.02, FL + 1.65, zL0 - 2.3, 0.5, 0.66, M.uv.calendar, -Math.PI / 2);
   // light inside: a tube and a warm bulb over the counter (the 'blink' group, driven by the office hours)
-  M.lobbyTubeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xd8f0ff, emissiveIntensity: 0 });
+  M.lobbyTubeMat = new THREE.MeshStandardMaterial({ roughness: 0.4, color: 0xc9cecc, emissive: 0xd8f0ff, emissiveIntensity: 0 });
   for (const z of [zL0 - 1.8, zB + 2.4]) dinerMesh(boxGeo(1.6, 0.04, 0.3), M.lobbyTubeMat, F, -19.2, FL + 2.74, z, 0, false);
   M.lobbyLights = [addAnchor({ pos: F.P(-19.2, FL + 2.7, zL0 - 1.7), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(0.85, 0.96, 1.0), power: 55, angle: 1.3, penumbra: 0.9, distance: 10, glow: 0.0, kind: 'fluor', group: 'blink' }),
     addAnchor({ pos: F.P(-19.2, FL + 2.7, zB + 2.4), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.86, 0.62), power: 30, angle: 1.3, penumbra: 0.9, distance: 8, glow: 0.0, kind: 'diner', group: 'blink' })];
@@ -409,7 +409,7 @@ function buildMotelLot(F, y0) {
   for (const [lx, lz, ar] of [[-5.5, -13.5, 0.6], [11.5, -21.0, -2.2]]) { const p = F.P(lx, 0, lz), y = drawnHeight(p.x, p.z), B = TOWN.b, d = F.D(1, 0, 0).applyAxisAngle(UP, ar);
     B.wood.add(cylGeo(0.12, 0.17, 8.6, 8), p.x, y + 4.3, p.z, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), p.x + d.x * 0.6, y + 8.55, p.z + d.z * 0.6, Math.atan2(-d.z, d.x), C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), p.x + d.x * 1.1, y + 8.5, p.z + d.z * 1.1, Math.atan2(-d.z, d.x), C(0x8d9094));
-    if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);
+    if (!M.lampMat) M.lampMat = new THREE.MeshStandardMaterial({ roughness: 0.3, color: 0xc4c8c6, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), M.lampMat); hm.position.set(p.x + d.x * 1.1, y + 8.38, p.z + d.z * 1.1); hm.rotation.y = Math.atan2(-d.z, d.x); scene.add(hm);
     addAnchor({ pos: new THREE.Vector3(p.x + d.x * 1.1, y + 8.3, p.z + d.z * 1.1), dir: new THREE.Vector3(0.1, -1, 0).normalize(), color: new THREE.Color(0.62, 0.92, 0.86), power: 400, angle: 1.05, penumbra: 0.65, distance: 30, glow: 0.45, kind: 'mercury', group: 'street' });
     COLLIDERS.push({ x0: p.x - 0.25, x1: p.x + 0.25, z0: p.z - 0.25, z1: p.z + 0.25 }); }
   // wheel stops, a puddle of old oil, the leaf litter that gathers against the curb

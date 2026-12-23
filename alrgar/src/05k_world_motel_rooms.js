@@ -58,7 +58,7 @@ function buildRoom9(F, y0) {
   mq(RF, DX, 2.4, 0.075, 0.27, 0.19, M.uv.num[8]);                          // the number plate
   // the bug light over the door: its bulb is switched by code (the porch light on this room is the one that dies)
   RF.box('metal', DX, 2.62, 0.14, 0.2, 0.06, 0.2, C(0x3a3a38), 1);
-  R.bulbMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffd890, emissiveIntensity: 0 });
+  R.bulbMat = new THREE.MeshStandardMaterial({ roughness: 0.4, color: 0xcfcabd, emissive: 0xffd890, emissiveIntensity: 0 });
   { const b = dinerMesh(boxGeo(0.12, 0.17, 0.12), R.bulbMat, RF, DX, 2.5, 0.14, 0, false); R.bulb = b; }
   R.porch = addAnchor({ pos: RF.P(DX, 2.4, 0.5), color: new THREE.Color(1.0, 0.82, 0.44), power: 15, distance: 9.5, glow: 0.035, kind: 'porch', group: 'blink' });
   // ---------- surfaces: carpet, paper, ceiling, bathroom tile (own materials, so Room 9 keeps its own light)
