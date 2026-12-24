@@ -403,6 +403,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
 
 1. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
 2. **Phones:** done on our side (see "Drawing on phones"); what is missing is how it feels on Shneegle's own phone.
+3. **Bare alders at night:** beyond 52 m (`DECID.maxD`) the flat picture of the tree is much darker than the model, so it seems to vanish as you walk away. Seen from (162, 5, −151) looking north at 21:00.
 
 ## Next steps (each one is a checkpoint)
 
