@@ -49,5 +49,5 @@ function dentShop() {
   if (man) ACTIONS.push({ at: () => face.set(man.pos.x, man.pos.y + 1.5, man.pos.z), r: 2.1, label: 'Ask Olsen to fix the Deacon', on: () => man.active && ok(), run: dentMend });
 }
 function dentMend() {   // the picture goes black, an hour or three go by
-  const H = HERO, h = 0.6 + 2.2 * DRIVE.dmg; if (H.locked) return; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { STATE.hour = (STATE.hour + h) % 24; deaconFix(); dsMend?.(); }, 900); setTimeout(() => { el.classList.remove('on'); H.locked = false; showToast(h < 1.2 ? 'An hour later' : h < 2 ? 'Two hours later' : 'Three hours later'); }, 2600);
+  const H = HERO, h = 0.6 + 2.2 * DRIVE.dmg; if (H.locked) return; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { passTime(h); deaconFix(); dsMend?.(); }, 900); setTimeout(() => { el.classList.remove('on'); H.locked = false; showToast(h < 1.2 ? 'An hour later' : h < 2 ? 'Two hours later' : 'Three hours later'); }, 2600);
 }

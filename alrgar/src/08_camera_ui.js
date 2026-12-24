@@ -151,7 +151,7 @@ function applyShot(id) {
 // ---------- input ----------
 const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
 addEventListener('keydown', (e) => {
-  if (isTyping()) return;
+  if (isTyping() || ledgerKeys(e)) return;
   CAM.keys[e.code] = true;
   if (e.code === 'Tab') { e.preventDefault(); togglePanel(); }
   if (e.code === 'KeyV' && !e.repeat) nextView();
@@ -167,9 +167,9 @@ addEventListener('keydown', (e) => {
   if (/^Digit[1-9]$/.test(e.code)) { const i = +e.code.slice(5) - 1; if (SHOTS[i]) applyShot(SHOTS[i].id); }
 });
 addEventListener('keyup', (e) => { CAM.keys[e.code] = false; });
-canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked) canvasEl.requestPointerLock?.(); });
+canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked && !LEDG.on) canvasEl.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { CAM.locked = document.pointerLockElement === canvasEl; });
-const lookBy = (dx, dy) => { const k = 1 - 0.45 * HERO.aim, far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
+const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on) return; const k = 1 - 0.45 * HERO.aim, far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
 addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
 addEventListener('mousedown', (e) => { if (CAM.locked && e.button === 2) HERO.aimOn = true; }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
 addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; });
@@ -253,10 +253,9 @@ function updateZone(dt) {
   if (z && (!zoneNow || z.name !== zoneNow.name)) { zoneNow = z; $('zone1').textContent = z.name; $('zone2').textContent = z.sub; $('zone').classList.add('show'); zoneTimer = 4.5; }
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
 }
-const DAYS = ['Saturday, October 12, 1996', 'Sunday, October 13, 1996'];
 let fpsAcc = 0, fpsN = 0, fpsT = 0;
 function updateHUD(dt) {
-  $('clock').textContent = `${DAYS[0]}  ·  ${fmtHour(STATE.hour)}`;
+  $('clock').textContent = `${dateLine(GAME.day)}  ·  ${fmtHour(STATE.hour)}`;
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
   fpsAcc += dt; fpsN++; fpsT += dt;
   if (SETTINGS.showFps && fpsT > 0.5) { const i = renderer.info; $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${i.render.calls} calls · ${(i.render.triangles / 1000).toFixed(0)}k tris`; fpsAcc = 0; fpsN = 0; fpsT = 0; }

@@ -78,11 +78,11 @@ function buildRoom9(F, y0) {
       b(0.12, 0.022, 0.012, -w + 0.12, 1.3, -0.028, br); for (let i = 0; i < 7; i++) b(0.006, 0.014, 0.004, -w + 0.07 + Math.sin(i) * 0.004, 1.285 - i * 0.018, -0.032, br); for (const y of [0.25, 1.05, 1.85]) b(0.03, 0.1, 0.01, -0.006, y, 0.026, br); }, -0.34, roomFill(wetMat({ vcol: true, wetScale: 0, roughness: 0.5 })));
     R.door = pv; R.doorAng = -0.34; R.doorPos = RF.P(1.15, 1.0, 0.3); R.doorW = 1.08; }
   // ---------- everything inside: see 05x_motel_inside.js. The real lights stay weak: the rooms carry their own
-  const BZ = IZ1; room9Inside(RF, R); bath9Inside(RF, R); mq(R.tagF, 0, 0, 0.0145, 0.09, 0.045, M.uv.tag, 0, 'bSign');
+  const BZ = IZ1; room9Inside(RF, R); bath9Inside(RF, R);
   R.lamp = addAnchor({ pos: RF.P(1.8, 1.0, -4.45), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.72, 0.4), power: 12, angle: 1.45, penumbra: 0.95, distance: 7, glow: 0.0, kind: 'lamp', group: 'blink' });
   R.tvA = addAnchor({ pos: R.tvPos, color: new THREE.Color(0.62, 0.78, 1.0), power: 4, distance: 5, glow: 0.0, kind: 'tv', group: 'blink', flicker: 0.5 });
   R.bathA = addAnchor({ pos: RF.P(0.2, 2.3, BZ + 1.0), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.9, 0.72), power: 10, angle: 1.4, penumbra: 0.9, distance: 6, glow: 0.0, kind: 'fluor', group: 'blink' });
-  colO(RF, 0.18, hw, -3.99, -2.45);   // the bed
+  colLow(RF, 0.18, hw, -3.99, -2.45, 0.66);   // the bed
   { // the curtain, and the water behind it
     R.curtain = (() => { const w = 1.34, hh = 1.48, g = new THREE.PlaneGeometry(w, hh, 60, 2), p = g.attributes.position, col = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w, ph = u * Math.PI * 2 * 6, y = p.getY(i) / hh + 0.5, k = 0.8 + 0.2 * y; p.setZ(i, Math.sin(ph) * 0.045 * (0.35 + 0.65 * y)); const sh = 0.8 + 0.2 * Math.cos(ph); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh * (0.9 + 0.1 * k); }

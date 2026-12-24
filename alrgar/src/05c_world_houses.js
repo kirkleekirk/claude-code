@@ -139,7 +139,7 @@ function poleCan(F, q) {   // a pole transformer: tank with a clamped lid, porce
 }
 function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang }); perch('crow', 'pole', { x, y: y + h, z });
-  F.add('wood', poleGeo(0.12, 0.175, h + 0.6, 8, 1.2), 0, h / 2 - 0.3, 0, pc);
+  F.add('wood', poleGeo(0.12, 0.175, h + 0.6, 12, 1.2), 0, h / 2 - 0.3, 0, pc);
   F.box('wood', 0, 9.8, 0, 2.3, 0.11, 0.11, pc, 1);
   for (const dx of [-0.95, 0.95]) { F.add('metal', cylGeo(0.012, 0.012, 0.13, 5), dx, 9.91, 0, C(0x4a4c4e)); F.add('gloss', lathe([[0.03, 0], [0.062, 0], [0.064, 0.02], [0.044, 0.045], [0.05, 0.06], [0.036, 0.085], [0.028, 0.1], [0.036, 0.115], [0.03, 0.135], [0, 0.14]], 9), dx, 9.935, 0, C(0x3f6f64)); }   // glass bells on steel pins
   { const B = new MeshBits(); for (const s of [-1, 1]) B.strut([s * 0.62, 9.76, 0.063], [s * 0.05, 9.2, 0.163], 0.035, 0.006); F.add('metal', B.geo(), 0, 0, 0, C(0x6a6d6e)); F.add('metal', cylGeo(0.03, 0.03, 0.03, 6), 0, 9.8, 0.07, C(0x5a5c5e), 0, Math.PI / 2); }   // flat braces and the bolt through the pole

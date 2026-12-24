@@ -68,6 +68,12 @@
 08b_title.js
 08c_edge.js
 08d_lost.js
+08f_game.js
+08fa_clues.js
+08fb_ledger_text.js
+08fc_ledger_draw.js
+08fd_ledger.js
+08fe_map.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js

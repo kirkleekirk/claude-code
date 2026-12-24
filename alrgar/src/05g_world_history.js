@@ -88,7 +88,7 @@ function markerTex() {
   return toTex(c, { srgb: true, repeat: false });
 }
 function buildMarker() {
-  const x = 10.6, z = -214, y = drawnHeight(x, z), F = new Frame(x, y, z, -Math.PI / 2 + 0.5);
+  const x = 10.6, z = -214, y = drawnHeight(x, z), F = new Frame(x, y, z, -Math.PI / 2 + 0.5); PARK.sign = F;
   for (const sx of [-1.5, 1.5]) F.box('wood', sx, 1.22, 0, 0.18, 3.1, 0.18, C(0x5a3a22), 1);
   F.box('wood', 0, 1.62, -0.06, 3.35, 2.12, 0.12, C(0x4a2e1a), 1);
   F.box('roof', 0, 2.82, -0.05, 3.7, 0.08, 0.7, C(0x3a2a1e), 2, 0, 0.32);

@@ -659,7 +659,7 @@ class FogLightPass extends Pass {
   lookAround(renderer, dt) {   // called before the final blend
     if (!EYE.on) { this.u.uEye.value.y = 0; return; } if (!this.rtE) this.initEye(); this.eyeU.tDiffuse.value = sceneRT.texture; renderer.setRenderTarget(this.rtE); this.eyeA.render(renderer);
     const k = EYE.snap > 0 || dt > 0.2 ? 1 : 1 - Math.exp(-dt * 1.1); if (EYE.snap > 0) EYE.snap--; this.eyeU.uK.value = k; this.eyeU.tPrev.value = this.rtE1[1].texture; renderer.setRenderTarget(this.rtE1[0]); this.eyeB.render(renderer); this.rtE1.reverse();
-    this.u.tEye.value = this.rtE1[1].texture; this.u.uEye.value.set(EYE.target, EYE.share, EYE.lo, EYE.hi);
+    this.u.tEye.value = this.rtE1[1].texture; { const s = LOOKC.dim * LOOKC.ev; this.u.uEye.value.set(EYE.target + s / EYE.share, EYE.share, EYE.lo + s, EYE.hi + s); }
   }
   setSize(w, h) { const W = Math.max(8, w >> 1), H = Math.max(8, h >> 1); this.rtA.setSize(W, H); this.rtB.setSize(W, H); this.u.uAORes.value.set(W, H); this.aoU.uTexel.value.set(1 / W, 1 / H); this.aoBlurU.uTexel.value.set(1 / W, 1 / H); }
   render(renderer, writeBuffer, readBuffer, dt = 0.016) {

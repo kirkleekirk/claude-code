@@ -181,7 +181,7 @@ function buildDiner() {
   { const G = subFrame(F, 0, -0.2, 0, 0); propNews(subFrame(G, -6.1, 0, 0.75, 0), 0x24508c, 'HERALD', ''); parkBench(G, -1.9, 0.86, 0); }
   // ---- the lot: the payphone at the far corner by the road (forty paces from the door), two mercury lamps, the roadside sign
   { const px = -8.2, pz = -303.4, py = drawnHeight(px, pz), PF = new Frame(px, py, pz, -Math.PI / 2);
-    gusPhone(PF); addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
+    gusPhone(PF); DINER.phoneF = PF; addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
     DINER.phone.set(px, py, pz); }
   for (const [lx, lz] of [[-12.5, -334], [-14.5, -306.5]]) { const y = drawnHeight(lx, lz); B.wood.add(poleGeo(0.12, 0.17, 9, 8), lx, y + 4.5, lz, 0, C(0x5a4a3a)); B.metal.add(boxGeo(1.2, 0.08, 0.08), lx + 0.6, y + 8.95, lz, 0, C(0x5a5a58));
     B.metal.add(boxGeo(0.7, 0.2, 0.36), lx + 1.1, y + 8.9, lz, 0, C(0x8d9094)); { if (!DINER.mercMat) DINER.mercMat = new THREE.MeshStandardMaterial({ color: 0xc4c8c6, roughness: 0.3, emissive: 0xc8fff0, emissiveIntensity: 0 }); const hm = new THREE.Mesh(boxGeo(0.52, 0.05, 0.28), DINER.mercMat); hm.position.set(lx + 1.1, y + 8.78, lz); scene.add(hm); }

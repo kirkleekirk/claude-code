@@ -24,7 +24,7 @@ function folkGeo(l) { // undo the packing: columns of zigzag differences, indice
 }
 // Light on cloth, skin and hair creeps round a body, and the lit ground sends some back: without it a street lamp cuts a person into an orange and a black half.
 const SOFT_LIGHT = (() => { const a = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', c = THREE.ShaderChunk.lights_physical_pars_fragment; if (!c.includes(a)) { console.warn('soft light on people skipped: three.js changed its light chunk'); return '#include <lights_physical_pars_fragment>'; }
-  return c.replace(a, 'float wl = saturate( ( dot( geometryNormal, directLight.direction ) + 0.38 ) / 1.38 );\n\treflectedLight.directDiffuse += directLight.color * ( wl * wl * 0.94 + 0.06 ) * diffuseBRDF * ( 1.0 - F );'); })();
+  return c.replace(a, 'float wl = saturate( ( dot( geometryNormal, directLight.direction ) + 0.38 ) / 1.38 );\n\tfloat dm = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) / 18.0;   /* a sleeve right beside a lamp is bright, not white hot */\n\treflectedLight.directDiffuse += directLight.color / sqrt( 1.0 + dm * dm ) * ( wl * wl * 0.94 + 0.06 ) * diffuseBRDF * ( 1.0 - F );'); })();
 function folkPatch(m, depth) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBones = { value: FOLK.tex }; sh.uniforms.uThin = FOLK.thin;

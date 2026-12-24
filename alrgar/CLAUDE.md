@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. The systems (Ledger, Nerve, combat, saves) and the missions come next, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves. Nerve, flashlight battery, combat, Second Sight and the debug menu come next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -39,7 +39,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | WASD and mouse | Move and look; Shift runs |
   | Right mouse button | Aim (camera over the shoulder) |
   | V | Camera: close, further back, through his eyes |
-  | F / E | Flashlight / use what the prompt names |
+  | F / E | Flashlight / use what the prompt names (look at a clue, open a door, go to bed) |
+  | J / M | The Ledger / its map. In the book: arrows or A and D turn pages, 1 to 4 jump to a part, J or Escape closes. Touch: the book button, pull a page over or tap its side, tap beside the book to close |
   | N | Free camera (Space and C rise and sink) |
   | T | Cycle the rain |
   | `[` and `]` | Hour back and forward |
@@ -73,12 +74,15 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/gait.js` | With `run_js.py`: **measures the walk.** `skate` (does the shoe on the ground slide?) must be 0.00 while walking, `steps/s` about 2, `jerk` below about 15 for walking. Replace `'__TOWN__'` by `'x'` to measure the townspeople. Run it after every change to poses or movement. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
-| `test/phone.py [play] [drive] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, goes through the radio (upright and sideways, waiting for subtitles), uses the pedals, steers, brakes and gets out; it takes about seven minutes. `lost` also takes the picture away and checks the way back. |
+| `test/phone.py [play] [drive] [save] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, goes through the radio (upright and sideways, waiting for subtitles), uses the pedals, steers, brakes and gets out; it takes about seven minutes. `save` reads a note, takes the key, turns pages, sleeps, reloads, continues, meets a broken save and starts over; every line must end in "ok". Test mode never saves unless the address has `&save=1`. `lost` also takes the picture away and checks the way back. |
 | `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `car:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). `car0:` parks the empty Deacon with Wade beside it (then `run:driveEnter()`), `cside:` films from a point in the car's own space. |
 | `test/drive.js`, `test/laps.js`, `test/crash.js`, `test/traffic.js`, `test/sidewalk.js` | With `run_js.py`: the Deacon's speed, brakes and turning circle; a robot driver along every road both ways; rough treatment at 22 places (never inside a wall, never under the ground); do the other cars and the people make room (`touching` and `people touched` must be about 0). Run them after changes to the car, colliders, traffic or walkers. |
 | `test/inout.js` | With `run_js.py`: getting in and out from three places. Prints the top speed and hardest jerk of every joint (below 100 m/s²) and where he ends up. |
 | `tools/measure_walls.js` + `tools/pack_walls.py` | Measures how high every collider really is and writes `src/04c_wall_heights.js`. Run again after moving or adding something solid; a collider without a height counts as 3 m. |
 | `test/radio.js` | With `run_js.py`: listens to both stations for three days without a sound card, prints the running order of the first day and everything that comes twice, out of its hours or never. |
+| `test/ledger.py out w h preset what…` | **Pictures of the Ledger and of the closer looks**: page ids, `turn:0.4`, `few`, `new`, `all`, `look:<clue>:<seconds>`, `hour:<h>`, `run:<js>`. Look at a changed clue by day and at 21:00, upright and wide. |
+| `test/ledger.js` | With `run_js.py`: draws every page and lists words that overlap or leave the paper, and names on the map that touch. Must end with "0 faults". |
+| `tools/make_sketches.py shoot DIR [ids]`, then `draw DIR [ids]` | Makes the pencil sketches (`assets/ink/*.webp`): photographs the clue through its own `look`, then draws it. Run both for a clue whenever its look or the thing itself changes. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
@@ -113,7 +117,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05la_deacon_inside.js` | **Inside the Deacon.** `deaconCabin(k)` builds dash, dials, wheel, benches, doors and headliner with the tools `carBuild` hands it; `dashSheet` paints dials, badge, radio and wood; `dashBits`/`moveBits` are the needles, clock hands and wipers (`WIPER` holds their pivots and stroke). `DASH.at(x, t, h)` is a point on the windshield, `DASH.pane` all its glass for the rain. Materials: region 10 is the cabin (`aSurf.w` = its daylight), 11 the same lit with the lamps |
 | `05lb_deacon_door.js` | The driver's door, cut out of the finished body by `cutDoor(k)`: three pieces (skin, inside, glass) in the car's own space, drawn with `doorTurn(DRIVE.door)`. `DOOR` holds hinge, handle, edge and sill; `doorPoint(p, a, out)` is a point on the open door |
 | `05c_world_houses.js` | Neighbourhood houses (`planHouse`, `buildHouse`, `HOUSES`), fences, mailboxes, power poles (`polesAlong`), street signs |
-| `05cb_yards.js` | What people keep in their yards (`YARD_KIT`: boat on a trailer, crab pots, satellite dish, washing, garden, leaf bags…), lawn signs (`lawnCell`) and the yellow ribbons for Molly on the poles. Runs after the dogs, only on free ground; the forest keeps clear of `YARDS.spots` without re-rolling. `test/run_js.py` with `YARDS.spots` lists where everything stands |
+| `05cb_yards.js` | What people keep in their yards (`YARD_KIT`: boat on a trailer, crab pots, satellite dish, washing, garden, leaf bags…), lawn signs (`lawnCell`) and the yellow ribbons for Becky on the poles (round the side of the pole when a poster hangs on it, `p.paper`). Runs after the dogs, only on free ground; the forest keeps clear of `YARDS.spots` without re-rolling. `test/run_js.py` with `YARDS.spots` lists where everything stands |
 | `05o_houses.js` | House parts: roofs, porches, steps, railings, chimneys, fences, mailboxes |
 | `05p_civic.js` | Gas station, school, church; steel sash, pumps, cut-out letters (`cutLetters`), `linePaint` |
 | `05pb_school_grounds.js` | Sidewalk, front walk, fence, crossing and signs at the school, `SCHOOL.trees`, and its people by the hour (`schoolFolk`: before the bell, recess 10:15 to 11:36, home time). Built after the houses, so it moves nobody. `besideWater(z, e, side)` gives a spot beside Water Street; `zoneSign` finds a free one |
@@ -131,7 +135,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05f_world_landmarks.js` | Ball field, graded pads, `buildLandmarks()` |
 | `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, chain-link wire |
 | `05gb_ruin.js` | The Cascade House (1891), the hotel that burned on October 31, 1922: foundation laid stone by stone, steps, two-storey chimney, tub and bed, on the open lot at the south end of Main Street (`RUIN.F`). A candle burns in the upper hearth from 2:37 to 3:14. `shadeBits` colours a `MeshBits` point by point, `fieldStone` makes one laid stone |
-| `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
+| `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, leaves, posters (MISSING: Becky Lindquist, curfew…), bent round the poles by `addPoster(…, pole)`, festival banners |
 | `05ha_scarecrow.js` | The scarecrows (`CROWS`): cloth surfaces from formulas (`surf`), one sheet with plaid, denim, burlap face, straw and hat. Crows sit on their arms by day. From 0:30 to 4:30 they turn to face the player, but only while out of view (`updateCrows`) |
 | `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
 | `05ia_span_ends.js` | The ends of the Widow's Span: abutments and bridge seats, arched parapets, the 1931 end posts with their lanterns, sidewalk ramps, joints, the pipe railing. `agedCast(geo, colour, foot, seed)` colours old cast concrete with streaks and moss. `roadsideDress(…, bridge)` bolts the guardrail to the posts |
@@ -159,6 +163,12 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08b_title.js` | The title screen: slow live shots of the town behind the name (`TITLE.shots`), cut through black; `titleEnd` puts the player where they belong |
 | `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
 | `08d_lost.js` | What happens when a phone takes the graphics chip away: "The lights went out", then a fresh start at the same place (`placeNow`, `placeTo`) |
+| `08f_game.js` | **What has happened so far, and the save.** `GAME`: day, pages (`seen`), places on the map (`zones`), things taken (`took`) and carried (`have`), cash. `saveGame(kind)` writes it with the place and hour into localStorage (`SAVE.key`, with the one before beside it); it runs when something is written down, when the page is put away and every two minutes. A new version number needs a step in `SAVE.up`. `passTime(hours)` moves the clock and the day; `buildBeds` offers sleep in Room 9 and at the cabin |
+| `08fa_clues.js` | **What Wade stops for.** `CLUES`: place, reach, the camera's closer look (`look`: from, to, lens), `dim` (put the flashlight on in the dark), `ev` (stops lighter or darker), `on` (when it is there). `lookAt(id)`, `lookDone()`, `lookStop()` (at once). In a close look the flashlight is held beside the camera, not in his hand |
+| `08fb_ledger_text.js` | Everything written in the Ledger: `PAGES` (one per clue, with Gus's red remarks), `GUS_RULES`, `BEASTS` (which pages unlock an entry), `THINGS` |
+| `08fc_ledger_draw.js` | Draws a page as a list of strokes, so the same page can be written line by line or shown at once: paper, ink, red pencil, sketches, coffee rings (`CUPS`), torn pages |
+| `08fd_ledger.js` | **The book itself**: one or two pages, turning leaves, tabs, the page he is writing on during a closer look (`CARD`), what he takes with him (`TAKES`) |
+| `08fe_map.js` | The hand-drawn map: roads from `ROADS`, rows of shops and houses, names that find their own free spot (`mapNames`), places he has been (`PLACES`) |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
 | `09aa_radio_music.js` | **The music on the radio**, all ours: `SONGS` holds chords and tunes as short text, `songNotes(key)` turns one into a list of notes, `radioBand()` plays the instruments (guitar, organ, vibraphone, voices, drums) note by note. The notes of the next song are worked out in a worker (`bandFor`, `bandReady`) |
@@ -327,7 +337,17 @@ These are learned the hard way. Follow them.
 - Dents only exist in the shader and in `DENT`; the mesh is never touched, so no new program is built and mending is one call. A new `THREE.Vector4()` starts with w = 1, not 0.
 - Someone gets into the car by moving hips, head and feet along measured lines; the head goes *down* before it goes in. After changes to seat, roof or door run `test/inout.js` and film it with `cside:`.
 - **Voices:** `tools/make_voices.py [ID,ID…]` speaks `RADIO_LINES` with the open speech model Kokoro (Apache 2.0, free, runs offline; its header says how to get it) and writes `assets/voice/*.ogg` and the sentence times. `tools/make_jingle.py` sings the station jingle. A line without a recording still shows its subtitle for the right time. After changing a line run the tool for that ID.
-- **Page size:** the built file must stay under 16 MiB to be shown as a page; with the voices it is at 15.9 million of 16.8 million bytes. New recordings need a denser packing than base64 first.
+- **Page size:** the built file must stay under 16 MiB to be shown as a page; it is at 16.4 million of 16.78 million bytes. New recordings or pictures need a denser packing than base64 first.
+
+### The Ledger and the rooms (phase C)
+
+- **1996 and 1959 must not share a name.** The girl missing now is Becky Lindquist, 16 (posters, ribbons, vigil, radio). Molly Ashgrove was nine and drowned with the Constance in 1959: she is the Rain Girl.
+- A game hour is 120 seconds (`HOUR_SEC`), a day 48 minutes.
+- Things that can be taken are built inside `R.take(id, fn)` in a `Room`, so `R.away(id)` can hide them.
+- **Furniture in walk-in rooms** gets `colLow(F, x0, x1, z0, z1, height)`. A plain `colO` there is measured together with the wall and lamp above it, and the camera jams into Wade's back. A lamp hanging at eye height goes into `HUNG`. Under the cabin's slanted roof the camera asks `CABIN.solid`.
+- `rBox` reaches below its own foot by its corner radius; raise it by that much on a thin board.
+- Light on people has a soft ceiling (`dm` in `SOFT_LIGHT`): a sleeve beside a lamp is bright, not white.
+- Handwriting is Reenie Beanie (Wade) and La Belle Aurore (Gus), both free under the OFL, loaded from `@fontsource` like the others.
 - Something small that moves inside the car (needle, wiper, cassette) goes into `dashBits`/`moveBits`; corners in the order right, left as seen from outside, or it shows its inside.
 - Highlights of real lamps on cars have a soft limit (`directSpecular` in `05l_cars.js`); without it a chrome bumper in the headlights is a white hole.
 - three.js unrolls the loops over lights: a variable declared in a patched light chunk must sit inside its own braces.
@@ -446,7 +466,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- Nerve, flashlight battery, combat, Second Sight, weapon wheel, missions P0 to P5, a settings menu, the debug menu (backtick key).
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
@@ -463,7 +483,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; next phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in. Next the rest of phase C (Nerve, combat, Second Sight, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

@@ -1,6 +1,7 @@
 # phone.py : opens the built page like an Android phone would, under a hosted page's strict security rules, taps Enter, saves shots/phone.png, prints every message
 # phone.py play : also walks, runs, turns and taps every button with made-up fingers (shots/play_*.png)
 # phone.py drive : gets into the Deacon on Main Street, works the radio, drives off with thumbs on the pedals, steers, brakes, looks from the driver's seat and gets out (shots/drive_*.png)
+# phone.py save : reads a note and takes a key in Room 9 with a finger, opens the Ledger and turns pages, sleeps, reloads the page, goes on where it was, survives a broken save and starts over (shots/save_*.png). Every line must end in "ok"
 # phone.py lost : also takes the graphics chip away from the page, as a phone does when it is short of memory, and checks that the player comes back to the same place (shots/lost1.png, lost2.png)
 import os, sys, asyncio, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,6 +64,37 @@ async def main():
             await touch('touchEnd', [(2, g[0], g[1])]); await touch('touchEnd', []); await touch('touchStart', [(3, br[0], br[1])]); await asyncio.sleep(6); print('brake:', await car()); await touch('touchEnd', []); await asyncio.sleep(1)
             for k in range(2): await page.tap('#tView'); await asyncio.sleep(4)
             await shot('inside'); print('view:', await car()); await page.tap('#tFlash'); await asyncio.sleep(2); await page.tap('#use'); await asyncio.sleep(8); await shot('out'); print('out:', await car(), await page.evaluate("document.body.className"))
+        if 'save' in sys.argv:
+            cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/save_{n}.png', timeout=60000); ev = lambda x: page.evaluate('(x) => ALRGAR.ev(x)', x); is_ = lambda name, ok, note='': print(f'{name}: {note} ' + ('ok' if ok else 'WRONG'))
+            async def until(x, sec=60):
+                for k in range(sec * 2):
+                    if await ev(x): return True
+                    await asyncio.sleep(0.5)
+                return False
+            async def swipe(x0, x1, y=420):
+                for kind, xs in (('touchStart', [x0]), ('touchMove', [x0 + (x1 - x0) * k / 6 for k in range(1, 7)])):
+                    for x in xs: await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': 1}]}); await asyncio.sleep(0.06)
+                await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            stand = lambda id: ev("(() => { const [p, q] = CLUES['%s'].look(), a = Math.atan2(q.x - p.x, q.z - p.z); ALRGAR.walk(p.x, p.z, a); CAM.pitch = -0.2; return 1; })()" % id)
+            is_('a new game', await ev("GAME.n === 0 && GAME.day === 0 && !SAVE.found"), await page.evaluate("document.getElementById('savedAt').className"))
+            for id in ('page', 'key'):
+                await stand(id); await until("$('use').classList.contains('on')", 12); await asyncio.sleep(3); label = await page.evaluate("document.getElementById('use').textContent"); await shot('at_' + id); await page.tap('#use'); ok1 = await until("LOOKC.on && CARD.on", 20); await asyncio.sleep(3); await shot('look_' + id)
+                await page.tap('#lookTap'); await until("CARD.done", 20); await asyncio.sleep(1); await page.tap('#lookTap'); ok2 = await until("!LOOKC.on && !HERO.locked", 20); is_('look at the ' + id, ok1 and ok2 and await ev("!!GAME.seen['%s']" % id), label.strip())
+            is_('the key is taken', await ev("GAME.took.key === 1 && !LOOKC.on"), await ev("Object.keys(GAME.took).join()"))
+            await page.tap('#bookBtn'); await until("LEDG.on", 10); await asyncio.sleep(2); i0 = await ev("LEDG.i"); await shot('book'); await swipe(110, 330); await until("!LEDG.turn", 15); i1 = await ev("LEDG.i"); await swipe(330, 90); await until("!LEDG.turn", 15); i2 = await ev("LEDG.i"); is_('turning pages', i1 == i0 - 1 and i2 == i0, f'{i0} {i1} {i2}')
+            for t in ('beasts', 'things', 'map'):
+                if await page.query_selector('#tab-' + t): await page.tap('#tab-' + t); await until("!LEDG.turn", 15); await asyncio.sleep(1); await shot('tab_' + t); is_('tab ' + t, True, await ev("LEDG.pages[LEDG.i].kind"))
+            await page.tap('#bookClose'); await asyncio.sleep(2); is_('the book is away', await ev("!LEDG.on && !document.body.classList.contains('book')"))
+            await ev("(() => { const q = MOTEL.R9.F.P(0.05, 0, -2.0), b = MOTEL.R9.F.P(0.05, 0, -3.1); ALRGAR.walk(q.x, q.z, Math.atan2(b.x - q.x, b.z - q.z)); CAM.pitch = -0.3; return 1; })()"); await until("$('use').classList.contains('on')", 12); await asyncio.sleep(3); label = await page.evaluate("document.getElementById('use').textContent"); h0, d0 = await ev("[STATE.hour, GAME.day]"); await shot('bed'); await page.tap('#use'); await asyncio.sleep(1); await until("!HERO.locked", 20); await asyncio.sleep(2); h1, d1 = await ev("[STATE.hour, GAME.day]"); await shot('morning')
+            is_('sleeping', d1 >= d0 and abs(((h1 - h0) % 24) - ((7 - h0) % 24 if 'morning' in label else (18 - h0))) < 0.3, f'{label.strip()} {d0}:{h0:.2f} -> {d1}:{h1:.2f} ' + await page.evaluate("document.getElementById('toast').textContent"))
+            was = await ev("JSON.stringify([Object.keys(GAME.seen), GAME.took, GAME.day, +HERO.p.x.toFixed(1), +HERO.p.z.toFixed(1)])")
+            async def again():
+                await page.reload(); await ready(); await asyncio.sleep(2); return await page.evaluate("[document.getElementById('enter').textContent, document.getElementById('savedAt').textContent, document.getElementById('again').className].join(' | ')")
+            t = await again(); await shot('title'); is_('the first screen', t.startswith('Continue') and '2 pages' in t and 'hidden' not in t, t); await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(3); now = await ev("JSON.stringify([Object.keys(GAME.seen), GAME.took, GAME.day, +HERO.p.x.toFixed(1), +HERO.p.z.toFixed(1)])"); await shot('back'); is_('going on', now == was, now)
+            is_('the key stays gone', await ev("DRIFT.nine.taken.key.length > 0 && DRIFT.nine.taken.key.every((m) => m.layers.mask === 0)"))
+            await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, '{\"v\":1,\"game\":{\"seen\":'); return 1; })()"); t = await again(); is_('a broken save falls back on the one before', t.startswith('Continue'), t)
+            await page.tap('#again'); await asyncio.sleep(1); sure = await page.evaluate("document.getElementById('again').textContent"); await shot('sure'); await page.tap('#again'); await until("!TITLE.on", 40); await asyncio.sleep(3); await shot('over'); is_('starting over', await ev("GAME.n === 0 && !GAME.took.key && GAME.day === 0"), sure + ' ' + await ev("JSON.stringify(GAME)"))
+            await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, 'rubbish'); localStorage.setItem(SAVE.key + '.before', '{\"v\":99}'); return 1; })()"); t = await again(); is_('nothing but rubbish', not t.startswith('Continue') and 'hidden' in t, t); await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(3); is_('and it still starts', await ev("GAME.n === 0"))
         if 'lost' in sys.argv:
             await page.evaluate("ALRGAR.pose(-40, 6, 60, 0.6, -0.1); document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); await asyncio.sleep(3)
             print('kept:', await page.evaluate("localStorage.getItem('alrgar.back')")); await page.screenshot(path=ROOT+'/shots/lost1.png', timeout=60000)

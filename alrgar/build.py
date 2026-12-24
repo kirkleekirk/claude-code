@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 names = [l.strip() for l in (root / 'src' / 'ORDER').read_text().splitlines() if l.strip() and not l.startswith('#')]
 def assets():
-    for d in ('tex', 'rooms', 'people', 'snd', 'voice'):
+    for d in ('tex', 'rooms', 'people', 'ink', 'snd', 'voice'):
         for f in sorted((root / 'assets' / d).glob('*')):
             if f.is_file():
                 yield f'<script type="text/plain" data-asset="{d}/{f.stem}">{base64.b64encode(f.read_bytes()).decode()}</script>\n'

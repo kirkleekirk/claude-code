@@ -11,6 +11,8 @@
   "devDependencies": {
     "@fontsource/bebas-neue": "^5.3.1",
     "@fontsource/eb-garamond": "^5.3.1",
+    "@fontsource/la-belle-aurore": "^5.3.1",
+    "@fontsource/reenie-beanie": "^5.3.1",
     "@fontsource/rye": "^5.3.1",
     "@fontsource/yellowtail": "^5.3.1",
     "three": "0.187.0"

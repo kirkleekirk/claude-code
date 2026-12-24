@@ -83,6 +83,8 @@ const FONTS = [
   ['Yellowtail', 'yellowtail@5.3.1/files/yellowtail-latin-400-normal.woff2', {}],
   ['Bebas Neue', 'bebas-neue@5.3.1/files/bebas-neue-latin-400-normal.woff2', {}],
   ['Rye', 'rye@5.3.1/files/rye-latin-400-normal.woff2', {}],
+  ['Reenie Beanie', 'reenie-beanie@5.3.1/files/reenie-beanie-latin-400-normal.woff2', {}],   // Wade's hand
+  ['La Belle Aurore', 'la-belle-aurore@5.3.1/files/la-belle-aurore-latin-400-normal.woff2', {}],   // Gus's
   ['EB Garamond', 'eb-garamond@5.3.1/files/eb-garamond-latin-400-normal.woff2', {}],
   ['EB Garamond', 'eb-garamond@5.3.1/files/eb-garamond-latin-400-italic.woff2', { style: 'italic' }],
   ['EB Garamond', 'eb-garamond@5.3.1/files/eb-garamond-latin-600-normal.woff2', { weight: '600' }],

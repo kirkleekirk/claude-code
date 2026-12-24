@@ -80,3 +80,7 @@ Cut, cleaned, levelled and turned into loops by `tools/make_sounds.py`; every ch
 | unease | <https://freesound.org/people/kaligari/sounds/35392/> | kaligari | CC0 1.0 |
 
 The recordings were taken from two Ubuntu packages that carry them with their licences: `blanket` 0.8.0-2 (rain to diner) and `sonic-pi-samples` (crow, unease). Footsteps, cars, dogs, owl, gulls, wings, bells, the foghorn, the phone and the neon are made in code (`src/09_audio.js`) and are ours.
+
+## Fonts
+
+Loaded from `@fontsource` on jsDelivr, not packed. All free under the SIL Open Font License or the Apache License 2.0: Yellowtail, Bebas Neue, Rye, EB Garamond, Reenie Beanie (Wade's handwriting), La Belle Aurore (Gus's).

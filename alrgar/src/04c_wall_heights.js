@@ -8,7 +8,7 @@ function readWallTops() {   // anything not in the list counts as 3 m high
   const s = atob(WALL_TOPS), at = (i) => { const v = s.charCodeAt(i) | (s.charCodeAt(i + 1) << 8); return v > 32767 ? v - 65536 : v; }, M = new Map(); let miss = 0;
   for (let i = 0; i + 5 < s.length; i += 6) { const k = at(i) * 65536 + at(i + 2), L = M.get(k); if (L) L.push(at(i + 4) / 10); else M.set(k, [at(i + 4) / 10]); }
   for (const c of COLLIDERS) { const x = Math.round((c.cx ?? (c.x0 + c.x1) / 2) * 10), z = Math.round((c.cz ?? (c.z0 + c.z1) / 2) * 10); let h; for (let i = -1; i < 2 && h === undefined; i++) for (let j = -1; j < 2 && h === undefined; j++) { const L = M.get((x + i) * 65536 + z + j); if (L && L.length) h = L.length > 1 ? L.shift() : L[0]; }
-    if (h === undefined) { miss++; h = terrainHeight(x / 10, z / 10) + 3; } c.top = h; c.thin = Math.max(c.hx ?? (c.x1 - c.x0) / 2, c.hz ?? (c.z1 - c.z0) / 2) < 0.5; }
+    if (h === undefined) { miss++; h = terrainHeight(x / 10, z / 10) + 3; } c.top = c.high ?? h; c.thin = Math.max(c.hx ?? (c.x1 - c.x0) / 2, c.hz ?? (c.z1 - c.z0) / 2) < 0.5; }
   for (const p of PARKED) { const K = CARK[p.type]; if (K?.roof) for (const c of COLLIDERS) if (Math.abs((c.cx ?? (c.x0 + c.x1) / 2) - p.x) < 0.3 && Math.abs((c.cz ?? (c.z0 + c.z1) / 2) - p.z) < 0.3) { c.top = p.y + Math.max(...K.roof.map((q) => q[1])) + 0.04; break; } }
   return miss;
 }

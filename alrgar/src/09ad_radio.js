@@ -23,7 +23,7 @@ const CALLS = { C_MERLE: [6, () => { const h = STATE.hour; return h >= 7 && h < 
 const SONG_LINE = { lantern: 'K_S_LANTERN', lowtide: 'K_S_LOWTIDE', forty: 'K_S_FORTY', raincheck: 'K_S_RAIN', lighthouse: 'K_S_LIGHT' };
 function hollowNews(st) {
   const h = STATE.hour, r = STATE.rain, L = [r > 0.8 ? 'K_W_STORM' : r > 0.12 ? 'K_W_RAIN' : 'K_W_DRY']; if (STATE.fogExtra > 0.35 && (h > 18 || h < 7)) L.push('K_W_FOG');
-  if (h >= 5.5 && h < 23) L.push('K_N_BRIDGE', 'K_N_MOLLY', 'K_N_FEST', 'K_N_TALL'); if (h >= 15 || h < 3) L.push('K_N_DOG'); if (h >= 9 && h < 15) L.push('K_SWAP'); return pickOld(st, L);
+  if (h >= 5.5 && h < 23) L.push('K_N_BRIDGE', 'K_N_BECKY', 'K_N_FEST', 'K_N_TALL'); if (h >= 15 || h < 3) L.push('K_N_DOG'); if (h >= 9 && h < 15) L.push('K_SWAP'); return pickOld(st, L);
 }
 function hollowNext(st) {
   const h = STATE.hour, left = (h < 3 ? 3 - h : 27 - h) * (STATE.clockRun ? HOUR_SEC : 1e9), part = dayPart(h), c = st.cur; st.step += 0.01;

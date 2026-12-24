@@ -1,0 +1,41 @@
+// =====================================================================================
+// GAME — what has happened so far, and keeping it: the day, the pages of the Ledger, what Wade carries, and the save.
+// It saves by itself when something is written down, when the page is put away and every two minutes; by hand: go to bed.
+// =====================================================================================
+const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1 }, cash: 43 });   // seen[id] = [day, hour, which page it was]
+const GAME = newGame();
+const SAVE = { key: 'alrgar.save', v: 1, on: !TEST_MODE || QS.get('save') === '1', next: 120, look: 0, at: 0, found: null, placed: false, up: [] };   // up[n] makes a save of version n into one of version n + 1
+const DAY0 = Date.UTC(1996, 9, 12), DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHNAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function dateLine(day, short) { const d = new Date(DAY0 + day * 864e5), w = DAYNAMES[d.getUTCDay()], m = MONTHNAMES[d.getUTCMonth()]; return short ? `${w.slice(0, 3)}. ${m.slice(0, 3)} ${d.getUTCDate()}` : `${w}, ${m} ${d.getUTCDate()}, ${d.getUTCFullYear()}`; }
+function passTime(hours) { const t = STATE.hour + hours; GAME.day += Math.floor(t / 24); STATE.hour = ((t % 24) + 24) % 24; }
+
+// ---------------------------------------------------------------- writing it down, and reading it back
+function saveGame(kind = 'auto') {
+  if (!SAVE.on || TITLE.on || GONE.on) return false; SAVE.next = 120; SAVE.at = performance.now();
+  try { const s = JSON.stringify({ v: SAVE.v, t: Date.now(), kind, game: GAME, place: { ...placeNow(), run: STATE.clockRun } }); if (kind !== 'auto') { const old = localStorage.getItem(SAVE.key); if (old) localStorage.setItem(SAVE.key + '.before', old); } localStorage.setItem(SAVE.key, s); return true; } catch (e) { return false; }   // private windows may not keep anything: the game goes on without
+}
+function readSave(key) {
+  try {
+    let d = JSON.parse(localStorage.getItem(key) || 'null'); if (!d || typeof d.v !== 'number' || !d.game || typeof d.game !== 'object') return null; if (d.v > SAVE.v) return null;
+    while (d.v < SAVE.v) { d = SAVE.up[d.v](d); d.v++; } const g = d.game, N = newGame(); for (const k of Object.keys(N)) if (typeof g[k] !== typeof N[k] || g[k] === null) g[k] = N[k];
+    for (const [id, s] of Object.entries(g.seen)) if (!Array.isArray(s) || s.length < 3 || !s.every(Number.isFinite)) delete g.seen[id]; return d;
+  } catch (e) { return null; }
+}
+function findSave() { return SAVE.on ? readSave(SAVE.key) || readSave(SAVE.key + '.before') : null; }
+function takeSave(d) { for (const k of Object.keys(GAME)) if (d.game[k] !== undefined) GAME[k] = d.game[k]; takenAway(); ledgerStale(); if (d.place) { if (!SAVE.placed) placeTo(d.place); if (d.place.run !== undefined) STATE.clockRun = !!d.place.run; } }
+function dropSave() { try { localStorage.removeItem(SAVE.key); localStorage.removeItem(SAVE.key + '.before'); } catch (e) { } Object.assign(GAME, newGame()); takenAway(); ledgerStale(); }
+function gameStep(dt) { if (TITLE.on) return; if ((SAVE.look -= dt) < 0) { SAVE.look = 0.7; placesSeen(); } if ((SAVE.next -= dt) < 0 && !DRIVE.act && !LOOKC.on && !HERO.locked) saveGame(); }
+if (SAVE.on) { const put = () => { if (performance.now() - SAVE.at > 500) saveGame(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) put(); }); addEventListener('pagehide', put); }
+
+// the first screen: go on, or begin again. Beginning again asks once more, on the same button
+function saveButtons() {
+  const go = $('enter'), again = $('again'), d = SAVE.found = findSave(); if (!d) return; go.textContent = 'Continue'; const n = Object.keys(d.game.seen).length;
+  const el = $('savedAt'); el.textContent = `${dateLine(d.game.day, true)}, ${fmtHour(d.place?.hour ?? 17.6)}  ·  ${n} page${n === 1 ? '' : 's'} in the Ledger`; el.classList.remove('hidden'); again.classList.remove('hidden');
+  let sure = 0; again.onclick = () => { if (!sure) { again.textContent = 'Really? The Ledger will be empty.'; again.classList.add('sure'); sure = setTimeout(() => { sure = 0; again.textContent = 'Start over'; again.classList.remove('sure'); }, 5000); return; } clearTimeout(sure); dropSave(); SAVE.found = null; go.click(); };
+}
+
+// ---------------------------------------------------------------- a bed: the way to the next morning, or to the night
+function inTheDark(then, ms = 1300) { const H = HERO; if (H.locked) return false; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { then(); LIGHTS.timer = 0; setTimeout(() => { el.classList.remove('on'); H.locked = false; }, ms); }, 800); return true; }
+const bedTime = () => { const h = STATE.hour; return h >= 6 && h < 17 ? [18 - h, 'Sleep till dark'] : [(31 - h) % 24, 'Sleep till morning']; };
+function sleepHere() { const [h] = bedTime(); inTheDark(() => { passTime(h); if (h > 6) STATE.rain = [0.15, 0.55, 0.05, 0.35, 0.7, 0.25][GAME.day % 6]; syncUI(); saveGame('bed'); showToast(`${fmtHour(STATE.hour)}  ·  saved`); }); }
+function buildBeds() { for (const at of [MOTEL.R9.F.P(0.05, 0.6, -3.1), CABIN.F.P(-1.2, 0.6, -2.9)]) ACTIONS.push({ at, r: 1.25, label: () => bedTime()[1], run: sleepHere, later: () => 0.7 }); }

@@ -40,7 +40,7 @@ function startAudio(given = null) {
   if (AUDIO.started || (TEST_MODE && !AUDIO.forceTest)) return; AUDIO.started = true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
   const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null; AUDIO.radio = null;
-  AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; chain(AUDIO.master, lim, ctx.destination);
+  AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; AUDIO.lim = lim; chain(AUDIO.master, lim, ctx.destination);
   AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); chain(AUDIO.out, AUDIO.wall, AUDIO.master);
   { // the echo: hills and house fronts, dark and long
     const sr = ctx.sampleRate, T = SETTINGS.preset === 'low' ? 1.4 : 2.6, n = Math.floor(sr * T), b = ctx.createBuffer(2, n, sr);

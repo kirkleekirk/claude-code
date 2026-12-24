@@ -20,7 +20,7 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildBeds(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -31,10 +31,10 @@ async function boot() {
     if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
-    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.(placeTo); } } catch (e) { }
+    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.((d) => { if (d) SAVE.placed = true; placeTo(d); }); } } catch (e) { }
     if (TEST_MODE) { $('loading').classList.add('hidden'); $('grainOverlay').classList.add('hidden'); document.body.classList.add('photo'); window.__ready = true; return; }
     const btn = $('enter'); btn.classList.remove('hidden');
-    btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); titleLeave(); }; titleStart(); placeBack();
+    STATE.clockRun = true; ledgerStale(); btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); if (SAVE.found) takeSave(SAVE.found); SAVE.found = null; titleLeave(); }; titleStart(); placeBack(); saveButtons();
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e); $('loadStatus').textContent = 'Something broke while loading: ' + (e && e.message ? e.message : e);
@@ -43,7 +43,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  if (TITLE.on) titleStep(); else updateCamera(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
+  if (TITLE.on) titleStep(); else { lookBack(); updateCamera(dt); lookOver(dt); } if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);
@@ -56,14 +56,14 @@ function step(dt) {
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
   updateDeacon(dt); sprayStep(dt); updateFleet(); updateProps(); updateCivic();
-  updateAudio(dt);
+  updateAudio(dt); clueStep(dt); gameStep(dt);
 }
 function renderFrame(dt) {
   renderReflection();
   composer.render(dt);
 }
 function loop(now) {
-  if (GONE.on) return;
+  if (GONE.on) return; if (LEDG.on) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; ledgerFrame(dt); requestAnimationFrame(loop); return; }
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); if (ms < 10 && P().stillShadow) { requestAnimationFrame(loop); return; }   // a 120 Hz phone screen gets 60 pictures: the rest would only make it hot, and a hot phone slows down
   lastT = now; updateDres(ms, now);
   step(dt); renderFrame(dt); updateHUD(dt);
@@ -74,7 +74,7 @@ addEventListener('resize', () => onResize());
 const TEST_API = {
   shot(id) { applyShot(id); },
   set(o) { Object.assign(STATE, o); },
-  walk(x, z, yaw) { CAM.mode = 'walk'; heroAt(x, groundHeight(x, z) + CAM.eye, z, yaw); CAM.yaw = yaw + Math.PI; CAM.pitch = -0.08; HERO.snap = true; HERO.cam.copy(camera.position); FOREST.last.set(1e9, 0, 0); return [DRIVE.on, DRIVE.p.x, DRIVE.p.z, DRIVE.u, DRIVE.dmg]; },
+  walk(x, z, yaw) { lookStop(); CAM.mode = 'walk'; heroAt(x, groundHeight(x, z) + CAM.eye, z, yaw); CAM.yaw = yaw + Math.PI; CAM.pitch = -0.08; HERO.snap = true; HERO.cam.copy(camera.position); FOREST.last.set(1e9, 0, 0); return [DRIVE.on, DRIVE.p.x, DRIVE.p.z, DRIVE.u, DRIVE.dmg]; },
   car: () => [DRIVE.on, DRIVE.p.x, DRIVE.p.z, DRIVE.u, DRIVE.dmg, DRIVE.steer, HERO.view],
   pose(x, y, z, yaw, pitch) { camera.position.set(x, y, z); CAM.yaw = yaw; CAM.pitch = pitch; CAM.mode = 'fly'; camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); FOREST.last.set(1e9, 0, 0); },
   frame(dt = 0.5, n = 1) { for (let i = 0; i < n; i++) { step(dt); renderFrame(dt); } return renderer.info.render; },

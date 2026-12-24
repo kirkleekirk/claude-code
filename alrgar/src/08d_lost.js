@@ -11,9 +11,9 @@ function placeTo(d) {
   if (d.car && [d.car.x, d.car.y, d.car.z, d.car.yaw].every(Number.isFinite) && DRIVE.obj) { deaconPut(d.car.x, d.car.z, d.car.yaw, d.car.y); DRIVE.moved = true; if (d.car.on) { if (T) b.car = true; else DRIVE.wantIn = true; } }
   b.yaw = d.yaw || 0; b.pitch = d.pitch || 0; Object.assign(s, { hour: d.hour ?? s.hour, rain: d.rain ?? s.rain, fogExtra: d.fog ?? s.fogExtra });
 }
-function placeBack() { try { const d = JSON.parse(localStorage.getItem(GONE.key) || 'null'); localStorage.removeItem(GONE.key); if (d && Date.now() - d.t < GONE.keep) placeTo(d); } catch (e) { } }
+function placeBack() { try { const d = JSON.parse(localStorage.getItem(GONE.key) || 'null'); localStorage.removeItem(GONE.key); if (d && Date.now() - d.t < GONE.keep) { placeTo(d); SAVE.placed = true; } } catch (e) { } }
 function pictureLost() {
-  if (GONE.on || TEST_MODE) return; GONE.on = true; try { localStorage.setItem(GONE.key, JSON.stringify({ ...placeNow(), t: Date.now() })); } catch (e) { }
+  if (GONE.on || TEST_MODE) return; saveGame(); GONE.on = true; try { localStorage.setItem(GONE.key, JSON.stringify({ ...placeNow(), t: Date.now() })); } catch (e) { }
   try { AUDIO.ctx?.suspend?.(); } catch (e) { } document.exitPointerLock?.(); document.body.classList.add('title');
   $('loading').className = 'live'; $('shade').classList.add('off'); setLoad(1, 'The lights went out'); const b = $('enter'); b.classList.remove('hidden'); b.textContent = 'Light them again'; b.onclick = () => { b.onclick = null; $('loading').classList.remove('live'); b.classList.add('hidden'); setLoad(0, 'Starting over'); setTimeout(() => location.reload(), 60); };
 }

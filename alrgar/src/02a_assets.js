@@ -49,5 +49,6 @@ async function loadScans(onProgress) {
     if (onProgress) onProgress(++done / names.length);
   }));
   for (const k of ['fir', 'maple', 'under', 'bush', 'thicket']) try { const b = await packImage('tex/' + k); if (b) { SCAN[k] = bitmapTex(b, { repeat: false }); SCAN[k].wrapS = SCAN[k].wrapT = THREE.ClampToEdgeWrapping; } } catch (e) { console.warn('scan ' + k, e.message); }
+  try { SCAN.becky = await packImage('tex/becky', { flip: false }); } catch (e) { }
   try { const w = await packImage('tex/wear_n'); if (w) SCAN.wear = panelTex(w); } catch (e) { console.warn('scan wear', e.message); }
 }

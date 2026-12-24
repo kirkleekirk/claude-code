@@ -64,7 +64,7 @@ function buildMemorial(l) {
   for (const s of [-1, 1]) { parkBench(F, s * 3.35, -3.2); PARK.benches.push(F.P(s * 3.35, 0.45, -3.2)); const lp = F.P(s * 1.75, 0, 1.2); parkLamp(F, s * 1.75, 1.2); addAnchor({ pos: new THREE.Vector3(lp.x, 3.5, lp.z), color: new THREE.Color(1.0, 0.75, 0.48), power: 55, distance: 14, glow: 0.3, kind: 'globe', group: 'street' }); }
   propFlagpole(subFrame(F, 4.9, 0, -7.4, 0), ['us'], 8.2);
   for (const [x, z, s] of [[-4.5, -8.2, 1.25], [-3.1, -9.0, 1.05], [3.0, -9.0, 1.1], [5.9, -5.2, 0.9], [-5.9, -5.4, 0.95], [5.7, 7.4, 0.8], [4.1, 7.6, 0.7]]) { const p = F.P(x, 0, z); SHRUBS.push({ x: p.x, z: p.z, s }); }
-  YARD_TREES.push(...[F.P(-hw + 2.2, 0, -12), F.P(hw - 2.2, 0, -11)].map((p) => ({ x: p.x, z: p.z, s: 1.05, kind: 0 }))); PARK.memorial = F.P(0, 1.5, -6);
+  YARD_TREES.push(...[F.P(-hw + 2.2, 0, -12), F.P(hw - 2.2, 0, -11)].map((p) => ({ x: p.x, z: p.z, s: 1.05, kind: 0 }))); PARK.memorial = F.P(0, 1.5, -6); PARK.F = F;
 }
 function noticeBoard(F) {   // the town's papers under a little roof; the posters themselves are pinned on in 05h
   const M = new MeshBits(), post = C(0x574534); for (const s of [-1, 1]) { M.taper(s * 1.02, -0.02, -0.2, 2.12, 0.06, 0.06); M.strut([s * 1.02, 1.86, 0.03], [s * 1.02, 2.14, 0.24], 0.06, 0.06); M.strut([s * 1.02, 1.86, -0.07], [s * 1.02, 2.14, -0.28], 0.06, 0.06); } M.bar(-1.06, 1.06, 0.86, 0.95, -0.05, 0.05, 'flrtbk'); M.bar(-1.06, 1.06, 1.98, 2.07, -0.05, 0.05, 'flrtbk'); M.put(F, 'wood', post); F.box('wood', 0, 1.46, -0.018, 1.98, 1.02, 0.05, C(0x8c7354), 1); board(F, 'notice', 0, 2.2, 0.0, 1.1, 0.197, { store: PARKS, t: 0.02 });

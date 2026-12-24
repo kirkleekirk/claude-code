@@ -3,14 +3,14 @@
 // MYSTERY + TOWN SOUNDS — carved sigils, the street lamp on Spruce Lane that won't stay lit,
 // the payphone at Olsen's that rings after midnight; dogs, crows, the church bell, an owl
 // =====================================================================================
-const MYST = { sigils: [], booth: new THREE.Vector3(38.5, 0, -235.5), lamp: null, ring: 0, nextRing: 30 };
+const MYST = { sigils: [], marks: [], booth: new THREE.Vector3(38.5, 0, -235.5), lamp: null, ring: 0, nextRing: 30 };
 function sigilTex() {
   const S = 128, c = mkCanvas(S), g = c.getContext('2d'); g.clearRect(0, 0, S, S); g.strokeStyle = 'rgba(214,196,160,0.95)'; g.lineWidth = 7; g.lineCap = 'round';
   g.beginPath(); g.arc(64, 66, 40, 0.15, Math.PI * 2 - 0.15); g.moveTo(64, 14); g.lineTo(64, 118); g.moveTo(26, 52); g.lineTo(102, 86); g.moveTo(102, 52); g.lineTo(26, 86); g.stroke();
   g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 0.35; g.drawImage(NZ.fine, 0, 0, S, S);
   const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
-function addSigil(pos, normal, size) { const g = new THREE.PlaneGeometry(size, size); g.applyMatrix4(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal), ONE)); MYST.sigils.push(g); }
+function addSigil(pos, normal, size) { MYST.marks.push([pos.clone(), normal.clone(), size]); const g = new THREE.PlaneGeometry(size, size); g.applyMatrix4(new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal), ONE)); MYST.sigils.push(g); }
 function buildMystery() {
   const r = mulberry32(666);
   POLES.forEach((p) => { if (r() < 0.07) { const F = new Frame(p.x, p.y, p.z, p.ang); addSigil(F.P(-0.175, 1.1 + r() * 0.4, 0), F.D(-1, 0, 0), 0.24); } });

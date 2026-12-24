@@ -145,6 +145,9 @@ function zoneFromRoads(p) {
   if (p.x > MARINA.x0 - 40 && Math.abs(p.z - MARINA.z) < 30) return { name: 'Alrgar Marina', sub: 'The Waterfront' };
   if (Math.abs(p.x) < 30 && p.z > -215 && p.z < 215) return { name: 'Main Street', sub: 'Alrgar, Oregon' };
   if (CABIN.pos && Math.hypot(p.x - CABIN.pos.x, p.z - CABIN.pos.z) < 26) return { name: 'Gus Fairweather’s Cabin', sub: 'Hollow Pine Woods' };
+  { const q = PLACES.diner[1](); if (Math.hypot(p.x - q[0], p.z - q[1]) < 27) return { name: 'Lantern Hours Diner', sub: 'Highway 9' }; }
+  { const q = PLACES.motel[1](); if (Math.hypot(p.x - q[0], p.z - q[1]) < 34) return { name: 'Driftwood Motor Lodge', sub: 'Highway 9' }; }
+  if (Math.hypot(p.x - 27, p.z + 246) < 17) return { name: 'Olsen’s Gas & Repair', sub: 'Highway 9' };
   const n = nearestRoad(p.x, p.z);
   if (n && n.road.spec.id === 'gus' && n.d < 40) return { name: 'Logging Spur 4', sub: 'Hollow Pine Woods' };
   if (n && n.d < n.half + 30) { const nm = n.road.spec.name; const sub = n.road.spec.style === 'hwy' ? 'Hollow Sound' : (p.x < 0 ? 'West Hill, Alrgar' : 'East Side, Alrgar'); return { name: nm, sub }; }

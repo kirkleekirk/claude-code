@@ -2,7 +2,7 @@
 // =====================================================================================
 // WEATHER AND TIME — time-of-day keyframes, rain, splashes, lightning, wetness
 // =====================================================================================
-const HOUR_SEC = 30;   // seconds per game hour
+const HOUR_SEC = 120;   // seconds per game hour: a day is 48 minutes
 const STATE = { expMul: 1, indoor: false, hour: 17.6, rain: 0.6, fogExtra: 0.0, clockRun: false, wet: 0.9, flash: 0, nextFlash: 20, flashT: 0 };
 // fog/skyZ/cloud: colours of the air, zenith and clouds. fogH/fogB: ground fog and even haze per metre. sunI: the overcast "key" from high up (soft shadows under cars, awnings and trees).
 // gam: mid-tone weight of the grade (below 1 = deeper), con/sat: contrast and saturation, hem: moonlit/sky fill, amb: daylight inside windows.
@@ -41,7 +41,7 @@ function isOnHours(h, on) { const [a, b] = on; return (h >= a && h < b) || (h + 
 const LOOK = {}; // current derived look, used by other systems
 const ADAPT = { t: 0, A: 0, target: 0 };
 function applyTimeAndWeather(dt) {
-  if (STATE.clockRun) STATE.hour = (STATE.hour + dt / HOUR_SEC) % 24;
+  if (STATE.clockRun && !TITLE.on) passTime(dt / HOUR_SEC);
   const k = sampleTOD(STATE.hour), rain = STATE.rain;
   Object.assign(LOOK, k);
   // fog
