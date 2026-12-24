@@ -103,12 +103,6 @@ function fFollow(h, rx, ry, rz) { // the end bone keeps its parent's turn, plus 
   fRot(h, rx, ry, rz, true); const a = (h - 1) * 9, o = h * 9, R = _fR, L = _fL; for (let i = 0; i < 3; i++) { const r0 = R[a + i * 3], r1 = R[a + i * 3 + 1], r2 = R[a + i * 3 + 2]; R[o + i * 3] = r0 * L[o] + r1 * L[o + 3] + r2 * L[o + 6]; R[o + i * 3 + 1] = r0 * L[o + 1] + r1 * L[o + 4] + r2 * L[o + 7]; R[o + i * 3 + 2] = r0 * L[o + 2] + r1 * L[o + 5] + r2 * L[o + 8]; } }
 const _ft = [0, 0, 0];
 function fOn(J, b, x, y, z) { const r = b * 9, X = x - J[b * 3], Y = y - J[b * 3 + 1], Z = z - J[b * 3 + 2], R = _fR; _ft[0] = _fP[b * 3] + R[r] * X + R[r + 1] * Y + R[r + 2] * Z; _ft[1] = _fP[b * 3 + 1] + R[r + 3] * X + R[r + 4] * Y + R[r + 5] * Z; _ft[2] = _fP[b * 3 + 2] + R[r + 6] * X + R[r + 7] * Y + R[r + 8] * Z; return _ft; } // where a spot on the resting body is now, carried by bone b
-function fKeys(T, x) { x -= Math.floor(x); let i = 0; while (i < T.length - 1 && T[i + 1][0] <= x) i++; const a = T[i], b = T[Math.min(i + 1, T.length - 1)], t = b[0] > a[0] ? (x - a[0]) / (b[0] - a[0]) : 0, s = t * t * (3 - 2 * t); return a[1] + (b[1] - a[1]) * s; }
-// joint angles over one stride, in degrees, as measured on real walkers (0 = this foot lands)
-const GAIT = {
-  walk: { hip: [[0, 27], [.12, 22], [.3, 5], [.5, -11], [.6, -6], [.75, 20], [.88, 30], [1, 27]], knee: [[0, 4], [.14, 17], [.4, 4], [.5, 9], [.62, 40], [.73, 60], [.86, 32], [.96, 4], [1, 4]], ankle: [[0, 0], [.07, -7], [.2, 3], [.46, 11], [.62, -18], [.75, -3], [.9, 2], [1, 0]] },
-  jog: { hip: [[0, 34], [.2, 14], [.4, -12], [.52, -4], [.72, 42], [.88, 44], [1, 34]], knee: [[0, 14], [.16, 38], [.36, 16], [.52, 52], [.7, 98], [.86, 48], [1, 14]], ankle: [[0, 4], [.16, 20], [.38, -20], [.55, -12], [.8, 4], [1, 4]] },
-};
 const DEG = Math.PI / 180;
 function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP (person space, unscaled)
   const J = K.J, g = K.girth, u = K.h / 1.75, ph = p.phase / 6.2832, k = p.seedA ?? (p.seedA = Math.abs(Math.sin(p.pos.x * 12.9898 + p.pos.z * 78.233 + p.yaw * 37.7 + p.scale * 991) * 43758.5) % 1), mode = p.mode, breathe = Math.sin(t * 1.25 + k * 20) * 0.012, look = p.look || 0; let hx = 0, hy = J[1], hz = J[2], lift = 0;
@@ -116,15 +110,6 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
   const hand = (s, on, x, y, z, ex, ey, ez, rx = 0, ry = 0, rz = 0) => { const q = fOn(J, on, x * s, y, z), a = s > 0 ? 5 : 8; fIK(J, a, q[0], q[1], q[2], ex * s, ey, ez); fFollow(a + 2, rx, ry * s, rz * s); };
   const pocket = (s) => hand(s, 0, g.hipX * 0.93, J[1] + 0.035 * u, g.hipZ * 0.42, 0.75, 0, -1, 0.1, -0.2);
   const foot = (s, x, z, y = 0, turn = 0.05) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x * s, K.ankle + y, z, 0.12 * s, 0.1, 1); fRot(h, 0, turn * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; };
-  if (p.moving) {
-    const jog = !!p.jog, G = jog ? GAIT.jog : GAIT.walk, A = jog ? 1 : p.amp || 1, c = Math.cos(ph * 6.2832), s1 = Math.sin(ph * 6.2832), carry = p.pocket ? 0.35 : 1;
-    fRot(0, jog ? 0.1 : 0.03, -0.075 * A * c, 0.035 * A * s1); fRot(1, 0.02, 0.06 * A * c, -0.03 * A * s1); fRot(2, jog ? 0.08 : 0.03 + breathe, 0.1 * A * c, -0.02 * A * s1); fRot(3, -0.02, 0, 0); fRot(4, (jog ? -0.12 : -0.05) + 0.015 * Math.cos(ph * 12.566), -0.07 * A * c + look * 0.6 + Math.sin(t * 0.37 + k * 9) * 0.14, 0);
-    for (const s of [1, -1]) { const f = ph + (s > 0 ? 0 : 0.5), sw = Math.cos(f * 6.2832); legs(s, -fKeys(G.hip, f) * A * DEG, fKeys(G.knee, f) * DEG * (0.4 + 0.6 * A), -fKeys(G.ankle, f) * A * DEG, 0.05); arms(s, (jog ? 0.62 : 0.4) * A * sw * carry + 0.02, -0.12, -0.03, jog ? -1.45 - 0.2 * sw : -0.12 - 0.22 * Math.max(0, -sw), -0.1); }
-    hx = 0.02 * A * s1; lift = jog ? 0.05 * Math.max(0, Math.sin(ph * 12.566 - 0.4)) : 0; fSolve(J, hx, hy, hz);
-    let low = 1e9; for (const b of [13, 16]) { const o = b * 9, y = _fP[b * 3 + 1]; for (const z of [-0.055, 0.15]) low = Math.min(low, y - _fR[o + 4] * K.ankle + _fR[o + 5] * z); } const d = lift - low; for (let b = 0; b < 17; b++) _fP[b * 3 + 1] += d;
-    if (p.pocket) { pocket(1); pocket(-1); } else if (p.dogRef) hand(1, 0, g.hipX * 1.25, J[1] + 0.06, g.hipZ + 0.18, 0.4, -0.2, -1);
-    return;
-  }
   if (mode === 'sit') {
     const sh = p.seatH ?? 0.45, low = sh < 0.2, desk = p.desk; hy = sh + 0.085 * u; hz = J[2]; const lean = p.drive ? -0.2 : desk ? 0.16 : 0.04 + 0.05 * Math.sin(t * 0.13 + k * 6);
     fRot(0, desk ? 0.02 : -0.14, 0, 0); fRot(1, 0.1, 0, 0); fRot(2, 0.08 + lean + breathe, Math.sin(t * 0.17 + k * 4) * 0.05, 0); fRot(3, 0.05, 0, 0); fRot(4, (desk ? 0.1 : -0.06) + 0.1 * Math.sin(t * 0.23 + k * 9), look * 0.7 + Math.sin(t * 0.31 + k * 7) * 0.45, 0.04 * Math.sin(t * 0.2));
@@ -134,7 +119,7 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
       else { const q = s > 0 ? 5 : 8, y = hy + (low ? 0.02 : 0.105 * u), z = hz + knee * (low ? 0.55 : 0.62); fIK(J, q, s * (k > 0.55 && !low ? 0.045 : 0.1) * u, y, z, s, -0.2, -0.8); fFollow(q + 2, 0.12, (k > 0.55 ? -0.9 : -0.3) * s, 0); } }
     return;
   }
-  const w = Math.sin(t * 0.11 + k * 30) > (k - 0.5) ? 1 : -1; p.shift = lerp(p.shift ?? w, w, 0.02); const still = mode === 'watch', q = still ? 0 : p.shift, st = p.stance ?? (p.stance = p.pocket ? 1 : Math.floor(k * 3.99)), up = mode === 'smoke' ? (() => { const c = (t * 0.13 + k) % 1; return smooth(0.0, 0.1, c) * (1 - smooth(0.3, 0.42, c)); })() : 0; hx = 0.04 * q; hy = J[1] - 0.012;
+  const w = Math.sin(t * 0.11 + k * 30) > (k - 0.5) ? 1 : -1; p.shift = lerp(p.shift ?? w, w, 1 - Math.exp(-(FOLK.dt || 0.016) * 1.3)); const still = mode === 'watch', q = still ? 0 : p.shift, st = p.stance ?? (p.stance = p.pocket ? 1 : Math.floor(k * 3.99)), up = mode === 'smoke' ? (() => { const c = (t * 0.13 + k) % 1; return smooth(0.0, 0.1, c) * (1 - smooth(0.3, 0.42, c)); })() : 0; hx = 0.04 * q; hy = J[1] - 0.012;
   fRot(0, 0, 0.05 * q, 0.05 * q); fRot(1, 0.02, 0, -0.045 * q); fRot(2, 0.03 + breathe, 0, -0.025 * q); fRot(3, 0.02, 0, 0); fRot(4, still ? 0.08 : -0.02 + 0.06 * Math.sin(t * 0.21 + k * 12) - 0.12 * up, still ? 0 : look * 0.8 + Math.sin(t * 0.29 + k * 7) * 0.5 * (1 - up), still ? 0.24 : 0.02 * q);
   for (const s of [1, -1]) { legs(s, 0, 0, 0); arms(s, 0.03, 0, still ? -0.07 : -0.02, still ? 0.12 : -0.1 - 0.08 * k, -0.1); } fSolve(J, hx, hy, hz);
   for (const s of [1, -1]) { const free = clamp(-q * s, 0, 1); foot(s, Math.abs(J[13 * 3]) + 0.012 + 0.03 * free, J[13 * 3 + 2] + 0.05 * free, 0, 0.06 + 0.16 * free); }
@@ -165,7 +150,7 @@ function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so 
     D[o + 3] = cy * tx * thin + sy * tz * thin + px; D[o + 7] = s * ty + py; D[o + 11] = -sy * tx * thin + cy * tz * thin + pz; }
 }
 function drawFolk(p, t, d2) {
-  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; (p.pose || folkPose)(p, K, t);
+  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; (p.pose || townPose)(p, K, t);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z);
   const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; }

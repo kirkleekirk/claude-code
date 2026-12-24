@@ -143,7 +143,7 @@ function drawPerson(p, t) {
   }
 }
 function updatePeople(dt) {
-  if (!PEOPLE.meshes.hips) return;
+  if (!PEOPLE.meshes.hips) return; FOLK.dt = dt;
   const t = U.time.value, h = STATE.hour, cam = ME; pcReset(); if (SHADES.m) SHADES.m.count = 0; if (FOLK.on) folkBegin();
   for (const p of PEOPLE.list) {
     if (p.drive) { p.active = false; continue; }   // drivers are drawn with their cars
@@ -152,14 +152,12 @@ function updatePeople(dt) {
     p.active = on; if (!on) continue;
     p.moving = false;
     if (p.path) {
-      if (p.wait > 0) { p.wait -= dt; p.look = Math.sin(t * 0.5) * 0.8; }
-      else if (p.blocked) { p.moving = false; }
-      else { p.s += p.speed * dt * p.dir; p.moving = true; p.look = 0;
-        if (p.s > p.path.len || p.s < 0) { p.dir *= -1; p.s = clamp(p.s, 0, p.path.len); p.wait = 1 + Math.random() * 4; }
-        if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
-      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; p.yaw = lerpAngle(p.yaw, yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), Math.min(1, dt * 5));
-      p.pos.y = groundHeight(p.pos.x, p.pos.z);
-      if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
+      if (p.wait > 0) { p.wait -= dt; p.look = Math.sin(t * 0.5 + p.phase * 3) * 0.7; } else { p.look = 0; if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
+      // getting going, slowing down before the end of the way, and no step before he faces it
+      const left = p.dir > 0 ? p.path.len - p.s : p.s, face = p.face ?? 0, go = p.wait > 0 || p.blocked || Math.abs(face) > 1 ? 0 : Math.min(p.speed * (PACEOF[p.kind] || 1), Math.max(0.42, Math.sqrt(1.7 * Math.max(0, left)))) * Math.max(0.3, Math.cos(face)) * p.dir; p.vs = (p.vs ?? go) + clamp(go - (p.vs ?? go), -dt * (p.blocked ? 5 : 2.1), dt * (p.blocked ? 5 : 2.1));
+      p.s = clamp(p.s + p.vs * dt, 0, p.path.len); p.v = Math.abs(p.vs); p.moving = p.v > 0.12; if (!FOLK.on) p.phase += p.vs * dt * 4.4; if (left < 0.06 && p.wait <= 0) { p.dir *= -1; p.wait = 1.2 + Math.random() * 4; }
+      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; { const to = yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0); if (p.yr === undefined) { p.yaw = to; p.yr = 0; } p.face = wrapA(to - p.yaw); p.yr += (clamp(p.face * 4, -2.6, 2.6) - p.yr) * (1 - Math.exp(-dt * 7)); p.yaw = wrapA(p.yaw + p.yr * dt); }   // he turns, with steps, at a pace a person can
+      { const y = groundHeight(p.pos.x, p.pos.z); p.ys = p.ys === undefined || Math.abs(y - p.ys) > 0.7 ? y : p.ys + (y - p.ys) * (1 - Math.exp(-dt * 12)); p.pos.y = p.ys; }
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260 || (d2 > 150 && !inSight(p.pos.x, p.pos.y + 1, p.pos.z, p.dogRef ? 4 : 1.7))) continue;
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);

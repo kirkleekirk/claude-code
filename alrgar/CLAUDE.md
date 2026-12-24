@@ -69,6 +69,7 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/run_js.py file.js [preset]` | Runs a script inside the module. `test/reach.js` checks that each landmark can be reached on foot. |
 | `test/poke.js` | With `run_js.py`, on `low` **and** `medium`: lists places where the ground pokes up through a road (`roads`, must be empty) or a flat surface (`floors`; the big `concreteV` figure is foundations inside houses, `shoulder` lies in the verge on purpose). |
 | `test/feet.js` | With `run_js.py`: does everybody stand on the ground as drawn? Lists each spot that is off by more than 2 cm. |
+| `test/gait.js` | With `run_js.py`: **measures the walk.** `skate` (does the shoe on the ground slide?) must be 0.00 while walking, `steps/s` about 2, `jerk` below about 15 for walking. Replace `'__TOWN__'` by `'x'` to measure the townspeople. Run it after every change to poses or movement. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
 | `test/phone.py [play] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `lost` also takes the picture away and checks the way back. |
@@ -139,6 +140,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07c_people.js` | Who is where and when: walkers, still people through `st()`, the Watcher |
 | `07e_folk.js` | The people themselves: 16 dressed bodies, skeleton, poses, feet on the ground |
 | `07ea_hats.js` | The hats: one cloth sheet (`hatSheet`), one shape per kind (`hatGeo(kind, fine)`), near and far versions. Half-clear parts of the sheet (the mill's badge) keep their own colour |
+| `07eb_walk.js` | **How everybody walks and runs, Wade included.** A foot that carries is locked to one spot of the ground (`p.g.x/z`) until it lifts; step length and pace come from speed and leg length (`gaitAt`), the shoe rolls heel to toe (`ROLL`), turns, starts and stops are made of steps (`walkStep`), standing and walking flow into each other (`townPose`, `poseMix`) |
 | `07f_animals.js` | Bodies of the dogs (four breeds, five coats), crows and gulls: smooth flesh from rounded shapes (`Flesh`), skeleton and gaits (`dogRig`, `poseDog`), fur in shells, the feather sheet |
 | `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
@@ -293,6 +295,7 @@ These are learned the hard way. Follow them.
 - **Whatever reacts to the player reads `ME`** (Wade's eyes), never `camera.position`: the camera hangs three metres behind him. The camera is right for what is seen: exposure, level of detail, `STATE.indoor`.
 - In test mode the game starts in first person (`HERO.view = 2`), so all older picture tests stay the same. `test/hero.py` switches to third person.
 - People get soft light (`SOFT_LIGHT` in `07e_folk.js`): it creeps round a body and the ground gives some back. With plain lamp light he is half orange and half black.
+- **Never play a walk as joint angles over a clock.** That was the first version, and Shneegle saw it at once: feet skate, slow walkers take tiny fast steps, a stop is a snap from one pose to another. Move the feet first (`07eb_walk.js`), then put hips and legs over them. Judge a walk by a film from the side (`side:` in `test/hero.py`), not by single pictures.
 - Every half-size pass has the same trap: contact shade (`AOV` in `03_render.js`) and far lamps both take the middle of a real pixel. Far lamp light on someone closer than 14 m is read with his own depth, or his outline gets a dotted line.
 
 ### Learned in the big redo (after checkpoint 5)

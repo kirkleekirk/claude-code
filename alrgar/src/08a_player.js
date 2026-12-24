@@ -6,42 +6,19 @@
 //   Move the camera from outside (a shot, a save, the title) while CAM.mode is 'walk', and he stands there.
 // =====================================================================================
 const ME = new THREE.Vector3();
-const HERO = { p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, turn: 0, speed: 0, anim: 0, go: 0, ph: 0, acc: 0, bank: 0, dir: 0, view: TEST_MODE ? 2 : 0, cam: new THREE.Vector3(1e9, 0, 0), piv: new THREE.Vector3(), boom: 2.4, side: 0.4, aim: 0, aimOn: false, lens: 55, quiet: 9, look: 0, nod: 0, torch: 0, idle: 0, wind: 0, fy: [0, 0], fs: [0, 0], drop: 0, dt: 0.016, body: null, show: false, row: -1, hand: new THREE.Vector3(), beam: new THREE.Vector3(0, 0, 1), locked: false };
+const HERO = { p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, turn: 0, speed: 0, anim: 0, go: 0, ph: 0, acc: 0, bank: 0, dir: 0, view: TEST_MODE ? 2 : 0, cam: new THREE.Vector3(1e9, 0, 0), piv: new THREE.Vector3(), boom: 2.4, side: 0.4, aim: 0, aimOn: false, lens: 55, quiet: 9, look: 0, nod: 0, torch: 0, idle: 0, wind: 0, dt: 0.016, body: null, show: false, row: -1, hand: new THREE.Vector3(), beam: new THREE.Vector3(0, 0, 1), locked: false };
 const wrapA = (a) => { a = (a + Math.PI) % 6.283185307; return (a < 0 ? a + 6.283185307 : a) - Math.PI; };
-const SPRINT = { hip: [[0, 36], [.1, 22], [.24, -4], [.36, -19], [.48, -10], [.66, 44], [.8, 56], [.92, 46], [1, 36]], knee: [[0, 24], [.12, 40], [.3, 16], [.38, 22], [.54, 86], [.66, 112], [.82, 70], [.94, 24], [1, 24]], ankle: [[0, 2], [.12, 18], [.32, -24], [.5, -18], [.75, 4], [1, 2]] };
 
-// ---------------------------------------------------------------- one leg of the stride at this speed: thigh forward, knee bent, foot pitched (radians)
-const _leg = [0, 0, 0];
-function heroLeg(f, v) {
-  const s = smooth(3.3, 5.0, v), w = 1 - smooth(2.0, 3.0, v), j = Math.max(0, 1 - s - w), A = clamp(0.44 + 0.38 * v, 0.5, 1.16); let h = 0, k = 0, a = 0;
-  if (w > 0) { h += w * A * fKeys(GAIT.walk.hip, f); k += w * (0.35 + 0.65 * A) * fKeys(GAIT.walk.knee, f); a += w * A * fKeys(GAIT.walk.ankle, f); }
-  if (j > 0) { h += j * fKeys(GAIT.jog.hip, f); k += j * fKeys(GAIT.jog.knee, f); a += j * fKeys(GAIT.jog.ankle, f); }
-  if (s > 0) { h += s * fKeys(SPRINT.hip, f); k += s * fKeys(SPRINT.knee, f); a += s * fKeys(SPRINT.ankle, f); }
-  _leg[0] = h * DEG; _leg[1] = k * DEG; _leg[2] = (-h + k - a) * DEG; return _leg;
-}
 function heroBones(K) {   // lengths of the leg, once
   const J = K.J, d = (a, b) => Math.hypot(J[a * 3] - J[b * 3], J[a * 3 + 1] - J[b * 3 + 1], J[a * 3 + 2] - J[b * 3 + 2]);
   return K.legs || (K.legs = { a: d(11, 12), b: d(12, 13), z: J[13 * 3 + 2] - J[11 * 3 + 2], x: Math.abs(J[13 * 3]), up: J[1] - J[11 * 3 + 1] });
 }
-const solePt = (y, th, ankle) => { const c = Math.cos(th), s = Math.sin(th); return y - c * ankle - Math.max(s * 0.15, -s * 0.055); };   // the lowest point of a shoe pitched by th whose ankle is at y
-const hop = (ph, v) => { const x = (ph * 2) % 1, k = x > 0.66 ? Math.sin((x - 0.66) / 0.34 * Math.PI) : 0; return k * (0.045 * smooth(2.2, 3.2, v) + 0.03 * smooth(3.4, 5, v)); };   // between two steps a runner is in the air
-let STRIDE = null;
-function strideLen(v) {   // metres per stride (two steps) at speed v, read off the pose itself: exactly what the foot on the ground travels backwards, so it never slides
-  if (!STRIDE) { const K = FOLK.kinds.wade, B = K ? heroBones(K) : { a: 0.44, b: 0.43 }, ank = K ? K.ankle : 0.1; STRIDE = [];
-    for (let i = 0; i <= 14; i++) { const sp = i * 0.4, N = 96, q = []; for (let n = 0; n < N; n++) { const [h, k, th] = heroLeg(n / N, sp); q.push([B.a * Math.sin(h) + B.b * Math.sin(h - k), solePt(-(B.a * Math.cos(h) + B.b * Math.cos(h - k)), th, ank)]); }
-      let sum = 0, m = 0; for (let n = 0; n < N; n++) { const o = q[(n + N / 2) % N]; if (q[n][1] <= o[1]) { const d = q[n][0] - q[(n + 1) % N][0]; const fly = hop(n / N, sp) > 0.012; if (!fly) { sum += d; m++; } } } STRIDE.push(Math.max(0.55, sum / Math.max(1, m) * N)); } }
-  const x = clamp(v / 0.4, 0, 13.99), i = x | 0; return lerp(STRIDE[i], STRIDE[i + 1], x - i);
-}
-
 // ---------------------------------------------------------------- the pose: called by drawFolk in place of folkPose
 const _hw = new THREE.Vector3();
 function heroPose(p, K, t) {
-  const H = HERO, J = K.J, g = K.girth, B = heroBones(K), u = K.h / 1.75, dt = H.dt, v = H.anim, m = H.go, ph = H.ph, cs = Math.cos(ph * 6.2832), sn = Math.sin(ph * 6.2832), run = smooth(2.2, 3.2, v), spr = smooth(3.4, 5, v), A = clamp(0.44 + 0.38 * v, 0.5, 1.16) * m, turnIn = H.shuffle || 0;
+  const H = HERO, J = K.J, dt = H.dt, G = walkStep(p, K, 0), v = G.v, m = G.go, u = K.h / 1.75, ph = G.ph, cs = Math.cos(ph * 6.2832), sn = Math.sin(ph * 6.2832), run = G.run, spr = G.spr, A = clamp(0.3 + 0.5 * v, 0.35, 1.16) * m;
   const puff = 1.25 + 1.9 * H.wind, breathe = Math.sin(H.air = (H.air || 0) + dt * puff) * (0.011 + 0.024 * H.wind) * (1 - 0.6 * run);
-  // ---- legs in a plane of their own: how high the hips ride over the foot that carries
-  const F = [0, 0, 0, 0, 0, 0]; let low = 1e9; for (let i = 0; i < 2; i++) { const [h, k, th] = heroLeg(ph + i * 0.5, v), o = i * 3; F[o] = B.a * Math.sin(h) + B.b * Math.sin(h - k); F[o + 1] = -(B.a * Math.cos(h) + B.b * Math.cos(h - k)); F[o + 2] = th; low = Math.min(low, solePt(F[o + 1], th, K.ankle)); }
-  const top = hop(ph, v) - low, stand = J[11 * 3 + 1] - 0.014, w1 = Math.sin(t * 0.13 + 2) > 0.1 ? 1 : -1; p.shift = lerp(p.shift ?? w1, w1, 1 - Math.exp(-dt * 1.4)); const q = p.shift * (1 - m), rest = (1 - m);
-  let hy = lerp(stand, top, m) + B.up, hx = 0.035 * q + 0.018 * A * sn * (1 - 0.6 * run); const hz = J[2];
+  const w1 = Math.sin(t * 0.13 + 2) > 0.1 ? 1 : -1; p.shift = lerp(p.shift ?? w1, w1, 1 - Math.exp(-dt * 1.4)); const q = p.shift * (1 - m), rest = 1 - m, hx = 0.035 * q + 0.02 * A * sn * (1 - 0.6 * run), hy = lerp(J[1] - 0.012, walkHips(G, K), m) + G.drop;
   // ---- body: into the speed, into the bend, and against each other from hip to shoulder
   const lean = m * (0.035 + 0.075 * run + 0.13 * spr) + clamp(H.acc * 0.022, -0.1, 0.12), bank = H.bank, ly = H.look, lp = H.nod, tw = (0.075 + 0.05 * run + 0.05 * spr) * A, aim = H.aim;
   fRot(0, lean * 0.35, -tw * cs + 0.05 * q + ly * 0.06 * rest, 0.035 * A * sn * (1 - 0.4 * run) + 0.05 * q + bank * 0.5);
@@ -52,14 +29,7 @@ function heroPose(p, K, t) {
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), a = L ? 5 : 8, swing = lerp(0.36, 0.62, run) + 0.3 * spr, back = 0.03 + lean * 0.5;
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.14 * run) * s * m, (-0.02 - 0.05 * rest - 0.06 * run) * s, true);
     fRot(a + 1, -lerp(0.15 + 0.05 * q * s, lerp(0.16 + 0.24 * Math.max(0, -sw), 1.42 + 0.22 * -sw + 0.18 * spr, run), m), -0.12 * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
-  // ---- feet: along the way he goes, on the ground that is really there
-  const cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), sd = Math.sin(H.dir), cd = Math.cos(H.dir), G = [0, 0], X = [0, 0], Z = [0, 0], Y = [0, 0]; let sink = 0;
-  for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, o = i * 3, step = F[o] * m, free = clamp(-q * s, 0, 1) * rest, wide = lerp(B.x + 0.014 + 0.028 * free, B.x * lerp(0.86, 0.5, run), m);
-    X[i] = wide * s + step * sd; Z[i] = J[13 * 3 + 2] + step * cd + 0.055 * free * rest; const swingUp = turnIn * Math.max(0, Math.sin((ph + i * 0.5) * 6.2832)) * 0.05; Y[i] = lerp(K.ankle, top + F[o + 1], m) + swingUp;
-    const wx = p.pos.x + cy * X[i] + sy * Z[i], wz = p.pos.z - sy * X[i] + cy * Z[i], near = groundHeight(wx, wz, p.pos.y + 0.12) - p.pos.y, slope = Math.atan2(groundHeight(wx + sy * 0.12, wz + cy * 0.12, p.pos.y + 0.12) - groundHeight(wx - sy * 0.1, wz - cy * 0.1, p.pos.y + 0.12), 0.22);
-    H.fy[i] = lerp(H.fy[i], clamp(near, -0.42, 0.42), 1 - Math.exp(-dt * 20)); H.fs[i] = lerp(H.fs[i], clamp(slope, -0.6, 0.6), 1 - Math.exp(-dt * 14)); sink = Math.min(sink, H.fy[i]); }
-  H.drop = lerp(H.drop, sink, 1 - Math.exp(-dt * 14)); hy += H.drop; fSolve(J, hx, hy, hz);
-  for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, a = i ? 14 : 11, h = a + 2, down = 1 - smooth(0.02, 0.12, Y[i] - K.ankle); fIK(J, a, X[i] + hx * 0.4 * m, Y[i] + H.fy[i], Z[i], 0.1 * s * (1 - run) + sd * 0.5 * m, 0.08, 1); fRot(h, F[i * 3 + 2] * m * Math.max(0.25, cd) - H.fs[i] * down, (0.07 + 0.12 * rest) * s, 0); for (let n = 0; n < 9; n++) _fR[h * 9 + n] = _fL[h * 9 + n]; }
+  fSolve(J, hx, hy, J[2]); walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
   const reach = (s, w, x, y, z, ex, ey, ez, rx, ry) => { if (w < 0.004) return; const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S = a * 3, k = smooth(0, 1, w); let mx = Q[e] - (Q[S] + Q[h]) / 2, my = Q[e + 1] - (Q[S + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
     fIK(J, a, lerp(Q[h], x, k), lerp(Q[h + 1], y, k), lerp(Q[h + 2], z, k), lerp(mx, ex, k), lerp(my, ey, k), lerp(mz, ez, k)); fFollow(a + 2, rx * k, ry * k, 0); };
@@ -68,7 +38,7 @@ function heroPose(p, K, t) {
 
 // ---------------------------------------------------------------- where he stands
 function heroAt(x, eyeY, z, yaw) {   // put down here: feet on whatever is under those eyes
-  const H = HERO; ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = H.drop = 0; H.fy.fill(0); H.fs.fill(0); H.idle = 0; H.yaw = yaw; H.snap = true;
+  const H = HERO; ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = 0; H.idle = 0; H.yaw = yaw; H.snap = true; if (H.body) H.body.g = null;
   if (!H.body) { H.body = { pos: H.p, yaw: 0, phase: 0, scale: 1, seedA: 0.4, kind: FOLK.on && FOLK.kinds.wade ? 'wade' : 'logger', mode: 'hero', pose: heroPose, tint: [[0.150, 0.118, 0.078], [0.60, 0.64, 0.72], [1, 1, 1]], hat: null, hours: [0, 24], top: 0x4a3c2c, pants: 0x2a3a5a, skin: 0xd8a888, hair: 0x33251b, look: 0 }; if (COLLIDERS[0].top === undefined) readWallTops(); }
 }
 function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this circle
@@ -81,11 +51,12 @@ function heroStep(dt, f, s, run) {
   const mag = H.locked ? 0 : Math.min(1, Math.hypot(f, s)), on = mag > 0.08, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), wx = fx * f - fz * s, wz = fz * f + fx * s, inside = STATE.indoor;
   H.aim += ((H.aimOn && !H.locked ? 1 : 0) - H.aim) * ex(9); if (Math.abs(H.aim - (H.aimOn ? 1 : 0)) < 0.004) H.aim = H.aimOn ? 1 : 0; const strafe = H.aimOn && !H.locked;
   // ---- how fast he means to go
-  let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) : run && mag > 0.3 ? lerp(2.7, inside ? 3.0 : 5.2, smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.6 : 1.9, (mag - 0.08) / 0.92);
+  let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) * (1 - 0.34 * Math.abs(s) / Math.max(mag, 0.08) - (f < 0 ? 0.15 : 0)) : run && mag > 0.3 ? lerp(2.7, inside ? 3.0 : 5.2, smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.6 : 1.9, (mag - 0.08) / 0.92);
   if (on) { const e = 0.6, l = Math.hypot(wx, wz) || 1, foot = H.p.y + 0.3, up = clamp((groundHeight(H.p.x + wx / l * e, H.p.z + wz / l * e, foot) - groundHeight(H.p.x - wx / l * e, H.p.z - wz / l * e, foot)) / (2 * e), -1, 1); H.hill = lerp(H.hill || 0, up, ex(4)); want *= clamp(1 - Math.max(0, H.hill) * 0.85 + Math.min(0, H.hill + 0.35) * 0.6, 0.45, 1); }
   // ---- turning: quick on the spot, a wide arc at a run; the feet follow the shoulders
-  const face = strafe ? C.yaw + Math.PI : on ? Math.atan2(wx, wz) : H.yaw, off = wrapA(face - H.yaw), most = strafe ? 11 : lerp(9.5, 3.9, smooth(1.4, 5, H.speed)); H.turn = lerp(H.turn, clamp(off * (strafe ? 14 : 10), -most, most), ex(18)); const dy = Math.abs(H.turn * dt) > Math.abs(off) && H.turn * off > 0 ? off : H.turn * dt; H.yaw = wrapA(H.yaw + dy);
+  const face = strafe ? C.yaw + Math.PI : on ? Math.atan2(wx, wz) : H.yaw, off = wrapA(face - H.yaw), most = strafe ? 11 : lerp(7.5, 3.7, smooth(1.4, 5, H.speed)); H.turn = lerp(H.turn, clamp(off * (strafe ? 14 : 10), -most, most), ex(18)); const dy = Math.abs(H.turn * dt) > Math.abs(off) && H.turn * off > 0 ? off : H.turn * dt; H.yaw = wrapA(H.yaw + dy);
   // ---- speed: it takes a moment to get going and a moment to stop
+  want *= 1 - 0.38 * (H.body.g?.st || 0);   // slower on stairs and steep ground
   const back = Math.abs(off) > 1.9 && H.speed > 2.4; if (!strafe) want *= back ? 0.1 : 0.3 + 0.7 * Math.max(0, Math.cos(off)); const was = H.speed, up = lerp(5.2, 3.4, smooth(1.5, 4.5, H.speed)), dn = back ? 13 : lerp(6.5, 8.5, smooth(2, 5, H.speed)); H.speed += clamp(want - H.speed, -dn * dt, up * dt);
   if (strafe) { const l = Math.hypot(wx, wz) || 1; H.v.x = lerp(H.v.x, wx / l * want, ex(8)); H.v.z = lerp(H.v.z, wz / l * want, ex(8)); H.speed = Math.hypot(H.v.x, H.v.z); H.dir = H.speed > 0.08 ? wrapA(Math.atan2(H.v.x, H.v.z) - H.yaw) : 0; }
   else { H.v.set(Math.sin(H.yaw) * H.speed, 0, Math.cos(H.yaw) * H.speed); H.dir *= 1 - ex(10); }
@@ -96,8 +67,9 @@ function heroStep(dt, f, s, run) {
   const went = Math.hypot(ME.x - ox, ME.z - oz); if (dt > 0) { const real = went / dt; if (real < H.speed * 0.8) H.speed = Math.max(real, Math.min(H.speed, real + 0.25)); H.anim = lerp(H.anim, Math.min(real, 6), ex(12)); }   // against a wall he stops walking instead of treading the air
   H.p.x = ME.x; H.p.z = ME.z; const gy = groundHeight(H.p.x, H.p.z, H.p.y + 0.1), dg = gy - H.p.y; H.p.y += dg * ex(Math.abs(dg) > 0.6 ? 9 : 15); ME.y = H.p.y + C.eye;
   // ---- what the body makes of it
-  const spin = Math.abs(H.turn) * (1 - smooth(0.2, 0.8, H.anim)); H.shuffle = lerp(H.shuffle || 0, smooth(0.6, 2.5, spin), ex(10)); H.go = lerp(H.go, smooth(0.04, 0.45, H.anim), ex(11)); if (!on && H.speed < 0.05 && H.go < 0.02) H.go = 0;
-  H.ph += went / strideLen(H.anim) + spin * dt * 0.16; if (H.ph > 4096) H.ph -= 4096; H.acc = lerp(H.acc, dt > 0 ? (H.speed - was) / dt : 0, ex(7)); H.bank = lerp(H.bank, clamp(-H.turn * H.speed * 0.012, -0.17, 0.17), ex(7)); H.wind = clamp(H.wind + (H.anim > 4 ? dt / 14 : -dt / 11), 0, 1); H.idle = on || H.speed > 0.1 || H.aimOn ? 0 : H.idle + dt;
+  H.go = lerp(H.go, smooth(0.04, 0.45, H.anim), ex(11)); if (!on && H.speed < 0.05 && H.go < 0.02) H.go = 0;
+  { const b = H.body, K = FOLK.on && FOLK.kinds[b.kind]; b.yaw = H.yaw; if (K) H.ph = walkStep(b, K, dt).ph; else { gaitAt(H.anim, 0.87); H.ph += went / _G.len; } }   // his feet: 07eb_walk.js
+  H.acc = lerp(H.acc, dt > 0 ? (H.speed - was) / dt : 0, ex(7)); H.bank = lerp(H.bank, clamp(-H.turn * H.speed * 0.012, -0.17, 0.17), ex(7)); H.wind = clamp(H.wind + (H.anim > 4 ? dt / 14 : -dt / 11), 0, 1); H.idle = on || H.speed > 0.1 || H.aimOn ? 0 : H.idle + dt;
   { const l = wrapA(C.yaw + Math.PI - H.yaw), k = 1 - smooth(1.7, 2.3, Math.abs(l)); H.look = lerp(H.look, clamp(l, -1.25, 1.25) * k * (1 - 0.35 * smooth(3, 5, H.anim)), ex(6)); H.nod = lerp(H.nod, clamp(C.pitch + 0.08, -0.7, 0.7) * k, ex(6)); }
   H.torch = clamp(H.torch + (flashOn ? 1 : -1) * dt * 3.2, 0, 1);
   C.vel.copy(H.v); C.bob = H.ph * 6.283185 - Math.PI / 4; H.show = true; heroCamera(dt);
