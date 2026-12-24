@@ -1,7 +1,7 @@
 // ============================================================
 // SCARECROWS — a flannel shirt and overalls stuffed with straw on a cross of old timber, a feed-sack head sewn shut, a straw hat gone soft
 // ============================================================
-const CROWS = [];   // where they stand: { x, z, ry }
+const CROWS = [];   // where they stand: { x, z, ry (the way they were put up), mesh }
 function crowSheet() { // red plaid, green plaid, denim (with a bib), burlap with the face on it, plaited straw
   const S = 1024, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(1031 + 7), box = (x, y, w, h, f) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
   const plaid = (w, h, base, a, b, line) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let k = -1; k < 9; k++) { g.fillStyle = a; g.fillRect(k * 64 + 6, 0, 26, h); g.fillRect(0, k * 64 + 6, w, 26); g.fillStyle = b; g.fillRect(k * 64 + 40, 0, 8, h); g.fillRect(0, k * 64 + 40, w, 8); g.fillStyle = line; g.fillRect(k * 64 + 18, 0, 2.5, h); g.fillRect(0, k * 64 + 18, w, 2.5); }
@@ -27,7 +27,7 @@ function crowSheet() { // red plaid, green plaid, denim (with a bib), burlap wit
 const CROWCELL = { red: [0, 0, 512, 512], green: [512, 0, 512, 512], denim: [0, 512, 352, 512], bib: [352, 512, 160, 256], straw: [352, 768, 160, 256], sack: [512, 512, 512, 256], hat: [512, 768, 512, 256] };
 let crowMat = null;
 function scarecrow(x, z, ry, shirt, arms) {
-  CROWS.push({ x, z, ry }); const y0 = drawnHeight(x, z), r = mulberry32(Math.round(x * 13 + z * 7)), b = meshBuf(), sd = r() * 6.28, V = (a, c, d) => new THREE.Vector3(a, c, d), PI2 = Math.PI * 2;
+  const me = { x, z, ry, mesh: null }; CROWS.push(me); const y0 = drawnHeight(x, z), r = mulberry32(Math.round(x * 13 + z * 7)), b = meshBuf(), sd = r() * 6.28, V = (a, c, d) => new THREE.Vector3(a, c, d), PI2 = Math.PI * 2;
   const surf = (fn, seg, rows, cell, o = {}) => { // a cloth surface from fn(u, v); normals come from the shape itself, so a seam never shows
     const [cx, cy, cw, ch] = CROWCELL[cell], n0 = b.pos.length / 3, col = o.col || [1, 1, 1], du = V(0, 0, 0), dv = V(0, 0, 0), e = 1e-3; for (let i = 0; i <= rows; i++) for (let k = 0; k <= seg; k++) { const u = k / seg, v = i / rows, p = fn(u, v), p1 = fn(u + e, v), p0 = fn(u - e, v), q1 = fn(u, Math.min(1, v + e)), q0 = fn(u, Math.max(0, v - e)); du.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); dv.set(q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]); du.cross(dv); if (du.lengthSq() < 1e-16) du.set(0, 1, 0); du.normalize().multiplyScalar(o.flip ? -1 : 1);
       const uu = o.uv ? o.uv(u, v) : [u, v], s = o.sh ? o.sh(u, v) : 1; b.pos.push(...p); b.nor.push(du.x, du.y, du.z); b.uv.push((cx + 3 + clamp(uu[0], 0, 1) * (cw - 6)) / 1024, 1 - (cy + 3 + (1 - clamp(uu[1], 0, 1)) * (ch - 6)) / 1024); b.col.push(col[0] * s, col[1] * s, col[2] * s); }
@@ -61,7 +61,16 @@ function scarecrow(x, z, ry, shirt, arms) {
   const hat = (u, v, lift = 0) => { const a = (u - 0.5) * PI2, [, q, y] = table(HT, v), br = smooth(0.56, 1, v), dent = 0.03 * smooth(0.3, 0, v) * (1 - 0.4 * Math.abs(Math.cos(a))), w = 1 + br * (0.03 * Math.sin(a * 5 + hq) + (v > 0.98 ? 0.018 * Math.sin(a * 23 + hq) : 0)); return on(Math.sin(a) * (q + lift) * w, 0.262 + y - dent - br * (0.028 * Math.sin(a * 2 + hq) + 0.02 * Math.sin(a * 3 - hq) + 0.022 * Math.cos(a)) + 0.012 * Math.sin(a + 1), Math.cos(a) * (q + lift) * w * 1.04); };
   surf((u, v) => hat(u, v), 40, 22, 'hat', { col: hc, uv: (u, v) => [u, 1 - v], flip: true, sh: (u, v) => 1 - 0.35 * Math.exp(-(((v - 0.56) / 0.05) ** 2)) });
   surf((u, v) => hat(u, lerp(0.4, 0.545, v), 0.004), 32, 3, 'denim', { col: [0.62, 0.22, 0.16], uv: (u, v) => [0.2 + 0.1 * v, u], flip: true });
-  const g = bufGeo(b); g.rotateY(ry); g.translate(x, y0, z); crowMat = crowMat || new THREE.MeshStandardMaterial({ map: crowSheet(), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide }); const m = new THREE.Mesh(g, crowMat); m.castShadow = m.receiveShadow = true; scene.add(m);
-  const F = new Frame(x, y0, z, ry), wd = C(0x7a6c5a); F.add('wood', poleGeo(0.036, 0.05, 2.25, 8), 0, 0.85, -0.02, wd); { const bar = new THREE.CylinderGeometry(0.02, 0.026, 1.6, 8, 1); bar.rotateZ(Math.PI / 2 + 0.02); F.add('wood', bar, 0, 1.68, -0.02, wd); }
+  { const BR = [[0, 0.001], [0.004, 0.016], [0.03, 0.019], [0.97, 0.022], [0.996, 0.018], [1, 0.001]]; surf((u, v) => { const a = u * PI2, [t, q] = table(BR, v); return [lerp(-0.8, 0.8, t), 1.6 + (t - 0.5) * 0.02 + Math.cos(a) * q, Math.sin(a) * q]; }, 8, 30, 'straw', { flip: true, col: [0.4, 0.42, 0.6], uv: (u, v) => [0.1 + 0.8 * u, v] }); }   // the bar
+  const g = bufGeo(b); crowMat = crowMat || new THREE.MeshStandardMaterial({ map: crowSheet(), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide }); const m = me.mesh = new THREE.Mesh(g, crowMat); m.position.set(x, y0, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; scene.add(m);
+  const F = new Frame(x, y0, z, ry); F.add('wood', poleGeo(0.036, 0.05, 2.25, 8), 0, 0.85, 0, C(0x7a6c5a)); for (const s of [-1, 1]) { perch('crow', 'scare', F.P(s * 0.5, 1.727, 0), ry); perch('crow', 'scare', F.P(s * 0.34, 1.742, 0), ry); }
   COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
+}
+// Between half past midnight and half past four a scarecrow does not look where it was put up to look. It never moves while anybody watches: look away, look back, and it faces you.
+const _crf = new THREE.Frustum(), _crm = new THREE.Matrix4(), _crs = new THREE.Sphere();
+function updateCrows() {
+  const h = STATE.hour, late = h > 0.5 && h < 4.5, cp = camera.position; let ready = false;
+  for (const s of CROWS) { const dx = s.x - cp.x, dz = s.z - cp.z, d = Math.hypot(dx, dz), to = late && d < 60 ? Math.atan2(-dx, -dz) : s.ry, off = Math.abs(Math.atan2(Math.sin(to - s.mesh.rotation.y), Math.cos(to - s.mesh.rotation.y))); if (off < 0.12 || d < 1.2) continue;
+    if (!ready) { camera.updateMatrixWorld(); _crf.setFromProjectionMatrix(_crm.multiplyMatrices(camera.projectionMatrix, _crm.copy(camera.matrixWorld).invert())); ready = true; }
+    _crs.center.set(s.x, s.mesh.position.y + 1.2, s.z); _crs.radius = 2; if (d < 140 && _crf.intersectsSphere(_crs)) continue; s.mesh.rotation.y = to; if (d < 40) renderer.shadowMap.needsUpdate = true; }
 }

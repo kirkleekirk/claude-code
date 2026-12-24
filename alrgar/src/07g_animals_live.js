@@ -27,6 +27,8 @@ function buildBirds() {
   fly('crow', 6, -30, 31, -60, 30); fly('crow', 5, -150, 48, 40, 40); fly('gull', 8, 225, 19, 70, 40); fly('gull', 7, 262, 24, -30, 30); fly('gull', 3, 205, 17, -390, 34); fly('gull', 3, 262, 14, -532, 26);
   // at dusk they come in from all over the island, one long ragged line across the town, going to roost in the woods
   for (let k = 0, s0 = 0, w0 = 0; k < 84; k++) { if (k % 7 === 0) { s0 = r() * 620; w0 = (r() - 0.5) * 44; } WILD.stream.push({ s: s0 + (r() + r() - 1) * 42, w: w0 + (r() + r() - 1) * 15, h: 19 + r() * 13, ph: r() * 6, f: 0.97 + r() * 0.06, seed: r() * 100 }); }
+  place('crow', 'scare', 0.45, 6);   // so much for the scarecrows. Last, so that no other bird moves
+  for (const g of WILD.groups) if (g.birds.some((b) => b.on === 'scare')) { g.c.set(0, 0, 0); for (const b of g.birds) g.c.add(b.home); g.c.divideScalar(g.birds.length); }
 }
 // ---------- one bird at a time ----------
 function drawBird(b, near, t, d) {

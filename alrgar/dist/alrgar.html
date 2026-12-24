@@ -1034,7 +1034,7 @@ function wetMat(o = {}) {
         ${pud > 0 ? `
         float pn = texture2D( uNoise, vWP.xz * 0.052 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.19 ).b * 0.3 + texture2D( uNoise, vWP.xz * 0.011 ).r * 0.15;
         ${o.tex && o.tex === TEX.gravel ? 'pn -= clamp( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) - 0.13, - 0.1, 0.2 ) * 0.7;   // water lies between the stones, their tops stay out of it\n' : ''}
-        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet );   // puddles above 1: ground that holds more water
+        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet )${o.fray >= 0.5 ? ` * smoothstep( ${(o.fray * 0.5).toFixed(2)}, ${(o.fray * 1.15).toFixed(2)}, vEdge )` : ''};   /* puddles above 1: ground that holds more water. Loose gravel holds none where it thins out */
         ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
@@ -1057,7 +1057,7 @@ function wetMat(o = {}) {
         }` : ''}`)
       .replace('#include <aomap_fragment>', `${pud > 0 ? `{ // the flat mirror of a puddle: near the horizon stand houses and firs, not white sky
           vec3 rW = inverseTransformDirection( reflect( - geometryViewDir, normal ), viewMatrix ); float hn = texture2D( uNoise, vec2( atan( rW.z, rW.x ) * 0.35, 0.37 ) ).g;
-          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y ) ), max( puddle, wetF * 0.7 ) );${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
+          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y ) ), max( puddle, wetF * 0.7 ) );${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${glint ? `
@@ -7418,7 +7418,7 @@ function finishOctober() {
 // ============================================================
 // SCARECROWS — a flannel shirt and overalls stuffed with straw on a cross of old timber, a feed-sack head sewn shut, a straw hat gone soft
 // ============================================================
-const CROWS = [];   // where they stand: { x, z, ry }
+const CROWS = [];   // where they stand: { x, z, ry (the way they were put up), mesh }
 function crowSheet() { // red plaid, green plaid, denim (with a bib), burlap with the face on it, plaited straw
   const S = 1024, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(1031 + 7), box = (x, y, w, h, f) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
   const plaid = (w, h, base, a, b, line) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let k = -1; k < 9; k++) { g.fillStyle = a; g.fillRect(k * 64 + 6, 0, 26, h); g.fillRect(0, k * 64 + 6, w, 26); g.fillStyle = b; g.fillRect(k * 64 + 40, 0, 8, h); g.fillRect(0, k * 64 + 40, w, 8); g.fillStyle = line; g.fillRect(k * 64 + 18, 0, 2.5, h); g.fillRect(0, k * 64 + 18, w, 2.5); }
@@ -7444,7 +7444,7 @@ function crowSheet() { // red plaid, green plaid, denim (with a bib), burlap wit
 const CROWCELL = { red: [0, 0, 512, 512], green: [512, 0, 512, 512], denim: [0, 512, 352, 512], bib: [352, 512, 160, 256], straw: [352, 768, 160, 256], sack: [512, 512, 512, 256], hat: [512, 768, 512, 256] };
 let crowMat = null;
 function scarecrow(x, z, ry, shirt, arms) {
-  CROWS.push({ x, z, ry }); const y0 = drawnHeight(x, z), r = mulberry32(Math.round(x * 13 + z * 7)), b = meshBuf(), sd = r() * 6.28, V = (a, c, d) => new THREE.Vector3(a, c, d), PI2 = Math.PI * 2;
+  const me = { x, z, ry, mesh: null }; CROWS.push(me); const y0 = drawnHeight(x, z), r = mulberry32(Math.round(x * 13 + z * 7)), b = meshBuf(), sd = r() * 6.28, V = (a, c, d) => new THREE.Vector3(a, c, d), PI2 = Math.PI * 2;
   const surf = (fn, seg, rows, cell, o = {}) => { // a cloth surface from fn(u, v); normals come from the shape itself, so a seam never shows
     const [cx, cy, cw, ch] = CROWCELL[cell], n0 = b.pos.length / 3, col = o.col || [1, 1, 1], du = V(0, 0, 0), dv = V(0, 0, 0), e = 1e-3; for (let i = 0; i <= rows; i++) for (let k = 0; k <= seg; k++) { const u = k / seg, v = i / rows, p = fn(u, v), p1 = fn(u + e, v), p0 = fn(u - e, v), q1 = fn(u, Math.min(1, v + e)), q0 = fn(u, Math.max(0, v - e)); du.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); dv.set(q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]); du.cross(dv); if (du.lengthSq() < 1e-16) du.set(0, 1, 0); du.normalize().multiplyScalar(o.flip ? -1 : 1);
       const uu = o.uv ? o.uv(u, v) : [u, v], s = o.sh ? o.sh(u, v) : 1; b.pos.push(...p); b.nor.push(du.x, du.y, du.z); b.uv.push((cx + 3 + clamp(uu[0], 0, 1) * (cw - 6)) / 1024, 1 - (cy + 3 + (1 - clamp(uu[1], 0, 1)) * (ch - 6)) / 1024); b.col.push(col[0] * s, col[1] * s, col[2] * s); }
@@ -7478,9 +7478,18 @@ function scarecrow(x, z, ry, shirt, arms) {
   const hat = (u, v, lift = 0) => { const a = (u - 0.5) * PI2, [, q, y] = table(HT, v), br = smooth(0.56, 1, v), dent = 0.03 * smooth(0.3, 0, v) * (1 - 0.4 * Math.abs(Math.cos(a))), w = 1 + br * (0.03 * Math.sin(a * 5 + hq) + (v > 0.98 ? 0.018 * Math.sin(a * 23 + hq) : 0)); return on(Math.sin(a) * (q + lift) * w, 0.262 + y - dent - br * (0.028 * Math.sin(a * 2 + hq) + 0.02 * Math.sin(a * 3 - hq) + 0.022 * Math.cos(a)) + 0.012 * Math.sin(a + 1), Math.cos(a) * (q + lift) * w * 1.04); };
   surf((u, v) => hat(u, v), 40, 22, 'hat', { col: hc, uv: (u, v) => [u, 1 - v], flip: true, sh: (u, v) => 1 - 0.35 * Math.exp(-(((v - 0.56) / 0.05) ** 2)) });
   surf((u, v) => hat(u, lerp(0.4, 0.545, v), 0.004), 32, 3, 'denim', { col: [0.62, 0.22, 0.16], uv: (u, v) => [0.2 + 0.1 * v, u], flip: true });
-  const g = bufGeo(b); g.rotateY(ry); g.translate(x, y0, z); crowMat = crowMat || new THREE.MeshStandardMaterial({ map: crowSheet(), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide }); const m = new THREE.Mesh(g, crowMat); m.castShadow = m.receiveShadow = true; scene.add(m);
-  const F = new Frame(x, y0, z, ry), wd = C(0x7a6c5a); F.add('wood', poleGeo(0.036, 0.05, 2.25, 8), 0, 0.85, -0.02, wd); { const bar = new THREE.CylinderGeometry(0.02, 0.026, 1.6, 8, 1); bar.rotateZ(Math.PI / 2 + 0.02); F.add('wood', bar, 0, 1.68, -0.02, wd); }
+  { const BR = [[0, 0.001], [0.004, 0.016], [0.03, 0.019], [0.97, 0.022], [0.996, 0.018], [1, 0.001]]; surf((u, v) => { const a = u * PI2, [t, q] = table(BR, v); return [lerp(-0.8, 0.8, t), 1.6 + (t - 0.5) * 0.02 + Math.cos(a) * q, Math.sin(a) * q]; }, 8, 30, 'straw', { flip: true, col: [0.4, 0.42, 0.6], uv: (u, v) => [0.1 + 0.8 * u, v] }); }   // the bar
+  const g = bufGeo(b); crowMat = crowMat || new THREE.MeshStandardMaterial({ map: crowSheet(), vertexColors: true, roughness: 0.94, side: THREE.DoubleSide }); const m = me.mesh = new THREE.Mesh(g, crowMat); m.position.set(x, y0, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; scene.add(m);
+  const F = new Frame(x, y0, z, ry); F.add('wood', poleGeo(0.036, 0.05, 2.25, 8), 0, 0.85, 0, C(0x7a6c5a)); for (const s of [-1, 1]) { perch('crow', 'scare', F.P(s * 0.5, 1.727, 0), ry); perch('crow', 'scare', F.P(s * 0.34, 1.742, 0), ry); }
   COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
+}
+// Between half past midnight and half past four a scarecrow does not look where it was put up to look. It never moves while anybody watches: look away, look back, and it faces you.
+const _crf = new THREE.Frustum(), _crm = new THREE.Matrix4(), _crs = new THREE.Sphere();
+function updateCrows() {
+  const h = STATE.hour, late = h > 0.5 && h < 4.5, cp = camera.position; let ready = false;
+  for (const s of CROWS) { const dx = s.x - cp.x, dz = s.z - cp.z, d = Math.hypot(dx, dz), to = late && d < 60 ? Math.atan2(-dx, -dz) : s.ry, off = Math.abs(Math.atan2(Math.sin(to - s.mesh.rotation.y), Math.cos(to - s.mesh.rotation.y))); if (off < 0.12 || d < 1.2) continue;
+    if (!ready) { camera.updateMatrixWorld(); _crf.setFromProjectionMatrix(_crm.multiplyMatrices(camera.projectionMatrix, _crm.copy(camera.matrixWorld).invert())); ready = true; }
+    _crs.center.set(s.x, s.mesh.position.y + 1.2, s.z); _crs.radius = 2; if (d < 140 && _crf.intersectsSphere(_crs)) continue; s.mesh.rotation.y = to; if (d < 40) renderer.shadowMap.needsUpdate = true; }
 }
 
 // =====================================================================================
@@ -9005,6 +9014,9 @@ function alphaMipFix(mat, maxMip = 4.0) {
 const FOREST = { list: null, hi: null, imp: null, last: new THREE.Vector3(1e9, 0, 0), timer: 0 };
 const CLEARINGS = [];   // ground claimed after the town was laid out: { x, z, r } or a test f(x, z, s). The forest leaves it open without changing any other tree
 const lateClaim = (x, z, s) => { const n = nearestRoad(x, z); return (!!n && !!n.road.spec.was && n.d < n.half + 1.5 + 1.4 * s) || CLEARINGS.some((c) => (c.f ? c.f(x, z, s) : Math.hypot(c.x - x, c.z - z) < c.r + 1.3 * s)); };
+function footOf(x, z, s) { // a trunk stands in the slope, not on it: its lower side must still reach the ground
+  let lo = 1e9; const R = 0.95 * s, h = drawnHeight(x, z); for (let k = 0; k < 6; k++) lo = Math.min(lo, drawnHeight(x + Math.cos(k * 1.0472) * R, z + Math.sin(k * 1.0472) * R)); return Math.min(h - 0.12, lo + 0.62 * s);
+}
 function scatterForest() {
   const r = mulberry32(8080), pts = [];
   const step = 8.2;
@@ -9022,13 +9034,13 @@ function scatterForest() {
     const s = (0.62 + r() * 0.62 + (1 - town) * 0.18) * lerp(1, 0.72, Math.max(open, town));
     if (!occDiskFree(px, pz, 1.6 + 2.0 * s)) continue;              // never on a road, a house, a yard tree or the beach
     const ry = r() * 6.28; if (lateClaim(px, pz, s)) continue; if (YARDS.spots.some((y) => Math.hypot(y.x - px, y.z - pz) < y.r + 0.9 + 1.1 * s)) continue;   // somebody keeps a boat there
-    pts.push({ x: px, y: drawnHeight(px, pz) - 0.12, z: pz, s, ry });
+    pts.push({ x: px, y: footOf(px, pz, s), z: pz, s, ry });
   }
   for (const y of YARDS.spots) occDisk(y.x, y.z, Math.max(1, y.r), 2);
-  { const q = mulberry32(4711), spec = ROAD_SPECS.find((o) => o.was); for (const o of oldLine(spec)) for (let k = 0; k < 2; k++) { const x = o.x + (q() - 0.5) * 9, z = o.z + (q() - 0.5) * 9, s = 0.72 + q() * 0.62, n = nearestRoad(x, z); if (lateClaim(x, z, s) || (n && n.d < n.half + 4.5 + 2 * s) || pts.some((p) => Math.abs(p.x - x) < 6 && Math.hypot(p.x - x, p.z - z) < 5.6)) continue; pts.push({ x, y: drawnHeight(x, z) - 0.12, z, s, ry: q() * 6.28 }); } }   // the wood has closed over the old line
+  { const q = mulberry32(4711), spec = ROAD_SPECS.find((o) => o.was); for (const o of oldLine(spec)) for (let k = 0; k < 2; k++) { const x = o.x + (q() - 0.5) * 9, z = o.z + (q() - 0.5) * 9, s = 0.72 + q() * 0.62, n = nearestRoad(x, z); if (lateClaim(x, z, s) || (n && n.d < n.half + 4.5 + 2 * s) || pts.some((p) => Math.abs(p.x - x) < 6 && Math.hypot(p.x - x, p.z - z) < 5.6)) continue; pts.push({ x, y: footOf(x, z, s), z, s, ry: q() * 6.28 }); } }   // the wood has closed over the old line
   occSettle();
-  for (const f of FIR_SPOTS) pts.push({ x: f.x, y: drawnHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
-  { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: drawnHeight(px, pz) - 0.3, z: pz, s, ry }); } }   // the far shore goes on to the south-east
+  for (const f of FIR_SPOTS) pts.push({ x: f.x, y: Math.min(drawnHeight(f.x, f.z) - 0.2, footOf(f.x, f.z, f.s)), z: f.z, s: f.s, ry: r() * 6.28 });
+  { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: Math.min(drawnHeight(px, pz) - 0.3, footOf(px, pz, s)), z: pz, s, ry }); } }   // the far shore goes on to the south-east
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
@@ -9133,11 +9145,15 @@ function crossGeo(u0, v0, u1, v1, w, h, n, spread, foot = 0.42) { // n crossed c
     for (let j = 0; j < 2; j++) for (let i = 0; i < nx; i++) { const p = base + j * (nx + 1) + i; b.idx.push(p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1); } }
   return bufGeo(b);
 }
-function swardGeo(n) { // two metres of rank grass as one piece: cards of green and bleached blades standing every way, tall in the middle and thinning to nothing at the rim
-  const b = meshBuf(), r = mulberry32(515), nx = 3;
-  for (let k = 0; k < n; k++) { const q = Math.sqrt((k + 0.4) / n), a = k * 2.4 + r() * 0.5, ox = Math.cos(a) * q * 0.95, oz = Math.sin(a) * q * 0.95, t = r() * 6.28, ca = Math.cos(t), sa = Math.sin(t), h = lerp(1.18, 0.6, q * q) * (0.8 + r() * 0.4), w = 0.72 + r() * 0.3, dry = r() < 0.45, u0 = dry ? 0.628 : 0.252, u1 = dry ? 0.998 : 0.622, fl = r() < 0.5, ln = (r() - 0.5) * 0.3, base = b.pos.length / 3, sh = 0.85 + r() * 0.25;
-    for (const v of [0, 0.4, 1]) for (let i = 0; i <= nx; i++) { const s = i / nx * 2 - 1, f = lerp(1.25, 1, v); b.pos.push(ox + ca * s * f * w / 2 - sa * ln * v, v * h - 0.05, oz + sa * s * f * w / 2 + ca * ln * v); b.nor.push(-sa * 0.15, 0.98, ca * 0.15); b.uv.push(lerp(u0, u1, fl ? 1 - i / nx : i / nx), lerp(0.03, 0.5, v)); const c = [0.5, 0.95, 1.25][v === 0 ? 0 : v < 1 ? 1 : 2] * sh; b.col.push(c, c, c); }
-    for (let j = 0; j < 2; j++) for (let i = 0; i < nx; i++) { const p = base + j * (nx + 1) + i; b.idx.push(p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1); } }
+function swardGeo(n) { // two metres of rank grass as one piece: tussocks of green and bleached blades, tall in the middle and thinning to nothing at the rim
+  const b = meshBuf(), r = mulberry32(515), quad = (nx, rows, put) => { const b0 = b.pos.length / 3; for (let j = 0; j <= rows; j++) for (let i = 0; i <= nx; i++) put(i / nx * 2 - 1, j / rows); for (let j = 0; j < rows; j++) for (let i = 0; i < nx; i++) { const p = b0 + j * (nx + 1) + i; b.idx.push(p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1); } };
+  for (let k = 0; k < n; k++) { const q = Math.sqrt((k + 0.4) / n), a = k * 2.4 + r() * 0.5, ox = Math.cos(a) * q * 0.95, oz = Math.sin(a) * q * 0.95, t0 = r() * 6.28, H = lerp(1.18, 0.6, q * q) * (0.8 + r() * 0.4), sh = 0.85 + r() * 0.25, W = 0.6 + r() * 0.26;
+    for (const c of [0, 1]) { // two bent cards crossing, a little off centre, so it is round from every side
+      const t = t0 + c * (1.25 + r() * 0.6), ca = Math.cos(t), sa = Math.sin(t), h = H * (c ? 0.72 + 0.25 * r() : 1), w = W * (c ? 0.85 : 1), dry = r() < 0.45, u0 = dry ? 0.628 : 0.252, u1 = dry ? 0.998 : 0.622, fl = r() < 0.5 ? -1 : 1, ln = (r() - 0.5) * 0.3, cu = c ? 0.3 : -0.3, px = ox + (r() - 0.5) * 0.16, pz = oz + (r() - 0.5) * 0.16;
+      quad(2, 2, (s, v) => { const o = ln * v + cu * w * (0.5 * s * s - 0.2), f = lerp(0.92, 1.2, v), k2 = [0.62, 1.02, 1.25][v * 2] * sh; b.pos.push(px + ca * s * f * w / 2 - sa * o, v * h - 0.05, pz + sa * s * f * w / 2 + ca * o); b.nor.push(-sa * 0.15, 0.98, ca * 0.15); b.uv.push(lerp(u0, u1, s * fl * 0.5 + 0.5), lerp(0.03, 0.5, v)); b.col.push(k2, k2, k2); });
+      // last year's blades lie out round the foot: without them a card meets the ground in a ruled line
+      for (const e of [-1, 1]) { const L = 0.2 + 0.18 * r(), uu = r() * 0.1, sl = (r() - 0.5) * 0.2; quad(2, 1, (s, v) => { const o = cu * w * (0.5 * s * s - 0.2) + e * (v * L * (1 - 0.5 * s * s) - 0.03), sd = s * (0.95 + 0.7 * v) * w / 2 + sl * v, k2 = [0.95, 1.3][v] * sh; b.pos.push(px + ca * sd - sa * o, v ? 0.008 : 0.075, pz + sa * sd + ca * o); b.nor.push(-sa * e * 0.3, 0.95, ca * e * 0.3); b.uv.push(lerp(0.63 + uu, 0.89 + uu, s * 0.5 + 0.5), lerp(0.2, 0.49, v)); b.col.push(k2, k2, k2 * 0.95); }); }
+    } }
   return bufGeo(b);
 }
 function looseLeafGeo() { // a dozen single leaves, each a little curled
@@ -9206,10 +9222,10 @@ function roughAt(x, z) {
 function buildUnder() {
   const low = P().tex < 1024, k = low ? 1 : 1.65, cap = low ? 1 : 2.6, tex = underTex(), plant = (R, f, o = {}) => nearGround(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.45, rough: 0.6, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5, ...o }), R, f);
   const wood = (R) => nearGround(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xc8c8ba, wetDark: 0.62, wetRough: 0.55, wetScale: 0.8, wetReflect: 0.05, normalScale: 1.4 }), R, 0);
-  const def = { fern: [fernGeo(low), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [salalGeo(low ? 14 : 20, 7), plant(44 * k, 0.03, { sheen: 0.22, rough: 0.62 }), 44 * k, 300], sward: [swardGeo(low ? 8 : 14), plant(34 * k, 0.09), 34 * k, 230], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
+  const def = { fern: [fernGeo(low), plant(36 * k, 0.05), 36 * k, 300], tuft: [crossGeo(0.252, 0.002, 0.622, 0.5, 0.95, 0.82, low ? 2 : 3, 0.2), plant(27 * k, 0.1), 27 * k, 620], dry: [crossGeo(0.628, 0.002, 0.998, 0.5, 1.0, 0.95, low ? 2 : 3, 0.2), plant(30 * k, 0.1), 30 * k, 460], salal: [salalGeo(low ? 14 : 20, 7), plant(44 * k, 0.03, { sheen: 0.22, rough: 0.62 }), 44 * k, 300], sward: [swardGeo(low ? 7 : 10), plant(34 * k, 0.09), 34 * k, 230], weed: [crossGeo(0.752, 0.502, 0.998, 0.998, 0.6, 1.15, 2, 0.1, 0.7), plant(30 * k, 0.06), 30 * k, 170],
     stick: [(() => { const b = meshBuf(); bufTube(b, [V3(-0.5, 0.02, 0), V3(-0.1, 0.05, 0.04), V3(0.5, 0.03, -0.05)], [0.022, 0.017, 0.006], 3, 1, [0.8, 0.8, 0.8]); bufTube(b, [V3(0, 0.05, 0.03), V3(0.28, 0.07, 0.2)], [0.012, 0.004], 3, 1, [0.8, 0.8, 0.8]); return bufGeo(b); })(), nearGround(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.6, wetRough: 0.5 }), 24 * k, 0), 24 * k, 150], log: [windfallGeo(31, low, false), wood(85 * k), 85 * k, 45], logb: [windfallGeo(57, low, true), wood(85 * k), 85 * k, 45], litter: [litterGeo(), nearGround(wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, fray: 1.1, norm: 0.115, puddles: 0, wetDark: 0.7, wetRough: 0.85, wetReflect: 0.03, envI: 0.55, polygonOffset: true }), 60 * k, 0), 60 * k, 90], stump: [stumpGeo(low), wood(70 * k), 70 * k, 50],
     brush: [crossGeo(0.004, 0.004, 0.996, 0.94, 2.1, 1.75, low ? 3 : 4, 1.0, 0.86), nearGround(foliageMat({ map: thicketTex(), vcol: true, fold: 2, sheen: 0.35, rough: 0.7, cut: 0.36, bias: 0.8, bare: 'true' }), 58 * k, 0.012), 58 * k, 190],
-    hay: [swardGeo(low ? 7 : 12), plant(33 * k, 0.1), 33 * k, 480],
+    hay: [swardGeo(low ? 6 : 8), plant(33 * k, 0.1), 33 * k, 620],
     leaf: [looseLeafGeo(), nightLeaves(nearGround(foliageMat({ map: oneLeafTex(), vcol: true, fold: 2, sheen: 0.8, rough: 0.42, cut: 0.4, bias: 0.5 }), 24 * k, 0)), 24 * k, 170] };
   UNDER.kinds = Object.entries(def).map(([id, [geo, mat, R, n]]) => { const im = new THREE.InstancedMesh(geo, mat, Math.round(n * cap)); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = !low && ['fern', 'salal', 'log', 'logb', 'stump', 'brush'].includes(id); im.layers.set(LAYER_FINE); scene.add(im); return { id, im, R2: R * R }; });
   for (const t of FOREST.list) { const key = Math.floor(t.x / 9) + ':' + Math.floor(t.z / 9); if (!UNDER.firs.has(key)) UNDER.firs.set(key, []); UNDER.firs.get(key).push(t); }
@@ -9254,7 +9270,7 @@ function underCell(ci, cj) {
     else if (id === 'stump') { const R = 0.34 + r() * 0.42, H = 0.7 + r() * 0.5; put(id, x, y(), z, R, H, R, ry, tn); if (R > 0.5) { const hq = Math.abs(Math.sin(x * 9.1 + z * 4.7)); put(hq > 0.5 ? 'salal' : 'fern', x - Math.cos(ry) * R * 0.45, y() + H * 0.8, z + Math.sin(ry) * R * 0.45, 0.35 + hq * 0.2, 0.35 + hq * 0.2, 0.35 + hq * 0.2, hq * 6.28, 0.9); } }
     else if (id === 'stick') put(id, x, y() + 0.03, z, 0.8 + r() * 1.7, 1, 1, ry, tn);
     else if (id === 'salal') { const H = 0.75 + r() * 0.5, rq = mulberry32((Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 1e9) >>> 0), lay = (X, Z, sx, sy, sz2, a2, t2) => {      // it leans with the slope, and it never grows alone: smaller clumps close up round it
-        const e = 0.8; up.set(drawnHeight(X - e, Z) - drawnHeight(X + e, Z), 2 * e * 1.5, drawnHeight(X, Z - e) - drawnHeight(X, Z + e)).normalize(); m.compose(pv.set(X, drawnHeight(X, Z) - 0.05, Z), q.setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, a2)), sv.set(sx, sy, sz2)); const wm = w * 0.5 - 0.06; (out.salal || (out.salal = [])).push([X, Z, Float32Array.from(m.elements), t2 * (1 + wm), t2, t2 * (1 - wm)]); };
+        const e = 0.8; up.set(drawnHeight(X - e, Z) - drawnHeight(X + e, Z), 2 * e * 1.5, drawnHeight(X, Z - e) - drawnHeight(X, Z + e)).normalize(); m.compose(pv.set(X, drawnHeight(X, Z) - 0.05, Z), q.setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, a2)), sv.set(sx, sy, sz2)); const wm = w * 0.5 - 0.06; (out.salal || (out.salal = [])).push([X, Z, Float32Array.from(m.elements), t2 * (1 + wm) * 0.84, t2 * 0.79, t2 * (1 - wm) * 0.96]); };
       lay(x, z, sz * (1.0 + 0.4 * b), sz * 1.15 * H, sz * (1.4 - 0.4 * b), ry, tn * 0.76);
       for (let j = 0, n = 1 + Math.floor(rq() * 3.4), a0 = rq() * 6.28; j < n; j++) { const a1 = a0 + (rq() - 0.5) * 2.2, dd = (0.75 + rq() * 0.85) * sz, X = x + Math.cos(a1) * dd * (1 + j * 0.45), Z = z + Math.sin(a1) * dd * (1 + j * 0.45), g = sz * (0.55 + rq() * 0.45), n2 = nearestRoad(X, Z), t3 = rq(); if (occGet(X, Z) || occGet(X + 0.7, Z) || occGet(X - 0.7, Z) || occGet(X, Z + 0.7) || occGet(X, Z - 0.7) || (n2 && n2.d - n2.half < 3.2) || paved(X, Z)) continue; lay(X, Z, g * (0.9 + 0.4 * t3), g * (0.7 + 0.4 * rq()), g * 1.1, rq() * 6.28, tn * (0.68 + 0.16 * t3)); } }
     else put(id, x, y(), z, sz * f, sz * f * (0.85 + r() * 0.35), sz * f, ry, tn, 0, w);
@@ -9724,7 +9740,7 @@ function zoneFromRoads(p) {
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt); updateRuin();
+  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt); updateRuin(); updateCrows();
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (audioOn()) harborSounds(dt);
 }
@@ -10556,6 +10572,8 @@ function buildBirds() {
   fly('crow', 6, -30, 31, -60, 30); fly('crow', 5, -150, 48, 40, 40); fly('gull', 8, 225, 19, 70, 40); fly('gull', 7, 262, 24, -30, 30); fly('gull', 3, 205, 17, -390, 34); fly('gull', 3, 262, 14, -532, 26);
   // at dusk they come in from all over the island, one long ragged line across the town, going to roost in the woods
   for (let k = 0, s0 = 0, w0 = 0; k < 84; k++) { if (k % 7 === 0) { s0 = r() * 620; w0 = (r() - 0.5) * 44; } WILD.stream.push({ s: s0 + (r() + r() - 1) * 42, w: w0 + (r() + r() - 1) * 15, h: 19 + r() * 13, ph: r() * 6, f: 0.97 + r() * 0.06, seed: r() * 100 }); }
+  place('crow', 'scare', 0.45, 6);   // so much for the scarecrows. Last, so that no other bird moves
+  for (const g of WILD.groups) if (g.birds.some((b) => b.on === 'scare')) { g.c.set(0, 0, 0); for (const b of g.birds) g.c.add(b.home); g.c.divideScalar(g.birds.length); }
 }
 // ---------- one bird at a time ----------
 function drawBird(b, near, t, d) {

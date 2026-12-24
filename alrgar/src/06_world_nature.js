@@ -163,6 +163,9 @@ function alphaMipFix(mat, maxMip = 4.0) {
 const FOREST = { list: null, hi: null, imp: null, last: new THREE.Vector3(1e9, 0, 0), timer: 0 };
 const CLEARINGS = [];   // ground claimed after the town was laid out: { x, z, r } or a test f(x, z, s). The forest leaves it open without changing any other tree
 const lateClaim = (x, z, s) => { const n = nearestRoad(x, z); return (!!n && !!n.road.spec.was && n.d < n.half + 1.5 + 1.4 * s) || CLEARINGS.some((c) => (c.f ? c.f(x, z, s) : Math.hypot(c.x - x, c.z - z) < c.r + 1.3 * s)); };
+function footOf(x, z, s) { // a trunk stands in the slope, not on it: its lower side must still reach the ground
+  let lo = 1e9; const R = 0.95 * s, h = drawnHeight(x, z); for (let k = 0; k < 6; k++) lo = Math.min(lo, drawnHeight(x + Math.cos(k * 1.0472) * R, z + Math.sin(k * 1.0472) * R)); return Math.min(h - 0.12, lo + 0.62 * s);
+}
 function scatterForest() {
   const r = mulberry32(8080), pts = [];
   const step = 8.2;
@@ -180,13 +183,13 @@ function scatterForest() {
     const s = (0.62 + r() * 0.62 + (1 - town) * 0.18) * lerp(1, 0.72, Math.max(open, town));
     if (!occDiskFree(px, pz, 1.6 + 2.0 * s)) continue;              // never on a road, a house, a yard tree or the beach
     const ry = r() * 6.28; if (lateClaim(px, pz, s)) continue; if (YARDS.spots.some((y) => Math.hypot(y.x - px, y.z - pz) < y.r + 0.9 + 1.1 * s)) continue;   // somebody keeps a boat there
-    pts.push({ x: px, y: drawnHeight(px, pz) - 0.12, z: pz, s, ry });
+    pts.push({ x: px, y: footOf(px, pz, s), z: pz, s, ry });
   }
   for (const y of YARDS.spots) occDisk(y.x, y.z, Math.max(1, y.r), 2);
-  { const q = mulberry32(4711), spec = ROAD_SPECS.find((o) => o.was); for (const o of oldLine(spec)) for (let k = 0; k < 2; k++) { const x = o.x + (q() - 0.5) * 9, z = o.z + (q() - 0.5) * 9, s = 0.72 + q() * 0.62, n = nearestRoad(x, z); if (lateClaim(x, z, s) || (n && n.d < n.half + 4.5 + 2 * s) || pts.some((p) => Math.abs(p.x - x) < 6 && Math.hypot(p.x - x, p.z - z) < 5.6)) continue; pts.push({ x, y: drawnHeight(x, z) - 0.12, z, s, ry: q() * 6.28 }); } }   // the wood has closed over the old line
+  { const q = mulberry32(4711), spec = ROAD_SPECS.find((o) => o.was); for (const o of oldLine(spec)) for (let k = 0; k < 2; k++) { const x = o.x + (q() - 0.5) * 9, z = o.z + (q() - 0.5) * 9, s = 0.72 + q() * 0.62, n = nearestRoad(x, z); if (lateClaim(x, z, s) || (n && n.d < n.half + 4.5 + 2 * s) || pts.some((p) => Math.abs(p.x - x) < 6 && Math.hypot(p.x - x, p.z - z) < 5.6)) continue; pts.push({ x, y: footOf(x, z, s), z, s, ry: q() * 6.28 }); } }   // the wood has closed over the old line
   occSettle();
-  for (const f of FIR_SPOTS) pts.push({ x: f.x, y: drawnHeight(f.x, f.z) - 0.2, z: f.z, s: f.s, ry: r() * 6.28 });
-  { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: drawnHeight(px, pz) - 0.3, z: pz, s, ry }); } }   // the far shore goes on to the south-east
+  for (const f of FIR_SPOTS) pts.push({ x: f.x, y: Math.min(drawnHeight(f.x, f.z) - 0.2, footOf(f.x, f.z, f.s)), z: f.z, s: f.s, ry: r() * 6.28 });
+  { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: Math.min(drawnHeight(px, pz) - 0.3, footOf(px, pz, s)), z: pz, s, ry }); } }   // the far shore goes on to the south-east
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
