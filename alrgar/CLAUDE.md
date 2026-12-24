@@ -345,7 +345,7 @@ These are learned the hard way. Follow them.
   - *Hiding* (`HIDE`, `gatherWalls`, `lookRound`): what stands behind a house or shop is skipped. The check is spread over six pictures (`chunkJob`); its boxes are smaller than the houses by one step, so walking never opens a hole.
   - *Direction of view:* plants and trees are filled by `inWedge`, people, animals and cars by `inSight`; both keep what throws a shadow into view (`shadowCount`). `sendOnly` uploads only the used part of a list. Plants take turns, one kind per picture (`GREEN`).
   - *Order:* things, ground (2), terrain (3), Mount Kettle (40), sky (50), so hidden pixels cost nothing.
-  - *Finish:* on phones `FinishPass` does glow, tone map, edges and grade in one go. **Whatever is added to the grade must be added there too.**
+  - *Finish:* on phones `FinishPass` does glow, tone map, edges and grade in one go. **Whatever is added to the grade must be added there too.** It also replaces a pixel that stands all alone (`nb`): leaves seen from the edge would draw dotted lines. Look at a plant from 60 cm after changing it.
   - Phones stop at 60 pictures a second. `DRES` lowers the sharpness above 25 ms and raises it below 18.4 ms.
   - To compare: `?hide=0`, `?wedge=0`, `?sight=0`, `?onepass=0`, `?multi=0`, `?pack=0` each turn one part off.
 - **Test mode hides loading bugs.** `?test=1` keeps every copy in memory and skips the last loading steps. After changes to loading, memory or materials run `test/phone.py`: it is the only test that opens the game the way a player does. `?test=1&drop=1` lets the copies go in test mode too.

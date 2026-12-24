@@ -1428,11 +1428,13 @@ class FinishPass extends Pass {
     vec3 dn( vec3 c ) { return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
     vec3 up( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 1e-3 ); }
     ` + g.replace(/c\.r = texture2D[^\n]*\n/, `c = texture2D( tDiffuse, vUv ).rgb;
-      { vec2 px = 1.0 / uRes; float m = lm( c ), a = lm( texture2D( tDiffuse, vUv + px * vec2( - 0.5, - 0.5 ) ).rgb ), b = lm( texture2D( tDiffuse, vUv + px * vec2( 0.5, - 0.5 ) ).rgb ), d = lm( texture2D( tDiffuse, vUv + px * vec2( - 0.5, 0.5 ) ).rgb ), e = lm( texture2D( tDiffuse, vUv + px * vec2( 0.5, 0.5 ) ).rgb );
+      { vec2 px = 1.0 / uRes; vec3 A = texture2D( tDiffuse, vUv + px * vec2( - 0.5, - 0.5 ) ).rgb, B = texture2D( tDiffuse, vUv + px * vec2( 0.5, - 0.5 ) ).rgb, D = texture2D( tDiffuse, vUv + px * vec2( - 0.5, 0.5 ) ).rgb, E = texture2D( tDiffuse, vUv + px * vec2( 0.5, 0.5 ) ).rgb; float m = lm( c ), a = lm( A ), b = lm( B ), d = lm( D ), e = lm( E );
+        vec3 nb = max( ( A + B + D + E - c ) / 3.0, 0.0 );   /* exactly the pixels round this one, without it */
         float lo = min( m, min( min( a, b ), min( d, e ) ) ), hi = max( m, max( max( a, b ), max( d, e ) ) );
         if ( hi - lo > max( 0.04, hi * 0.125 ) ) {   /* a hard edge: average along it, never across it */
           vec2 dir = vec2( ( d + e ) - ( a + b ), ( a + d ) - ( b + e ) ); dir = clamp( dir / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( a + b + d + e ) * 0.03, 0.008 ) ), - 6.0, 6.0 ) * px;
           vec3 s1 = 0.5 * ( dn( texture2D( tDiffuse, vUv - dir / 6.0 ).rgb ) + dn( texture2D( tDiffuse, vUv + dir / 6.0 ).rgb ) ), s2 = 0.5 * s1 + 0.25 * ( dn( texture2D( tDiffuse, vUv - dir * 0.5 ).rgb ) + dn( texture2D( tDiffuse, vUv + dir * 0.5 ).rgb ) ); float l2 = lm( up( s2 ) ); c = up( l2 < lo || l2 > hi ? s1 : s2 );
+          c = mix( c, nb, 0.85 * smoothstep( 0.55, 0.95, abs( ( a + b + d + e ) * 0.25 - m ) / ( hi - lo ) ) );   /* a pixel that stands all alone (a leaf seen from its edge) gives way to its neighbours */
         } }
       c = sRGBTransferOETF( vec4( AgXToneMapping( c + texture2D( tGlow, vUv ).rgb ), 1.0 ) ).rgb;
 `) }); if (!this.material.fragmentShader.includes('AgXToneMapping( c + ')) console.warn('finish pass: the grade changed'); this.q = new FullScreenQuad(this.material);
