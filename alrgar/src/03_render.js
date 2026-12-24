@@ -4,6 +4,7 @@
 // =====================================================================================
 const canvasEl = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: TEST_MODE });
+{ const gl = renderer.getContext(), f = gl.blendFuncSeparate.bind(gl); gl.blendFuncSeparate = (a, b, c, d) => (a === gl.SRC_ALPHA && b === gl.ONE ? f(a, b, gl.ZERO, gl.ONE) : f(a, b, c, d)); }   // added light (rain, glows) must leave the alpha of the picture alone: wet ground writes there how much it mirrors
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -159,7 +160,7 @@ const MARKINGS_GLSL = `
     #ifdef ROAD_WEAR
     { // cracks, tar repairs and stains, laid out along the road; low noise thins them so the 12 m tile never reads as one
       vec3 wr = texture2D( uWear, vec2( lat, along ) / 12.0 + 0.13 ).xyz; float thin = smoothstep( 0.3, 0.62, texture2D( uNoise, vWP.xz * 0.013 + 0.31 ).b * 0.6 + texture2D( uNoise, vWP.xz * 0.004 ).g * 0.5 ), age = ( uRoadP.w > 1.5 ? 1.0 : 0.8 ) * thin;
-      tarMask = wr.y * age; float crack = wr.x * age * ( 1.0 - 0.6 * wr.y );
+      tarMask = wr.y * age; float crack = wr.x * age * ( 1.0 - 0.6 * wr.y ); crackF = max( crack, 0.8 * tarMask );
       diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.56, 0.56, 0.58 ), tarMask * 0.85 ); diffuseColor.rgb *= 1.0 - 0.68 * crack; diffuseColor.rgb *= 1.0 - 0.3 * wr.z * ( 0.4 + 0.6 * thin );
     }
     #endif
@@ -319,7 +320,7 @@ function wetMat(o = {}) {
           float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = ${(+o.fray).toFixed(2)};
           float fl = dot( diffuseColor.rgb, vec3( 0.333 ) ) / max( dot( diffuse, vec3( 0.333 ) ), 1e-3 ) * ${gain ? (1 / (0.2126 * SCAN_CAL[o.tex.scan][0] + 0.7152 * SCAN_CAL[o.tex.scan][1] + 0.0722 * SCAN_CAL[o.tex.scan][2])).toFixed(3) : '1.0'};
           diffuseColor.a = clamp( ( vEdge - W * ( 0.1 + 0.95 * smoothstep( 0.3, 0.7, fn ) ) ) / ( W * 0.3 ) + 0.5 + ( fl - 1.0 ) * 0.9 * step( vEdge, W * 1.3 ), 0.0, 1.0 ); }` : ''}
-        float paintMask = 0.0;
+        float paintMask = 0.0, crackF = 0.0;
         float macro = texture2D( uNoise, vWP.xz * 0.0125 ).r;
         diffuseColor.rgb *= 0.84 + 0.32 * macro;
         ${oxide ? `{   // sheet iron: every sheet has its own tone and its own share of rust, more in some reaches of the wall than others. The redder the tint it is built with, the more of it has gone
@@ -349,8 +350,8 @@ function wetMat(o = {}) {
         ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         float filmR = 0.0;
-        ${film ? `{ float fs = ${mark ? 'texture2D( uNoise, vec2( vRoadUV.x * 0.17, vRoadUV.y * 0.023 ) ).g * 0.5 + texture2D( uNoise, vec2( vRoadUV.x * 0.55 + 0.3, vRoadUV.y * 0.075 ) ).b * 0.32' : 'texture2D( uNoise, vWP.xz * vec2( 0.06, 0.09 ) ).g * 0.5 + texture2D( uNoise, vWP.xz * 0.21 + 0.3 ).b * 0.32'} + texture2D( uNoise, vWP.xz * 0.6 ).r * 0.18;
-          filmR = smoothstep( 0.36, 0.52, fs ) * smoothstep( 0.55, 0.85, uWet ); }   /* rain on asphalt: a skin of water nearly everywhere that mirrors the sky, with dark streaks along the road where the stones stand out of it */` : ''}
+        ${film ? `{ float fs = ${mark ? 'texture2D( uNoise, vec2( vRoadUV.x * 0.24, vRoadUV.y * 0.034 ) ).g * 0.5 + texture2D( uNoise, vec2( vRoadUV.x * 0.8 + 0.3, vRoadUV.y * 0.085 ) ).b * 0.32' : 'texture2D( uNoise, vWP.xz * vec2( 0.06, 0.09 ) ).g * 0.5 + texture2D( uNoise, vWP.xz * 0.21 + 0.3 ).b * 0.32'} + texture2D( uNoise, vWP.xz * 0.6 ).r * 0.18;
+          filmR = ( 0.3 + 0.7 * smoothstep( 0.3, 0.47, fs ) ) * ( 1.0 - 0.85 * crackF ) * smoothstep( 0.55, 0.85, uWet )${mark ? '' : ' * smoothstep( 0.8, 0.97, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y )'}; }   /* rain on asphalt: a skin of water nearly everywhere that mirrors the sky, with dark streaks along the road where the stones stand out of it */` : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
         diffuseColor.rgb *= mix( 1.0, 0.68, max( puddle, filmR * 0.3 ) );
         float tide = 0.0; ${splat ? `tide = 1.0 - smoothstep( 0.06, 0.34, vWP.y - ( ${WORLD.waterLevel.toFixed(2)} ) - ( nB - 0.5 ) * 0.16 - ( nS - 0.5 ) * 0.08 ); diffuseColor.rgb *= mix( 1.0, 0.5, tide );` : ''}   // sand the last wave reached is dark and shines`)
@@ -375,7 +376,7 @@ function wetMat(o = {}) {
           float sky = smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y );
           ${mark ? `{ vec2 px = dFdx( vWP.xz ), py = dFdy( vWP.xz ); float ax = dFdx( vRoadUV.y ), ay = dFdy( vRoadUV.y ); vec2 rd = normalize( vec2( py.y * ax - px.y * ay, px.x * ay - py.x * ax ) + 1e-9 ), rh = rW.xz / max( length( rW.xz ), 1e-4 );
             float hi = 0.025 + 0.62 * abs( rh.x * rd.y - rh.y * rd.x ) * ( 0.55 + 0.9 * hn ); sky = smoothstep( hi * 0.72, hi + 0.05, rW.y ); }   /* along a road the sky is open nearly down to the horizon */` : ''}
-          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${glint ? ' reflectedLight.directDiffuse *= 1.0 - 0.5 * uNightW * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
+          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${film ? ' reflectedLight.indirectSpecular *= mix( 1.0, 0.3 + 0.7 * max( filmR, puddle ), wetF );' : ''}${glint ? ' reflectedLight.directDiffuse *= 1.0 - 0.5 * uNightW * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${glint ? `

@@ -694,6 +694,7 @@ async function loadScans(onProgress) {
 // =====================================================================================
 const canvasEl = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: TEST_MODE });
+{ const gl = renderer.getContext(), f = gl.blendFuncSeparate.bind(gl); gl.blendFuncSeparate = (a, b, c, d) => (a === gl.SRC_ALPHA && b === gl.ONE ? f(a, b, gl.ZERO, gl.ONE) : f(a, b, c, d)); }   // added light (rain, glows) must leave the alpha of the picture alone: wet ground writes there how much it mirrors
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -849,7 +850,7 @@ const MARKINGS_GLSL = `
     #ifdef ROAD_WEAR
     { // cracks, tar repairs and stains, laid out along the road; low noise thins them so the 12 m tile never reads as one
       vec3 wr = texture2D( uWear, vec2( lat, along ) / 12.0 + 0.13 ).xyz; float thin = smoothstep( 0.3, 0.62, texture2D( uNoise, vWP.xz * 0.013 + 0.31 ).b * 0.6 + texture2D( uNoise, vWP.xz * 0.004 ).g * 0.5 ), age = ( uRoadP.w > 1.5 ? 1.0 : 0.8 ) * thin;
-      tarMask = wr.y * age; float crack = wr.x * age * ( 1.0 - 0.6 * wr.y );
+      tarMask = wr.y * age; float crack = wr.x * age * ( 1.0 - 0.6 * wr.y ); crackF = max( crack, 0.8 * tarMask );
       diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.56, 0.56, 0.58 ), tarMask * 0.85 ); diffuseColor.rgb *= 1.0 - 0.68 * crack; diffuseColor.rgb *= 1.0 - 0.3 * wr.z * ( 0.4 + 0.6 * thin );
     }
     #endif
@@ -1009,7 +1010,7 @@ function wetMat(o = {}) {
           float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = ${(+o.fray).toFixed(2)};
           float fl = dot( diffuseColor.rgb, vec3( 0.333 ) ) / max( dot( diffuse, vec3( 0.333 ) ), 1e-3 ) * ${gain ? (1 / (0.2126 * SCAN_CAL[o.tex.scan][0] + 0.7152 * SCAN_CAL[o.tex.scan][1] + 0.0722 * SCAN_CAL[o.tex.scan][2])).toFixed(3) : '1.0'};
           diffuseColor.a = clamp( ( vEdge - W * ( 0.1 + 0.95 * smoothstep( 0.3, 0.7, fn ) ) ) / ( W * 0.3 ) + 0.5 + ( fl - 1.0 ) * 0.9 * step( vEdge, W * 1.3 ), 0.0, 1.0 ); }` : ''}
-        float paintMask = 0.0;
+        float paintMask = 0.0, crackF = 0.0;
         float macro = texture2D( uNoise, vWP.xz * 0.0125 ).r;
         diffuseColor.rgb *= 0.84 + 0.32 * macro;
         ${oxide ? `{   // sheet iron: every sheet has its own tone and its own share of rust, more in some reaches of the wall than others. The redder the tint it is built with, the more of it has gone
@@ -1039,8 +1040,8 @@ function wetMat(o = {}) {
         ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         float filmR = 0.0;
-        ${film ? `{ float fs = ${mark ? 'texture2D( uNoise, vec2( vRoadUV.x * 0.17, vRoadUV.y * 0.023 ) ).g * 0.5 + texture2D( uNoise, vec2( vRoadUV.x * 0.55 + 0.3, vRoadUV.y * 0.075 ) ).b * 0.32' : 'texture2D( uNoise, vWP.xz * vec2( 0.06, 0.09 ) ).g * 0.5 + texture2D( uNoise, vWP.xz * 0.21 + 0.3 ).b * 0.32'} + texture2D( uNoise, vWP.xz * 0.6 ).r * 0.18;
-          filmR = smoothstep( 0.36, 0.52, fs ) * smoothstep( 0.55, 0.85, uWet ); }   /* rain on asphalt: a skin of water nearly everywhere that mirrors the sky, with dark streaks along the road where the stones stand out of it */` : ''}
+        ${film ? `{ float fs = ${mark ? 'texture2D( uNoise, vec2( vRoadUV.x * 0.24, vRoadUV.y * 0.034 ) ).g * 0.5 + texture2D( uNoise, vec2( vRoadUV.x * 0.8 + 0.3, vRoadUV.y * 0.085 ) ).b * 0.32' : 'texture2D( uNoise, vWP.xz * vec2( 0.06, 0.09 ) ).g * 0.5 + texture2D( uNoise, vWP.xz * 0.21 + 0.3 ).b * 0.32'} + texture2D( uNoise, vWP.xz * 0.6 ).r * 0.18;
+          filmR = ( 0.3 + 0.7 * smoothstep( 0.3, 0.47, fs ) ) * ( 1.0 - 0.85 * crackF ) * smoothstep( 0.55, 0.85, uWet )${mark ? '' : ' * smoothstep( 0.8, 0.97, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y )'}; }   /* rain on asphalt: a skin of water nearly everywhere that mirrors the sky, with dark streaks along the road where the stones stand out of it */` : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
         diffuseColor.rgb *= mix( 1.0, 0.68, max( puddle, filmR * 0.3 ) );
         float tide = 0.0; ${splat ? `tide = 1.0 - smoothstep( 0.06, 0.34, vWP.y - ( ${WORLD.waterLevel.toFixed(2)} ) - ( nB - 0.5 ) * 0.16 - ( nS - 0.5 ) * 0.08 ); diffuseColor.rgb *= mix( 1.0, 0.5, tide );` : ''}   // sand the last wave reached is dark and shines`)
@@ -1065,7 +1066,7 @@ function wetMat(o = {}) {
           float sky = smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y );
           ${mark ? `{ vec2 px = dFdx( vWP.xz ), py = dFdy( vWP.xz ); float ax = dFdx( vRoadUV.y ), ay = dFdy( vRoadUV.y ); vec2 rd = normalize( vec2( py.y * ax - px.y * ay, px.x * ay - py.x * ax ) + 1e-9 ), rh = rW.xz / max( length( rW.xz ), 1e-4 );
             float hi = 0.025 + 0.62 * abs( rh.x * rd.y - rh.y * rd.x ) * ( 0.55 + 0.9 * hn ); sky = smoothstep( hi * 0.72, hi + 0.05, rW.y ); }   /* along a road the sky is open nearly down to the horizon */` : ''}
-          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${glint ? ' reflectedLight.directDiffuse *= 1.0 - 0.5 * uNightW * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
+          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${film ? ' reflectedLight.indirectSpecular *= mix( 1.0, 0.3 + 0.7 * max( filmR, puddle ), wetF );' : ''}${glint ? ' reflectedLight.directDiffuse *= 1.0 - 0.5 * uNightW * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${glint ? `
@@ -1589,7 +1590,7 @@ function farInit() {
   // 1: which way each surface faces, and how far away it is
   FARL.nq = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
     uniform sampler2D tDepth; uniform mat4 uProjInv, uCamWorld; uniform vec2 uTexel; varying vec2 vUv;
-    vec3 vpos( vec2 uv ) { float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
+    vec3 vpos( vec2 uv ) { vec2 sz = vec2( textureSize( tDepth, 0 ) ); uv = ( floor( uv * sz + 0.25 ) + 0.5 ) / sz;   /* the middle of a half-size pixel lies on the corner of four real ones: always take the same of them, or flat ground gets stripes */ float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
     void main() {
       if ( texture2D( tDepth, vUv ).x >= 1.0 ) { gl_FragColor = vec4( 0.0 ); return; }
       vec3 P = vpos( vUv ), l = P - vpos( vUv - vec2( uTexel.x, 0.0 ) ), r = vpos( vUv + vec2( uTexel.x, 0.0 ) ) - P, b = P - vpos( vUv - vec2( 0.0, uTexel.y ) ), t = vpos( vUv + vec2( 0.0, uTexel.y ) ) - P;
@@ -1627,11 +1628,11 @@ function farInit() {
         vec2 g = uCamPos.xz + f * len * 0.5 + f * position.x * ( len * 0.5 + 1.0 ) + vec2( - f.y, f.x ) * position.z * iG.z; gl_Position = projectionMatrix * viewMatrix * vec4( g.x, iG.x + position.y * iG.y, g.y, 1.0 ); }`,
     fragmentShader: `uniform sampler2D tN, tScene, uNoise; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK; flat varying vec4 vP, vD, vL; flat varying float vSee;
       void main() {
-        if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.93 ) discard;
+        if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.8 ) discard;
         vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); L /= max( d, 1e-4 ); if ( L.y <= 0.0 ) discard;
         vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nl = L.y, nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.088, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
         float s = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 330.0;
-        float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.93, 0.99, q.y ) * vSee;
+        float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.8, 0.94, q.y ) * vSee;
         vec4 sc = texture2D( tScene, uv ); s *= clamp( sc.a - 1.0, 0.0, 1.0 ); if ( s <= 0.0 ) discard; vec3 c = sc.rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) );
         s *= 0.6 + 0.8 * smoothstep( 0.3, 0.7, texture2D( uNoise, wp.xz * 0.37 ).g * 0.5 + texture2D( uNoise, wp.xz * 1.3 ).b * 0.5 ); float mp = max( sc.r, max( sc.g, sc.b ) ); vec3 k = vL.rgb * s * mx / ( 1.0 + 7.0 * mx ) / max( sc.rgb, vec3( 0.1 * mp + 1e-6 ) );   /* the picture is multiplied by this: take its own colour out, so the streak has the lamp's and nothing else */
          gl_FragColor = vec4( k * 60.0 / ( 60.0 + max( k.r, max( k.g, k.b ) ) ), 0.0 );
@@ -2204,15 +2205,15 @@ function buildMaterials() {
   MATS.roadMain = wetMat({ tex: TEX.asphalt, markings: true, centerLine: true, parkLines: true, roadHalf: WORLD.mainStreet.roadHalf, puddles: 0.9, reflect: refl, wetDark: 0.27, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
   MATS.roadPlain = wetMat({ tex: TEX.asphalt, markings: true, roadHalf: 5, puddles: 0.9, reflect: refl, wetDark: 0.27, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
   MATS.roadHwy = wetMat({ tex: TEX.asphalt, fray: 0.15, markings: true, centerLine: true, edgeLines: true, roadHalf: 3.7, puddles: 0.8, reflect: refl, wetDark: 0.27, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.9, polygonOffset: true });
-  MATS.roadRes = wetMat({ tex: TEX.asphalt, fray: 0.24, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.27, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
-  MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.27, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
-  MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.27, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
+  MATS.roadRes = wetMat({ tex: TEX.asphalt, fray: 0.24, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.33, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
+  MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.33, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
+  MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.33, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
   MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.44, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
   MATS.spur = wetMat({ color: 0x8f8069, tex: TEX.gravel, fray: 0.7, puddles: 0.45, reflect: refl, wetDark: 0.6, wetRough: 0.6, wetReflect: 0.18, normalScale: 0.9, polygonOffset: true });   // a logging road: old gravel gone to earth
   MATS.spurEdge = wetMat({ color: 0x867861, tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.66, wetRough: 0.74, wetReflect: 0.08, normalScale: 1.2, polygonOffset: true });
   MATS.rut = wetMat({ color: 0x6b5c49, tex: TEX.gravel, fray: 0.6, puddles: 1.25, reflect: refl, wetDark: 0.55, wetRough: 0.42, wetReflect: 0.3, normalScale: 0.6, polygonOffset: true }); MATS.rut.polygonOffsetUnits = -8;
-  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.54, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
-  MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
+  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.42, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
+  MATS.concrete = wetMat({ tex: TEX.concrete, film: true, puddles: 0.35, reflect: refl, wetDark: 0.4, wetRough: 0.4, wetReflect: 0.42 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.44, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
   MATS.siding = wetMat({ grime: true, tex: TEX.siding, vcol: true, wetDark: 0.85, wetRough: 0.75, wetScale: 0.45, normalScale: 0.9 });
@@ -9323,11 +9324,11 @@ function underCell(ci, cj) {
   for (let k = 0; k < 46; k++) {
     const x = (ci + r()) * cs, z = (cj + r()) * cs, a = r(), b = r(), ry = r() * 6.28, sz = 0.72 + r() * 0.6, tn = 0.78 + r() * 0.4; if (occGet(x, z)) continue;
     const nr = nearestRoad(x, z), d = nr ? nr.d - nr.half : 99; if (d < 1.2) continue; const s = Math.min(x - shoreX(z), mainlandX(z) - x); if (s > -3) continue;
-    const lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), wild = 1 - lawn, patch = fbm(x * 0.07, z * 0.07, 2, 61), y = () => drawnHeight(x, z) - 0.04; let id = null, f = 1;
+    const lawn = clamp(Math.max(openAt(x, z), coreMask(x, z) * 0.9), 0, 1), wild = 1 - lawn, patch = fbm(x * 0.07, z * 0.07, 2, 61), y = () => drawnHeight(x, z) - 0.04; let id = null, f = 1, lit = 1;
     if (s > -15) id = a < 0.62 ? 'dry' : a < 0.74 ? 'weed' : a < 0.8 ? 'tuft' : null;                                                                    // the bluff above the beach
     else if (wild > 0.5 && d < 5.5 && !(nr && nr.road.spec.was)) { if (a > 0.86 && d > 3.0) id = 'fern'; else if (a < 0.1) id = 'weed'; else continue; }  // the verge: its grass comes below
     else if (wild > 0.5) id = a < 0.05 + 0.34 * smooth(0.36, 0.62, patch) ? 'fern' : a > 0.44 && a < 0.46 + 0.16 * smooth(0.42, 0.66, 1 - patch) ? 'salal' : a > 0.68 && a < 0.79 ? 'stick' : a > 0.79 && a < 0.86 ? 'tuft' : a > 0.985 ? (b < 0.4 ? 'stump' : 'log') : null;
-    else { const wall = occGet(x + 2, z) === 2 || occGet(x - 2, z) === 2 || occGet(x, z + 2) === 2 || occGet(x, z - 2) === 2; if (!paved(x, z) && (wall ? a < 0.3 : a < 0.014 * smooth(0.62, 0.8, patch))) { id = b < 0.6 ? 'tuft' : b < 0.92 ? 'dry' : 'weed'; f = wall ? 0.42 : 0.26; } }   // lawns: only what the mower misses
+    else { const wall = occGet(x + 2, z) === 2 || occGet(x - 2, z) === 2 || occGet(x, z + 2) === 2 || occGet(x, z - 2) === 2; if (!paved(x, z) && (wall ? a < 0.3 : a < 0.014 * smooth(0.62, 0.8, patch))) { id = !wall || b < 0.78 ? 'sward' : b < 0.92 ? 'dry' : 'weed'; f = wall ? 0.4 : 0.36; lit = 1.5; } }   // lawns: only what the mower misses, pale and feathery like the grass it stands in
     if (!id) continue; const w = (b - 0.5) * 0.14;
     if (id === 'log') { const len = 4 + r() * 9, R = 0.2 + r() * 0.3, c = Math.cos(ry), sn = Math.sin(ry); if (occRectMax(x, z, len + 1, 2, ry) || d < len / 2 + 1.5) continue; const H = [0, 1, 2, 3, 4, 5, 6].map((i) => { const u = (i / 6 - 0.5) * len; return drawnHeight(x + c * u, z - sn * u); }), h0 = H[0], h1 = H[6]; let gap = 0, rise = 0; H.forEach((v, i) => { const e = lerp(h0, h1, i / 6) - v; gap = Math.max(gap, e); rise = Math.max(rise, -e); }); if (gap + rise > R * 1.3) continue; m.compose(pv.set(x, (h0 + h1) / 2 - gap * 0.75 + R * 0.55, z), q.setFromEuler(e.set(0, ry, Math.atan2(h1 - h0, len), 'YXZ')), sv.set(len, R, R)); const h = Math.abs(Math.sin(x * 12.9 + z * 78.2)), kd = h > 0.45 ? 'log' : 'logb', L = Float32Array.from(m.elements); (out[kd] || (out[kd] = [])).push([x, z, L, tn, tn, tn]);
       // a nurse log: ferns and seedlings root in the moss on its back, and more ferns stand along its sides
@@ -9338,7 +9339,7 @@ function underCell(ci, cj) {
         const e = 0.8; up.set(drawnHeight(X - e, Z) - drawnHeight(X + e, Z), 2 * e * 1.5, drawnHeight(X, Z - e) - drawnHeight(X, Z + e)).normalize(); m.compose(pv.set(X, drawnHeight(X, Z) - 0.05, Z), q.setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, a2)), sv.set(sx, sy, sz2)); const wm = w * 0.5 - 0.06; (out.salal || (out.salal = [])).push([X, Z, Float32Array.from(m.elements), t2 * (1 + wm) * 0.84, t2 * 0.79, t2 * (1 - wm) * 0.96]); };
       lay(x, z, sz * (1.0 + 0.4 * b), sz * 1.15 * H, sz * (1.4 - 0.4 * b), ry, tn * 0.76);
       for (let j = 0, n = 1 + Math.floor(rq() * 3.4), a0 = rq() * 6.28; j < n; j++) { const a1 = a0 + (rq() - 0.5) * 2.2, dd = (0.75 + rq() * 0.85) * sz, X = x + Math.cos(a1) * dd * (1 + j * 0.45), Z = z + Math.sin(a1) * dd * (1 + j * 0.45), g = sz * (0.55 + rq() * 0.45), n2 = nearestRoad(X, Z), t3 = rq(); if (occGet(X, Z) || occGet(X + 0.7, Z) || occGet(X - 0.7, Z) || occGet(X, Z + 0.7) || occGet(X, Z - 0.7) || (n2 && n2.d - n2.half < 3.2) || paved(X, Z)) continue; lay(X, Z, g * (0.9 + 0.4 * t3), g * (0.7 + 0.4 * rq()), g * 1.1, rq() * 6.28, tn * (0.68 + 0.16 * t3)); } }
-    else put(id, x, y(), z, sz * f, sz * f * (0.85 + r() * 0.35), sz * f, ry, tn, 0, w);
+    else put(id, x, y() - (lit > 1 ? 0.02 : 0), z, sz * f, sz * f * (0.85 + r() * 0.35), sz * f, ry, tn * lit, 0, w);
   }
   // the verge: grass nobody mows, in drifts. Tall and thick in the middle of a drift, low and thin where it runs out, green in the damp stretches and bleached in the dry ones
   const mx = (ci + 0.5) * cs, mz = (cj + 0.5) * cs, near = nearestRoad(mx, mz); if (!near || near.d - near.half > 12) return out;
@@ -9421,10 +9422,10 @@ const TOD = [
   { h: 3.5, ev: -6.3, fog: '#111819', fogH: 0.025, fogB: 0.0026, skyZ: '#030505', cloud: '#080b0c', sunI: 0.03, sunCol: '#8aa0bf', elev: 58, envI: 0.15, exp: 1.4, lamps: 1, win: 0.2, night: 1, sat: 0.7, con: 1.12, gam: 0.95, lift: [0.002, 0.006, 0.008], gain: [1, 1, 1], sh: [0.9, 1.02, 1.05], hi: [1.02, 1.0, 0.95], vig: 0.55, hem: 11, amb: 0.0 },
   { h: 5.3, ev: -5.75, fog: '#1a2426', fogH: 0.011, fogB: 0.0014, skyZ: '#0b1012', cloud: '#141b1d', sunI: 0.08, sunCol: '#9aaac0', elev: 58, envI: 0.25, exp: 1.5, lamps: 1, win: 0.25, night: 0.95, sat: 0.82, con: 1.08, gam: 0.96, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.92, 1.02, 1.06], hi: [1.03, 1.0, 0.95], vig: 0.45, hem: 12, amb: 0.02 },
   { h: 6.6, ev: -4.95, fog: '#48545b', fogH: 0.006, fogB: 0.0009, skyZ: '#36424c', cloud: '#46525a', sunI: 0.5, sunCol: '#b9c3d0', elev: 62, envI: 0.6, exp: 1.45, lamps: 0.6, win: 0.5, night: 0.4, sat: 0.94, con: 1.16, gam: 0.9, lift: [0.002, 0.004, 0.006], gain: [1, 1, 1], sh: [0.94, 1.0, 1.05], hi: [1.0, 1.0, 0.98], vig: 0.38, hem: 6, amb: 0.1 },
-  { h: 8.0, ev: -3.5, fog: '#7f898a', fogH: 0.0012, fogB: 0.00026, skyZ: '#99a3a5', cloud: '#7d8789', sunI: 1.15, sunCol: '#dfe6ea', elev: 64, envI: 0.96, exp: 1.62, lamps: 0, win: 0.45, night: 0, sat: 1.08, con: 1.38, gam: 0.86, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.02, 1.0, 0.97], vig: 0.3, hem: 0.8, amb: 0.16 },
-  { h: 12.0, ev: -3.3, fog: '#8f9899', fogH: 0.0007, fogB: 0.00018, skyZ: '#b3bbbc', cloud: '#929b9c', sunI: 1.5, sunCol: '#eaeff1', elev: 68, envI: 0.98, exp: 1.55, lamps: 0, win: 0.35, night: 0, sat: 1.08, con: 1.4, gam: 0.85, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.02, 1.0, 0.97], vig: 0.28, hem: 0.3, amb: 0.18 },
-  { h: 15.8, ev: -3.55, fog: '#808988', fogH: 0.0009, fogB: 0.00022, skyZ: '#9aa2a2', cloud: '#7e8787', sunI: 1.15, sunCol: '#e6e6e0', elev: 64, envI: 0.96, exp: 1.68, lamps: 0, win: 0.5, night: 0, sat: 1.07, con: 1.4, gam: 0.85, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.95, 1.01, 1.04], hi: [1.03, 1.0, 0.96], vig: 0.3, hem: 0.4, amb: 0.16 },
-  { h: 16.7, ev: -4.15, fog: '#69747a', fogH: 0.0013, fogB: 0.0003, skyZ: '#76818a', cloud: '#687279', sunI: 0.9, sunCol: '#dcd8cf', elev: 63, envI: 0.87, exp: 1.72, lamps: 0.3, win: 0.7, night: 0.1, sat: 1.06, con: 1.36, gam: 0.86, lift: [0.0, 0.002, 0.004], gain: [1, 1, 1], sh: [0.93, 1.0, 1.06], hi: [1.04, 1.0, 0.94], vig: 0.33, hem: 0.9, amb: 0.14 },
+  { h: 8.0, ev: -3.5, fog: '#82888b', fogH: 0.0012, fogB: 0.00026, skyZ: '#9ca2a6', cloud: '#80868a', sunI: 1.15, sunCol: '#dfe6ea', elev: 64, envI: 0.96, exp: 1.62, lamps: 0, win: 0.45, night: 0, sat: 1.08, con: 1.38, gam: 0.86, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.96, 1.0, 1.04], hi: [1.01, 1.0, 0.99], vig: 0.3, hem: 0.8, amb: 0.16 },
+  { h: 12.0, ev: -3.3, fog: '#92979a', fogH: 0.0007, fogB: 0.00018, skyZ: '#b7bbbe', cloud: '#959a9d', sunI: 1.5, sunCol: '#eaeff1', elev: 68, envI: 0.98, exp: 1.55, lamps: 0, win: 0.35, night: 0, sat: 1.08, con: 1.4, gam: 0.85, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.96, 1.0, 1.04], hi: [1.01, 1.0, 0.99], vig: 0.28, hem: 0.3, amb: 0.18 },
+  { h: 15.8, ev: -3.55, fog: '#83888b', fogH: 0.0009, fogB: 0.00022, skyZ: '#9da1a5', cloud: '#81868a', sunI: 1.15, sunCol: '#e6e6e0', elev: 64, envI: 0.96, exp: 1.68, lamps: 0, win: 0.5, night: 0, sat: 1.07, con: 1.4, gam: 0.85, lift: [0.0, 0.001, 0.002], gain: [1, 1, 1], sh: [0.96, 1.0, 1.04], hi: [1.015, 1.0, 0.985], vig: 0.3, hem: 0.4, amb: 0.16 },
+  { h: 16.7, ev: -4.15, fog: '#69747a', fogH: 0.0013, fogB: 0.0003, skyZ: '#76818a', cloud: '#687279', sunI: 0.9, sunCol: '#dcd8cf', elev: 63, envI: 0.87, exp: 1.72, lamps: 0.3, win: 0.7, night: 0.1, sat: 1.06, con: 1.36, gam: 0.86, lift: [0.0, 0.002, 0.004], gain: [1, 1, 1], sh: [0.93, 1.0, 1.06], hi: [1.025, 1.0, 0.965], vig: 0.33, hem: 0.9, amb: 0.14 },
   { h: 17.2, ev: -4.65, fog: '#4c585f', fogH: 0.0021, fogB: 0.00045, skyZ: '#3a4652', cloud: '#48545d', sunI: 0.55, sunCol: '#cdc3b6', elev: 62, envI: 0.69, exp: 1.9, lamps: 1, win: 0.9, night: 0.35, sat: 1.0, con: 1.33, gam: 0.87, lift: [0.001, 0.003, 0.005], gain: [1, 1, 1], sh: [0.92, 1.0, 1.07], hi: [1.06, 1.0, 0.9], vig: 0.38, hem: 2.2, amb: 0.1 },
   { h: 18.6, ev: -5.35, fog: '#212d34', fogH: 0.0046, fogB: 0.0008, skyZ: '#121a21', cloud: '#1c252c', sunI: 0.14, sunCol: '#8fa0b8', elev: 58, envI: 0.32, exp: 1.6, lamps: 1, win: 0.95, night: 0.8, sat: 0.94, con: 1.16, gam: 0.95, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.02, 1.07], hi: [1.07, 1.0, 0.9], vig: 0.42, hem: 12, amb: 0.03 },
   { h: 21.0, ev: -5.8, fog: '#152021', fogH: 0.0075, fogB: 0.0011, skyZ: '#060909', cloud: '#0c1213', sunI: 0.06, sunCol: '#8aa0bf', elev: 58, envI: 0.24, exp: 1.55, lamps: 1, win: 0.85, night: 1, sat: 0.9, con: 1.08, gam: 0.97, lift: [0.002, 0.006, 0.009], gain: [1, 1, 1], sh: [0.9, 1.03, 1.06], hi: [1.06, 1.0, 0.9], vig: 0.45, hem: 14, amb: 0.0 },
@@ -9454,7 +9455,7 @@ function applyTimeAndWeather(dt) {
   const k = sampleTOD(STATE.hour), rain = STATE.rain;
   Object.assign(LOOK, k);
   // fog
-  const fogMul = (1 + rain * (0.5 + (1 - k.night) * 0.9)) * (1 + STATE.fogExtra * 4.0) * (STATE.fogScale ?? 1) * (STATE.indoor ? 0.28 : 1); // indoors the air is clear; the fog stays outside the glass
+  const fogMul = (1 + rain * (0.5 + (1 - k.night) * 0.2)) * (1 + STATE.fogExtra * 4.0) * (STATE.fogScale ?? 1) * (STATE.indoor ? 0.28 : 1); // indoors the air is clear; the fog stays outside the glass
   const fc = k.fog.clone();
   const gloom = 1 - 0.3 * smooth(0, 0.8, rain) * (1 - k.night);   // rain clouds: the whole sky darkens by day
   fc.multiplyScalar(gloom); k.skyZ.multiplyScalar(gloom); k.cloud.multiplyScalar(gloom);
@@ -9529,7 +9530,7 @@ function applyTimeAndWeather(dt) {
   // grade
   if (gradePass) {
     const gu = gradePass.uniforms;
-    gu.uSat.value = k.sat; gu.uDim.value = STATE.indoor ? 0 : smooth(0.3, 0.95, k.night); gu.uContrast.value = k.con; gu.uGamma.value.setScalar(k.gam); gu.uLift.value.set(...k.lift); gu.uGain.value.set(...k.gain);
+    gu.uSat.value = k.sat; gu.uDim.value = STATE.indoor ? 0 : smooth(0.3, 0.95, k.night); { const wd = smooth(0, 0.35, rain) * (1 - k.night) * (STATE.indoor ? 0 : 1); gu.uContrast.value = k.con + 0.1 * wd; gu.uGamma.value.setScalar(k.gam - 0.03 * wd); }   // rain washes the haze out of the air: wet things are dark and clear gu.uLift.value.set(...k.lift); gu.uGain.value.set(...k.gain);
     gu.uShadowTint.value.set(...k.sh); gu.uHighTint.value.set(...k.hi); gu.uVignette.value = k.vig; gu.uGrain.value = SETTINGS.grain ? 0.04 : 0.0;
   }
   VOL.density = 0.06 * fogMul * (0.6 + k.night * 0.6) * (1 + rain * 0.4) * (STATE.indoor ? 0.3 : 1);
@@ -10899,6 +10900,7 @@ const SHOTS = [
   { id: 'kettle-day', name: 'Mount Kettle from the marina', pos: V3(274, 6, 118), at: V3(-4300, 700, -1500), hour: 13, rain: 0, fog: 0.05 },
   { id: 'main-dusk', name: 'Main Street, dusk rain', ref: 'street', pos: V3(-1.4, 1.7, 172), at: V3(-0.2, 2.4, 40), hour: 17.55, rain: 0.55, fog: 0.15, mode: 'walk' },
   { id: 'main-night', name: 'Main Street, night', pos: V3(2.4, 1.65, 52), at: V3(-1.5, 2.6, -40), hour: 22.4, rain: 0.4, fog: 0.1, mode: 'walk' },
+  { id: 'main-rain', name: 'Main Street, grey rain', ref: 'street', pos: V3(-4.2, 3.4, 30), at: V3(2.2, 2.6, -60), hour: 16.45, rain: 0.35, fog: 0.05, mode: 'fly' },
   { id: 'main-day', name: 'Main Street, overcast noon', pos: V3(-2.2, 1.7, 128), at: V3(1.0, 3.0, 20), hour: 12.4, rain: 0.06, fog: 0.05, mode: 'walk' },
   { id: 'main-3am', name: '3 AM, the dead hour', pos: V3(0.8, 1.7, -40), at: V3(0.4, 2.0, 60), hour: 3.05, rain: 0.15, fog: 0.55, mode: 'walk' },
   { id: 'deacon', name: 'The Deacon', pos: V3(1.2, 1.05, 87.5), at: V3(4.6, 0.8, 95.5), hour: 21.6, rain: 0.6, fog: 0.1, mode: 'fly' },

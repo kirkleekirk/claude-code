@@ -65,6 +65,7 @@ const SHOTS = [
   { id: 'kettle-day', name: 'Mount Kettle from the marina', pos: V3(274, 6, 118), at: V3(-4300, 700, -1500), hour: 13, rain: 0, fog: 0.05 },
   { id: 'main-dusk', name: 'Main Street, dusk rain', ref: 'street', pos: V3(-1.4, 1.7, 172), at: V3(-0.2, 2.4, 40), hour: 17.55, rain: 0.55, fog: 0.15, mode: 'walk' },
   { id: 'main-night', name: 'Main Street, night', pos: V3(2.4, 1.65, 52), at: V3(-1.5, 2.6, -40), hour: 22.4, rain: 0.4, fog: 0.1, mode: 'walk' },
+  { id: 'main-rain', name: 'Main Street, grey rain', ref: 'street', pos: V3(-4.2, 3.4, 30), at: V3(2.2, 2.6, -60), hour: 16.45, rain: 0.35, fog: 0.05, mode: 'fly' },
   { id: 'main-day', name: 'Main Street, overcast noon', pos: V3(-2.2, 1.7, 128), at: V3(1.0, 3.0, 20), hour: 12.4, rain: 0.06, fog: 0.05, mode: 'walk' },
   { id: 'main-3am', name: '3 AM, the dead hour', pos: V3(0.8, 1.7, -40), at: V3(0.4, 2.0, 60), hour: 3.05, rain: 0.15, fog: 0.55, mode: 'walk' },
   { id: 'deacon', name: 'The Deacon', pos: V3(1.2, 1.05, 87.5), at: V3(4.6, 0.8, 95.5), hour: 21.6, rain: 0.6, fog: 0.1, mode: 'fly' },

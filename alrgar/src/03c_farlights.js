@@ -15,7 +15,7 @@ function farInit() {
   // 1: which way each surface faces, and how far away it is
   FARL.nq = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
     uniform sampler2D tDepth; uniform mat4 uProjInv, uCamWorld; uniform vec2 uTexel; varying vec2 vUv;
-    vec3 vpos( vec2 uv ) { float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
+    vec3 vpos( vec2 uv ) { vec2 sz = vec2( textureSize( tDepth, 0 ) ); uv = ( floor( uv * sz + 0.25 ) + 0.5 ) / sz;   /* the middle of a half-size pixel lies on the corner of four real ones: always take the same of them, or flat ground gets stripes */ float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
     void main() {
       if ( texture2D( tDepth, vUv ).x >= 1.0 ) { gl_FragColor = vec4( 0.0 ); return; }
       vec3 P = vpos( vUv ), l = P - vpos( vUv - vec2( uTexel.x, 0.0 ) ), r = vpos( vUv + vec2( uTexel.x, 0.0 ) ) - P, b = P - vpos( vUv - vec2( 0.0, uTexel.y ) ), t = vpos( vUv + vec2( 0.0, uTexel.y ) ) - P;
@@ -53,11 +53,11 @@ function farInit() {
         vec2 g = uCamPos.xz + f * len * 0.5 + f * position.x * ( len * 0.5 + 1.0 ) + vec2( - f.y, f.x ) * position.z * iG.z; gl_Position = projectionMatrix * viewMatrix * vec4( g.x, iG.x + position.y * iG.y, g.y, 1.0 ); }`,
     fragmentShader: `uniform sampler2D tN, tScene, uNoise; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK; flat varying vec4 vP, vD, vL; flat varying float vSee;
       void main() {
-        if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.93 ) discard;
+        if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.8 ) discard;
         vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); L /= max( d, 1e-4 ); if ( L.y <= 0.0 ) discard;
         vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nl = L.y, nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.088, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
         float s = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 330.0;
-        float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.93, 0.99, q.y ) * vSee;
+        float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.8, 0.94, q.y ) * vSee;
         vec4 sc = texture2D( tScene, uv ); s *= clamp( sc.a - 1.0, 0.0, 1.0 ); if ( s <= 0.0 ) discard; vec3 c = sc.rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) );
         s *= 0.6 + 0.8 * smoothstep( 0.3, 0.7, texture2D( uNoise, wp.xz * 0.37 ).g * 0.5 + texture2D( uNoise, wp.xz * 1.3 ).b * 0.5 ); float mp = max( sc.r, max( sc.g, sc.b ) ); vec3 k = vL.rgb * s * mx / ( 1.0 + 7.0 * mx ) / max( sc.rgb, vec3( 0.1 * mp + 1e-6 ) );   /* the picture is multiplied by this: take its own colour out, so the streak has the lamp's and nothing else */
          gl_FragColor = vec4( k * 60.0 / ( 60.0 + max( k.r, max( k.g, k.b ) ) ), 0.0 );
