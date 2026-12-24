@@ -29,7 +29,7 @@ function heroPose(p, K, t) {
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), a = L ? 5 : 8, swing = lerp(0.36, 0.62, run) + 0.3 * spr, back = 0.03 + lean * 0.5;
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.14 * run) * s * m, (-0.02 - 0.05 * rest - 0.06 * run) * s, true);
     fRot(a + 1, -lerp(0.15 + 0.05 * q * s, lerp(0.16 + 0.24 * Math.max(0, -sw), 1.42 + 0.22 * -sw + 0.18 * spr, run), m), -0.12 * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
-  fSolve(J, hx, hy, J[2]); walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
+  fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
   const reach = (s, w, x, y, z, ex, ey, ez, rx, ry) => { if (w < 0.004) return; const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S = a * 3, k = smooth(0, 1, w); let mx = Q[e] - (Q[S] + Q[h]) / 2, my = Q[e + 1] - (Q[S + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
     fIK(J, a, lerp(Q[h], x, k), lerp(Q[h + 1], y, k), lerp(Q[h + 2], z, k), lerp(mx, ex, k), lerp(my, ey, k), lerp(mz, ez, k)); fFollow(a + 2, rx * k, ry * k, 0); };
@@ -137,7 +137,7 @@ function torchRoom() {   // indoors the spot on the wall lights the rest of the 
 function heroBone(b, x, y, z, out) { const D = FOLK.data, o = HERO.row * FOLK.W * 4 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }
 function heroTooClose() { const dx = camera.position.x - HERO.p.x, dz = camera.position.z - HERO.p.z, d = Math.hypot(dx, dz); return camera.position.y - HERO.p.y < 2.1 && (d < 0.36 || (d < 0.9 && dx * Math.sin(CAM.yaw) + dz * Math.cos(CAM.yaw) < 0.42)); }   // no room for the camera: you see through his eyes for a moment
 function drawHero(t) {   // from updatePeople, among the others
-  const H = HERO; if (DRIVE.on && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
+  const H = HERO; if ((DRIVE.on || (DRIVE.act && DRIVE.act.kind !== 'walk')) && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
   if (!FOLK.on) { drawPerson(H.body, t); H.hand.set(H.p.x + Math.sin(H.yaw) * 0.4, H.p.y + 1.15, H.p.z + Math.cos(H.yaw) * 0.4); return; }
   H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); const e = FOLK.kinds[H.body.kind].ends[1]; heroBone(10, e[0] + 0.012, e[1] + 0.045, e[2] + 0.02, H.hand);
   if (H.torch > 0.35) { _tA.copy(H.beam); _tB.set(0, 1, 0).cross(_tA).normalize(); const up = _hw.crossVectors(_tA, _tB); _tM.makeBasis(_tB, up, _tA).setPosition(H.hand.x - _tA.x * 0.06, H.hand.y - _tA.y * 0.06, H.hand.z - _tA.z * 0.06); FOLK.prop('torch', _tM); }
@@ -157,11 +157,11 @@ function readPad(dt) {
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
 const ACTIONS = [], USE = { a: null, d: 0 };
 function findUse() {
-  let best = null, bd = 1e9; if (DRIVE.on) best = Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null; else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0); if (s < bd) { bd = s; best = a; } }
+  let best = null, bd = 1e9; if (DRIVE.act) best = null; else if (DRIVE.on) best = Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null; else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0); if (s < bd) { bd = s; best = a; } }
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : ''; if (best !== USE.a || label !== USE.label) { USE.a = best; USE.label = label; const el = $('use'); el.classList.toggle('on', !!best); if (best) $('useText').textContent = label; }
 }
 const GETOUT = { label: 'Get out', run: () => driveOut() };
-function lightKey() { if (DRIVE.on) carLights(); else setFlash(!flashOn); }
-function useIt() { if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
+function lightKey() { if (DRIVE.act && DRIVE.act.kind !== 'walk') return; if (DRIVE.on) carLights(); else setFlash(!flashOn); }
+function useIt() { if (DRIVE.act) return; if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
 const VIEWS = ['Close behind', 'Further back', 'Through his eyes'], CARVIEWS = ['Behind the car', 'Further back', 'At the wheel'];
 function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (DRIVE.on) { H.snap = true; H.quiet = 9; showToast(CARVIEWS[H.view]); return; } if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }

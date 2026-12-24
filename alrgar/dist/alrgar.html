@@ -71,6 +71,7 @@
   #toast { position:absolute; left:50%; top:22%; transform:translateX(-50%); font-family:'Bebas Neue', Impact, sans-serif;
     font-size:min(9vw,44px); letter-spacing:.12em; color:#efe9dc; opacity:0; transition:opacity .6s; text-shadow:0 2px 12px #000; }
   #toast.show { opacity:1; }
+  #dark { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .75s ease; } #dark.on { opacity:1; }
 
   #menuBtn { position:fixed; top:max(10px,env(safe-area-inset-top)); right:12px; z-index:20; width:42px; height:42px; border-radius:50%;
     background:rgba(10,12,13,.55); border:1px solid rgba(255,255,255,.14); color:#e9e4d8; font-size:20px; cursor:pointer; }
@@ -148,6 +149,7 @@
 <div id="hud">
   <div id="clock"></div>
   <div id="fps"></div>
+  <div id="dark"></div>
   <div id="toast"></div>
   <div id="zone"><div class="z1" id="zone1"></div><div class="z2" id="zone2"></div></div>
   <div id="hint"></div>
@@ -3715,7 +3717,7 @@ const CM = { paint: cmat(1, 1, 1, 0.27, 0.12, 1), paint2: cmat(1, 1, 1, 0.27, 0.
   mirror: cmat(0.6, 0.62, 0.64, 0.035, 1, 0), head: cmat(0.9, 0.92, 0.92, 0.09, 0.35, 3), tail: cmat(0.42, 0.02, 0.014, 0.12, 0, 4), amber: cmat(0.75, 0.24, 0.03, 0.14, 0, 5), clear: cmat(0.8, 0.8, 0.78, 0.12, 0.2, 0), plate: cmat(0.82, 0.82, 0.82, 0.45, 0, 7), wood: cmat(0.9, 0.85, 0.8, 0.42, 0, 0), decal: cmat(1, 1, 1, 0.27, 0.12, 1), stripe: cmat(0.03, 0.1, 0.055, 0.3, 0, 0),
   cloth: cmat(0.17, 0.158, 0.138, 0.95, 0, 10), glassy: cmat(0.6, 0.62, 0.64, 0.04, 1, 10), trim: cmat(0.075, 0.062, 0.052, 0.85, 0, 8), seat: cmat(0.11, 0.088, 0.072, 0.8, 0, 8), liner: cmat(0.16, 0.145, 0.125, 0.95, 0, 8), dash: cmat(0.03, 0.028, 0.027, 0.7, 0, 8), gauge: cmat(1, 1, 1, 0.5, 0, 8), steel: cmat(0.62, 0.63, 0.64, 0.4, 0.35), tyre: cmat(0.0125, 0.0128, 0.0132, 0.86), tyre2: cmat(0.02, 0.0205, 0.021, 0.9), white: cmat(0.55, 0.54, 0.5, 0.7), cover: cmat(0.95, 0.96, 0.97, 0.3, 0.4), bedfloor: cmat(0.035, 0.034, 0.033, 0.75) };
 function carBuild(sp, q) {
-  const { L, W } = sp, H2 = W / 2, mine = sp.face === 'deacon' && q === 0, Q = mine ? { ...CARQ[0], wv: 8, ww: 10, hu: 12 } : CARQ[q], det = Q.det, buf = () => ({ P: [], N: [], T: [], C: [], S: [], K: [], I: [] }), opaque = buf(), clear = buf(), turns = buf(), cab = buf(); let o = opaque, dayK = 0.25;   // dayK: how much daylight reaches a piece of the Deacon's cabin
+  const { L, W } = sp, H2 = W / 2, mine = sp.face === 'deacon' && q === 0, Q = mine ? { ...CARQ[0], wv: 8, ww: 10, hu: 12 } : CARQ[q], det = Q.det, buf = () => ({ P: [], N: [], T: [], C: [], S: [], K: [], I: [] }), opaque = buf(), clear = buf(), turns = buf(), cab = buf(), marks = [], mark = (how) => { const B = o, n = B.I.length; return () => marks.push([B, n, B.I.length, how]); }; let o = opaque, dayK = 0.25;   // dayK: how much daylight reaches a piece of the Deacon's cabin
   const top = crv(sp.top), roofY = crv(sp.roof), hip = sp.hip ? crv(sp.hip) : () => 0, wcy = sp.wr, zf = (u) => L / 2 - u, sgp = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
   const yB = (u) => top(u) - arcDrop(u, sp.lipF) - arcDrop(L - u, sp.lipR);
   const plan = (u) => H2 * (1 - sp.pf * Math.pow(Math.max(0, 1 - u / sp.af), 2.2) - sp.pr * Math.pow(Math.max(0, 1 - (L - u) / sp.ar), 2.2)) + hip(u) - arcDrop(u, sp.crF) - arcDrop(L - u, sp.crR);
@@ -3806,7 +3808,7 @@ function carBuild(sp, q) {
   both((sg) => {
     const put = (T, m, off, inv) => { const id = T.pts.map(([u, y]) => { const n = nrm(nSide(G, u, y)); return add([sg * (G(u, y) + off), y, zf(u)], inv ? [-sg * n[0], -n[1], -n[2]] : [sg * n[0], n[1], n[2]], m); }); for (const [a, b, c] of T.f) tri(id[a], id[b], id[c]); };
     put(shell, CM.paint, 0); if (q === 0) put(shell, mine ? CM.cloth : CM.liner, -0.022, true);
-    wins.forEach((w, k) => { const p = panes[k], n = w.length; if (det) grid((i, j) => { const e = (j ? p : w)[i % n], N = nrm(nSide(G, e[0], e[1])); return [[sg * (G(e[0], e[1]) + (j ? -0.009 : 0.003)), e[1], zf(e[0])], [sg * N[0], N[1], N[2]]]; }, n, 1, sp.trim === 'chrome' && q === 0 ? CM.chrome : CM.black); if (q === 0) o = clear; put(det ? paneT[k] : polyTris(w, []), CM.glass, det ? -0.009 : 0.002); o = opaque; });
+    wins.forEach((w, k) => { const p = panes[k], n = w.length, own = mine && sg > 0 && k === 0, m1 = own && mark('all'); if (det) grid((i, j) => { const e = (j ? p : w)[i % n], N = nrm(nSide(G, e[0], e[1])); return [[sg * (G(e[0], e[1]) + (j ? -0.009 : 0.003)), e[1], zf(e[0])], [sg * N[0], N[1], N[2]]]; }, n, 1, sp.trim === 'chrome' && q === 0 ? CM.chrome : CM.black); if (own) m1(); if (q === 0) o = clear; const m2 = own && mark('all'); put(det ? paneT[k] : polyTris(w, []), CM.glass, det ? -0.009 : 0.002); if (own) m2(); o = opaque; });
     if (det) { strip(G, sg, uL0 + 0.03, uL1 - 0.03, (u) => yB(u) + 0.012, 0.016, 0.012, sp.trim === 'chrome' ? CM.chrome : CM.black, 8); }
   });
 
@@ -3863,9 +3865,9 @@ function carBuild(sp, q) {
       const t = Math.PI * i / n, c = Math.cos(t), k = [0, 0.005, 0.04, 0.056][j], u = clamp(aw - (ra + k) * c, 0.02, L - 0.02), y = Math.max(sillY(u) + 0.004, wcy + (ra * ah + k) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(c), 2.3)), 1 / 2.3)), e = smooth(0, 0.16, i / n) * smooth(0, 0.16, 1 - i / n), w = [-0.95, -0.6, 0.5, 0.8][j];
       return [[sg * (S(u, clamp(y, sp.sill, yB(u))) + [0.001, 0.034, 0.032, 0.002][j] * (0.25 + 0.75 * e)), y, zf(u)], [sg * [0.3, 0.8, 0.85, 0.6][j], w * Math.sin(t), w * c]]; }, n, 3, CM.black); }
     // mirrors on their stalks
-    if (mine) { const u = 2.2, x = G(u, yB(u)) + 0.1, y = yB(u) + 0.11, z = zf(u), n = 24, c = Math.cos(0.2), s2 = Math.sin(0.2), at = (a, r, d) => [sg * (x + Math.cos(a) * r * c + d * s2 * 0), y + Math.sin(a) * r, z + d + Math.cos(a) * r * s2 * (sg > 0 ? 0.35 : 0.9)], shell2 = [[0.35, 0.034, 0.3, 1], [0.8, 0.024, 0.7, 0.7], [1, 0.004, 1, 0.2], [1, -0.006, 0.8, -0.6], [0.93, -0.008, 0, -1]];   // a small round mirror on a stem, as they had them then
+    if (mine) { const m1 = sg > 0 && mark('all'), u = 2.2, x = G(u, yB(u)) + 0.1, y = yB(u) + 0.11, z = zf(u), n = 24, c = Math.cos(0.2), s2 = Math.sin(0.2), at = (a, r, d) => [sg * (x + Math.cos(a) * r * c + d * s2 * 0), y + Math.sin(a) * r, z + d + Math.cos(a) * r * s2 * (sg > 0 ? 0.35 : 0.9)], shell2 = [[0.35, 0.034, 0.3, 1], [0.8, 0.024, 0.7, 0.7], [1, 0.004, 1, 0.2], [1, -0.006, 0.8, -0.6], [0.93, -0.008, 0, -1]];   // a small round mirror on a stem, as they had them then
       grid((i, j) => { const a = i / n * 6.2832, q2 = shell2[j]; return [at(a, 0.057 * q2[0], q2[1]), [sg * Math.cos(a) * q2[2], Math.sin(a) * q2[2], q2[3]]]; }, n, 4, CM.chrome); grid((i, j) => { const a = i / n * 6.2832; return [at(a, j ? 0 : 0.02, 0.034), [0, 0, 1]]; }, n, 1, CM.chrome); dayK = 1; grid((i, j) => { const a = i / n * 6.2832; return [at(a, j ? 0 : 0.0535, -0.0075), [sg * (sg > 0 ? -0.07 : -0.2), 0.02, -1]]; }, n, 1, CM.glassy); dayK = 0.25;
-      rod([sg * (x + 0.005), y - 0.052, z], [sg * (x + 0.02), yB(u) + 0.004, z + 0.012], 0.0065, CM.chrome, 7); pad(sg * (x + 0.02), yB(u) + 0.006, z + 0.012, 0.026, 0.006, 0.034, CM.chrome, 0, 0.6, 10, 4); }
+      rod([sg * (x + 0.005), y - 0.052, z], [sg * (x + 0.02), yB(u) + 0.004, z + 0.012], 0.0065, CM.chrome, 7); pad(sg * (x + 0.02), yB(u) + 0.006, z + 0.012, 0.026, 0.006, 0.034, CM.chrome, 0, 0.6, 10, 4); if (m1) m1(); }
     else { const u = lineAt(edgeF, yB(uL0) + 0.05) + 0.14, y = yB(u) + 0.075, x = G(u, y), m = sp.trim === 'chrome' ? CM.chrome : sp.face === 'round' ? CM.paint : CM.black, big = sp.bed || sp.face === 'suv' ? 1.25 : 1; pad(sg * (x + 0.125 * big), y + 0.01, zf(u), 0.085 * big, 0.055 * big, 0.04, m, 0, 0.4, det === 2 ? 10 : 6, det === 2 ? 6 : 4); if (det === 2) { rod([sg * (x - 0.01), y - 0.045, zf(u)], [sg * (x + 0.08), y - 0.02, zf(u)], 0.014, m); face(sg * (x + 0.125 * big), y + 0.01, zf(u) - 0.041, 0.145 * big, 0.085 * big, -1, CM.mirror); } }
     if (det === 2) { // hood and trunk lines, the filler flap
       const hx = (u) => sg * (xE(u) - 0.045); topRibbon(Array.from({ length: 11 }, (_, k) => { const u = lerp(sp.lipF + 0.005, ucF(xE(1)) - 0.03, k / 10); return [u, hx(u)]; }), 0.007, 0.0016, CM.seam); if (!sp.bed && !sp.back) topRibbon(Array.from({ length: 9 }, (_, k) => { const u = lerp(ucR(xE(4)) + 0.05, L - sp.lipR, k / 8); return [u, sg * (xE(u) - 0.06)]; }), 0.007, 0.0016, CM.seam);
@@ -3882,7 +3884,7 @@ function carBuild(sp, q) {
     if (det === 2) { both((s) => { box(s * 0.3, 0.6, F0 + bd + 0.07, 0.05, 0.42, 0.05, CM.black); }); for (const y of [0.52, 0.76]) box(0, y, F0 + bd + 0.075, 0.7, 0.05, 0.05, CM.black); both((s) => { const p = WS.P(s, 0.2); tubeZ(p[0] + s * 0.09, p[1] + 0.06, p[2] - 0.02, 0.07, 0.07, 1, CM.black, CM.head, CUV.round, 12); }); } }
 
   // ---- the cabin: floor, door cards, dashboard, wheel, seats
-  if (mine) deaconCabin({ sp, zf, grid, pad, WS, BS, bm, G, yB, gbU, roofP, nPar, panes: paneT, sky: (v) => { dayK = v; }, to: (w) => { o = w === 'cab' ? cab : turns; } }); else if (q === 0) {
+  if (mine) deaconCabin({ mark, sp, zf, grid, pad, WS, BS, bm, G, yB, gbU, roofP, nPar, panes: paneT, sky: (v) => { dayK = v; }, to: (w) => { o = w === 'cab' ? cab : turns; } }); else if (q === 0) {
     const a = sp.cA + 0.12, b = sp.bed ? sp.cC - 0.03 : sp.back ? L - 0.16 : sp.cC + 0.05, fl = sp.sill + 0.05, yb = yB((a + b) / 2), xw = sp.gb - 0.035, sh = sp.bed ? 0.18 : 0;
     grid((i, j) => [[(j * 2 - 1) * xw, fl, zf(lerp(a, b, i))], [0, 1, 0]], 1, 1, CM.trim); both((s) => { grid((i, j) => { const u = lerp(a, b, i / 4); return [[s * (j ? gbU(u) - 0.02 : xw), j ? yB(u) - 0.002 : fl, zf(u)], [-s, 0.1, 0]]; }, 4, 1, CM.trim); }); grid((i, j) => [[(i * 2 - 1) * xw, j ? yb : fl, zf(a)], [0, 0, -1]], 1, 1, CM.trim); grid((i, j) => [[(i * 2 - 1) * xw, j ? yb : fl, zf(b)], [0, 0, 1]], 1, 1, CM.trim);
     pad(0, yb - 0.1, zf(sp.cA + 0.28), xw - 0.01, 0.12, 0.24, CM.dash, 0, 0.25); face(0.37, yb - 0.06, zf(sp.cA + 0.54), 0.36, 0.12, -1, CM.gauge, CUV.gauges);
@@ -3895,7 +3897,8 @@ function carBuild(sp, q) {
   const geo = (B) => { const g = new THREE.BufferGeometry(), n = B.P.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(B.P, 3)); const N = new Int8Array(n * 4), C2 = new Uint8Array(n * 4), S2 = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { N[i * 4 + k] = Math.round(B.N[i * 3 + k] * 127); C2[i * 4 + k] = Math.round(Math.sqrt(B.C[i * 3 + k]) * 255); } S2[i * 4] = B.S[i * 3] * 255; S2[i * 4 + 1] = B.S[i * 3 + 1] * 255; S2[i * 4 + 2] = B.S[i * 3 + 2];
     S2[i * 4 + 3] = B.S[i * 3 + 2] > 9.5 ? 255 * B.K[i] : 255 * clamp((Math.min(...[sp.uF, sp.uR].map((w) => Math.hypot(B.P[i * 3 + 1] - wcy, B.P[i * 3 + 2] - zf(w)))) - sp.ra) / 0.5, 0, 1); }   // how far from the lip of a wheel arch: that is where the salt sits and the rust starts
     g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.T, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(C2, 4, true)); g.setAttribute('aSurf', new THREE.BufferAttribute(S2, 4)); g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(B.I, 1) : new THREE.Uint16BufferAttribute(B.I, 1)); return g; };
-  return { geo: geo(opaque), glass: q === 0 ? geo(clear) : null, helm: mine ? geo(turns) : null, cab: mine ? geo(cab) : null, wheels: [sp.uF, sp.uR].map((w) => ({ z: zf(w), x: S(w, wcy) - 0.035 })), tris: opaque.I.length / 3 };
+  const door = mine ? cutDoor({ sp, L, S, G, yB, topY, xE, gbU, win: wins[0], inset, opaque, clear, cab, marks, buf, to: (B) => { o = B; dayK = 0.25; }, grid, add, tri, box, tubeZ, CM }) : null;
+  return { door: door && { body: geo(door.body), glass: geo(door.glass), cab: geo(door.cab) }, geo: geo(opaque), glass: q === 0 ? geo(clear) : null, helm: mine ? geo(turns) : null, cab: mine ? geo(cab) : null, wheels: [sp.uF, sp.uR].map((w) => ({ z: zf(w), x: S(w, wcy) - 0.035 })), tris: opaque.I.length / 3 };
 }
 const HELM = { c: [0, 0, 0], t: 0.45 };   // where the Deacon's steering wheel sits and how far its column leans
 // one wheel, its outer face toward +x
@@ -3918,15 +3921,19 @@ const SKYLINE_GLSL = `
   float skylineCut( vec3 r, float rough ) { float e = r.y / max( length( r.xz ), 1e-3 ), az = atan( r.z, r.x ) * 0.318; float h = 0.05 + 0.34 * texture2D( uNoise, vec2( az * 0.9, 0.37 ), 2.5 ).b + 0.1 * texture2D( uNoise, vec2( az * 5.0, 0.71 ), 2.0 ).g; float w = 0.02 + rough * 0.5; return mix( 0.3, 1.0, max( smoothstep( h - w, h + w, e ), 1.0 - smoothstep( - 0.06 - w, 0.0, e ) * 1.0 ) ); }`;
 function carPatch(m, clear) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNoise = U.noise; sh.uniforms.uWetG = U.wet; sh.uniforms.uTimeC = U.time;
+    sh.uniforms.uNoise = U.noise; sh.uniforms.uWetG = U.wet; sh.uniforms.uTimeC = U.time; sh.uniforms.uDentN = DENT.n; sh.uniforms.uDentP = DENT.p; sh.uniforms.uDentD = DENT.d; sh.uniforms.uDentM = DENT.body; sh.uniforms.uDoorM = DENT.door; sh.uniforms.uBroke = DENT.broke;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform int uDentN; uniform vec4 uDentP[ 10 ], uDentD[ 10 ];
       attribute vec4 aCol, aSurf, iPaint, iPaint2, iLamp; varying vec4 vSurfC, vColC, vLampC; varying vec3 vLP, vWN; varying float vReg;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if ( uDentN > 0 && fract( iLamp.w ) > 0.02 && aSurf.z < 7.5 ) { vec3 dm = vec3( 0.0 ); for ( int i = 0; i < 10; i ++ ) { if ( i >= uDentN ) break; vec3 q = ( position - uDentP[ i ].xyz ) * vec3( 1.0, 0.72, 1.0 ); float w = max( 0.0, 1.0 - dot( q, q ) * uDentP[ i ].w ); dm += uDentD[ i ].xyz * w * w; }
+        transformed += dm * ( 1.0 + 0.22 * sin( position.x * 17.0 + position.y * 9.0 ) * sin( position.z * 15.0 - position.y * 13.0 ) ); }   /* 08ec_deacon_dents.js: only the Deacon has a fraction in its plate number */`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
       vReg = aSurf.z; vSurfC = vec4( aSurf.xy / 255.0, iPaint.w, iPaint2.w ); vColC = vec4( aCol.rgb * aCol.rgb, aSurf.w / 255.0 ); vLP = position; vWN = normal; vLampC = iLamp;
       if ( aSurf.z > 0.5 && aSurf.z < 1.5 ) vColC.rgb *= iPaint.rgb; if ( aSurf.z > 5.5 && aSurf.z < 6.5 ) vColC.rgb *= iPaint2.rgb;
       if ( aSurf.z > 6.5 && aSurf.z < 7.5 ) vMapUv = vec2( ( floor( iLamp.w ) * 128.0 + 1.0 + uv.x * 126.0 ) / 1024.0, 1.0 - ( 63.0 - uv.y * 62.0 ) / 1024.0 );`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vSurfC, vColC, vLampC; varying vec3 vLP, vWN; varying float vReg; uniform sampler2D uNoise; uniform float uWetG, uTimeC; float cWet, cDirt, cPaint; ${SKYLINE_GLSL}`)
+      varying vec4 vSurfC, vColC, vLampC; varying vec3 vLP, vWN; varying float vReg; uniform sampler2D uNoise; uniform float uWetG, uTimeC; float cWet, cDirt, cPaint; uniform int uDentN; uniform vec4 uDentP[ 10 ], uDentD[ 10 ], uBroke; uniform mat3 uDentM, uDoorM; vec3 dG; float dW, dS, dB; ${SKYLINE_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       cPaint = ( ( vReg > 0.5 && vReg < 1.5 ) || ( vReg > 5.5 && vReg < 6.5 ) ) ? 1.0 : 0.0; diffuseColor.rgb *= vColC.rgb;
       { vec4 n1 = texture2D( uNoise, vLP.zy * vec2( 0.31, 0.43 ) + vSurfC.z ), n2 = texture2D( uNoise, ( abs( vWN.y ) > 0.6 ? vLP.xz : vLP.zy ) * 1.7 + vSurfC.z * 3.0 ); float age = vSurfC.w, out1 = vReg > 7.5 ? 0.0 : 1.0; cWet = uWetG * out1;
@@ -3937,15 +3944,23 @@ function carPatch(m, clear) {
           diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.78, 0.56, 0.4 ), smoothstep( rt - 0.07, rt + 0.01, rv ) * old * 0.75 );
           float ru = smoothstep( rt, rt + 0.035, rv ) * old; diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.17, 0.064, 0.022 ), vec3( 0.055, 0.026, 0.016 ), smoothstep( rt + 0.01, rt + 0.13, rv + ( n2.r - 0.5 ) * 0.1 ) ), ru ); cDirt = max( cDirt, ru * 0.8 ); }
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.105, 0.092, 0.074 ), clamp( cDirt, 0.0, 1.0 ) * 0.62 );
-        diffuseColor.rgb *= mix( 0.62, 1.0, smoothstep( 0.2, 0.62, vLP.y ) ); }`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vSurfC.x; if ( cPaint > 0.5 ) roughnessFactor += 0.24 * vSurfC.w * smoothstep( 0.4, 0.95, vWN.y ); roughnessFactor = mix( roughnessFactor, 0.85, clamp( cDirt, 0.0, 1.0 ) * 0.75 ); roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.2 + roughnessFactor * 0.25 ), cWet * 0.8 );`)
+        diffuseColor.rgb *= mix( 0.62, 1.0, smoothstep( 0.2, 0.62, vLP.y ) ); }
+      dG = vec3( 0.0 ); dW = dS = dB = 0.0; if ( uDentN > 0 && vReg < 7.5 && fract( vLampC.w ) > 0.02 ) { vec3 on = normalize( vWN ); for ( int i = 0; i < 10; i ++ ) { if ( i >= uDentN ) break; vec3 q = ( vLP - uDentP[ i ].xyz ) * vec3( 1.0, 0.72, 1.0 ); float w = 1.0 - dot( q, q ) * uDentP[ i ].w; if ( w > 0.0 ) { vec3 a = uDentD[ i ].xyz; dG += q * vec3( 1.0, 0.72, 1.0 ) * ( - 4.0 * w * uDentP[ i ].w * dot( a, on ) ); dW += w * w * length( a ); } }
+        vec2 sq = abs( on.y ) > 0.7 ? vLP.zx : abs( on.z ) > 0.7 ? vLP.xy : vLP.zy; float l1 = texture2D( uNoise, sq * vec2( 0.23, 17.0 ) + vec2( 0.0, 0.09 * sin( sq.x * 2.3 ) ) ).r, l2 = texture2D( uNoise, sq * vec2( 0.4, 47.0 ) + vec2( 0.4, 0.4 - 0.21 * sin( sq.x * 1.7 + 1.0 ) ) ).g, l3 = texture2D( uNoise, sq * vec2( 0.45, 2.7 ) + 0.63 ).g, pt = texture2D( uNoise, sq * 1.7 + 0.2 ).b, lid1 = smoothstep( 0.55, 0.85, abs( on.y ) ), dp = dW * ( 1.0 - 0.72 * lid1 );
+        float thin = max( smoothstep( 0.68, 0.76, l1 ), 0.55 * smoothstep( 0.7, 0.8, l2 ) ) * smoothstep( 0.46, 0.6, l3 ) * smoothstep( 0.02, 0.07, dp ), bare = smoothstep( 0.0, 0.04, pt - 0.8 + min( dp * 1.9, 0.3 ) ) * smoothstep( 0.035, 0.07, dp ); dS = cPaint * max( thin * ( 0.35 + 0.65 * smoothstep( 0.4, 0.6, pt ) ), bare ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.23, 0.225, 0.215 ), mix( vec3( 0.12, 0.112, 0.104 ), vec3( 0.105, 0.062, 0.04 ), smoothstep( 0.5, 0.6, l1 * 0.5 + pt * 0.5 ) ), bare ), dS * 0.85 );
+        if ( vReg > 2.5 && vReg < 5.5 ) { dB = vLP.z > 0.0 ? ( vLP.x > 0.0 ? uBroke.x : uBroke.y ) : ( vLP.x > 0.0 ? uBroke.z : uBroke.w ); float sh = texture2D( uNoise, vLP.xy * 3.7 ).r; diffuseColor.rgb *= mix( 1.0, sh > 0.5 ? 0.06 : 0.35, dB ); } }   /* dents: slope, depth, scraped paint, broken lamps */`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = vSurfC.x; if ( cPaint > 0.5 ) roughnessFactor += 0.24 * vSurfC.w * smoothstep( 0.4, 0.95, vWN.y ); roughnessFactor = mix( roughnessFactor, 0.85, clamp( cDirt, 0.0, 1.0 ) * 0.75 ); roughnessFactor = mix( roughnessFactor, min( roughnessFactor, 0.2 + roughnessFactor * 0.25 ), cWet * 0.8 ); roughnessFactor = mix( roughnessFactor, 0.62, max( dS, dB ) );`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurfC.y * ( 1.0 - clamp( cDirt, 0.0, 1.0 ) * 0.7 );')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if ( cWet > 0.05 && vReg < 7.5 ) { bool lid = abs( vWN.y ) > 0.5; vec2 q = lid ? vLP.xz * 7.0 : vLP.zy * vec2( 9.0, 1.3 ); vec3 b = texture2D( uNoise, q ).rgb - 0.5, b2 = texture2D( uNoise, vLP.zy * ( lid ? 0.0 : 5.0 ) + vLP.xz * ( lid ? 23.0 : 0.0 ) ).rgb - 0.5; float vd = length( vViewPosition );   // beads and thin trickles, a finger wide: wider or deeper and a low light breaks into scallops along the doors
-        vec2 bn = b.xy * 0.085 * ( 1.0 - smoothstep( 5.0, 16.0, vd ) ) + b2.xy * 0.11 * ( 1.0 - smoothstep( 2.0, 7.0, vd ) ); normal = normalize( normal + vec3( bn, 0.0 ) * cWet ); }`)
+        vec2 bn = b.xy * 0.085 * ( 1.0 - smoothstep( 5.0, 16.0, vd ) ) + b2.xy * 0.11 * ( 1.0 - smoothstep( 2.0, 7.0, vd ) ); normal = normalize( normal + vec3( bn, 0.0 ) * cWet ); }
+      if ( dW > 0.0005 ) { vec3 on = normalize( vWN ), g = dG; float cr = smoothstep( 0.006, 0.09, dW ), ay = abs( on.y ), az = abs( on.z ); vec2 sq = ay > 0.7 ? vLP.zx : az > 0.7 ? vLP.xy : vLP.zy; const float e1 = 0.03;   /* folds: the slope of a ridged surface */
+        #define FOLD( q ) ( abs( texture2D( uNoise, ( q ) * vec2( 0.3, 0.42 ), 2.5 ).r - 0.5 ) + 0.3 * abs( texture2D( uNoise, ( q ) * vec2( 0.8, 0.65 ) + 0.37, 2.5 ).g - 0.5 ) )
+        float f0 = FOLD( sq ); vec2 fd = ( vec2( FOLD( sq + vec2( e1, 0.0 ) ), FOLD( sq + vec2( 0.0, e1 ) ) ) - f0 ) / e1; fd = clamp( fd * 0.2, - 0.7, 0.7 ) * cr; g = g * 2.1 + ( ay > 0.7 ? vec3( fd.y, 0.0, fd.x ) : az > 0.7 ? vec3( fd.x, fd.y, 0.0 ) : vec3( 0.0, fd.y, fd.x ) ); g -= on * dot( g, on ); normal = normalize( normal + mat3( viewMatrix ) * ( ( vLampC.z > 5.0 ? uDoorM : uDentM ) * ( normalize( on - g ) - on ) ) ); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if ( vReg > 9.5 ) { vec3 q = vLP - vec3( 0.36, 0.86, 0.37 ); totalEmissiveRadiance += diffuseColor.rgb * vLampC.x * ( vReg > 10.5 ? vec3( 0.06, 0.076, 0.066 ) : vec3( 0.02, 0.03, 0.025 ) * ( 1.0 - vSurfC.y ) / ( 1.0 + dot( q, q ) * 70.0 ) ); }
-      if ( vReg > 2.5 && vReg < 3.5 ) totalEmissiveRadiance += vec3( 1.0, 0.86, 0.64 ) * vLampC.x * ( 0.35 + diffuseColor.r ); if ( vReg > 3.5 && vReg < 4.5 ) totalEmissiveRadiance += vec3( 1.0, 0.022, 0.012 ) * vLampC.y * ( 0.25 + diffuseColor.r * 1.6 ); if ( vReg > 4.5 && vReg < 5.5 ) totalEmissiveRadiance += vec3( 1.0, 0.34, 0.03 ) * vLampC.z;`)
+      if ( vReg > 9.5 ) { vec3 dl = vec3( 0.0, 1.27, -0.3 ) - vLP; float d2 = dot( dl, dl ); totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.74, 0.42 ) * max( 0.0, fract( vLampC.w ) - 0.05 ) * ( 1.0 - vSurfC.y ) * ( d2 < 0.007 ? 6.0 : 2.8 * ( 0.2 + 0.8 * max( 0.0, dot( normalize( vWN ), dl / sqrt( d2 + 0.0001 ) ) ) ) / ( 0.3 + d2 ) ); }   /* the lamp in the roof, on while the door is open */
+      if ( vReg > 2.5 && vReg < 3.5 ) totalEmissiveRadiance += vec3( 1.0, 0.86, 0.64 ) * ( 1.0 - dB ) * vLampC.x * ( 0.35 + diffuseColor.r ); if ( vReg > 3.5 && vReg < 4.5 ) totalEmissiveRadiance += vec3( 1.0, 0.022, 0.012 ) * ( 1.0 - 0.9 * dB ) * vLampC.y * ( 0.25 + diffuseColor.r * 1.6 ); if ( vReg > 4.5 && vReg < 5.5 ) totalEmissiveRadiance += vec3( 1.0, 0.34, 0.03 ) * vLampC.z;`)
       .replace('#include <lights_fragment_maps>', `{ vec3 rv = inverseTransformDirection( reflect( - geometryViewDir, normal ), viewMatrix ); float sk = vReg > 9.5 ? vColC.w * 0.75 : vReg > 7.5 ? 0.2 : skylineCut( rv, material.roughness );
       #if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )
         radiance += getIBLRadiance( geometryViewDir, normal, material.roughness ) * sk;
@@ -3955,6 +3970,7 @@ function carPatch(m, clear) {
       #endif
       }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { float gl = max( reflectedLight.directSpecular.r, max( reflectedLight.directSpecular.g, reflectedLight.directSpecular.b ) ); reflectedLight.directSpecular /= 1.0 + gl * 1.1; }   /* a headlight close behind mirrors as two spots, it does not turn the bumper into a lamp */
       if ( vReg > 7.5 ) { reflectedLight.directDiffuse *= vReg > 9.5 ? vColC.w * 0.6 : 0.3; reflectedLight.directSpecular *= vReg > 9.5 ? vColC.w * 0.3 : 0.1; }`);
     if (clear) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float s1 = max( totalSpecular.r, max( totalSpecular.g, totalSpecular.b ) ); float al = clamp( 0.42 + s1 * 0.9, 0.0, 0.96 ); gl_FragColor = vec4( totalSpecular + totalDiffuse * al, al ); }`).replace('#include <fog_fragment>', `#ifdef USE_FOG
       gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * gl_FragColor.a, alrgarFog( vFogWorldPos ) );
@@ -3996,7 +4012,7 @@ function buildFleet() { // after every car has been placed: one instanced mesh p
   const S = CARSYS; buildCarSheet(); S.mat = carPatch(new THREE.MeshStandardMaterial({ map: CARTEX.tex, envMapIntensity: 1.25 })); S.cabMat = carPatch(new THREE.MeshStandardMaterial({ map: dashSheet(), envMapIntensity: 1.25 })); S.glassMat = carPatch(new THREE.MeshStandardMaterial({ map: CARTEX.tex, envMapIntensity: 1.35, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }), true);
   const inst = (geo, mat, n, shadow) => { for (const k of ['iPaint', 'iPaint2', 'iLamp']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); } const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; if (shadow) shadowCount(m, m.userData); scene.add(m); return m; };
   const cnt = {}; for (const c of S.list) cnt[c.kind] = (cnt[c.kind] || 0) + 1;
-  for (const k of Object.keys(cnt)) { const sp = CARK[k], lods = [0, 1, 2].map((q) => carBuild(sp, q)); S.kinds[k] = { sp, wheels: lods[0].wheels, body: lods.map((l) => inst(l.geo, S.mat, cnt[k], true)), glass: inst(lods[0].glass, S.glassMat, Math.min(cnt[k], 24), false), tris: lods.map((l) => l.tris), helm: lods[0].helm ? inst(lods[0].helm, S.cabMat, 1, false) : null, cab: lods[0].cab ? inst(lods[0].cab, S.cabMat, 1, false) : null, bits: lods[0].cab ? inst(dashBits(), S.cabMat, 1, false) : null }; S.kinds[k].glass.renderOrder = 2; }
+  for (const k of Object.keys(cnt)) { const sp = CARK[k], lods = [0, 1, 2].map((q) => carBuild(sp, q)); S.kinds[k] = { sp, wheels: lods[0].wheels, body: lods.map((l) => inst(l.geo, S.mat, cnt[k], true)), glass: inst(lods[0].glass, S.glassMat, Math.min(cnt[k], 24), false), tris: lods.map((l) => l.tris), helm: lods[0].helm ? inst(lods[0].helm, S.cabMat, 1, false) : null, cab: lods[0].cab ? inst(lods[0].cab, S.cabMat, 1, false) : null, bits: lods[0].cab ? inst(dashBits(), S.cabMat, 1, false) : null, crack: lods[0].cab ? inst(crackGeo(), S.cabMat, 1, false) : null, door: lods[0].door ? [inst(lods[0].door.body, S.mat, 1, true), inst(lods[0].door.cab, S.cabMat, 1, false), inst(lods[0].door.glass, S.glassMat, 1, false)] : null }; if (S.kinds[k].door) S.kinds[k].door[2].renderOrder = 2; S.kinds[k].glass.renderOrder = 2; }
   for (let k = 0; k < 4; k++) S.wheels[k] = [inst(wheelBuild(k, true), S.mat, 160, true), inst(wheelBuild(k, false), S.mat, 400, true)];
   { const c = mkCanvas(64, 128), g = c.getContext('2d'), im = g.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 63.5) / 64, a = Math.pow(1 - smooth(0.5, 1, u), 1.3) * Math.pow(1 - smooth(0.74, 1, v), 1.3); im.data[(y * 64 + x) * 4 + 3] = 255 * a; } g.putImageData(im, 0, 0);
     const t = toTex(c, { srgb: false, repeat: false }), q = new THREE.PlaneGeometry(1, 1, 4, 6); q.rotateX(-Math.PI / 2); const sm = new THREE.MeshBasicMaterial({ color: 0x000000, map: t, transparent: true, opacity: 0.86, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
@@ -4006,7 +4022,7 @@ function buildFleet() { // after every car has been placed: one instanced mesh p
       { vec2 p = position.xz; vec3 lx = vec3( 2.0 * p.x * ( p.x - 0.5 ), 1.0 - 4.0 * p.x * p.x, 2.0 * p.x * ( p.x + 0.5 ) ), lz = vec3( 2.0 * p.y * ( p.y - 0.5 ), 1.0 - 4.0 * p.y * p.y, 2.0 * p.y * ( p.y + 0.5 ) ); transformed.y += dot( lz, vec3( dot( lx, iHa ), dot( lx, iHb ), dot( lx, iHc ) ) ); }`).replace('#include <project_vertex>', `#include <project_vertex>
       { float ey = cameraPosition.y - ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).y; mvPosition.xyz *= 1.0 - clamp( 0.065 / max( 0.4, ey ), 0.0, 0.12 ); gl_Position = projectionMatrix * mvPosition; }   /* straight toward the eye, so it does not move in the picture, yet lies on top of a layer of gravel */`); }; sm.customProgramCacheKey = () => 'carshade';
     S.shade = new THREE.InstancedMesh(q, sm, S.N); S.shade.count = 0; S.shade.frustumCulled = false; S.shade.renderOrder = 1; S.shade.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(S.shade); }
-  S.meshes = [...Object.values(S.kinds).flatMap((k) => k.helm ? [...k.body, k.glass, k.helm, k.cab, k.bits] : [...k.body, k.glass]), ...Object.values(S.wheels).flat()]; S.ready = true;
+  S.meshes = [...Object.values(S.kinds).flatMap((k) => k.helm ? [...k.body, k.glass, k.helm, k.cab, k.bits, k.crack, ...k.door] : [...k.body, k.glass]), ...Object.values(S.wheels).flat()]; S.ready = true;
 }
 const NOHS = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 function underCar(m, K) {   // how far the ground lies above or below the plane the wheels stand on
@@ -4020,11 +4036,11 @@ function updateFleet() {   // phones: first the cars in the picture, then the on
   const S = CARSYS; if (!S.ready) return; const cam = camera.position, big = P().tex >= 1024, d0 = big ? 24 : 13, d1 = big ? 85 : 42; for (const m of S.meshes) m.count = 0;
   S.shade.count = 0;
   _kwF.setFromProjectionMatrix(_kwM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const put = (M, m, c) => { const i = M.count; if (i >= M.instanceMatrix.count) return; M.setMatrixAt(i, m); const a = M.geometry.attributes, p = a.iPaint.array, q = a.iPaint2.array, l = a.iLamp.array, o = i * 4; p[o] = c.paint.r; p[o + 1] = c.paint.g; p[o + 2] = c.paint.b; p[o + 3] = c.seed; q[o] = c.paint2.r; q[o + 1] = c.paint2.g; q[o + 2] = c.paint2.b; q[o + 3] = c.age; l[o] = c.lamp[0]; l[o + 1] = c.lamp[1]; l[o + 2] = c.lamp[2]; l[o + 3] = c.plate; M.count = i + 1; };
+  const put = (M, m, c) => { const i = M.count; if (i >= M.instanceMatrix.count) return; M.setMatrixAt(i, m); const a = M.geometry.attributes, p = a.iPaint.array, q = a.iPaint2.array, l = a.iLamp.array, o = i * 4; p[o] = c.paint.r; p[o + 1] = c.paint.g; p[o + 2] = c.paint.b; p[o + 3] = c.seed; q[o] = c.paint2.r; q[o + 1] = c.paint2.g; q[o + 2] = c.paint2.b; q[o + 3] = c.age; l[o] = c.lamp[0]; l[o + 1] = c.lamp[1]; l[o + 2] = c.lamp[2]; l[o + 3] = c.plate + (c.dome === undefined ? 0 : 0.04 + 0.9 * c.dome); M.count = i + 1; };
   const still = P().stillShadow && SIGHT.on; for (let pass = 0; pass < (still ? 2 : 1); pass++) { if (pass) for (const M of S.meshes) M.userData.seen = M.count; for (const c of S.list) {
     let m = c.m; if (c.obj) { if (!c.obj.visible) continue; c.obj.updateMatrix(); m = c.obj.matrix; c.x = c.obj.position.x; c.y = c.obj.position.y; c.z = c.obj.position.z; } else if (c.on && !c.on()) continue;
     const dx = c.x - cam.x, dy = c.y - cam.y, dz = c.z - cam.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > S.far * S.far) continue; if (still) { const see = d2 < 49 || inSight(c.x, c.y + 0.7, c.z, 3.2); if (pass ? see || d2 > 3600 : !see) continue; } else if (d2 > 8100) { _kwC.center.set(c.x, c.y + 0.7, c.z); if (!_kwF.intersectsSphere(_kwC)) continue; }   // the near ones always stay in: they cast shadows into view
-    const K = S.kinds[c.kind], lod = pass ? 2 : d2 < d0 * d0 ? 0 : d2 < d1 * d1 ? 1 : 2; const bm = c.mb || m; put(K.body[lod], bm, c); if (lod === 0) { if (!K.helm || !DRIVE.inside) put(K.glass, bm, c); if (K.helm) { put(K.helm, _kwA.multiplyMatrices(bm, helmTurn(DRIVE.helm)), c); put(K.cab, bm, c); put(K.bits, bm, c); } }   // mb: a body that rocks on its springs above the wheels
+    const K = S.kinds[c.kind], lod = pass ? 2 : d2 < d0 * d0 ? 0 : d2 < d1 * d1 ? 1 : 2; const bm = c.mb || m; put(K.body[lod], bm, c); if (lod === 0) { if (!K.helm || !DRIVE.inside) put(K.glass, bm, c); if (K.helm) { put(K.helm, _kwA.multiplyMatrices(bm, helmTurn(DRIVE.helm)), c); put(K.cab, bm, c); put(K.bits, bm, c); _kwA.multiplyMatrices(bm, doorTurn(DRIVE.door)); const tz = c.lamp[2]; c.lamp[2] = 9; put(K.door[0], _kwA, c); c.lamp[2] = tz; if (DENT.crack) put(K.crack, bm, c); put(K.door[1], _kwA, c); if (!DRIVE.inside) put(K.door[2], _kwA, c); } }   // mb: a body that rocks on its springs above the wheels
     if (!pass && d2 < 19600 && S.shade.count < S.N) { _kwB.makeScale(K.sp.W + 0.55, 1, K.sp.L + 0.75); _kwB.setPosition(0, 0.006, 0); if (!c.obj && !c.hs) c.hs = underCar(m, K); const h = c.hs || NOHS, a = S.shade.geometry.attributes, o = S.shade.count * 3; a.iHa.array.set(h[0], o); a.iHb.array.set(h[1], o); a.iHc.array.set(h[2], o); S.shade.setMatrixAt(S.shade.count++, _kwA.multiplyMatrices(m, _kwB)); }
     if (lod < 2) for (let k = 0; k < 4; k++) { const w = K.wheels[k >> 1], s = k & 1 ? -1 : 1, R = K.sp.wr; _kwE.set(c.spin * s * -1, s > 0 ? (k < 2 ? c.steer : 0) : Math.PI + (k < 2 ? c.steer : 0), 0, 'YXZ'); _kwQ.setFromEuler(_kwE); _kwB.compose(_kwP.set(s * w.x, R + (c.wy ? c.wy[k] : 0), w.z), _kwQ, _kwS.set(1, R, R)); put(S.wheels[c.wheel][lod], _kwA.multiplyMatrices(m, _kwB), c); }
   } }
@@ -4142,12 +4158,12 @@ function deaconCabin(k) {
   sky(0.12); pad(0.225, 0.3, 0.66, 0.028, 0.075, 0.009, M.black, 0.75, 0.3, 10, 6); pad(0.36, 0.345, 0.64, 0.052, 0.027, 0.009, M.black, 0.6, 0.3, 10, 6); tube([[0.36, 0.35, 0.65], [0.365, 0.5, 0.72], [0.37, 0.66, 0.72]], 0.008, M.metal, 0.06, 5);
 
   // ---- doors: a rolled top, a pleated panel in a chrome frame, carpet at the foot; armrest, window crank, handle
-  both((s) => { const xs = (u) => gbU(u) - 0.024, dx = (u, y) => s * lerp(xs(u), 0.765, smooth(0.93, 0.8, y)), dd = (p) => lerp(0.2, 0.6, smooth(0.45, 0.94, p[1])); for (const [u0, u1] of [[1.9, 2.9], [2.945, 4.12]]) { const bit = (y0, y1, m, cell, inset = 0) => sheet((a, b) => { const u = lerp(u0 + inset, u1 - inset, a), y = lerp(y0(u), y1(u), b); return [dx(u, y) - s * (inset ? 0.006 : 0), y, zf(u)]; }, 8, 4, m, [-s, 0.15, 0], dd, cell); const hi = (u) => yB(u) - 0.004;
+  both((s) => { const xs = (u) => gbU(u) - 0.024, dx = (u, y) => s * lerp(xs(u), 0.765, smooth(0.93, 0.8, y)), dd = (p) => lerp(0.2, 0.6, smooth(0.45, 0.94, p[1])); for (const [u0, u1] of [[1.9, 2.9], [2.945, 4.12]]) { const m1 = s > 0 && u0 < 2 && k.mark('clip'), bit = (y0, y1, m, cell, inset = 0) => sheet((a, b) => { const u = lerp(u0 + inset, u1 - inset, a), y = lerp(y0(u), y1(u), b); return [dx(u, y) - s * (inset ? 0.006 : 0), y, zf(u)]; }, 8, 4, m, [-s, 0.15, 0], dd, cell); const hi = (u) => yB(u) - 0.004;
       bit(hi, (u) => hi(u) - 0.1, M.vinyl); bit((u) => hi(u) - 0.1, () => 0.36, M.vinyl); bit((u) => hi(u) - 0.115, () => 0.5, M.print, DUV.pleat, 0.05); bit(() => 0.36, () => fl, M.carpet); tube(Array.from({ length: 9 }, (_, i) => { const u = lerp(u0, u1, i / 8); return [s * (xs(u) + 0.004), hi(u) + 0.002, zf(u)]; }), 0.013, M.vinyl, 0.62, 7);
       const lp = [[u0 + 0.05, 0], [u1 - 0.05, 0], [u1 - 0.05, 1], [u0 + 0.05, 1]].map(([u, e]) => { const y = e ? 0.5 : hi(u) - 0.115; return [dx(u, y) - s * 0.007, y, zf(u)]; }); for (let i = 0; i < 4; i++) tube([lp[i], lp[(i + 1) % 4]], 0.0035, M.chrome, dd, 5);
       const um = lerp(u0, u1, 0.62); sky(0.3); pad(s * 0.722, 0.645, zf(um), 0.04, 0.026, 0.17, M.vinyl, 0, 0.45, 14, 8); const uc = lerp(u0, u1, 0.3), pc = [dx(uc, 0.62) - s * 0.008, 0.62, zf(uc)]; rev(pc, [-s, 0, 0], [0, 1, 0], [[0.019, 0], [0.018, 0.012], [0, 0.014]], 14, M.chrome, 0.35); tube([mad(pc, [-s, 0, 0], 0.012), mad(pc, [-s * 0.014, -0.045, 0.02], 1), mad(pc, [-s * 0.018, -0.085, 0.036], 1)], 0.005, M.chrome, 0.32, 6); sky(0.32); pad(...mad(pc, [-s * 0.036, -0.088, 0.037], 1), 0.018, 0.0085, 0.0085, M.black, 0, 0.8, 8, 6);
-      const uh = lerp(u0, u1, 0.2); tube([[dx(uh, 0.76) - s * 0.006, 0.762, zf(uh)], [dx(uh, 0.76) - s * 0.03, 0.764, zf(uh + 0.02)], [dx(uh, 0.76) - s * 0.032, 0.764, zf(uh + 0.11)]], (t) => 0.0065 - 0.001 * t, M.chrome, 0.42, 6); }
-    sheet((a, b) => { const u = lerp(2.885, 2.96, a), y = lerp(yB(u) + 0.01, fl, b); return [dx(u, y) + s * 0.004, y, zf(u)]; }, 1, 4, M.vinyl, [-s, 0, 0], dd); });
+      const uh = lerp(u0, u1, 0.2); tube([[dx(uh, 0.76) - s * 0.006, 0.762, zf(uh)], [dx(uh, 0.76) - s * 0.03, 0.764, zf(uh + 0.02)], [dx(uh, 0.76) - s * 0.032, 0.764, zf(uh + 0.11)]], (t) => 0.0065 - 0.001 * t, M.chrome, 0.42, 6); if (m1) m1(); }
+    const m2 = s > 0 && k.mark('drop'); sheet((a, b) => { const u = lerp(2.885, 2.96, a), y = lerp(yB(u) + 0.01, fl, b); return [dx(u, y) + s * 0.004, y, zf(u)]; }, 1, 4, M.vinyl, [-s, 0, 0], dd); if (m2) m2(); });
   // ---- benches without headrests, like every car of that year. The front one is split down the middle
   const seatDay = (p) => lerp(0.22, 0.6, smooth(0.42, 1.0, p[1]));
   both((s) => { cushion(s * 0.347, 0.36, -0.14, 0.34, 0.085, 0.27, 0.06, seatDay); cushion(s * 0.347, 0.695, -0.43, 0.34, 0.3, 0.075, -0.22, seatDay); }); cushion(0, 0.4, -0.98, 0.72, 0.1, 0.27, 0.06, seatDay); cushion(0, 0.67, -1.25, 0.72, 0.28, 0.07, -0.24, seatDay);
@@ -4184,6 +4200,44 @@ function moveBits(D, wipe) {   // D: what the dials show; wipe: angle of the wip
       for (let i = 0; i <= n; i++) { const [p, m] = L[i], a = L[Math.max(0, i - 1)][0], b = L[Math.min(n, i + 1)][0]; let sx = m[1] * (b[2] - a[2]) - m[2] * (b[1] - a[1]), sy = m[2] * (b[0] - a[0]) - m[0] * (b[2] - a[2]), sz = m[0] * (b[1] - a[1]) - m[1] * (b[0] - a[0]); const l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; const ww = w(i / n) / 2, t2 = th / 2; for (const [u, v] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) put(p[0] + sx * u * ww + m[0] * v * t2, p[1] + sy * u * ww + m[1] * v * t2, p[2] + sz * u * ww + m[2] * v * t2, (sx * u + m[0] * v) * 0.7, (sy * u + m[1] * v) * 0.7, (sz * u + m[2] * v) * 0.7); } };
     for (const [px, pt] of W.at) { bar(WIPE.arm, px, pt, 0, 0.31, (t) => 0.02 + 0.006 * Math.sin(t * 3.14), (t) => lerp(0.013, 0.006, t), 0.005); bar(WIPE.bl, px, pt, W.r0, W.r1, () => 0.0075, (t) => 0.0075 - 0.0035 * Math.abs(t - 0.5) * 2, 0.013); } }
   g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
+}
+// =====================================================================================
+// THE DRIVER'S DOOR — cut out of the finished body along its own lines, so that shut nobody can tell, and hung on two hinges.
+// carBuild (05l_cars.js) marks what belongs to it while it builds (`marks`: [buffer, from, to, how]) and calls cutDoor at the end.
+//   how: 'all' goes with the door, 'clip' is cut along the lines, 'drop' loses the part inside the lines.
+// Everything is in car space (+z nose, +x the driver's side). u = metres from the nose, zf(u) turns it into z.
+// DOOR: where the hinge, the handle and the pull inside are; doorTurn(a) is the matrix of the door opened by a radians.
+// =====================================================================================
+const DOOR = { hinge: [0.94, 0.59], out: [0.99, 0.83, -0.155], pull: [0.71, 0.68, 0.13], edge: [0.73, 1.1, -0.25], sill: 0.325, max: 1.16 };
+const _drA = new THREE.Matrix4(), _drB = new THREE.Matrix4();
+function doorTurn(a) { const [x, z] = DOOR.hinge; return _drA.makeTranslation(x, 0, z).multiply(_drB.makeRotationY(-a)).multiply(_drB.makeTranslation(-x, 0, -z)); }
+function doorPoint(p, a, out) { const [hx, hz] = DOOR.hinge, x = p[0] - hx, z = p[2] - hz, c = Math.cos(a), s = Math.sin(a); out[0] = hx + x * c - z * s; out[1] = p[1]; out[2] = hz + x * s + z * c; return out; }   // a point of the shut door, now
+function cutDoor(k) {
+  const { sp, L, S, G, yB, topY, xE, gbU, win, inset, opaque, clear, cab, marks, buf, to, grid, add, tri, box, tubeZ, CM } = k, zf = (u) => L / 2 - u, u0 = sp.doors[0], u1 = sp.doors[1] + 0.001, y0 = sp.sill + 0.075;
+  let a = win[0], b = win[0]; for (const p of win) { if (p[1] < yB(p[0]) + 0.03) { if (p[0] < a[0] || a[1] > yB(a[0]) + 0.03) a = p; if (p[0] > b[0] || b[1] > yB(b[0]) + 0.03) b = p; } }   // the straight lower edge of the window
+  const yc = (u) => lerp(a[1], b[1], (u - a[0]) / (b[0] - a[0])), d = { body: buf(), glass: buf(), cab: buf() }, cuts = [(u) => u - u0, (u) => u1 - u, (u, y) => y - y0, (u, y) => yc(u) - y];
+  // ---- the knife
+  const W = { P: 3, N: 3, T: 2, C: 3, S: 3, K: 1 }, keys = Object.keys(W), corner = (B, i) => { const v = {}; for (const q of keys) v[q] = B[q].slice(i * W[q], (i + 1) * W[q]); return v; }, between = (p, q, t) => { const v = {}; for (const n of keys) v[n] = p[n].map((x, i) => (n === 'S' || n === 'C' ? x : x + (q[n][i] - x) * t)); const l = Math.hypot(...v.N) || 1; v.N = v.N.map((x) => x / l); return v; }, uy = (v) => [L / 2 - v.P[2], v.P[1]];
+  const push = (B, poly) => { if (poly.length < 3) return; const s = B.P.length / 3; for (const v of poly) for (const q of keys) B[q].push(...v[q]); for (let i = 1; i < poly.length - 1; i++) B.I.push(s, s + i, s + i + 1); };
+  const cut = (B, dst, how) => { const src = B.I, keep = []; B.I = keep; const moved = new Map(), take = (i) => { let j = moved.get(i); if (j === undefined) { j = dst.P.length / 3; for (const q of keys) dst[q].push(...B[q].slice(i * W[q], (i + 1) * W[q])); moved.set(i, j); } return j; };
+    for (let t = 0; t < src.length; t += 3) { const m = how(t), ids = [src[t], src[t + 1], src[t + 2]]; if (m === 'all') { dst.I.push(...ids.map(take)); continue; } if (!m) { keep.push(...ids); continue; }
+      const V = ids.map((i) => [L / 2 - B.P[i * 3 + 2], B.P[i * 3 + 1]]); if (cuts.some((f) => V.every((v) => f(...v) <= 1e-5))) { keep.push(...ids); continue; } if (cuts.every((f) => V.every((v) => f(...v) >= -1e-5))) { if (m !== 'drop') dst.I.push(...ids.map(take)); continue; }
+      let poly = ids.map((i) => corner(B, i)); for (const f of cuts) { const inn = [], out = []; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], fp = f(...uy(p)), fq = f(...uy(q)); (fp >= 0 ? inn : out).push(p); if ((fp >= 0) !== (fq >= 0) && Math.abs(fp - fq) > 1e-9) { const x = between(p, q, fp / (fp - fq)); inn.push(x); out.push(x); } } push(B, out); poly = inn; if (poly.length < 3) break; }
+      if (m !== 'drop') push(dst, poly); } };
+  const mode = (B) => { const M = marks.filter((q) => q[0] === B); return (t) => { for (const q of M) if (t >= q[1] && t < q[2]) return q[3]; return null; }; }, mo = mode(opaque);
+  { const I = opaque.I, P = opaque.P, f = (t) => { const m = mo(t); if (m) return m; for (let i = 0; i < 3; i++) if (P[I[t + i] * 3] < 0.55) return null; return 'clip'; }; cut(opaque, d.body, f); } cut(clear, d.glass, mode(clear)); cut(cab, d.cab, mode(cab));
+  // ---- its edges, and the opening it leaves: the section of the door at u, from the foot of the skin over the shoulder to the card inside
+  const rs = sp.rs, card = (u, y) => lerp(gbU(u) - 0.024, 0.765, smooth(0.93, 0.8, y)), section = (u) => { const O = [], yb = yB(u); for (let i = 0; i <= 8; i++) { const y = lerp(y0, yb - rs, i / 8); O.push([S(u, y), y]); } for (let i = 1; i <= 4; i++) { const y = yb - rs + rs * Math.sin(i / 4 * Math.PI / 2); O.push([S(u, y), y]); } O.push([G(u, yb) + 0.001, topY(u, G(u, yb))], [G(u, yc(u)), yc(u)], [G(u, yc(u)) - 0.022, yc(u)]); for (let i = 0; i <= 8; i++) { const y = lerp(yb - 0.004, y0, i / 8); O.push([card(u, y) + 0.002, y]); } return O; };
+  const cap = (u, dir, m) => { const O = section(u), V = O.map(([x, y]) => new THREE.Vector2(x, y)); if (THREE.ShapeUtils.isClockWise(V)) { V.reverse(); O.reverse(); } const id = O.map(([x, y]) => add([x, y, zf(u)], [0, 0, dir], m)); for (const [p, q, r] of THREE.ShapeUtils.triangulateShape(V, [])) tri(id[p], id[q], id[r]); };
+  const shelf = (dir, m) => grid((i, j) => { const u = lerp(u0, u1, i / 8); return [[lerp(S(u, y0), 0.767, j), y0, zf(u)], [0, dir, 0]]; }, 8, 1, m), n = win.length, cx = win.reduce((s, p) => s + p[0], 0) / n, cy = win.reduce((s, p) => s + p[1], 0) / n, away = (i) => { const p = win[(i + n - 1) % n], q = win[(i + 1) % n]; let x = q[1] - p[1], y = p[0] - q[0]; const e = win[i % n]; if (x * (e[0] - cx) + y * (e[1] - cy) < 0) { x = -x; y = -y; } const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  const lap = (W0, W1, o0, o1, m, nOf, skip) => grid((i, j) => { const e = (j ? W1 : W0)[i % n]; return [[G(e[0], e[1]) + (j ? o1 : o0), e[1], zf(e[0])], nOf(i % n)]; }, n, 1, (i) => (skip && foot(win[i % n]) && foot(win[(i + 1) % n]) ? null : m)), foot = (e) => Math.abs(e[1] - yc(e[0])) < 1e-4, open = (dir) => (i) => { const [x, y] = away(i); return [0, y * dir, -x * dir]; }, pane = inset(win, 0.013);
+  to(d.body); cap(u0, 1, CM.paint); cap(u1, -1, CM.paint); shelf(-1, CM.paint); lap(win, win, 0.003, -0.022, CM.black, open(1)); lap(win, pane, -0.0225, -0.0225, CM.black, () => [-1, 0, 0]); lap(pane, pane, -0.0225, -0.009, CM.black, open(-1));
+  grid((i, j) => { const u = lerp(2.888, u1, i), y = lerp(y0, yB(u) - 0.004, j / 6); return [[card(u, y) - 0.001, y, zf(u)], [-1, 0, 0]]; }, 1, 6, CM.black); box(0.875, 0.62, zf(u1) - 0.0015, 0.055, 0.11, 0.003, CM.chrome); box(0.905, 0.62, zf(u1) - 0.003, 0.022, 0.045, 0.004, CM.black);   // the lock in its edge
+  to(opaque); cap(u0, -1, CM.paint); cap(u1, 1, CM.paint); shelf(1, CM.paint); lap(win, win, 0.0, -0.022, CM.black, open(-1), true);
+  for (const y of [0.45, 0.74]) box(0.905, y, zf(u0 + 0.018), 0.05, 0.075, 0.036, CM.grey); tubeZ(0.885, 0.62, zf(u1), 0.009, 0.032, 1, CM.chrome, CM.chrome, null, 8); box(0.885, 0.62, zf(u1) + 0.001, 0.05, 0.06, 0.003, CM.chrome);   // hinges, and the pin the lock closes on
+  box(0.862, y0 + 0.002, zf((u0 + u1) / 2), 0.13, 0.004, u1 - u0 - 0.08, CM.grey); for (let i = 0; i < 6; i++) box(0.812 + i * 0.02, y0 + 0.005, zf((u0 + u1) / 2), 0.006, 0.003, u1 - u0 - 0.1, CM.black);   // the ribbed plate everybody steps over
+  { const u = u1 - 0.121, y = yB(u) - (rs + 0.055); DOOR.hinge = [S(u0, 0.6) - 0.02, zf(u0)]; DOOR.out = [S(u, y) + 0.028, y, zf(u)]; DOOR.pull = [0.70, 0.69, zf(lerp(1.9, 2.9, 0.62))]; DOOR.edge = [G(u1 - 0.02, 1.1), 1.1, zf(u1 - 0.02)]; DOOR.sill = y0; }
+  return d;
 }
 
 // =====================================================================================
@@ -10014,7 +10068,7 @@ function applyTimeAndWeather(dt) {
     else if (a.group === 'gas') t = lampsOn;
     else if (a.group === 'diner') t = isOnHours(h, [6, 22]) ? 1 : 0.1;
     else if (a.group === 'porch') t = lampsOn > 0.3 && isOnHours(h, a.onRange || [17.5, 30.5]) ? 1 : 0;
-    if (t !== null) a.level += (t - a.level) * ease;   // lamps warm up and go out over a second or so, they do not snap
+    if (t !== null) { a.level += (t - a.level) * ease; if (t === 0 && a.level < 0.004) a.level = 0; }   // lamps warm up and go out over a second or so, they do not snap
   }
   for (const n of NEONS) {
     if (n.manual) continue; // a sign with a fault of its own (the motel's VACANCY) is driven by its owner
@@ -10492,7 +10546,7 @@ function updatePeople(dt) {
       // getting going, slowing down before the end of the way, and no step before he faces it
       const left = p.dir > 0 ? p.path.len - p.s : p.s, face = p.face ?? 0, go = p.wait > 0 || p.blocked || Math.abs(face) > 1 ? 0 : Math.min(p.speed * (PACEOF[p.kind] || 1), Math.max(0.42, Math.sqrt(1.7 * Math.max(0, left)))) * Math.max(0.3, Math.cos(face)) * p.dir; p.vs = (p.vs ?? go) + clamp(go - (p.vs ?? go), -dt * (p.blocked ? 5 : 2.1), dt * (p.blocked ? 5 : 2.1));
       p.s = clamp(p.s + p.vs * dt, 0, p.path.len); p.v = Math.abs(p.vs); p.moving = p.v > 0.12; if (!FOLK.on) p.phase += p.vs * dt * 4.4; if (left < 0.06 && p.wait <= 0) { p.dir *= -1; p.wait = 1.2 + Math.random() * 4; }
-      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; { const to = yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0); if (p.yr === undefined) { p.yaw = to; p.yr = 0; } p.face = wrapA(to - p.yaw); p.yr += (clamp(p.face * 4, -2.6, 2.6) - p.yr) * (1 - Math.exp(-dt * 7)); p.yaw = wrapA(p.yaw + p.yr * dt); }   // he turns, with steps, at a pace a person can
+      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (!DRIVE.on && Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; { const to = yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0); if (p.yr === undefined) { p.yaw = to; p.yr = 0; } p.face = wrapA(to - p.yaw); p.yr += (clamp(p.face * 4, -2.6, 2.6) - p.yr) * (1 - Math.exp(-dt * 7)); p.yaw = wrapA(p.yaw + p.yr * dt); }   // he turns, with steps, at a pace a person can
       { const y = groundHeight(p.pos.x, p.pos.z); p.ys = p.ys === undefined || Math.abs(y - p.ys) > 0.7 ? y : p.ys + (y - p.ys) * (1 - Math.exp(-dt * 12)); p.pos.y = p.ys; }
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
     if (DRIVE.moved && p.mode !== 'sit' && p.mode !== 'watch') carDodge(p, dt);
@@ -11506,8 +11560,9 @@ function updateCamera(dt) {
   let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y + PAD.y;
   let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x + PAD.x;
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  const run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
+  let run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
   const fly = CAM.mode === 'fly'; if (DRIVE.wantIn && !fly) { DRIVE.wantIn = false; driveEnter(true); }
+  if (DRIVE.act) { if (fly) driveQuit(); else if (DRIVE.act.kind === 'walk') [f, s, run] = ioWalk(dt, f, s); if (DRIVE.act && DRIVE.act.kind !== 'walk' && !DRIVE.on && ioStep(dt)) return; }   // getting in or out: 08eb_deacon_inout.js
   if (DRIVE.on) { if (fly) driveQuit(); else if (driveStep(dt, f, s)) return; }   // at the wheel: 08e_deacon.js
   if (!fly && HERO.view !== 2) { heroStep(dt, f, s, !!run); return; }   // behind him: 08a_player.js. Below: the free camera, and through his eyes
   const speed = fly ? (run ? 45 : 10) : (run ? 5.4 : 1.75);
@@ -11767,7 +11822,7 @@ function heroPose(p, K, t) {
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), a = L ? 5 : 8, swing = lerp(0.36, 0.62, run) + 0.3 * spr, back = 0.03 + lean * 0.5;
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.14 * run) * s * m, (-0.02 - 0.05 * rest - 0.06 * run) * s, true);
     fRot(a + 1, -lerp(0.15 + 0.05 * q * s, lerp(0.16 + 0.24 * Math.max(0, -sw), 1.42 + 0.22 * -sw + 0.18 * spr, run), m), -0.12 * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
-  fSolve(J, hx, hy, J[2]); walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
+  fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
   const reach = (s, w, x, y, z, ex, ey, ez, rx, ry) => { if (w < 0.004) return; const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S = a * 3, k = smooth(0, 1, w); let mx = Q[e] - (Q[S] + Q[h]) / 2, my = Q[e + 1] - (Q[S + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
     fIK(J, a, lerp(Q[h], x, k), lerp(Q[h + 1], y, k), lerp(Q[h + 2], z, k), lerp(mx, ex, k), lerp(my, ey, k), lerp(mz, ez, k)); fFollow(a + 2, rx * k, ry * k, 0); };
@@ -11875,7 +11930,7 @@ function torchRoom() {   // indoors the spot on the wall lights the rest of the 
 function heroBone(b, x, y, z, out) { const D = FOLK.data, o = HERO.row * FOLK.W * 4 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }
 function heroTooClose() { const dx = camera.position.x - HERO.p.x, dz = camera.position.z - HERO.p.z, d = Math.hypot(dx, dz); return camera.position.y - HERO.p.y < 2.1 && (d < 0.36 || (d < 0.9 && dx * Math.sin(CAM.yaw) + dz * Math.cos(CAM.yaw) < 0.42)); }   // no room for the camera: you see through his eyes for a moment
 function drawHero(t) {   // from updatePeople, among the others
-  const H = HERO; if (DRIVE.on && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
+  const H = HERO; if ((DRIVE.on || (DRIVE.act && DRIVE.act.kind !== 'walk')) && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
   if (!FOLK.on) { drawPerson(H.body, t); H.hand.set(H.p.x + Math.sin(H.yaw) * 0.4, H.p.y + 1.15, H.p.z + Math.cos(H.yaw) * 0.4); return; }
   H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); const e = FOLK.kinds[H.body.kind].ends[1]; heroBone(10, e[0] + 0.012, e[1] + 0.045, e[2] + 0.02, H.hand);
   if (H.torch > 0.35) { _tA.copy(H.beam); _tB.set(0, 1, 0).cross(_tA).normalize(); const up = _hw.crossVectors(_tA, _tB); _tM.makeBasis(_tB, up, _tA).setPosition(H.hand.x - _tA.x * 0.06, H.hand.y - _tA.y * 0.06, H.hand.z - _tA.z * 0.06); FOLK.prop('torch', _tM); }
@@ -11895,12 +11950,12 @@ function readPad(dt) {
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
 const ACTIONS = [], USE = { a: null, d: 0 };
 function findUse() {
-  let best = null, bd = 1e9; if (DRIVE.on) best = Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null; else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0); if (s < bd) { bd = s; best = a; } }
+  let best = null, bd = 1e9; if (DRIVE.act) best = null; else if (DRIVE.on) best = Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null; else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0); if (s < bd) { bd = s; best = a; } }
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : ''; if (best !== USE.a || label !== USE.label) { USE.a = best; USE.label = label; const el = $('use'); el.classList.toggle('on', !!best); if (best) $('useText').textContent = label; }
 }
 const GETOUT = { label: 'Get out', run: () => driveOut() };
-function lightKey() { if (DRIVE.on) carLights(); else setFlash(!flashOn); }
-function useIt() { if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
+function lightKey() { if (DRIVE.act && DRIVE.act.kind !== 'walk') return; if (DRIVE.on) carLights(); else setFlash(!flashOn); }
+function useIt() { if (DRIVE.act) return; if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
 const VIEWS = ['Close behind', 'Further back', 'Through his eyes'], CARVIEWS = ['Behind the car', 'Further back', 'At the wheel'];
 function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (DRIVE.on) { H.snap = true; H.quiet = 9; showToast(CARVIEWS[H.view]); return; } if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }
 // =====================================================================================
@@ -11909,7 +11964,7 @@ function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); re
 //   DRIVE     the car: p on the ground between its wheels, yaw facing (sin, cos), v in the world, u forward speed, on = he sits in it
 //   Car space: +z nose, +x the driver's side (his left), y up. A turn to the left is positive everywhere: yaw, steer, side force.
 // =====================================================================================
-const DRIVE = { on: false, rec: null, obj: null, col: null, p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, u: 0, w: 0, r: 0, sn: 0, steer: 0, gas: 0, brk: 0, hand: 0, back: false, backT: 0, gear: 1, shift: 0, rpm: 0, run: 0, crank: 0, load: 0, lit: false, helm: 0,
+const DRIVE = { on: false, door: 0, toBrk: 1, toe: 0, rec: null, obj: null, col: null, p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, u: 0, w: 0, r: 0, sn: 0, steer: 0, gas: 0, brk: 0, hand: 0, back: false, backT: 0, gear: 1, shift: 0, rpm: 0, run: 0, crank: 0, load: 0, lit: false, helm: 0,
   ax: 0, ay: 0, slip: 0, spin: 0, mu: 8, roll: 0.18, kind: 'asphalt', wy: [0, 0, 0, 0], fall: [0, 0, 0, 0], y: 0, vy: 0, pt: 0, vpt: 0, rl: 0, vrl: 0, py: 0, pp: 0, pr: 0, moved: false, awake: false, jolt: 0, hit: 0, dmg: 0, near: [], cars: [], out: false, tick: 0, horn: false,
   pad: { gas: 0, brk: 0, steer: 0, hand: false }, touch: { gas: 0, brk: 0, hand: false }, cam: { yaw: 0, pull: 0, y: 0, lens: 55, dist: 6, lift: 0, bank: 0, free: 1 }, man: null, streak: [], mb: new THREE.Matrix4(), m: new THREE.Matrix4(), head: null, tail: null };
 const DK = { wz: [1.69, -1.31], wx: 0.94, wb: 3.0, hx: 1.0, hz: 2.68, I: 2.9, wr: 0.345, gears: [2.9, 1.7, 1.0], final: 3.1, idle: 640, seat: [0.37, 0.155, -0.2], eye: [0.36, 1.13, -0.17], wheel: [0.36, 0.88, 0.21, 0.185, 0.45], door: 0.15 };
@@ -11919,11 +11974,13 @@ const carP = (x, y, z, out) => out.set(x, y, z).applyMatrix4(DRIVE.mb);   // a p
 function buildDeacon() {   // after buildFleet: the car parked on Main Street becomes one that can move
   const D = DRIVE, rec = CARSYS.list.find((c) => c.kind === 'deacon' && !c.obj); if (!rec) return; D.rec = rec; const K = CARSYS.kinds.deacon; DK.wz = [K.wheels[0].z, K.wheels[1].z]; DK.wx = K.wheels[0].x; DK.wb = DK.wz[0] - DK.wz[1];
   const o = D.obj = new THREE.Group(); scene.add(o); rec.obj = o; rec.steer = 0; rec.wy = [0, 0, 0, 0]; rec.mb = D.mb; rec.m = null;
-  let c = null, bd = 1; for (const q of COLLIDERS) { if (q.ry !== undefined) continue; const d = Math.hypot((q.x0 + q.x1) / 2 - rec.x, (q.z0 + q.z1) / 2 - rec.z); if (d < bd) { bd = d; c = q; } } if (c) { Object.assign(c, { cx: rec.x, cz: rec.z, hx: 1.1, hz: 2.8, ry: Math.PI, on: () => !DRIVE.on }); D.col = c; }
+  let c = null, bd = 1; for (const q of COLLIDERS) { if (q.ry !== undefined) continue; const d = Math.hypot((q.x0 + q.x1) / 2 - rec.x, (q.z0 + q.z1) / 2 - rec.z); if (d < bd) { bd = d; c = q; } } if (c) { Object.assign(c, { cx: rec.x, cz: rec.z, hx: 1.1, hz: 2.8, ry: Math.PI, on: () => !DRIVE.on && !DRIVE.free }); D.col = c; }
   D.head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.87, 0.64), power: 1150, angle: 0.52, penumbra: 0.8, distance: 72, glow: 0.12, kind: 'head', group: 'car', first: true });
   D.tail = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.3, -1), angle: 1.45, penumbra: 0.5, dull: true, color: new THREE.Color(1.0, 0.08, 0.04), power: 4.5, distance: 7, glow: 0.05, kind: 'tail', group: 'car' });
+  D.lampIn = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(1, -0.7, 0), angle: 1.15, penumbra: 0.9, dull: true, color: new THREE.Color(1.0, 0.76, 0.46), power: 3.5, distance: 4, glow: 0.02, kind: 'dome', group: 'car' });   // the lamp in the roof, falling out of the open door
   for (const s of [1, -1]) { D.streak.push({ side: s, c: new THREE.Vector3(), n: new THREE.Vector3(), r: new THREE.Vector3(1, 0, 0), w: 0.26, h: 0.05, color: new THREE.Color(2.6, 0.1, 0.05), lum: 1.1, level: () => clamp(0.45 * (D.glow || 0) + 0.9 * (D.stop || 0), 0, 1.3), uv: [-1, 1, -3, 0], i: 0, pri: 14, k: 0 }); } WETGLOW.list.push(...D.streak);   // its tail lamps drawn out in the wet road
   D.home = [rec.x, rec.z, Math.PI]; deaconPut(rec.x, rec.z, Math.PI);
+  dentShop();
   ACTIONS.push({ at: () => deaconDoor(), r: 1.7, label: 'Drive', on: () => !DRIVE.on && Math.abs(DRIVE.u) < 0.6, run: () => driveEnter() });
 }
 function deaconPut(x, z, yaw, y = null) {   // stand it down here, at rest
@@ -11954,17 +12011,17 @@ function carBump(nx, nz, deep, px, pz, vx = 0, vz = 0, soft = 0) {   // pushed o
   const D = DRIVE, V = D.v; D.p.x += nx * (deep + 0.002); D.p.z += nz * (deep + 0.002); const rx = px - D.p.x, rz = pz - D.p.z, cx = V.x + D.r * rz - vx, cz = V.z - D.r * rx - vz, vn = cx * nx + cz * nz; if (vn >= 0) return 0;
   const e = -vn > 3 ? 0.18 : 0.04, rn = rz * nx - rx * nz, j = -(1 + e) * vn * (1 - soft) / (1 + rn * rn / DK.I); V.x += nx * j; V.z += nz * j; D.r += rn * j / DK.I;
   const tx = -nz, tz = nx, vt = cx * tx + cz * tz, rt = rz * tx - rx * tz, f = clamp(-vt / (1 + rt * rt / DK.I), -0.3 * j, 0.3 * j); V.x += tx * f; V.z += tz * f; D.r = clamp(D.r + rt * f / DK.I, -3.2, 3.2);
-  if (-vn > D.hit) { D.hit = -vn; D.hx = px; D.hz = pz; D.hnx = nx; D.hnz = nz; } return -vn;
+  if (-vn > D.hit) { D.hit = -vn; D.hx = px; D.hz = pz; D.hnx = nx; D.hnz = nz; D.hwide = D.hw; } return -vn;
 }
 function carNear(dt) {   // once per picture: everything solid within reach
   const D = DRIVE, R = 3.4 + D.v.length() * dt, L = D.near, x = D.p.x, z = D.p.z, y = D.p.y; L.length = 0; for (const c of COLLIDERS) if (c.x0 < x + R && c.x1 > x - R && c.z0 < z + R && c.z1 > z - R && c !== D.col && !(c.on && !c.on()) && !(c.above && y + 1.4 < c.above(x)) && !(c.top !== undefined && c.top < y + 0.24)) L.push(c);
   D.cars.length = 0; for (const c of TRAFFIC.cars) if (c.act && c.mesh.visible) { const q = c.mesh.position; if (Math.abs(q.x - x) < 7 + R && Math.abs(q.z - z) < 7 + R && Math.abs(q.y - y) < 3) D.cars.push(c); }
 }
 function carMeets() {
-  const D = DRIVE; for (const c of D.near) { const o = c.ry !== undefined, h = o ? boxHit(D, c, Math.cos(c.ry), Math.sin(c.ry), c.cx, c.cz, c.hx, c.hz) : boxHit(D, c, 1, 0, (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2, (c.x1 - c.x0) / 2, (c.z1 - c.z0) / 2); if (h) carBump(...h); }
-  for (const c of D.cars) { const q = c.mesh.position, yaw = c.yawP ?? 0, h = boxHit(D, c, Math.cos(yaw), Math.sin(yaw), q.x, q.z, 0.95, 2.45); if (h) { const v = c.turnT > 0 ? 2 : c.v, n = carBump(...h, Math.sin(yaw) * v, Math.cos(yaw) * v, 0.35); if (n > 0.6) { const push = -(h[0] * Math.sin(yaw) + h[1] * Math.cos(yaw)) * n * 0.5; c.v = Math.max(0, c.v + push); c.stun = Math.max(c.stun || 0, 1.5 + n * 0.3); } } }
+  const D = DRIVE; for (const c of D.near) { const o = c.ry !== undefined, h = o ? boxHit(D, c, Math.cos(c.ry), Math.sin(c.ry), c.cx, c.cz, c.hx, c.hz) : boxHit(D, c, 1, 0, (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2, (c.x1 - c.x0) / 2, (c.z1 - c.z0) / 2); if (h) { D.hw = o ? Math.min(c.hx, c.hz) : Math.min(c.x1 - c.x0, c.z1 - c.z0) / 2; carBump(...h); } }
+  for (const c of D.cars) { const q = c.mesh.position, yaw = c.yawP ?? 0, h = boxHit(D, c, Math.cos(yaw), Math.sin(yaw), q.x, q.z, 0.95, 2.45); if (h) { D.hw = 0.95; const v = c.turnT > 0 ? 2 : c.v, n = carBump(...h, Math.sin(yaw) * v, Math.cos(yaw) * v, 0.35); if (n > 0.6) { const push = -(h[0] * Math.sin(yaw) + h[1] * Math.cos(yaw)) * n * 0.5; c.v = Math.max(0, c.v + push); c.stun = Math.max(c.stun || 0, 1.5 + n * 0.3); } } }
   const s = Math.sin(D.yaw), k = Math.cos(D.yaw); trunksNear(D.p.x, D.p.z, 3.1, (t, dx, dz, d, R) => { const r = R - 3.1, lx = (t.x - D.p.x) * k - (t.z - D.p.z) * s, lz = (t.x - D.p.x) * s + (t.z - D.p.z) * k, qx = clamp(lx, -DK.hx, DK.hx), qz = clamp(lz, -DK.hz, DK.hz), ex = qx - lx, ez = qz - lz, l = Math.hypot(ex, ez); if (l >= r) return;
-    let a = ex / l, b = ez / l, deep = r - l; if (l < 1e-4) { const sx = DK.hx - Math.abs(lx), sz = DK.hz - Math.abs(lz); if (sx < sz) { a = lx < 0 ? 1 : -1; b = 0; deep = r + sx; } else { a = 0; b = lz < 0 ? 1 : -1; deep = r + sz; } } carBump(k * a + s * b, -s * a + k * b, deep, D.p.x + k * qx + s * qz, D.p.z - s * qx + k * qz); });
+    let a = ex / l, b = ez / l, deep = r - l; if (l < 1e-4) { const sx = DK.hx - Math.abs(lx), sz = DK.hz - Math.abs(lz); if (sx < sz) { a = lx < 0 ? 1 : -1; b = 0; deep = r + sx; } else { a = 0; b = lz < 0 ? 1 : -1; deep = r + sz; } } D.hw = 0.3; carBump(k * a + s * b, -s * a + k * b, deep, D.p.x + k * qx + s * qz, D.p.z - s * qx + k * qz); });
 }
 
 // ---------------------------------------------------------------- a hundredth of a second of driving
@@ -11973,7 +12030,7 @@ const rough = (x, z) => Math.sin(x * 2.3 + z * 0.9) * Math.sin(z * 1.9 - x * 0.7
 function carTick(h, gas, brake, hand) {
   const D = DRIVE, V = D.v, mu = D.mu, fx = Math.sin(D.yaw), fz = Math.cos(D.yaw), lx = fz, lz = -fx; let u = V.x * fx + V.z * fz, w = V.x * lx + V.z * lz; const u0 = u, sp = Math.abs(u);
   // ---- along: the engine through its gears, the brakes, the hill
-  const ratio = DK.gears[D.gear - 1], q = (D.rpm - 2900) / 3700, pull = D.run >= 1 && !D.out ? gas * Math.max(0, 1 - q * q) * ratio * 1.55 * (D.shift > 0 ? 0.25 : 1) * (D.back ? -smooth(7, 5, sp) : 1) : 0, grab = mu * (0.8 - 0.28 * Math.min(1, Math.abs(D.slip) / 3)), a = clamp(pull, -grab, grab); D.spin = lerp(D.spin, clamp((Math.abs(pull) - grab) / 2.2, 0, 1) * smooth(12, 3, sp), 1 - Math.exp(-h * 9));
+  const ratio = DK.gears[D.gear - 1], q = (D.rpm - 2900) / 3700, pull = D.run >= 1 && !D.out ? gas * dentPower() * Math.max(0, 1 - q * q) * ratio * 1.55 * (D.shift > 0 ? 0.25 : 1) * (D.back ? -smooth(7, 5, sp) : 1) : 0, grab = mu * (0.8 - 0.28 * Math.min(1, Math.abs(D.slip) / 3)), a = clamp(pull, -grab, grab); D.spin = lerp(D.spin, clamp((Math.abs(pull) - grab) / 2.2, 0, 1) * smooth(12, 3, sp), 1 - Math.exp(-h * 9));
   u += (a + 9.81 * Math.sin(D.pp)) * h; const stop = Math.min(mu * 0.92, brake * 8.2 + (hand ? 3.6 : 0)) + D.roll + 0.0013 * u * u + (gas < 0.05 ? 0.35 + 0.25 * ratio : 0) * smooth(0.2, 2, sp) + (D.wade || 0) * (2 + 0.4 * sp); u = Math.sign(u) * Math.max(0, Math.abs(u) - stop * h);
   // ---- round: the front wheels ask for a turn, the tyres allow so much of it
   const grip = mu * Math.sqrt(Math.max(0.2, 1 - Math.min(1, (Math.abs(u - u0) / h / mu) ** 2) * 0.55)) * (hand ? 0.42 : 1), lim = mu * (hand ? 1.7 : 1.12) / Math.max(sp, 2.2); let want = clamp(u * Math.tan(D.steer) / DK.wb * (hand ? 1.35 : 1), -lim, lim); want -= clamp(D.slip, -3, 3) * 0.05 * smooth(5, 12, sp);
@@ -12007,7 +12064,7 @@ function carRun(dt, gasIn, brakeIn, steerIn, hand) {   // one picture of it
   if (!D.on) { carParked(); if (sp < 0.02 && Math.abs(D.vy) < 0.002 && Math.abs(D.vrl) < 0.002 && Math.abs(D.vpt) < 0.002 && D.jolt < 0.01) D.awake = false; }
 }
 function carHit(v) {   // a knock, a crunch, or worse
-  const D = DRIVE, now = U.time.value; if (now - (D.hitT ?? -9) < 0.12) return; D.hitT = now; D.jolt = Math.min(1, D.jolt + v / 12); D.vrl += (Math.random() - 0.5) * v * 0.05; D.vpt += v * 0.03; D.vy += v * 0.02; if (v > 3) D.dmg = Math.min(1, D.dmg + (v - 3) * 0.018); D.crash?.(v);
+  const D = DRIVE, now = U.time.value; if (now - (D.hitT ?? -9) < 0.12) return; D.hitT = now; D.jolt = Math.min(1, D.jolt + v / 12); D.vrl += (Math.random() - 0.5) * v * 0.05; D.vpt += v * 0.03; D.vy += v * 0.02; if (v > 3) D.dmg = Math.min(1, D.dmg + (v - 3) * 0.018); dentHit(v, D.hx, D.hz, D.hnx, D.hnz, D.hwide ?? 1); D.crash?.(v);
 }
 function lampRoom() {   // how far ahead of the nose something solid stands, up to 8 m
   const D = DRIVE, s = Math.sin(D.yaw), c = Math.cos(D.yaw), x = D.p.x + s * 6.5, z = D.p.z + c * 6.5, y = D.p.y, L = []; for (const o of COLLIDERS) if (o.x0 < x + 5 && o.x1 > x - 5 && o.z0 < z + 5 && o.z1 > z - 5 && o !== D.col && !(o.on && !o.on()) && !(o.above && y + 0.8 < o.above(x)) && !(o.top !== undefined && o.top < y + 0.5)) L.push(o);
@@ -12017,7 +12074,7 @@ function lampRoom() {   // how far ahead of the nose something solid stands, up 
 }
 function carLamps(dt) {
   const D = DRIVE, L = D.rec.lamp, s = Math.sin(D.yaw), c = Math.cos(D.yaw), dim = D.run > 0 && D.run < 1 ? 0.55 : 1, on = D.lit ? dim : 0, stop = D.on && D.run > 0 && (D.brk > 0.06 && !(D.brk === 0.5 && !D.back && Math.abs(D.u) < 0.35)) ? 1 : 0; D.stop = lerp(D.stop || 0, stop, 1 - Math.exp(-dt * 14)); D.glow = lerp(D.glow || 0, on, 1 - Math.exp(-dt * 11));
-  L[0] = 4 * D.glow; L[1] = 1.1 * D.glow + 2.6 * D.stop; L[2] = 0; const h = D.head, t = D.tail, dip = Math.sin(D.pt); h.pos.copy(carP(0, 0.72, 2.66, _dA)); h.dir.set(s * Math.cos(D.pt), -0.105 - dip, c * Math.cos(D.pt)).normalize(); if ((D.roomT = (D.roomT || 0) - dt) <= 0) { D.roomT = 0.15; D.room = D.lit ? lampRoom() : 8; } D.soft = lerp(D.soft ?? 1, lerp(0.05, 1, smooth(0.2, 7.5, D.room)), 1 - Math.exp(-dt * 6)); h.level = D.glow * D.soft;   /* the eye narrows when the beam falls on something close */ for (const g of D.streak) { carP(g.side * 0.53, 0.51, -2.78, g.c); g.n.set(-s, 0, -c); g.r.set(-c, 0, s); } t.pos.copy(carP(0, 0.55, -2.76, _dA)); t.dir.set(-s * 0.95, -0.3, -c * 0.95); t.level = clamp(0.8 * D.glow + 1.3 * D.stop, 0, 2);
+  L[0] = 4 * D.glow; L[1] = 1.1 * D.glow + 2.6 * D.stop; L[2] = 0; const h = D.head, t = D.tail, dip = Math.sin(D.pt); h.pos.copy(carP(0, 0.72, 2.66, _dA)); h.dir.set(s * Math.cos(D.pt), -0.105 - dip, c * Math.cos(D.pt)).normalize(); if ((D.roomT = (D.roomT || 0) - dt) <= 0) { D.roomT = 0.15; D.room = D.lit ? lampRoom() : 8; } { const q = Math.min(1, (D.room + 0.1) / 8.1); D.soft = lerp(D.soft ?? 1, Math.max(0.03, q * q), 1 - Math.exp(-dt * 6)); } h.level = D.glow * D.soft * dentLamp();   /* the eye narrows when the beam falls on something close */ for (const g of D.streak) { carP(g.side * 0.53, 0.51, -2.78, g.c); g.n.set(-s, 0, -c); g.r.set(-c, 0, s); } t.pos.copy(carP(0, 0.55, -2.76, _dA)); t.dir.set(-s * 0.95, -0.3, -c * 0.95); t.level = clamp(0.8 * D.glow + 1.3 * D.stop, 0, 2);
 }
 
 // ---------------------------------------------------------------- the camera behind it: it hangs back when the car pulls away, swings wide in a bend and settles
@@ -12026,7 +12083,7 @@ function camFrom(len) { CAMB.k = 1; CAMB.len = len; CAMB.p.copy(camera.position)
 function camBlend(dt) { const B = CAMB; if (B.k <= 0) return; B.k -= dt / B.len; if (B.k <= 0) { B.k = 0; return; } const e = B.k * B.k * (3 - 2 * B.k); camera.position.lerp(B.p, e); camera.quaternion.slerp(B.q, e); }
 // ---------------------------------------------------------------- what the dials show, and the wipers
 function dashStep(dt) {   // every picture, whether he sits in it or not
-  const D = DRIVE, on = D.run >= 1 ? 1 : D.run > 0 ? 0.6 : 0, ex = (r) => 1 - Math.exp(-dt * r), a = Math.abs(D.u) * 2.237; D.inside = D.on && HERO.view === 2;
+  const D = DRIVE, on = D.run >= 1 ? 1 : D.run > 0 ? 0.6 : 0, ex = (r) => 1 - Math.exp(-dt * r), a = Math.abs(D.u) * 2.237; D.inside = D.on && HERO.view === 2 && D.door < 0.03;
   D.key = lerp(D.key || 0, D.run > 0 ? 1 : 0, ex(2.2)); D.mph = lerp(D.mph || 0, a, ex(7)); D.fuel = D.fuel ?? 0.63; D.warm = lerp(D.warm ?? 0.05, D.run >= 1 ? 0.46 : 0.05, 1 - Math.exp(-dt / (D.run >= 1 ? 90 : 600))); D.oil = lerp(D.oil || 0, on * (0.3 + 0.34 * smooth(500, 3200, D.rpm)), ex(3)); D.amp = lerp(D.amp || 0, D.run > 0 && D.run < 1 ? -0.3 : on * (0.05 + 0.08 * smooth(700, 1800, D.rpm) - 0.05 * (D.glow || 0)), ex(5));
   wiperStep(dt); if (camera.position.distanceToSquared(D.p) < 100) moveBits(D, D.wipeA ?? WIPER.a0);
 }
@@ -12039,7 +12096,7 @@ function carCamera(dt) {
   const jolt = D.jolt * D.jolt * 0.05 + D.bump * Math.min(1, sp / 9) * 0.10 + 0.0006 * fast, w = (n, o) => Math.sin(t * n + o) * 0.6 + Math.sin(t * n * 2.3 + o * 1.7) * 0.4;
   if (inside) {
     const off = wrapA(C.yaw - Math.PI - D.yaw), lean = clamp(off, -1.4, 1.4); carP(DK.eye[0] + 0.07 * Math.sin(lean) - 0.012 * clamp(D.ay, -6, 6) * 0.5, DK.eye[1] - 0.02 * Math.abs(Math.sin(lean)), DK.eye[2] + 0.05 * Math.cos(off) - 0.006 * clamp(D.ax, -8, 6), camera.position); C.pitch = clamp(C.pitch, -0.95, 0.6);
-    const cy = Math.cos(off), sy = Math.sin(off), tip = D.pt - D.pp, side = D.rl - D.pr; camera.rotation.set(C.pitch - (tip * cy * 0.8) + jolt * 0.5 * w(31, 1), C.yaw + jolt * 0.3 * w(27, 3), -(D.rl * cy * 0.75) + side * 0.1 + tip * sy * 0.5 + jolt * 0.4 * w(23, 2), 'YXZ');
+    const cy = Math.cos(off), sy = Math.sin(off), tip = D.pt - D.pp, side = D.rl - D.pr; camera.rotation.set(C.pitch - (tip * cy * 0.8) + jolt * 0.5 * w(31, 1), C.yaw + jolt * 0.3 * w(27, 3), -(D.rl * cy * 0.75) + side * 0.1 + tip * sy * 0.5 + jolt * 0.4 * w(23, 2), 'YXZ'); if (D.act) ioView(dt);
   } else {
     K.pull = lerp(K.pull, clamp(D.ax * 0.13, -0.75, 0.85), ex(2.6)); K.y = H.snap ? D.p.y : lerp(K.y, D.p.y, ex(9)); const dist0 = (H.view === 1 ? 7.6 : 5.9) + 1.1 * fast + K.pull + 1.5 * tall, up = (H.view === 1 ? 1.5 : 1.26) + 0.08 * fast, pit = clamp(C.pitch, -1.1, 0.35), cp = Math.cos(pit), fx = -Math.sin(C.yaw) * cp, fy = Math.sin(pit), fz = -Math.cos(C.yaw) * cp; C.pitch = pit;
     const px = D.p.x, pz = D.p.z, y0 = K.y + up; let need = 0; for (let i = 0; i < 2; i++) { const b = boomClear(px, y0 + need, pz, px - fx * dist0, y0 + need - fy * dist0, pz - fz * dist0, 0.22); if (b > 0.97 || boomTop > y0 + 1.1) { if (b <= 0.97) need = 0; break; } need = Math.max(need, boomTop + 0.24 - y0); } K.lift = lerp(K.lift, clamp(need, 0, 1.3), ex(need > K.lift ? 7 : 1.8));
@@ -12053,22 +12110,30 @@ function carCamera(dt) {
 // ---------------------------------------------------------------- one picture at the wheel (from updateCamera)
 function driveStep(dt, f, s) {
   const D = DRIVE, k = CAM.keys, T = D.touch, G = D.pad; if (camera.position.distanceToSquared(HERO.cam) > 1e-5) { driveQuit(); return false; }   // somebody has moved the camera somewhere else: he is there now, and the car stays where it is
-  const lock = HERO.locked, gas = lock ? 0 : Math.max(k.KeyW || k.ArrowUp ? 1 : 0, T.gas, G.gas), brk = lock ? 1 : Math.max(k.KeyS || k.ArrowDown ? 1 : 0, T.brk, G.brk), steer = lock ? 0 : clamp(-s, -1, 1), hand = !lock && !!(k.Space || T.hand || G.hand); void f;
-  carRun(dt, gas, brk, IS_TOUCH || PAD.on ? steer * (0.55 + 0.45 * Math.abs(steer)) : steer, hand); if (D.out && Math.abs(D.u) < 0.35) { driveLeave(); return true; }
+  const A = D.act; if (A) { ioTick(dt); if (A.kind === 'in' && A.t >= IO.T) ioStop(); else if (A.kind === 'out' && A.t <= IO.FREE) { driveRise(); return ioStep(0); } }
+  const lock = HERO.locked || !!D.act, gas = lock ? (D.u < -0.5 ? 1 : 0) : Math.max(k.KeyW || k.ArrowUp ? 1 : 0, T.gas, G.gas), brk = lock ? (D.u > 0.5 ? 1 : 0) : Math.max(k.KeyS || k.ArrowDown ? 1 : 0, T.brk, G.brk), steer = lock ? 0 : clamp(-s, -1, 1), hand = lock ? Math.abs(D.u) < 0.5 : !!(k.Space || T.hand || G.hand); void f;
+  carRun(dt, gas, brk, IS_TOUCH || PAD.on ? steer * (0.55 + 0.45 * Math.abs(steer)) : steer, hand); if (D.out && !D.act && Math.abs(D.u) < 0.35) { driveLeave(); if (!D.on) return true; }
   ME.set(D.p.x, D.p.y + CAM.eye, D.p.z); const H = HERO; H.p.copy(carP(DK.seat[0], DK.seat[1], DK.seat[2], _dA)); H.yaw = D.yaw; H.v.copy(D.v); H.speed = Math.abs(D.u); H.anim = 0; H.go = 0; H.show = true; CAM.vel.set(0, 0, 0); carCamera(dt); return true;
 }
-function driveEnter(now = false) {
-  const D = DRIVE, H = HERO; if (D.on || !D.obj) return; if (!H.body) heroAt(ME.x, ME.y, ME.z, D.yaw); D.on = true; D.out = false; D.awake = true; D.run = now ? 1 : 0.01; D.lit = (LOOK.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4; if (flashOn) setFlash(false); H.aimOn = false; H.aim = 0; if (!D.man) D.man = { ...H.body, pose: drivePose, scale: 0.94, drive: true, mode: 'sit', pos: new THREE.Vector3() };
-  if (!now) camFrom(1.15); const y = CAM.yaw; H.snap = true; H.quiet = 9; H.cam.copy(camera.position); if (H.view !== 2) CAM.yaw = y; H.bodyYaw = 0; CAM.run = false; document.body.classList.add('drive'); $('tRun').classList.remove('lit'); if (!D.told) { D.told = true; $('hint').style.transition = 'none'; $('hint').style.opacity = 1; $('hint').textContent = IS_TOUCH ? 'Left thumb steers · pedals on the right' : 'W gas · S brake · A D steer · Space handbrake · F lights · C wipers · H horn · E get out'; setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 7000); }
-  USE.a = null; findUse(); $('tFlash').classList.toggle('lit', D.lit); D.start?.(now);
+function driveEnter(now = false, quick = false) {   // now: he sits there already. quick: without the walk and the door (no room for it)
+  const D = DRIVE, H = HERO; if (D.on || !D.obj) return; if (!H.body) heroAt(ME.x, ME.y, ME.z, D.yaw); if (!now && !quick && ioStart()) return; ioStop(); driveSeat(now);
+}
+function driveSeat(now = false) {   // from here on the car is his
+  const D = DRIVE, H = HERO, act = !!D.act; D.on = true; D.out = false; D.awake = true; D.run = now ? 1 : act ? 0 : 0.01; D.lit = (LOOK.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4; if (flashOn) setFlash(false); H.aimOn = false; H.aim = 0; ioMan();
+  if (!now && !(act && H.view === 2)) camFrom(act ? 1.5 : 1.15); const y = CAM.yaw; H.snap = true; H.quiet = 9; H.cam.copy(camera.position); if (H.view !== 2) CAM.yaw = y; H.bodyYaw = 0; CAM.run = false; document.body.classList.add('drive'); $('tRun').classList.remove('lit'); if (!D.told) { D.told = true; $('hint').style.transition = 'none'; $('hint').style.opacity = 1; $('hint').textContent = IS_TOUCH ? 'Left thumb steers · pedals on the right' : 'W gas · S brake · A D steer · Space handbrake · F lights · C wipers · H horn · E get out'; setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 7000); }
+  USE.a = null; findUse(); $('tFlash').classList.toggle('lit', D.lit); D.start?.(now || act);
 }
 function freeSpot(x, z, y) { _dB.set(x, y + CAM.eye, z); collide(_dB, 0.36); if (Math.hypot(_dB.x - x, _dB.z - z) > 0.06 || Math.abs(groundHeight(x, z, y + 0.3) - y) > 0.55) return false; let ok = true; trunksNear(x, z, 0.35, () => { ok = false; }); return ok; }
 function driveOut() { const D = DRIVE; if (!D.on) return; D.out = true; if (Math.abs(D.u) < 0.35) driveLeave(); }   // E: it is braked to a stop first
+function driveRise() {   // he is out of the seat: his own feet and the camera behind him again
+  const D = DRIVE, H = HERO; D.on = false; D.out = false; D.v.set(0, 0, 0); D.r = 0; carParked(); if (H.view !== 2) camFrom(1.3); driveTidy(); CAM.pitch = H.view === 2 ? CAM.pitch : -0.1; H.snap = true; H.quiet = 0; if (H.view === 2) { camera.fov = H.lens = 55; camera.updateProjectionMatrix(); }
+}
 function driveLeave() {
+  if (ioOut()) { const D = DRIVE; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; D.stopSound?.(true); return; }
   const D = DRIVE, H = HERO, s = Math.sin(D.yaw), c = Math.cos(D.yaw); D.on = false; D.out = false; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; carParked(); let spot = null; for (const [lx, lz] of [[1.5, 0.15], [-1.5, 0.15], [1.5, -1], [-1.5, -1], [1.5, 1.6], [-1.5, 1.6], [0, -3.3], [0, 3.3], [2.2, 0], [-2.2, 0]]) { const x = D.p.x + c * lx + s * lz, z = D.p.z - s * lx + c * lz; if (freeSpot(x, z, D.p.y)) { spot = [x, z, lx]; break; } }
   if (!spot) spot = [D.p.x + c * 1.6, D.p.z - s * 1.6, 1.6]; const yaw = D.yaw + (Math.abs(spot[2]) < 0.1 ? 0 : spot[2] > 0 ? 0.5 : -0.5); camFrom(0.95); driveTidy(); heroAt(spot[0], groundHeight(spot[0], spot[1], D.p.y + 0.3) + CAM.eye, spot[1], yaw); CAM.pitch = -0.08; CAM.yaw = wrapA(H.view === 2 ? yaw + Math.PI : CAM.yaw); if (H.view === 2) { camera.position.copy(ME); CAMB.k = 0; } H.cam.copy(camera.position); camera.fov = H.lens = 55; camera.updateProjectionMatrix(); D.stopSound?.();
 }
-function driveQuit() { const D = DRIVE; if (!D.on) return; D.on = false; D.out = false; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; carParked(); CAMB.k = 0; driveTidy(); camera.fov = HERO.lens = 55; camera.updateProjectionMatrix(); D.stopSound?.(); }
+function driveQuit() { const D = DRIVE; ioStop(); if (!D.on) return; D.on = false; D.out = false; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; carParked(); CAMB.k = 0; driveTidy(); camera.fov = HERO.lens = 55; camera.updateProjectionMatrix(); D.stopSound?.(); }
 function driveTidy() { const T = DRIVE.touch; FOLK.thin.value = 1; T.gas = T.brk = 0; T.hand = false; document.body.classList.remove('drive'); $('tFlash').classList.toggle('lit', flashOn); USE.a = null; for (const id of ['tGas', 'tBrake', 'tHand']) $(id)?.classList.remove('lit'); }
 function carLights() { const D = DRIVE; D.lit = !D.lit; $('tFlash').classList.toggle('lit', D.lit); D.click?.(); }
 function carReturn() {   // the map's edge turned the car round: it is on a road again, on its own side, pointing at town
@@ -12077,35 +12142,37 @@ function carReturn() {   // the map's edge turned the car round: it is on a road
   const say = ['The road bends back on itself', 'You never turned round', 'It wants you in town']; setTimeout(() => showToast(say[Math.min(E.turned - 1, 2)]), 3800);
 }
 function updateDeacon(dt) {   // nobody in it: it rolls to a stop and settles. Left where no car gets out by itself, it is back at the curb on Main Street once you have walked away
-  const D = DRIVE; if (!D.obj) return; dashStep(dt); if (D.on) return; if (D.awake) carRun(dt, 0, 0, 0, false); if ((D.lostT = (D.lostT || 0) + dt) < 1) return; D.lostT = 0;
+  const D = DRIVE; if (!D.obj) return; doorRest(dt); D.rec.dome = D.dome; carP(0.92, 1.02, 0.02, D.lampIn.pos); D.lampIn.dir.set(Math.cos(D.yaw) * 0.85, -0.75, -Math.sin(D.yaw) * 0.85); D.lampIn.level = D.dome * smooth(0.05, 0.6, LOOK.night ?? 0); dentStep(dt); dashStep(dt); if (D.on) return; if (D.awake) carRun(dt, 0, 0, 0, false); if ((D.lostT = (D.lostT || 0) + dt) < 1) return; D.lostT = 0;
   const far = (ME.x - D.p.x) ** 2 + (ME.z - D.p.z) ** 2 > 70 * 70 && (camera.position.x - D.p.x) ** 2 + (camera.position.z - D.p.z) ** 2 > 60 * 60; if (!D.moved || !far || !carStuck()) return; const home = D.home; if ((ME.x - home[0]) ** 2 + (ME.z - home[1]) ** 2 < 60 * 60) return;
   deaconPut(home[0], home[1], home[2]); D.moved = false; showToast('Somebody towed the Deacon back to Main Street');
 }
 function carStuck() { const D = DRIVE; if ((D.wade || 0) > 0.2 || Math.abs(D.pp) > 0.3 || Math.abs(D.pr) > 0.3) return true; const n = nearestRoad(D.p.x, D.p.z); return !n && D.kind !== 'asphalt' && D.kind !== 'gravel' && D.kind !== 'concrete' && Math.abs(D.pp) + Math.abs(D.pr) > 0.16; }
 
 // ---------------------------------------------------------------- Wade at the wheel. Person space: his own feet, scaled; the car turns and tilts him afterwards
-function drivePose(p, K, t) {
+function drivePose(p, K, t, lean = 0) {   // lean: out to the left, for the door
   const D = DRIVE, J = K.J, u = K.h / 1.75, S = p.scale, hy = 0.24 + 0.085 * u, hz = J[2], turn = clamp(D.helm, -5, 5), look = clamp(D.manLook || 0, -1.2, 1.2), sway = clamp(D.ay * 0.008, -0.06, 0.06), nod = clamp(-D.ax * 0.007, -0.05, 0.05), b = Math.sin(t * 1.25) * 0.01;
-  fRot(0, -0.16, 0, 0); fRot(1, -0.04 + nod * 0.4, 0, -sway * 0.5); fRot(2, 0.02 + b + nod * 0.5, look * 0.12, -sway); fRot(3, 0.16, look * 0.25, sway * 0.6); fRot(4, 0.05 - nod * 0.5, look * 0.6 + D.steer * 0.35, sway * 0.7 + 0.01 * Math.sin(t * 0.7));
+  fRot(0, -0.16, 0, 0); fRot(1, -0.04 + nod * 0.4 + 0.06 * lean, 0.12 * lean, -sway * 0.5 - 0.2 * lean); fRot(2, 0.02 + b + nod * 0.5 + 0.08 * lean, look * 0.12 + 0.26 * lean, -sway - 0.2 * lean); fRot(3, 0.16, look * 0.25 + 0.1 * lean, sway * 0.6 + 0.12 * lean); fRot(4, 0.05 - nod * 0.5, look * 0.6 + D.steer * 0.35 + 0.3 * lean, sway * 0.7 + 0.01 * Math.sin(t * 0.7));
   for (const s of [1, -1]) { fRot(s > 0 ? 5 : 8, 0, 0, 0, true); fRot(s > 0 ? 6 : 9, 0, 0, 0, true); fRot(s > 0 ? 7 : 10, 0, 0, 0, true); fRot(s > 0 ? 11 : 14, -1.5, 0, 0, true); fRot(s > 0 ? 12 : 15, 1.4, 0, 0, true); fRot(s > 0 ? 13 : 16, 0, 0, 0, true); }
-  fSolve(J, 0, hy, hz); const foot = (s, x, y, z, tip) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x, y, z, 0.16 * s, 1, 0.35); fRot(h, tip, 0.08 * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; }, press = D.gas; foot(1, 0.17 * u, K.ankle + 0.03, hz + 0.62 * u, -0.25); foot(-1, (D.brk > D.gas ? 0.0 : -0.13) * u, K.ankle + 0.05, hz + (0.66 + 0.02 * press) * u, -0.5 + 0.25 * Math.max(press, D.brk));
+  fSolve(J, 0, hy, hz); const foot = (s, x, y, z, tip) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x, y, z, 0.16 * s, 1, 0.35); fRot(h, tip, 0.08 * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; }; for (const s of [1, -1]) { ioSeatFoot(s, K, _ioQ); foot(s, _ioQ[0], _ioQ[1], _ioQ[2], _ioQ[3]); }
   // the hands hold the rim: its tube lies in the hollow of the hand, the thumb runs along it toward the top, the wrist stays behind it. Hand over hand, each keeps to its own side
   const [wx, wy, wz, R, tilt] = DK.wheel, ct = Math.cos(tilt), st = Math.sin(tilt), slide = (a0, lo, hi) => { const n = hi - lo, q = (a0 - turn - lo) / n; return lo + (1 - Math.abs(1 - ((q % 2) + 2) % 2)) * n; };
   const hold = (s, a) => { const h = s > 0 ? 7 : 10, ca = Math.cos(a), sa = Math.sin(a), px = (wx + ca * R - DK.seat[0]) / S, py = (wy + sa * R * ct - DK.seat[1]) / S, pz = (wz + sa * R * st - DK.seat[2]) / S, k = 0.42 + 0.3 * Math.max(0, sa), m = Math.sqrt(1 - k * k);
     const nx = -m * ca, ny = -k * st - m * sa * ct, nz = k * ct - m * sa * st, tx = -sa * s, ty = ca * ct * s, tz = ca * st * s, X = [-nx * s, -ny * s, -nz * s], Y = [ty * X[2] - tz * X[1], tz * X[0] - tx * X[2], tx * X[1] - ty * X[0]], e = K.ends[s > 0 ? 0 : 1], vx = e[0] - 0.014 * s - J[h * 3], vy = e[1] + 0.047 - J[h * 3 + 1], vz = e[2] - 0.004 - J[h * 3 + 2];
     fIK(J, h - 2, px - X[0] * vx - Y[0] * vy - tx * vz, py - X[1] * vx - Y[1] * vy - ty * vz, pz - X[2] * vx - Y[2] * vy - tz * vz, s * 0.7, -0.9, -0.3); const o = h * 9; for (let i = 0; i < 3; i++) { _fR[o + i * 3] = X[i]; _fR[o + i * 3 + 1] = Y[i]; } _fR[o + 2] = tx; _fR[o + 5] = ty; _fR[o + 8] = tz; };
   hold(1, slide(0.5, -0.75, 1.45)); hold(-1, slide(Math.PI - 0.5, Math.PI - 1.45, Math.PI + 0.75));
+  if (D.run > 0 && D.run < 1) ioReach(J, -1, smooth(0, 0.16, D.run) * (1 - smooth(0.62, 0.95, D.run)), [0.17, 0.84, 0.25], S, -0.7, -0.8, -0.4, -0.5, 0.2);   // the key
 }
 function wadeAtWheel(t) {   // drawn among the others, then turned with the body of the car
   const D = DRIVE, H = HERO, p = D.man; if (!p || !FOLK.on) return; FOLK.thin.value = H.view === 2 ? 0 : 1; const off = wrapA(CAM.yaw - Math.PI - D.yaw); D.manLook = lerp(D.manLook || 0, D.back && D.u < -0.4 ? -1.1 : H.view === 2 ? clamp(off, -1.2, 1.2) : clamp(off, -0.9, 0.9) * (Math.abs(off) < 1.7 ? 0.8 : 0) + 0.12 * Math.sin(t * 0.31) * Math.sin(t * 0.17), 1 - Math.exp(-H.dt * 5));
-  carP(...DK.seat, p.pos); p.yaw = D.yaw; const row = FOLK.used; if (row >= FOLK.rows) return; drawFolk(p, t, p.pos.distanceToSquared(camera.position)); const K = FOLK.kinds[p.kind], A = FOLK.data, o0 = row * FOLK.W * 4; folkBones(A, K.J, o0, p.scale, 0, p.scale, 1, 0, 0, 0);
+  if (D.act && !D.on) { const h = H.p; shadeSlope(h.x, h.z, h.y); layShade(h.x, h.y, h.z, H.yaw, 1.0, 0.9, 0.55); } carP(...DK.seat, p.pos); p.yaw = D.yaw; const row = D.row = FOLK.used; if (row >= FOLK.rows) return; drawFolk(p, t, p.pos.distanceToSquared(camera.position)); const K = FOLK.kinds[p.kind], A = FOLK.data, o0 = row * FOLK.W * 4; folkBones(A, K.J, o0, p.scale, 0, p.scale, 1, 0, 0, 0);
   const e = _dM.copy(D.mb).multiply(_dN.makeTranslation(...DK.seat)).elements; for (let b = 0; b < 17; b++) { const o = o0 + b * 12, m = []; for (let i = 0; i < 12; i++) m.push(A[o + i]); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) A[o + r * 4 + c] = e[r] * m[c] + e[4 + r] * m[4 + c] + e[8 + r] * m[8 + c] + (c === 3 ? e[12 + r] : 0); }
-  if (H.view === 2) for (let r = 0; r < 3; r++) { const o = o0 + 4 * 12 + r * 4, J = K.J; const x = A[o] * J[12] + A[o + 1] * J[13] + A[o + 2] * J[14] + A[o + 3]; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = x; }   // you look out of his head, so it is not in the way
+  if (H.view === 2 && D.act) { const J = K.J, at = (b, r) => { const o = o0 + b * 12 + r * 4; return A[o] * J[b * 3] + A[o + 1] * J[b * 3 + 1] + A[o + 2] * J[b * 3 + 2] + A[o + 3]; }; for (let r = 0; r < 3; r++) { const l = at(6, r), q = at(9, r); for (let b = 0; b < 17; b++) { if (b === 6 || b === 7 || b === 9 || b === 10) continue; const o = o0 + b * 12 + r * 4; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = b === 8 ? q : l; } } }   // getting in or out: only his forearms; all the rest shrinks into the elbows, where nothing of it shows
+  else if (H.view === 2) for (let r = 0; r < 3; r++) { const o = o0 + 4 * 12 + r * 4, J = K.J; const x = A[o] * J[12] + A[o + 1] * J[13] + A[o + 2] * J[14] + A[o + 3]; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = x; }   // you look out of his head, so it is not in the way
 }
 
 // ---------------------------------------------------------------- the others make room for it
 function deaconInWay(x, z, dx, dz, own = 0) {   // is it in this lane ahead? how fast may one drive up to it, and which way one gets past (metres to the right of the lane, null: no room)
-  const D = DRIVE; if (!D.obj || !(D.moved || D.on)) return null; const ex = D.p.x - x, ez = D.p.z - z, ahead = ex * dx + ez * dz, side = ex * -dz + ez * dx; if (ahead < -7 || ahead > 45 || Math.abs(side) > 6) return null; const s = Math.abs(Math.sin(D.yaw) * dz - Math.cos(D.yaw) * dx), c = Math.abs(Math.sin(D.yaw) * dx + Math.cos(D.yaw) * dz), ha = c * 2.65 + s, hs = s * 2.65 + c, drift = D.v.x * -dz + D.v.z * dx, soon = side + drift * 0.6;
+  const D = DRIVE; if (!D.obj || !(D.moved || D.on)) return null; const ex = D.p.x - x, ez = D.p.z - z, ahead = ex * dx + ez * dz, side = ex * -dz + ez * dx; if (ahead < -7 || ahead > 45 || Math.abs(side) > 6) return null; const s = Math.abs(Math.sin(D.yaw) * dz - Math.cos(D.yaw) * dx), c = Math.abs(Math.sin(D.yaw) * dx + Math.cos(D.yaw) * dz), ha = c * 2.65 + s, hs = s * 2.65 + c + (D.door > 0.2 || (D.act && D.act.kind !== 'walk') ? 0.6 : 0), drift = D.v.x * -dz + D.v.z * dx, soon = side + drift * 0.6;
   if (Math.min(Math.abs(side), Math.abs(soon)) > hs + 1.15) return null; const gap = ahead - ha - 2.6, v = Math.max(0, D.v.x * dx + D.v.z * dz), still = Math.hypot(D.v.x, D.v.z) < 0.4, room = still ? 4.6 : 1.6 + 0.55 * own; return { ahead, gap, v: ahead < 0 ? 99 : gap < room ? Math.max(0, v - (room - gap) * 1.1 - (gap < 0.8 ? 1.5 : 0)) : Math.sqrt(v * v + 2 * 3.0 * (gap - room)),   /* everybody keeps a good car's length, and more when it goes faster */ way: side + hs + 1.7 < 1.6 ? side + hs + 1.7 : side - hs - 1.7 > -5.4 ? side - hs - 1.7 : null, still };
 }
 function carDodge(p, dt) {   // on foot: out of its way, and back to one's own path when it has gone by. p.dg: how far from the path (or from the spot where one stands)
@@ -12115,13 +12182,14 @@ function carDodge(p, dt) {   // on foot: out of its way, and back to one's own p
       const a = p.walkYaw + (p.dir < 0 ? Math.PI : 0), wx = Math.sin(a), wz = Math.cos(a), on = Math.abs(c * wz + s * wx), of = Math.abs(s * wz - c * wx), along = -(dx * wx + dz * wz), mid = -(dx * wz - dz * wx), wide = on + 2.72 * of + 0.42, deep = of + 2.72 * on;
       if (Math.abs(along) >= deep + 7 || (p.dgW && (p.dgW[3] !== p.dir || Math.abs(p.dgW[0] - D.p.x) + Math.abs(p.dgW[1] - D.p.z) > 0.3))) p.dgW = null;   // every time they come by they look again: on the way back left is right
       if (!p.dgW && Math.abs(along) < deep + 6.5 && Math.abs(mid) < wide) { const free = (m) => { for (const q of [-deep, 0, deep]) if (!freeSpot(D.p.x + wx * q - wz * mid + wz * m, D.p.z + wz * q + wx * mid - wx * m, p.pos.y)) return 99; return Math.abs(m); }, fa = free(mid + wide), fb = free(mid - wide); p.dgW = [D.p.x, D.p.z, Math.min(fa, fb) > 3.4 ? 0 : fa < fb ? 1 : -1, p.dir]; }
+      if (Math.abs(lx) < 1.2 && Math.abs(lz) < 2.9 && p.wait > 0) p.wait = 0;   // it came to a stop on their spot: no dawdling there
       if (p.dgW) { const e = p.dgW[2], m = e > 0 ? Math.max(0, mid + wide) : Math.min(0, mid - wide);   // the side is chosen once, how far to step follows the bends of their own path
         if (e) { if (Math.abs(along) < deep + 0.7 + 1.5 * Math.abs(m)) { tx = wz * m; tz = -wx * m; } } else if (along > 0 && along < deep + 1.1 && Math.abs(mid) < wide) { p.dir *= -1; p.wait = 0.4 + Math.random() * 1.5; } } }
     else { p.dgW = null; const W = 1.48, f = 3.2 + Math.max(0, D.u) * 0.75, b = 3.15 + Math.max(0, -D.u) * 0.75;
-      if (Math.abs(lx) < W && lz < f && lz > -b) {
+      if (lz < f && lz > -b && (Math.abs(lx) < W || (p.dgS !== undefined && lx * p.dgS < W && Math.abs(lx) < 6))) {   // whoever has jumped clear stays there until it is past, also when their own way leads across
         if (p.dgS === undefined) {   // which way to jump: the nearer side, unless there is a wall; between two walls as far as there is room
-          const room = (q) => { const full = W - q * lx; for (const k of [1, 0.75, 0.5, 0.25]) if (freeSpot(p.pos.x + c * q * full * k, p.pos.z - s * q * full * k, p.pos.y)) return k; return 0; }, n = lx < 0 ? -1 : 1, a = room(n), o = a < 1 ? room(-n) : 0; p.dgS = o > a + 0.2 ? -n : n; p.dgK = Math.max(p.dgS === n ? a : o, 0.05); }
-        const m = (W * p.dgS - lx) * p.dgK; tx = c * m; tz = -s * m; const near = (lz > 0 ? lz - 2.7 : -lz - 2.7) / Math.max(1, sp); rush = near < 0.7 ? 5.5 : 2.6; if (sp > 1) p.look = clamp(wrapA(Math.atan2(-dx, -dz) - p.yaw), -1, 1) * 0.9; } else if (!g[0] && !g[1]) p.dgS = undefined; } }
+          const room = (q) => { const full = W - q * lx; for (let k = 1; k > 0.15; k -= 0.1) if (freeSpot(p.pos.x + c * q * full * k, p.pos.z - s * q * full * k, p.pos.y)) return k; return 0; }, n = lx < 0 ? -1 : 1, a = room(n), o = a < 1 ? room(-n) : 0; p.dgS = o > a + 0.2 ? -n : n; p.dgK = Math.max(p.dgS === n ? a : o, 0.05); }
+        const m = (W * p.dgS - lx) * (Math.abs(lx) < W ? p.dgK : 1); if (p.path && lx * p.dgS < 0.4 && p.dgK > 0.5) p.wait = Math.max(p.wait || 0, 0.3); tx = c * m; tz = -s * m; const near = (lz > 0 ? lz - 2.7 : -lz - 2.7) / Math.max(1, sp); rush = near < 0.7 ? 5.5 : 2.6; if (sp > 1) p.look = clamp(wrapA(Math.atan2(-dx, -dz) - p.yaw), -1, 1) * 0.9; } else if (!g[0] && !g[1]) p.dgS = undefined; } }
   const ex = tx - g[0], ez = tz - g[1], l = Math.hypot(ex, ez), k = l > 1e-4 ? Math.min(1, rush * dt / l) : 1; g[0] += ex * k; g[1] += ez * k; p.pos.x += g[0]; p.pos.z += g[1];
 }
 // =====================================================================================
@@ -12226,6 +12294,199 @@ function sprayStep(dt) {
     if ((S.tick = S.tick - dt) <= 0) { S.tick = 0.4; S.cars = TRAFFIC.cars.map((q) => [q, q.mesh.visible ? (q.mesh.position.x - c.x) ** 2 + (q.mesh.position.z - c.z) ** 2 : 1e9]).filter((q) => q[1] < 60 * 60).sort((a, b) => a[1] - b[1]).slice(0, 3).map((q) => q[0]); }
     for (const q of S.cars) { const o = q.mesh, p = o.position, l = S.last ||= new WeakMap(), a = l.get(q); if (a) { const v = Math.hypot(p.x - a[0], p.z - a[1]) / Math.max(dt, 1e-3), e = o.quaternion, yaw = Math.atan2(2 * (e.x * e.z + e.w * e.y), 1 - 2 * (e.x * e.x + e.y * e.y)); if (v < 40) one(q, p.x, p.y, p.z, yaw, v, 0.6 * (o.userData.car.lamp[1] > 0.1 ? 1 : 0), S.N > 200 ? 44 : 22, false); a[0] = p.x; a[1] = p.z; } else l.set(q, [p.x, p.z]); } }
   const A = RAIN.mat.uniforms.uAmb.value; S.u.uAmb.value.copy(A).multiplyScalar(4.6); S.u.uRed.value = 0.06 + 0.94 * LOOK.night; S.mesh.visible = t < (S.until || 0); if (S.dirty) { S.dirty = false; S.a.needsUpdate = S.b.needsUpdate = S.c.needsUpdate = true; }
+}
+// =====================================================================================
+// IN AND OUT OF THE DEACON — one movement of 3.2 seconds, in the car's own space: hand on the handle, the door swings, left foot up to
+// the car, right foot over the sill, down and in with the head tucked under the roof, left foot after it, hand on the armrest, door shut.
+// Getting out is the same movement backwards. As with walking, the feet come first (IO.L, IO.R: where and when they stand), then hips,
+// body and hands. DRIVE.act is what is going on: { kind: 'walk' to the door | 'in' | 'out', t: where in the movement }.
+// ioStart/ioOut begin it, ioStep moves it on, ioPose poses Wade (drawn by wadeAtWheel). If the door cannot open they return false and
+// 08e_deacon.js does it the quick way.
+// =====================================================================================
+const IO = { T: 3.2, SIT: 2.05, FREE: 1.95, R: new Float32Array(153), P: [0, 0, 0], at: [1.45, -0.52], yaw: -1.08, F: { R: new Float32Array(99), H: [0, 0, 0], on: false }, M: { R: new Float32Array(99), H: [0, 0, 0], k: 0 } };
+function ioTrack(K) {   // a smooth line through keys [time, value], never beyond them
+  const n = K.length, d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((K[i + 1][1] - K[i][1]) / (K[i + 1][0] - K[i][0])); m.push(0); for (let i = 1; i < n - 1; i++) { if (d[i - 1] * d[i] <= 0) { m.push(0); continue; } const a = K[i][0] - K[i - 1][0], b = K[i + 1][0] - K[i][0], w1 = 2 * b + a, w2 = b + 2 * a; m.push((w1 + w2) / (w1 / d[i - 1] + w2 / d[i])); } m.push(0);
+  return (t) => { if (t <= K[0][0]) return K[0][1]; if (t >= K[n - 1][0]) return K[n - 1][1]; let i = 0; while (t > K[i + 1][0]) i++; const h = K[i + 1][0] - K[i][0], s = (t - K[i][0]) / h, q = s * s, c = q * s; return (2 * c - 3 * q + 1) * K[i][1] + (c - 2 * q + s) * h * m[i] + (3 * q - 2 * c) * K[i + 1][1] + (c - q) * h * m[i + 1]; };
+}
+const IOT = {   // the hips (metres in the car's space), which way he faces, how far he bends and tilts (toward the middle of the car), the door in degrees
+  x: ioTrack([[0, 1.45], [0.35, 1.31], [0.72, 1.42], [1.08, 1.35], [1.34, 1.267], [1.58, 1.129], [1.8, 0.765], [2.0, 0.536], [2.2, 0.435], [2.42, 0.37]]),
+  y: ioTrack([[0, 1.0], [0.35, 0.965], [0.72, 0.985], [1.08, 0.975], [1.34, 0.884], [1.58, 0.764], [1.8, 0.568], [2.0, 0.462], [2.2, 0.456], [2.42, 0.4663]]),
+  z: ioTrack([[0, -0.52], [0.35, -0.49], [0.72, -0.5], [1.08, -0.27], [1.34, -0.15], [1.58, -0.165], [1.8, -0.208], [2.0, -0.216], [2.2, -0.204], [2.42, -0.203]]),
+  yaw: ioTrack([[0, -1.08], [0.6, -0.98], [1.1, -0.5], [1.5, -0.2], [2.0, 0]]), bend: ioTrack([[0, 0.02], [0.34, 0.4], [0.72, 0.1], [1.1, 0.1], [1.4, 0.211], [1.66, 0.289], [1.86, 0.404], [2.1, 0.244], [2.5, 0]]), tilt: ioTrack([[1.2, 0], [1.4, -0.054], [1.6, 0.081], [1.83, 0.75], [2.06, 0.541], [2.35, 0]]),
+  duck: ioTrack([[1.35, 0], [1.7, 0.934], [1.95, 0.35], [2.3, 0]]), door: ioTrack([[0.38, 0], [0.5, 7], [0.74, 32], [1.0, 60], [1.24, 66], [2.4, 66], [2.62, 50], [2.82, 20], [2.93, 0]]), pull: ioTrack([[2.0, 0], [2.36, 0.64], [2.6, 0.48], [2.95, 0]]),
+  h1: ioTrack([[0.04, 0], [0.34, 1], [0.6, 1], [0.86, 0]]), h2: ioTrack([[0.86, 0], [1.24, 1], [1.5, 1], [1.98, 0]]), h3: ioTrack([[1.94, 0], [2.42, 1], [2.88, 1], [3.2, 0]]), wheel: ioTrack([[1.42, 0], [1.84, 1]]),
+};
+const _ioI = new THREE.Matrix4(), _ioM = new THREE.Matrix4(), _ioQ = [0, 0, 0], _ioS = [0, 0, 0], _ioV = new THREE.Vector3(), _ioW = new THREE.Vector3();
+const ioScale = (t) => lerp(1, 0.94, smooth(1.2, 2.1, t));
+const ioDoor = (t) => IOT.door(t) * Math.PI / 180;
+function ioSeatFoot(s, K, out) {   // where his feet stand at the wheel (his own space, feet unscaled): left on the floor, right on the pedals
+  const D = DRIVE, u = K.h / 1.75, hz = K.J[2], k = smooth(0, 1, D.toBrk); if (s > 0) { out[0] = 0.17 * u; out[1] = K.ankle + 0.03; out[2] = hz + 0.62 * u; out[3] = -0.25; } else { out[0] = -0.13 * (1 - k) * u; out[1] = K.ankle + 0.05 + 0.05 * Math.sin(Math.PI * k) * u; out[2] = hz + (0.66 + 0.02 * D.toe * (1 - k) - 0.05 * Math.sin(Math.PI * k)) * u; out[3] = -0.5 + 0.25 * D.toe; } return out;
+}
+function ioMan() { const D = DRIVE; if (!D.man) D.man = { ...HERO.body, pose: drivePose, scale: 0.94, drive: true, mode: 'sit', pos: new THREE.Vector3() }; return D.man; }
+// ---------------------------------------------------------------- may the door open, and can he stand beside it?
+function ioRoom() {
+  const D = DRIVE, y = D.p.y; if (Math.abs(D.pp) + Math.abs(D.pr) > 0.3 || (D.wade || 0) > 0.25 || !FOLK.on || !CARSYS.kinds.deacon.door) return false; D.free = true; let ok = true; const p = [0, 0, 0];
+  for (const a of [0.35, 0.7, 1.0, 1.15]) for (const r of [0.86, 0.5]) { doorPoint([DOOR.hinge[0], 0.8, DOOR.hinge[1] - r], a, p); carP(...p, _ioV); _ioW.copy(_ioV); _ioV.y = y + CAM.eye; collide(_ioV, 0.05); if (Math.hypot(_ioV.x - _ioW.x, _ioV.z - _ioW.z) > 0.015) ok = false; }
+  for (const [x, z] of [[1.45, -0.52], [1.4, -0.12]]) { carP(x, 0, z, _ioV); if (!freeSpot(_ioV.x, _ioV.z, y) || Math.abs(groundHeight(_ioV.x, _ioV.z, y + 0.3) - _ioV.y) > 0.3) ok = false; } D.free = false; return ok;
+}
+// ---------------------------------------------------------------- to the door, round the nose or the tail if he stands on the other side
+function ioStart() {
+  const D = DRIVE, H = HERO; if (D.act || !ioRoom()) return false; const p = _ioV.copy(ME).applyMatrix4(_ioI.copy(D.mb).invert()), W = []; if (p.x < 1.2) { const e = p.x > 0 ? Math.sign(p.z || 1) : p.z + 0.5 > 0 ? 1 : -1; if (p.x < 0.9 && Math.abs(p.z) < 2.9) W.push([Math.min(p.x, -1.5), e * 3.15]); W.push([1.62, e * 3.15]); } W.push([1.46, IO.at[1]]);
+  D.act = { kind: 'walk', t: 0, W, i: 0, held: true, age: 0, wait: 0 }; H.aimOn = false; USE.a = null; findUse(); return true;
+}
+function ioWalk(dt, f, s) {   // the thumb rests: he goes by himself. Push again and he does as he is told
+  const D = DRIVE, H = HERO, A = D.act, push = Math.hypot(f, s) > 0.45; A.age += dt; if (!push) A.held = false; else if (!A.held) { D.act = null; return [f, s, false]; } if (A.age > 7) { D.act = null; driveEnter(false, true); return [0, 0, false]; }
+  carP(A.W[A.i][0], 0, A.W[A.i][1], _ioV); let dx = _ioV.x - ME.x, dz = _ioV.z - ME.z, d = Math.hypot(dx, dz); const last = A.i === A.W.length - 1; if (H.view === 2 && last && d < 1.6) { const k = 1 - Math.exp(-dt * 3.2); CAM.yaw = wrapA(CAM.yaw + wrapA(D.yaw + IO.yaw + Math.PI - CAM.yaw) * k); CAM.pitch += (-0.3 - CAM.pitch) * k; }
+  if (last && d < 0.2) { const want = D.yaw + IO.yaw, off = H.view === 2 ? 0 : wrapA(want - H.yaw); A.wait += dt; if (H.view !== 2) H.yaw = wrapA(H.yaw + clamp(off, -5.5 * dt, 5.5 * dt)); if ((Math.abs(off) < 0.5 && H.speed < 0.7) || A.wait > 0.7) ioBegin(); return [0, 0, false]; }
+  if (!last && d < 0.55) { A.i++; return ioWalk(0, 0, 0); } let far = d; for (let k = A.i; k < A.W.length - 1; k++) far += Math.hypot(A.W[k + 1][0] - A.W[k][0], A.W[k + 1][1] - A.W[k][1]); dx /= d; dz /= d; const m = last ? clamp(d * 1.5, 0.12, 1) : 1, fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw); return [(dx * fx + dz * fz) * m, (dz * fx - dx * fz) * m, far > 2.6];
+}
+// ---------------------------------------------------------------- the feet: where they stand and when they move. On the ground a place in the world, in the car a place in the car
+const IOBALL = 0.13;   // from the ankle to the ball of the foot, over which the shoe rolls before it lifts
+const _ioB = [0, 0, 0];
+function ioSpot(x, z, a, K) { carP(x, 0, z, _ioV); return { w: [_ioV.x, groundHeight(_ioV.x, _ioV.z, DRIVE.p.y + 0.35) + K.ankle, _ioV.z], a, tip: 0 }; }
+function ioFeet(K, now) {   // now: where both feet are at this moment (ankle, turn, pitch, in the air?), or null when he sits in the car
+  const D = DRIVE, b = HERO.body, yaw = D.yaw + IO.yaw, L = [], R = [], P = carP(IO.at[0], 0, IO.at[1], new THREE.Vector3()), as = { pos: P, shift: b ? b.shift : 0 };
+  const rest = (i) => { restSpot(as, K, i, yaw, 1, _ioB); return { w: [_ioB[0], groundHeight(_ioB[0], _ioB[1], D.p.y + 0.35) + K.ankle, _ioB[1]], a: wrapA(_ioB[2] - D.yaw), tip: 0 }; }, rs = [rest(0), rest(1)];
+  if (now) {   // first both feet to the door: the one in the air, or the one that is further off, goes first
+    const far = [0, 1].map((i) => (now[i].air ? 9 : 0) + Math.hypot(now[i].w[0] - rs[i].w[0], now[i].w[2] - rs[i].w[2]) + 0.25 * Math.abs(wrapA(now[i].a - rs[i].a)) + 0.3 * Math.abs(now[i].tip)), one = far[0] > far[1] ? 0 : 1;
+    for (const i of [0, 1]) { const F = i ? R : L, first = i === one; F.push({ t0: -1, t1: -1, ...now[i] }); if (far[i] > 0.05) F.push({ t0: first ? 0 : 0.22, t1: first ? 0.26 : 0.5, lift: 0.045, roll: first ? -9 : 0.3, ...rs[i] }); }
+  } else { L.push({ t0: -1, t1: -1, ...rs[0] }); R.push({ t0: -1, t1: -1, ...rs[1] }); }
+  L.push({ t0: 0.76, t1: 1.12, lift: 0.06, roll: 0.45, ...ioSpot(1.4, -0.13, -0.42, K) }, { t0: 2.0, t1: 2.5, seat: 1, roll: 0.5, via: [[1.2, 0.36, 0.04], [0.98, 0.5, 0.2], [0.72, 0.46, 0.33]] }); R.push({ t0: 1.14, t1: 1.8, seat: -1, roll: 0.55, via: [[1.17, 0.27, -0.33], [1.02, 0.48, 0.0], [0.72, 0.47, 0.26], [0.42, 0.38, 0.42]] });
+  IO.L = L; IO.R2 = R;
+}
+function ioTread(q, tip, o) {   // an ankle over a shoe that stands on the ground and rolls forward to this pitch
+  const e = tip - q.tip, y = q.a + DRIVE.yaw, f = IOBALL * Math.cos(q.tip) - 0.06 * Math.sin(q.tip), h = IOBALL * Math.sin(q.tip) + 0.06 * Math.cos(q.tip), c = Math.cos(e), n = Math.sin(e), f1 = f * c - h * n, h1 = f * n + h * c;
+  _ioW.set(q.w[0] + (f - f1) * Math.sin(y), q.w[1] + h1 - h, q.w[2] + (f - f1) * Math.cos(y)).applyMatrix4(_ioI); o[0] = _ioW.x; o[1] = _ioW.y; o[2] = _ioW.z; o[3] = q.a; o[4] = tip; return o;
+}
+function ioFoot(s, K, S, t, out) {   // the ankle now, in his own space: x, y, z, turn, pitch of the shoe, and how much of him it carries
+  const L = s > 0 ? IO.L : IO.R2, seat = DK.seat; let i = 0; while (i < L.length - 1 && L[i + 1].t1 <= t) i++; const a = L[i], n = L[i + 1], A = [0, 0, 0, 0, 0], B = [0, 0, 0, 0, 0];
+  const at = (q, o, tip) => { if (!q.seat) return ioTread(q, tip, o); ioSeatFoot(s, K, _ioQ); o[0] = seat[0] + _ioQ[0] * S; o[1] = seat[1] + _ioQ[1] * S; o[2] = seat[2] + _ioQ[2] * S; o[3] = 0.08 * s; o[4] = _ioQ[3]; return o; };
+  at(a, A, n ? lerp(a.tip, Math.max(a.tip, n.roll), smooth(Math.max(a.t1, n.t0 - 0.24), n.t0 + 1e-4, t)) : a.tip); for (let c = 0; c < 5; c++) out[c] = A[c];
+  if (n && t > n.t0) {
+    at(n, B, n.tip); const w = (t - n.t0) / (n.t1 - n.t0), e = n.via ? w * w * (3 - 2 * w) : swingEase(w, 0.2);
+    if (n.via) { const P = [A, ...n.via, B], q = e * (P.length - 1), k = Math.min(P.length - 2, q | 0), r = q - k, g = (j) => P[clamp(j, 0, P.length - 1)]; for (let c = 0; c < 3; c++) { const a = g(k - 1)[c], b = g(k)[c], d = g(k + 1)[c], f = g(k + 2)[c]; out[c] = 0.5 * (2 * b + (d - a) * r + (2 * a - 5 * b + 4 * d - f) * r * r + (3 * b - a - 3 * d + f) * r * r * r); } }
+    else { for (let c = 0; c < 3; c++) out[c] = lerp(A[c], B[c], e); out[1] += n.lift * Math.sin(Math.PI * w); }
+    out[3] = A[3] + wrapA(B[3] - A[3]) * e; out[4] = lerp(A[4], B[4], smooth(0.1, 0.9, w)) + (n.via ? 0.35 : 0.12) * Math.sin(Math.PI * Math.min(1, w * 1.5)) * (w < 0.667 ? 1 : 0);
+  }
+  out[5] = a.seat ? 0 : (a.t1 < 0 ? 1 : smooth(a.t1, a.t1 + 0.16, t)) * (n ? 1 - smooth(n.t0 - 0.2, n.t0, t) : 1); for (let c = 0; c < 3; c++) out[c] = (out[c] - seat[c]) / S; return out;
+}
+// ---------------------------------------------------------------- the pose
+const _ioL = [0, 0, 0, 0, 0, 0], _ioR = [0, 0, 0, 0, 0, 0], _ioH = [0, 0, 0];
+function ioLay(b, F, k) {   // turn bone b toward the turn kept in F
+  const o = b * 9, R = _fR; let x0 = lerp(R[o], F[o], k), x1 = lerp(R[o + 3], F[o + 3], k), x2 = lerp(R[o + 6], F[o + 6], k), y0 = lerp(R[o + 1], F[o + 1], k), y1 = lerp(R[o + 4], F[o + 4], k), y2 = lerp(R[o + 7], F[o + 7], k), l = 1 / (Math.hypot(y0, y1, y2) || 1); y0 *= l; y1 *= l; y2 *= l; const d = x0 * y0 + x1 * y1 + x2 * y2; x0 -= d * y0; x1 -= d * y1; x2 -= d * y2; l = 1 / (Math.hypot(x0, x1, x2) || 1); x0 *= l; x1 *= l; x2 *= l;
+  R[o] = x0; R[o + 3] = x1; R[o + 6] = x2; R[o + 1] = y0; R[o + 4] = y1; R[o + 7] = y2; R[o + 2] = x1 * y2 - x2 * y1; R[o + 5] = x2 * y0 - x0 * y2; R[o + 8] = x0 * y1 - x1 * y0;
+}
+function ioReach(J, s, w, p, S, ex, ey, ez, rx, ry) {   // this hand goes to a point of the car
+  if (w < 0.004) return; const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S0 = a * 3, k = smooth(0, 1, w), q = DK.seat, x = (p[0] - q[0]) / S, y = (p[1] - q[1]) / S, z = (p[2] - q[2]) / S; let mx = Q[e] - (Q[S0] + Q[h]) / 2, my = Q[e + 1] - (Q[S0 + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S0 + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
+  fIK(J, a, lerp(Q[h], x, k), lerp(Q[h + 1], y, k), lerp(Q[h + 2], z, k), lerp(mx, ex, k), lerp(my, ey, k), lerp(mz, ez, k)); fFollow(a + 2, rx * k, ry * k, 0);
+}
+function ioPose(p, K, t) {
+  const D = DRIVE, A = D.act, J = K.J, S = p.scale, q = A.t, seat = DK.seat, wS = smooth(IO.FREE, 2.56, q), lean = IOT.pull(q), sit = _ioH; drivePose(p, K, t, lean); IO.R.set(_fR); for (let i = 0; i < 51; i++) IO.P[i] = _fP[i];
+  if (wS < 1) {
+    const fade = A.kind === 'in' ? 1 - smooth(0, 0.6, q) : 0, off = A.off, yaw = IOT.yaw(q) + off[3] * fade, bend = IOT.bend(q), tilt = IOT.tilt(q), duck = IOT.duck(q), up = A.up * (1 - smooth(1.2, 2.0, q));
+    fRot(0, bend * 0.38, yaw, tilt * 0.3); fRot(1, bend * 0.3, 0.05 * bend, tilt * 0.34); fRot(2, bend * 0.34, 0.12 * bend, tilt * 0.36); fRot(3, 0.02 - bend * 0.12 + 0.45 * duck, 0, -tilt * 0.2 + 0.4 * duck); fRot(4, -0.02 - bend * 0.2 + 0.25 * duck, 0, -tilt * 0.35 + 0.35 * duck);
+    for (const s of [1, -1]) { fRot(s > 0 ? 5 : 8, 0.03 - bend * 0.35, 0, -0.07 * s, true); fRot(s > 0 ? 6 : 9, -0.16 - bend * 0.25, -0.12 * s, 0, true); fRot(s > 0 ? 7 : 10, -0.06, 0, 0, true); for (const b of s > 0 ? [11, 12, 13] : [14, 15, 16]) fRot(b, 0, 0, 0, true); }
+    sit[0] = (IOT.x(q) + off[0] * fade - seat[0]) / S; sit[1] = (IOT.y(q) + off[1] * fade + up - seat[1]) / S; sit[2] = (IOT.z(q) + off[2] * fade - seat[2]) / S; fSolve(J, sit[0], sit[1], sit[2]);
+    if (fade > 0 && q < 0.3) { _pA.set(IO.F.R); for (let i = 0; i < 3; i++) _hA[i] = IO.F.H[i]; poseMix(J, smooth(0, 0.3, q)); }
+    if (wS > 0) { poseKeep(); _fR.set(IO.R); for (let i = 0; i < 51; i++) _fP[i] = IO.P[i]; poseMix(J, wS); }
+  }
+  // ---- legs over the feet; a foot that carries him pulls the hips down if it cannot reach
+  const L = ioFoot(1, K, S, q, _ioL), R = ioFoot(-1, K, S, q, _ioR), len = legOf(K) * 0.9955; let down = 0; for (const [F, a] of [[L, 11], [R, 14]]) if (F[5] > 0) { const ex = F[0] - _fP[a * 3], ez = F[2] - _fP[a * 3 + 2]; down = Math.max(down, F[5] * (_fP[a * 3 + 1] - F[1] - Math.sqrt(Math.max(0.1, len * len - ex * ex - ez * ez)))); } if (down > 0) for (let b = 0; b < 17; b++) _fP[b * 3 + 1] -= Math.min(down, 0.3);
+  for (const [F, s] of [[L, 1], [R, -1]]) { const a = s > 0 ? 11 : 14, k = smooth(1.3, 1.9, q), y = F[3]; fIK(J, a, F[0], F[1], F[2], lerp(Math.sin(y) + 0.09 * s, 0.16 * s, k), lerp(0.1, 1, k), lerp(Math.cos(y), 0.35, k)); fRot(a + 2, F[4], y, 0); for (let i = 0; i < 9; i++) _fR[(a + 2) * 9 + i] = _fL[(a + 2) * 9 + i]; }
+  // ---- hands: the handle, the edge of the door, the pull inside; the right one looks for the wheel
+  const o = _ioS, th = D.door; doorPoint([DOOR.out[0] + 0.05, DOOR.out[1] + 0.085, DOOR.out[2] - 0.035], th, o); ioReach(J, 1, IOT.h1(q), o, S, 0.55, -0.8, -0.3, 0.25, -0.5); doorPoint([DOOR.edge[0] - 0.1, DOOR.edge[1] - 0.015, DOOR.edge[2] - 0.035], th, o); ioReach(J, 1, IOT.h2(q), o, S, 0.35, -0.9, -0.5, -0.25, 0.5); doorPoint([DOOR.pull[0] - 0.05, DOOR.pull[1] + 0.05, DOOR.pull[2] - 0.07], th, o); ioReach(J, 1, IOT.h3(q), o, S, 0.4, -0.8, -0.6, 0.1, -0.3);
+  const wr = IOT.wheel(q); if (wr > 0 && wS < 1) { for (let i = 0; i < 3; i++) o[i] = seat[i] + IO.P[30 + i] * S; ioReach(J, -1, wr, o, S, -0.6, -0.9, -0.3, 0, 0); ioLay(10, IO.R, smooth(0.3, 1, wr)); }
+}
+const IOE = {   // through his eyes: a calmer way than the head's own, first a look at the handle, then at where he is going to sit, then ahead; a glance at the door while it shuts
+  x: ioTrack([[0, 1.45], [0.35, 1.38], [0.75, 1.42], [1.2, 1.3], [1.55, 1.02], [1.85, 0.64], [2.15, 0.41], [2.42, 0.4], [2.62, 0.42], [3.0, DK.eye[0]]]), y: ioTrack([[0, CAM.eye], [0.35, CAM.eye - 0.13], [0.75, CAM.eye - 0.02], [1.2, 1.62], [1.55, 1.36], [1.85, 1.13], [2.15, 1.11], [2.5, DK.eye[1]]]),
+  z: ioTrack([[0, -0.52], [0.75, -0.56], [1.2, -0.36], [1.55, -0.16], [1.85, -0.1], [2.15, -0.13], [2.5, DK.eye[2]]]), yaw: ioTrack([[0, -1.0], [0.3, -0.92], [0.8, -0.86], [1.3, -0.62], [1.75, -0.3], [2.1, 0.05], [2.42, 0.5], [2.75, 0.3], [3.12, 0]]), pitch: ioTrack([[0, -0.12], [0.3, -0.66], [0.75, -0.52], [1.25, -0.56], [1.7, -0.42], [2.1, -0.2], [2.42, -0.3], [2.75, -0.2], [3.12, -0.07]]),
+};
+function ioView(dt) {   // sets the camera of the first person
+  const D = DRIVE, C = CAM, t = D.act.t, up = D.act.up * (1 - smooth(1.2, 2.0, t)), k = 1 - Math.exp(-dt * 5.5); carP(IOE.x(t), IOE.y(t) + up, IOE.z(t), camera.position); C.yaw = wrapA(C.yaw + wrapA(D.yaw + Math.PI + IOE.yaw(t) - C.yaw) * k); C.pitch += (IOE.pitch(t) - C.pitch) * k; camera.rotation.set(C.pitch, C.yaw, -0.1 * Math.sin(Math.PI * smooth(1.35, 2.2, t)), 'YXZ');
+}
+// ---------------------------------------------------------------- from one body to the other: Wade on his feet and Wade in the car's space are the same man
+function ioTurn(e, from, to) { for (let b = 0; b < 11; b++) { const o = b * 9; for (let c = 0; c < 3; c++) { const x = from[o + c], y = from[o + 3 + c], z = from[o + 6 + c]; for (let r = 0; r < 3; r++) to[o + r * 3 + c] = e[r] * x + e[4 + r] * y + e[8 + r] * z; } } }   // every bone of the upper body turned by the matrix e
+function ioBegin() {   // he stands at the door
+  const D = DRIVE, H = HERO, A = D.act; if (H.view === 2 || !H.body) { const y = CAM.yaw + Math.PI, keep = CAM.pitch; heroAt(ME.x, ME.y, ME.z, y); H.body.yaw = y; CAM.pitch = keep; H.cam.copy(camera.position); } const p = H.body, K = FOLK.kinds[p.kind], m = ioMan(); if (flashOn) setFlash(false); H.torch = 0; heroPose(p, K, U.time.value); const g = p.g;
+  _ioI.copy(D.mb).invert(); const q = DK.seat, c = Math.cos(H.yaw), s = Math.sin(H.yaw), to = (x, y, z) => _ioV.set(H.p.x + c * x + s * z, H.p.y + y, H.p.z - s * x + c * z).applyMatrix4(_ioI); to(_fP[0], _fP[1], _fP[2]); IO.F.H = [_ioV.x - q[0], _ioV.y - q[1], _ioV.z - q[2]]; const feet = [0, 1].map((i) => { const k = i ? 48 : 39; return { w: [H.p.x + c * _fP[k] + s * _fP[k + 2], H.p.y + _fP[k + 1], H.p.z - s * _fP[k] + c * _fP[k + 2]], a: wrapA(g.a[i] - D.yaw), tip: g.q[i], air: !g.pl[i] }; }); const yaw = wrapA(H.yaw - D.yaw); ioTurn(_ioM.makeRotationY(H.yaw).premultiply(_ioI).elements, _fR, IO.F.R);
+  carP(IO.at[0], 0, IO.at[1], _ioW); A.up = clamp(groundHeight(_ioW.x, _ioW.z, D.p.y + 0.35) - _ioW.y, -0.3, 0.3); A.off = [_ioV.x - IOT.x(0), _ioV.y - IOT.y(0) - A.up, _ioV.z - IOT.z(0), wrapA(yaw - IO.yaw)]; m.scale = 1; m.pose = ioPose;
+  ioFeet(K, feet); A.kind = 'in'; A.t = 0; D.moved = true; D.back = false; H.speed = H.anim = H.go = 0; H.v.set(0, 0, 0); if (H.view === 2) camFrom(0.35);
+}
+function ioOut() {   // sitting at the wheel, the car stands
+  const D = DRIVE, K = D.man && FOLK.kinds[D.man.kind]; if (!K || !ioRoom()) return false; _ioI.copy(D.mb).invert(); carP(IO.at[0], 0, IO.at[1], _ioW); D.act = { kind: 'out', t: IO.T, off: [0, 0, 0, 0], up: clamp(groundHeight(_ioW.x, _ioW.z, D.p.y + 0.35) - _ioW.y, -0.3, 0.3) }; ioFeet(K, null); D.man.pose = ioPose; USE.a = null; findUse(); return true;
+}
+function ioDone() {   // back on his own feet beside the shut door; the first moment still carries the last pose
+  const D = DRIVE, H = HERO, m = D.man, K = FOLK.kinds[m.kind]; ioPose(m, K, U.time.value); const q = DK.seat, R = new Float32Array(153), y = D.yaw + IO.yaw; R.set(_fR); const hp = [_fP[0], _fP[1], _fP[2]]; carP(IO.at[0], 0, IO.at[1], _ioW); D.act = null; D.free = true;
+  const v = H.view, gx = _ioW.x, gz = _ioW.z; ME.set(gx, groundHeight(gx, gz, D.p.y + 0.35) + CAM.eye, gz); H.p.set(gx, ME.y - CAM.eye, gz); H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = H.idle = 0; H.yaw = wrapA(y); H.body.g = null; H.body.yaw = H.yaw; D.free = false; m.pose = drivePose; m.scale = 0.94;
+  ioTurn(_ioM.makeRotationY(-H.yaw).multiply(D.mb).elements, R, IO.M.R); carP(q[0] + hp[0], q[1] + hp[1], q[2] + hp[2], _ioV).sub(H.p); { const c = Math.cos(H.yaw), s = Math.sin(H.yaw); IO.M.H = [c * _ioV.x - s * _ioV.z, _ioV.y, s * _ioV.x + c * _ioV.z]; } IO.M.k = 1; if (v === 2) { camera.position.copy(ME); H.cam.copy(camera.position); }
+}
+function ioStop() { const D = DRIVE; if (!D.act) return; D.act = null; if (D.man) { D.man.pose = drivePose; D.man.scale = 0.94; } }
+// ---------------------------------------------------------------- one picture of it
+function ioTick(dt) {   // the movement itself: time, door, sounds, and the two moments when the car takes over or gives back
+  const D = DRIVE, A = D.act, was = A.t, sg = A.kind === 'in' ? 1 : -1; A.t = clamp(A.t + sg * dt * ((sg > 0 ? 1.12 : 1.18) - 0.24 * smooth(1.3, 1.6, was) * (1 - smooth(1.9, 2.2, was))), 0, IO.T); const t = A.t, past = (x) => (was - x) * (t - x) <= 0 && was !== t; _ioI.copy(D.mb).invert(); D.man.scale = ioScale(t); D.door = ioDoor(t);
+  if (past(sg > 0 ? 0.36 : 2.93)) D.latch?.(false); if (past(sg > 0 ? 2.93 : 0.38)) { D.latch?.(true); D.vrl += 0.07; D.awake = true; if (sg > 0) { D.run = 0.01; D.click?.(); } } if (past(sg > 0 ? 1.86 : 1.75)) { D.vrl -= 0.16 * sg; D.vy -= 0.09 * sg; D.awake = true; }   // the springs take his weight
+}
+function ioStep(dt) {   // while he is not (or no longer) at the wheel: from updateCamera
+  const D = DRIVE, A = D.act, H = HERO; if (camera.position.distanceToSquared(H.cam) > 1e-5) { ioStop(); return false; } ioTick(dt); const t = A.t; H.dt = dt; H.p.copy(carP(Math.max(IOT.x(t), 1.36), 0, IOT.z(t), _ioV)); H.p.y = groundHeight(H.p.x, H.p.z, D.p.y + 0.35); H.yaw = D.yaw + IOT.yaw(t); ME.copy(H.p); ME.y += CAM.eye; H.show = true;
+  if (A.kind === 'in' && t >= IO.SIT) { driveSeat(); return driveStep(0, 0, 0); }
+  if (A.kind === 'out' && t <= 0) { ioDone(); if (H.view !== 2) heroStep(dt, 0, 0, false); return true; }
+  if (H.view === 2) { ioPose(D.man, FOLK.kinds[D.man.kind], U.time.value); ioView(dt); camBlend(dt); camera.updateMatrixWorld(); H.cam.copy(camera.position); heroTorch(); return true; }
+  heroCamera(dt); return true;
+}
+function doorRest(dt) {   // nobody holds it: it falls shut. And his right foot travels between the pedals
+  const D = DRIVE, e = 1 - Math.exp(-dt * 16), to = D.brk > D.gas ? 1 : D.gas > 0.02 ? 0 : D.toBrk; D.toBrk += clamp(to - D.toBrk, -7 * dt, 7 * dt); D.toe += (Math.max(D.gas, D.brk) - D.toe) * e; if (D.act && D.act.kind !== 'walk') { D.dome = lerp(D.dome || 0, D.door > 0.12 ? 1 : 0, 1 - Math.exp(-dt * (D.door > 0.12 ? 22 : 1.6))); return; } if (D.door > 0) { D.doorV = Math.min(3.4, (D.doorV || 0) + dt * 7); D.door -= D.doorV * dt; if (D.door <= 0) { D.door = 0; D.latch?.(true); D.vrl += 0.07; D.awake = true; } } else D.doorV = 0; D.dome = lerp(D.dome || 0, D.door > 0.12 ? 1 : 0, 1 - Math.exp(-dt * 1.6)); if (D.dome < 0.004) D.dome = 0;
+}
+// =====================================================================================
+// DENTS AND REPAIR — every hard blow pushes the Deacon's skin in where it landed. DENT.p/d are up to ten hollows in the car's own space
+// (middle and 1/radius², push), which the car shader (carPatch, 05l_cars.js) uses twice: it moves the corners of the body, and it turns the
+// light on every single pixel, so a dent is finer than the mesh. The paint is scraped off in the middle, folds run round it, lamps go out
+// (DENT.broke), the windshield cracks, steam comes from under the hood and the engine loses breath.
+// Olsen mends all of it at his service bay while he is open. deaconFix() does the same at once.
+// =====================================================================================
+const DENT = { N: 10, n: { value: 0 }, p: { value: [] }, d: { value: [] }, broke: { value: new THREE.Vector4(0, 0, 0, 0) }, body: { value: new THREE.Matrix3() }, door: { value: new THREE.Matrix3() }, crack: 0, steam: 0, cough: 0, next: 3, flat: 0 };
+for (let i = 0; i < DENT.N; i++) { DENT.p.value.push(new THREE.Vector4(0, -9, 0, 1)); DENT.d.value.push(new THREE.Vector4()); }
+function dentAdd(x, y, z, dx, dy, dz, r, deep) {   // one hollow; close to an old one it makes that one worse
+  const P = DENT.p.value, V = DENT.d.value; let k = -1, b = 1e9; for (let i = 0; i < DENT.n.value; i++) { const q = P[i], d = Math.hypot(q.x - x, (q.y - y) * 0.7, q.z - z), R = 1 / Math.sqrt(q.w), dot = (V[i].x * dx + V[i].y * dy + V[i].z * dz) / (Math.hypot(V[i].x, V[i].y, V[i].z) || 1); if (d < R * 0.45 && dot > 0.6 && d < b) { b = d; k = i; } }
+  const most = Math.abs(dx) > 0.7 ? 0.075 : dy > 0.5 ? 0.09 : z > 0 ? 0.2 : 0.16;
+  if (k >= 0) { const q = P[k], v = V[k], l = Math.hypot(v.x, v.y, v.z), n = Math.min(most, Math.hypot(l, deep)), R = Math.max(1 / Math.sqrt(q.w), r); q.set(lerp(q.x, x, 0.3), q.y, lerp(q.z, z, 0.3), 1 / (R * R)); v.set(lerp(v.x / l, dx, 0.4) * n, lerp(v.y / l, dy, 0.4) * n, lerp(v.z / l, dz, 0.4) * n, 0); return; }
+  if (DENT.n.value < DENT.N) k = DENT.n.value++; else { k = 0; for (let i = 1; i < DENT.N; i++) if (V[i].length() < V[k].length()) k = i; if (V[k].length() > deep) return; } const n = Math.min(most, deep); P[k].set(x, y, z, 1 / (r * r)); V[k].set(dx * n, dy * n, dz * n, 0);
+}
+function dentHit(v, wx, wz, nx, nz, wide) {   // a blow of v m/s at this place, pushing that way; wide: half the width of what stood there
+  const D = DRIVE; if (v < 3) return; const c = Math.cos(D.yaw), s = Math.sin(D.yaw), ex = wx - D.p.x, ez = wz - D.p.z, dx = nx * c - nz * s, dz = nx * s + nz * c; let x = clamp(ex * c - ez * s, -0.93, 0.93), z = clamp(ex * s + ez * c, -2.62, 2.62); const y = Math.abs(dz) > 0.7 ? 0.56 : 0.64;
+  const deep = clamp((v - 2.2) * 0.0135, 0, 0.2), big = wide > 0.6 && Math.abs(dz) > 0.93, r = clamp((big ? 0.62 : 0.34) + 0.03 * v, 0.38, 1.0); if (Math.abs(dz) > 0.7) z = Math.sign(z) * 2.6; else if (Math.abs(dx) > 0.7) x = Math.sign(x) * 0.95;
+  dentAdd(x, y, z, dx, 0, dz, r, deep); if (dz < -0.7 && z > 0 && v > 7) dentAdd(x * 0.5, 0.92, 1.75, 0, 1, -0.15, 0.62, (v - 6) * 0.007);   // the hood folds up in the middle
+  // ---- lamps and glass near the blow
+  const B = DENT.broke.value; for (const [k, lx, lz] of [['x', 0.66, 2.6], ['y', -0.66, 2.6], ['z', 0.55, -2.6], ['w', -0.55, -2.6]]) { const w = Math.max(0, 1 - ((lx - x) ** 2 + (lz - z) ** 2) / (r * r)); if (w * w * deep > 0.042) B[k] = 1; }
+  if (z > 0 && v > 11.5 && dz < -0.6) DENT.crack = 1;
+}
+function dentStep(dt) {   // once per picture
+  const D = DRIVE; if (!D.obj) return; DENT.body.value.setFromMatrix4(D.mb); if (D.door > 0.001) DENT.door.value.setFromMatrix4(_ioM.copy(D.mb).multiply(doorTurn(D.door))); else DENT.door.value.copy(DENT.body.value);
+  // ---- hot water on a hot engine: it steams while it runs and for a while after
+  const hurt = smooth(0.42, 0.85, D.dmg), hot = D.run >= 1 ? 1 : 0; DENT.heat = lerp(DENT.heat || 0, hot, 1 - Math.exp(-dt / (hot ? 6 : 25))); const k = hurt * DENT.heat; if (k > 0.03 && SPRAY.mesh && dt < 0.2 && ME.distanceToSquared(D.p) < 90 * 90) { DENT.steam = Math.min(4, DENT.steam + dt * lerp(5, 17, k)); while (DENT.steam >= 1) { DENT.steam--; const x = (Math.random() - 0.5) * 1.1, q = carP(x, 0.88, 2.0 + Math.random() * 0.45, _ioV); sprayPuff(q.x, q.y, q.z, D.v.x * 0.72 + (Math.random() - 0.5) * 0.35, 0.55 + 0.7 * Math.random(), D.v.z * 0.72 + (Math.random() - 0.5) * 0.35, 0.16 + 0.2 * k * Math.random(), 0.9 + 0.8 * Math.random(), 0.1 + 0.16 * k, 0); } } else DENT.steam = 0;
+  // ---- it misses a beat now and then
+  if (D.on && D.run >= 1 && D.dmg > 0.5) { if ((DENT.next -= dt) <= 0) { DENT.next = lerp(6, 1.6, smooth(0.5, 1, D.dmg)) * (0.5 + Math.random()); DENT.cough = 0.09 + 0.16 * Math.random(); D.jolt = Math.min(1, D.jolt + 0.12); } } DENT.cough = Math.max(0, DENT.cough - dt);
+}
+const dentPower = () => (1 - 0.42 * smooth(0.3, 1, DRIVE.dmg)) * (DENT.cough > 0 ? 0.1 : 1);   // how much of the gas pedal arrives: it always gets home
+const dentLamp = () => { const B = DENT.broke.value; return 1 - 0.4 * (B.x + B.y); };
+function deaconFix() { const D = DRIVE; D.dmg = 0; DENT.n.value = 0; DENT.crack = 0; DENT.cough = 0; DENT.broke.value.set(0, 0, 0, 0); for (const v of DENT.d.value) v.set(0, 0, 0, 0); }
+const deaconHurt = () => DRIVE.dmg > 0.015 || DENT.n.value > 0;
+// ---------------------------------------------------------------- the crack in the windshield: a star of hair lines with a few rings, laid on the glass
+function crackGeo() {
+  const P = [], N = [], A = [], S = [], U2 = [], r = mulberry32(1967), cx = -0.2, ct = 0.43, on = (a, q, h) => DASH.at(clamp(cx + Math.cos(a) * q, -0.72, 0.72), clamp(ct + Math.sin(a) * q * 0.9, 0.035, 0.69), h), line = (a, b, w0, w1) => {
+    for (const [h, f] of [[0.0025, 1], [-0.0085, -1]]) { const [p, n] = on(...a, h), [q] = on(...b, h), d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d) || 1, s = [(d[1] * n[2] - d[2] * n[1]) / l, (d[2] * n[0] - d[0] * n[2]) / l, (d[0] * n[1] - d[1] * n[0]) / l], v = [[p, w0], [p, -w0], [q, -w1], [q, w1]].map(([o, w]) => [o[0] + s[0] * w, o[1] + s[1] * w, o[2] + s[2] * w]); for (const i of f > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { P.push(...v[i]); N.push(n[0] * f, n[1] * f, n[2] * f); A.push(0.86, 0.88, 0.87, 1); S.push(60, 0, 0, 255); U2.push(0.004, 0.004); } } };
+  const R = 13, ray = []; for (let i = 0; i < R; i++) { let a = (i + 0.7 * (r() - 0.5)) / R * 6.283, q = 0.012; const far = 0.13 + 0.5 * r() * r() + (i % 4 === 0 ? 0.2 : 0), L = [[a, q]]; while (q < far) { q += 0.03 + 0.05 * r(); a += (r() - 0.5) * 0.16 * Math.min(1, 0.1 / q + 0.3); L.push([a, q]); } ray.push(L); for (let k = 1; k < L.length; k++) { const w = (j) => 0.0012 * (1 - 0.75 * j / L.length); line(L[k - 1], L[k], w(k - 1), w(k)); } }
+  for (const q of [0.028, 0.06, 0.105]) for (let i = 0; i < R; i++) { if (r() < 0.25 + q * 3) continue; const at = (L) => { let k = 1; while (k < L.length - 1 && L[k][1] < q) k++; const [a, b] = [L[k - 1], L[k]], t = clamp((q - a[1]) / (b[1] - a[1]), 0, 1); return [lerp(a[0], b[0], t), q * (0.92 + 0.16 * r())]; }, a = at(ray[i]), b = at(ray[(i + 1) % R]); if (b[0] < a[0] - 1) b[0] += 6.283; line(a, b, 0.0008, 0.0008); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(A, 4)); g.setAttribute('aSurf', new THREE.Float32BufferAttribute(S, 4)); return g;
+}
+// ---------------------------------------------------------------- Olsen's service bay
+function dentShop() {
+  const F = CIVIC.gas; if (!F) return; const at = F.P(2.25, 1.2, -4.35), near = () => Math.hypot(DRIVE.p.x - at.x, DRIVE.p.z - at.z) < 17 && !DRIVE.on;
+  const ok = () => CIVIC.open && near() && deaconHurt(), man = PEOPLE.list.find((p) => p.kind === 'overall' && Math.hypot(p.pos.x - 23.2, p.pos.z + 240.55) < 1), face = new THREE.Vector3();
+  ACTIONS.push({ at, r: 2.6, label: 'Have the Deacon fixed', on: ok, run: dentMend });
+  if (man) ACTIONS.push({ at: () => face.set(man.pos.x, man.pos.y + 1.5, man.pos.z), r: 2.1, label: 'Ask Olsen to fix the Deacon', on: () => man.active && ok(), run: dentMend });
+}
+function dentMend() {   // the picture goes black, an hour or three go by
+  const H = HERO, h = 0.6 + 2.2 * DRIVE.dmg; if (H.locked) return; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { STATE.hour = (STATE.hour + h) % 24; deaconFix(); dsMend?.(); }, 900); setTimeout(() => { el.classList.remove('on'); H.locked = false; showToast(h < 1.2 ? 'An hour later' : h < 2 ? 'Two hours later' : 'Three hours later'); }, 2600);
 }
 // =====================================================================================
 // TITLE — the town itself, live, behind the name: slow camera moves that cut through black
@@ -12640,6 +12901,10 @@ function dsCrash(v) {   // sheet metal: a blow, the panel ringing after it, and 
   for (let i = 0; i < 6; i++) { const f = 210 * Math.pow(1.52 + Math.random() * 0.16, i) * (0.9 + 0.2 * Math.random()), b = bq('bandpass', f, 26), e = gn(0); e.gain.setValueAtTime(5 * k / (1 + i * 0.3), t); e.gain.exponentialRampToValueAtTime(0.001, t + 0.2 + 0.5 * k * Math.random()); chain(z, b, e, out); } z.start(t);
   if (v > 8) for (let i = 0; i < 5 + 14 * k; i++) { const p = ctx.createOscillator(), e = gn(0), at = t + 0.03 + Math.pow(Math.random(), 1.6) * 0.8; p.frequency.value = 2600 + Math.random() * 5200; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.06 * Math.random() * k, at + 0.001); e.gain.exponentialRampToValueAtTime(0.0001, at + 0.03 + Math.random() * 0.09); chain(p, e, out); p.start(at); p.stop(at + 0.14); }
 }
+function dsMend() {   // Olsen at work, heard in the dark: a ratchet, a hammer on tin, the hood coming down
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t0 = ctx.currentTime + 0.05, out = dsOut(0.55), tick = (t, f, q, a, len) => { const z = tsNoise(ctx, len * 3), g = gn(0); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); chain(z, bq('bandpass', f, q), g, out); z.start(t); }, ring = (t, f, a, len) => { for (const [m, k] of [[1, 1], [2.32, 0.5], [3.87, 0.28]]) { const o = ctx.createOscillator(), g = gn(0); o.frequency.value = f * m; g.gain.setValueAtTime(a * k, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len / m); chain(o, g, out); o.start(t); o.stop(t + len); } };
+  for (const [a, n] of [[0, 8], [0.42, 9]]) for (let i = 0; i < n; i++) tick(t0 + a + i * 0.034, 3100 + 200 * (i % 2), 5, 0.4, 0.012); for (const [a, k] of [[0.95, 0.8], [1.2, 1], [1.43, 0.7]]) { tick(t0 + a, 900, 1, 0.8 * k, 0.03); ring(t0 + a, 410 + 30 * k, 0.16 * k, 0.22); } dsDoor(true, 1.85);
+}
 function dsDoor(shut, at = 0) {   // a heavy door: the button, the hinge, and the latch falling in
   if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.004 + at, out = dsOut(1), z = tsNoise(ctx, 0.5), puff = (t0, f, q, a, len, type = 'bandpass') => { const s = tsNoise(ctx, len * 3), g = gn(0); g.gain.setValueAtTime(a, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + len); chain(s, bq(type, f, q), g, out); s.start(t0); }; void z;
   if (!shut) { puff(t, 2300, 2, 0.35, 0.02); puff(t + 0.05, 900, 1.5, 0.3, 0.05); puff(t + 0.06, 260, 0.8, 0.3, 0.09); const o = ctx.createOscillator(), g = gn(0), b = bq('bandpass', 760, 5); o.type = 'sawtooth'; o.frequency.setValueAtTime(96, t + 0.15); o.frequency.linearRampToValueAtTime(148, t + 0.42); o.frequency.linearRampToValueAtTime(118, t + 0.62); g.gain.setValueAtTime(0, t + 0.14); g.gain.linearRampToValueAtTime(0.09, t + 0.26); g.gain.linearRampToValueAtTime(0, t + 0.64); chain(o, b, g, out); o.start(t + 0.13); o.stop(t + 0.66); return; }
@@ -12649,7 +12914,7 @@ function dsHonk(c) {   // somebody stuck behind the Deacon: one tap, or two and 
   if (!audioOn() || !c?.mesh) return; const ctx = AUDIO.ctx, p = c.mesh.position, d = p.distanceTo(camera.position); if (d > 90) return; const t = ctx.currentTime + 0.01, out = voiceAt(p, 0.34 / (1 + Math.pow(d / 12, 1.5))), k = (c.rt * 5 + (c.dir > 0 ? 2 : 0)) % 4, f = [392, 415, 349, 466][k], two = [1.25, 1.19, 1.26, 1][k], g = gn(0), m = gn(0.4), angry = (c.held || 0) > 9, seq = angry ? [[0, 0.16], [0.26, 0.16], [0.55, 0.9]] : [[0, 0.14 + 0.2 * Math.random()]];
   for (const [a, l] of seq) { g.gain.setTargetAtTime(1, t + a, 0.006); g.gain.setTargetAtTime(0, t + a + l, 0.02); } const end = t + seq.at(-1)[0] + seq.at(-1)[1] + 0.2; for (const q of two > 1 ? [f, f * two] : [f]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = q; o.connect(m); o.start(t); o.stop(end); } chain(m, bq('highpass', 300, 0.7), bq('peaking', 1700 + 300 * k, 1.2, 10), bq('lowpass', 3600, 0.7), g, out);
 }
-Object.assign(DRIVE, { beep: dsHonk, crash: dsCrash, click: () => dsClick(), start: (now) => { if (!now) { dsDoor(false); dsDoor(true, 0.62); dsClick(0.05, 1900); } }, stopSound: () => { if (!audioOn()) return; dsThump(0.12, 60, 0.09, 260); dsDoor(false, 0.1); dsDoor(true, 0.8); } });
+Object.assign(DRIVE, { beep: dsHonk, crash: dsCrash, click: () => dsClick(), start: (now) => { if (!now) { dsDoor(false); dsDoor(true, 0.62); dsClick(0.05, 1900); } }, latch: (shut) => dsDoor(shut), stopSound: (own) => { if (!audioOn()) return; dsThump(0.12, 60, 0.09, 260); if (own) return; dsDoor(false, 0.1); dsDoor(true, 0.8); } });   // own: somebody opens the door himself, and it is heard when he does
 
 // =====================================================================================
 // AUDIT — geometric sanity checks over the whole town (test mode only)

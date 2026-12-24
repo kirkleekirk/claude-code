@@ -32,8 +32,9 @@ function updateCamera(dt) {
   let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y + PAD.y;
   let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x + PAD.x;
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  const run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
+  let run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
   const fly = CAM.mode === 'fly'; if (DRIVE.wantIn && !fly) { DRIVE.wantIn = false; driveEnter(true); }
+  if (DRIVE.act) { if (fly) driveQuit(); else if (DRIVE.act.kind === 'walk') [f, s, run] = ioWalk(dt, f, s); if (DRIVE.act && DRIVE.act.kind !== 'walk' && !DRIVE.on && ioStep(dt)) return; }   // getting in or out: 08eb_deacon_inout.js
   if (DRIVE.on) { if (fly) driveQuit(); else if (driveStep(dt, f, s)) return; }   // at the wheel: 08e_deacon.js
   if (!fly && HERO.view !== 2) { heroStep(dt, f, s, !!run); return; }   // behind him: 08a_player.js. Below: the free camera, and through his eyes
   const speed = fly ? (run ? 45 : 10) : (run ? 5.4 : 1.75);

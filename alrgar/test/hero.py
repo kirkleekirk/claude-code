@@ -8,6 +8,8 @@
 #   view:0|1|2   aim:1|0   torch:1|0
 #   snap:name                        a picture;  strip:name,n,dt  n pictures dt apart
 #   side:name,n,dt,angle,dist[,h]    the same, seen from outside: angle from his front, distance, height of the camera
+#   car0:x,z,yaw[,hour[,rain[,fog]]] the empty Deacon stands there, and Wade beside it on the driver's side (then run:driveEnter())
+#   cside:name,n,dt,px,py,pz,ax,ay,az   n pictures dt apart from a point beside the Deacon toward another (its own space: x left, y up, z nose)
 #   run:<js>                         prints the answer
 import os, sys, asyncio, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,13 +18,13 @@ SETUP = '''window.HT = { play(s) { const n = Math.max(1, Math.round(s * 60)); fo
   put(x, y, z, yaw) { CAM.mode = 'walk'; HERO.view = HT.v ?? 0; CAM.yaw = yaw; CAM.pitch = -0.08; const g = y ?? groundHeight(x, z) ; camera.position.set(x, g + CAM.eye, z); camera.rotation.set(CAM.pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); FOREST.last.set(1e9, 0, 0); HERO.snap = true; updateUnder?.(true); return 1; },
   car(x, z, yaw) { if (DRIVE.on) driveQuit(); HT.put(x, null, z, yaw + Math.PI); HT.play(0.05); deaconPut(x, z, yaw); DRIVE.moved = true; HERO.view = HT.v ?? 0; driveEnter(true); return 1; },
   draw() { renderFrame(1 / 60); return 1; },
-  out(a, d, h) { const lp = flashlight.getWorldPosition(new THREE.Vector3()), lt = flashlight.target.getWorldPosition(new THREE.Vector3()), l0 = flashlight.position.clone(), t0 = flashlight.target.position.clone(), c = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, w = HERO.yaw + a; camera.position.set(HERO.p.x + Math.sin(w) * d, HERO.p.y + h, HERO.p.z + Math.cos(w) * d); camera.fov = 40; camera.lookAt(HERO.p.x, HERO.p.y + 0.95, HERO.p.z); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); { const m = camera.matrixWorld.clone().invert(); flashlight.position.copy(lp).applyMatrix4(m); flashlight.target.position.copy(lt).applyMatrix4(m); camera.updateMatrixWorld(true); } renderFrame(1 / 60); flashlight.position.copy(l0); flashlight.target.position.copy(t0); camera.position.copy(c); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return 1; } }; 1'''
+  out(a, d, h, P) { const lp = flashlight.getWorldPosition(new THREE.Vector3()), lt = flashlight.target.getWorldPosition(new THREE.Vector3()), l0 = flashlight.position.clone(), t0 = flashlight.target.position.clone(), c = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, w = HERO.yaw + a; if (P) { carP(P[0], P[1], P[2], camera.position); camera.fov = 40; camera.lookAt(carP(P[3], P[4], P[5], new THREE.Vector3())); } else { camera.position.set(HERO.p.x + Math.sin(w) * d, HERO.p.y + h, HERO.p.z + Math.cos(w) * d); camera.fov = 40; camera.lookAt(HERO.p.x, HERO.p.y + 0.95, HERO.p.z); } camera.updateProjectionMatrix(); camera.updateMatrixWorld(); { const m = camera.matrixWorld.clone().invert(); flashlight.position.copy(lp).applyMatrix4(m); flashlight.target.position.copy(lt).applyMatrix4(m); camera.updateMatrixWorld(true); } renderFrame(1 / 60); flashlight.position.copy(l0); flashlight.target.position.copy(t0); camera.position.copy(c); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return 1; } }; 1'''
 async def main():
     out, w, h, preset, steps = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5:]; os.makedirs(out, exist_ok=True)
     async with async_playwright() as pw:
         b, page, logs = await open_page(pw, w, h); t0 = time.time()
         await page.goto(f'{GAME}?test=1&preset={preset}' + os.environ.get('ALRGAR_Q', '')); await page.wait_for_function('window.__ready === true', timeout=600000); print('ready', round(time.time() - t0, 1), flush=True)
-        ev = lambda s: page.evaluate('(s) => { const r = window.ALRGAR.ev(s); return typeof r === "string" ? r : JSON.stringify(r) }', s)
+        ev = lambda s: page.evaluate('async (s) => { const r = await window.ALRGAR.ev(s); return typeof r === "string" ? r : JSON.stringify(r) }', s)
         await ev(SETUP); await ev("ALRGAR.set({auto:false}); 1")
         async def shot(name): await page.screenshot(path=f'{out}/{name}.png', timeout=60000)
         for s in steps:
@@ -32,6 +34,11 @@ async def main():
                 st = dict(zip(('hour', 'rain', 'fogExtra'), f[n:])); await page.evaluate(f'window.ALRGAR.set({json.dumps(st)})'); await ev(f'HT.put({x},{y},{z},{yaw})'); await ev('HT.play(0.5)'); await ev('for (let i = 0; i < 10; i++) step(0.5); HT.play(0.1)')
             elif k == 'car':
                 f = [float(q) for q in v.split(',')]; await page.evaluate(f'window.ALRGAR.set({json.dumps(dict(zip(("hour", "rain", "fogExtra"), f[3:])))})'); await ev(f'HT.car({f[0]},{f[1]},{f[2]})'); await ev('HT.play(0.3)'); await ev('for (let i = 0; i < 8; i++) step(0.5); HT.play(0.1)')
+            elif k == 'car0':
+                f = [float(q) for q in v.split(',')]; await page.evaluate(f'window.ALRGAR.set({json.dumps(dict(zip(("hour", "rain", "fogExtra"), f[3:])))})'); await ev(f'(() => {{ if (DRIVE.on || DRIVE.act) driveQuit(); deaconPut({f[0]},{f[1]},{f[2]}); const q = carP(HT.sx ?? 2.4, 0, HT.sz ?? -1.6, new THREE.Vector3()); HT.put(q.x, null, q.z, {f[2]} + (HT.sy ?? 1.2)); return 1; }})()'); await ev('HT.play(0.3)'); await ev('for (let i = 0; i < 8; i++) step(0.5); HT.play(0.1)')
+            elif k == 'cside':
+                q = v.split(','); n, c, d = q[0], int(q[1]), q[2]
+                for i in range(c): await ev(f'HT.out(0,0,0,[{",".join(q[3:9])}])'); await shot(f'{n}{i:02d}'); await ev(f'HT.play({d})')
             elif k == 'hold': await ev('CAM.keys = {}; ' + ''.join(f'CAM.keys.{q} = true; ' for q in v.split('+') if q) + '1')
             elif k == 'go': await ev(f'HT.play({v})')
             elif k == 'turn': a, _, c = v.partition(','); await ev(f'CAM.yaw += {a}; CAM.pitch += {c or 0}; 1')

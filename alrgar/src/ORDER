@@ -19,6 +19,7 @@
 05b_world_street.js
 05l_cars.js
 05la_deacon_inside.js
+05lb_deacon_door.js
 05c_world_houses.js
 05o_houses.js
 05p_civic.js
@@ -62,6 +63,8 @@
 08a_player.js
 08e_deacon.js
 08ea_deacon_rain.js
+08eb_deacon_inout.js
+08ec_deacon_dents.js
 08b_title.js
 08c_edge.js
 08d_lost.js
