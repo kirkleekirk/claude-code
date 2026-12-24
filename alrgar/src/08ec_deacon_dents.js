@@ -14,6 +14,7 @@ function dentAdd(x, y, z, dx, dy, dz, r, deep) {   // one hollow; close to an ol
   if (DENT.n.value < DENT.N) k = DENT.n.value++; else { k = 0; for (let i = 1; i < DENT.N; i++) if (V[i].length() < V[k].length()) k = i; if (V[k].length() > deep) return; } const n = Math.min(most, deep); P[k].set(x, y, z, 1 / (r * r)); V[k].set(dx * n, dy * n, dz * n, 0);
 }
 function dentHit(v, wx, wz, nx, nz, wide) {   // a blow of v m/s at this place, pushing that way; wide: half the width of what stood there
+  RADIO.jolt = Math.max(RADIO.jolt, clamp(v / 12, 0, 1)); if (v > 7.5 && coreMask(wx, wz) > 0.5) radioNews(['K_R_CRASH'], 900);   // the set in the dash skips, and somebody phones the station
   const D = DRIVE; if (v < 3) return; const c = Math.cos(D.yaw), s = Math.sin(D.yaw), ex = wx - D.p.x, ez = wz - D.p.z, dx = nx * c - nz * s, dz = nx * s + nz * c; let x = clamp(ex * c - ez * s, -0.93, 0.93), z = clamp(ex * s + ez * c, -2.62, 2.62); const y = Math.abs(dz) > 0.7 ? 0.56 : 0.64;
   const deep = clamp((v - 2.2) * 0.0135, 0, 0.2), big = wide > 0.6 && Math.abs(dz) > 0.93, r = clamp((big ? 0.62 : 0.34) + 0.03 * v, 0.38, 1.0); if (Math.abs(dz) > 0.7) z = Math.sign(z) * 2.6; else if (Math.abs(dx) > 0.7) x = Math.sign(x) * 0.95;
   dentAdd(x, y, z, dx, 0, dz, r, deep); if (dz < -0.7 && z > 0 && v > 7) dentAdd(x * 0.5, 0.92, 1.75, 0, 1, -0.15, 0.62, (v - 6) * 0.007);   // the hood folds up in the middle

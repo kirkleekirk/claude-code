@@ -156,6 +156,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab') { e.preventDefault(); togglePanel(); }
   if (e.code === 'KeyV' && !e.repeat) nextView();
   if (e.code === 'KeyC' && !e.repeat) wiperKey();
+  if (e.code === 'KeyR' && !e.repeat) radioKey();
   if (e.code === 'KeyE' && !e.repeat) useIt();
   if (e.code === 'KeyN' && !e.repeat) { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); showToast(CAM.mode === 'walk' ? 'Back on your feet' : 'Free camera'); }
   if (e.code === 'KeyF' && !e.repeat) lightKey();
@@ -192,7 +193,7 @@ addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; });
   hold('tUp', 1); hold('tDown', -1);
   for (const [id, key, v] of [['tGas', 'gas', 1], ['tBrake', 'brk', 1], ['tHand', 'hand', true]]) { const b = document.getElementById(id), set = (on) => { DRIVE.touch[key] = on ? v : typeof v === 'number' ? 0 : false; b.classList.toggle('lit', on); }; b.addEventListener('touchstart', (e) => { set(true); e.preventDefault(); e.stopPropagation(); }, { passive: false }); for (const q of ['touchend', 'touchcancel']) b.addEventListener(q, () => set(false)); }
   const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
-  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tWipe', wiperKey); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt);
+  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tWipe', wiperKey); tap('tRadio', () => radioKey()); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt);
 })();
 
 // =====================================================================================
@@ -230,7 +231,7 @@ function initUI() {
   tog('optAO', 'ao', () => buildComposer());
   tog('optVol', 'vol', () => { fogLightPass.u.uStrength.value = SETTINGS.vol ? 1 : 0; });
   tog('optBloom', 'bloom', () => { bloomPass.enabled = SETTINGS.bloom; });
-  tog('optGrain', 'grain'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
+  tog('optGrain', 'grain'); tog('optSubs', 'subs'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
   tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
   $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
   $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · Tab menu';
@@ -259,7 +260,7 @@ function updateHUD(dt) {
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
   fpsAcc += dt; fpsN++; fpsT += dt;
   if (SETTINGS.showFps && fpsT > 0.5) { const i = renderer.info; $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${i.render.calls} calls · ${(i.render.triangles / 1000).toFixed(0)}k tris`; fpsAcc = 0; fpsN = 0; fpsT = 0; }
-  updateZone(dt); findUse();
+  updateZone(dt); findUse(); subStep(dt);
 }
 // film grain overlay for the loading screen
 (function grainOverlay() { const c = $('grainOverlay'), g = c.getContext('2d'), img = g.createImageData(256, 256); for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); })();

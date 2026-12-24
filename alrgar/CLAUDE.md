@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door and dents are in. The radio, then combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. The systems (Ledger, Nerve, combat, saves) and the missions come next, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -45,9 +45,9 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | `[` and `]` | Hour back and forward |
   | Tab | Panel (shots, time, weather) |
   | P | Photo mode (hides the UI) |
-  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), H horn, V camera (behind, further back, at the wheel), E get out |
-  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers |
-  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right, a button for the wipers |
+  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), R radio (88.1 The Hollow, 104.3 Clearwater, Gus's tape, off), H horn, V camera (behind, further back, at the wheel), E get out |
+  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers, right and left the radio |
+  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right, buttons for the wipers and the radio |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
 
@@ -73,11 +73,12 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/gait.js` | With `run_js.py`: **measures the walk.** `skate` (does the shoe on the ground slide?) must be 0.00 while walking, `steps/s` about 2, `jerk` below about 15 for walking. Replace `'__TOWN__'` by `'x'` to measure the townspeople. Run it after every change to poses or movement. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
-| `test/phone.py [play] [drive] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, uses the pedals, steers, brakes and gets out. `lost` also takes the picture away and checks the way back. |
+| `test/phone.py [play] [drive] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, goes through the radio (upright and sideways, waiting for subtitles), uses the pedals, steers, brakes and gets out; it takes about seven minutes. `lost` also takes the picture away and checks the way back. |
 | `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `car:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). `car0:` parks the empty Deacon with Wade beside it (then `run:driveEnter()`), `cside:` films from a point in the car's own space. |
 | `test/drive.js`, `test/laps.js`, `test/crash.js`, `test/traffic.js`, `test/sidewalk.js` | With `run_js.py`: the Deacon's speed, brakes and turning circle; a robot driver along every road both ways; rough treatment at 22 places (never inside a wall, never under the ground); do the other cars and the people make room (`touching` and `people touched` must be about 0). Run them after changes to the car, colliders, traffic or walkers. |
 | `test/inout.js` | With `run_js.py`: getting in and out from three places. Prints the top speed and hardest jerk of every joint (below 100 m/s²) and where he ends up. |
 | `tools/measure_walls.js` + `tools/pack_walls.py` | Measures how high every collider really is and writes `src/04c_wall_heights.js`. Run again after moving or adding something solid; a collider without a height counts as 3 m. |
+| `test/radio.js` | With `run_js.py`: listens to both stations for three days without a sound card, prints the running order of the first day and everything that comes twice, out of its hours or never. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
@@ -160,6 +161,9 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08d_lost.js` | What happens when a phone takes the graphics chip away: "The lights went out", then a fresh start at the same place (`placeNow`, `placeTo`) |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
+| `09aa_radio_music.js` | **The music on the radio**, all ours: `SONGS` holds chords and tunes as short text, `songNotes(key)` turns one into a list of notes, `radioBand()` plays the instruments (guitar, organ, vibraphone, voices, drums) note by note. The notes of the next song are worked out in a worker (`bandFor`, `bandReady`) |
+| `09ab_radio_script.js`, `09ac_radio_times.js` | Everything spoken on the air and on the tape (`RADIO_LINES`: who, subtitle, how to say it) and, written by `tools/make_voices.py`, when each sentence starts |
+| `09ad_radio.js` | **The Deacon's radio and tape deck.** Stations run on the sound clock whether you listen or not; `hollowNext`, `clearNext` and `tapeNext` say what comes next by hour, weather and news. `radioNews(['ID'])` puts lines on the air, `RADIO.fade` drowns the station in static for the story, `radioReach` is the reception, `radioTo(band)` switches (0 off, 1 The Hollow, 2 Clearwater, 3 the tape). `radioArm` moves Wade's hand. `subSay(who, text, times, seconds)` shows a subtitle, for the missions too; the panel switches subtitles off |
 | `09b_audit.js` | `runAudit()` and `surveyViews()` |
 | `10_main.js` | Boot order, `step()` and `renderFrame()`, `TEST_API` (`window.ALRGAR` when `?test=1`) |
 | `99_tail.html` | Closes the module and the HTML |
@@ -322,6 +326,9 @@ These are learned the hard way. Follow them.
 - The Deacon is the only car with a fraction in its plate number (`iLamp.w`): 0.04 plus the level of its dome light. The shader takes that as "this is the Deacon". Its open door is marked by `iLamp.z = 9`.
 - Dents only exist in the shader and in `DENT`; the mesh is never touched, so no new program is built and mending is one call. A new `THREE.Vector4()` starts with w = 1, not 0.
 - Someone gets into the car by moving hips, head and feet along measured lines; the head goes *down* before it goes in. After changes to seat, roof or door run `test/inout.js` and film it with `cside:`.
+- **Voices:** `tools/make_voices.py [ID,ID…]` speaks `RADIO_LINES` with the open speech model Kokoro (Apache 2.0, free, runs offline; its header says how to get it) and writes `assets/voice/*.ogg` and the sentence times. `tools/make_jingle.py` sings the station jingle. A line without a recording still shows its subtitle for the right time. After changing a line run the tool for that ID.
+- **Page size:** the built file must stay under 16 MiB to be shown as a page; with the voices it is at 15.9 million of 16.8 million bytes. New recordings need a denser packing than base64 first.
+- Something small that moves inside the car (needle, wiper, cassette) goes into `dashBits`/`moveBits`; corners in the order right, left as seen from outside, or it shows its inside.
 - Highlights of real lamps on cars have a soft limit (`directSpecular` in `05l_cars.js`); without it a chrome bumper in the headlights is a white hole.
 - three.js unrolls the loops over lights: a variable declared in a patched light chunk must sit inside its own braces.
 
@@ -439,8 +446,8 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- The Deacon's radio and cassette deck (it is parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
-- Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
+- Combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
 
@@ -456,7 +463,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents and is mended by Olsen; next the radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; next phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

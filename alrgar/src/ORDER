@@ -70,6 +70,10 @@
 08d_lost.js
 09_audio.js
 09a_deacon_sound.js
+09aa_radio_music.js
+09ab_radio_script.js
+09ac_radio_times.js
+09ad_radio.js
 09b_audit.js
 10_main.js
 99_tail.html

@@ -58,6 +58,10 @@ Built by `tools/make_people.py` from the **MakeHuman** data set: the base body, 
 
 `bodies.bin` holds 16 dressed townspeople at three levels of detail; `atlas.webp` is their shared texture. Flannel, wool, rubber, hems and stubble were painted by the script. Walk and jog cycles are hand-written joint curves.
 
+## Voices (`assets/voice/`)
+
+Everybody on the radio, and Gus on the tape, is spoken by **Kokoro-82M v1.0** (<https://huggingface.co/hexgrad/Kokoro-82M>, Apache License 2.0), an open speech model, from our own script (`src/09ab_radio_script.js`) with `tools/make_voices.py`, which also makes them sound like a studio, a telephone or a tape. No real person's voice was copied. The jingle is sung by the same model, moved onto notes with the WORLD vocoder (`tools/make_jingle.py`). All songs on the radio are our own and are played by code (`src/09aa_radio_music.js`).
+
 ## Sounds (`assets/snd/`)
 
 Cut, cleaned, levelled and turned into loops by `tools/make_sounds.py`; every change we made is in that script. Nobody recorded these for Alrgar and no one listed here endorses it.

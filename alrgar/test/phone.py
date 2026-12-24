@@ -1,6 +1,6 @@
 # phone.py : opens the built page like an Android phone would, under a hosted page's strict security rules, taps Enter, saves shots/phone.png, prints every message
 # phone.py play : also walks, runs, turns and taps every button with made-up fingers (shots/play_*.png)
-# phone.py drive : gets into the Deacon on Main Street, drives off with thumbs on the pedals, steers, brakes, looks from the driver's seat and gets out (shots/drive_*.png)
+# phone.py drive : gets into the Deacon on Main Street, works the radio, drives off with thumbs on the pedals, steers, brakes, looks from the driver's seat and gets out (shots/drive_*.png)
 # phone.py lost : also takes the graphics chip away from the page, as a phone does when it is short of memory, and checks that the player comes back to the same place (shots/lost1.png, lost2.png)
 import os, sys, asyncio, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +44,20 @@ async def main():
             async def touch(kind, pts): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in pts]})
             box = lambda i: page.evaluate("(id)=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]}", i)
             await page.evaluate("ALRGAR.walk(7.1, 96.4, -1.7)"); await asyncio.sleep(6); await shot('door'); print('use:', await page.evaluate("[document.getElementById('use').className, document.body.className, document.getElementById('use').textContent].join(' | ')"))
-            await page.tap('#use'); await asyncio.sleep(9); await shot('in'); print('in the car:', await car()); g, br, hb = await box('tGas'), await box('tBrake'), await box('tHand'); print('pedals', g, br, hb)
+            await page.tap('#use')
+            for k in range(90):
+                await asyncio.sleep(1)
+                if await page.evaluate("ALRGAR.car()[0] && !!document.body.classList.contains('drive')"): break
+            await asyncio.sleep(1); await shot('in'); print('in the car:', await car()); say = lambda: page.evaluate("[document.getElementById('subs').className, document.getElementById('subs').textContent, document.getElementById('toast').textContent, document.getElementById('tRadio').className].join(' | ')")
+            async def talk(name):
+                for k in range(80):
+                    await asyncio.sleep(0.4)
+                    if await page.evaluate("document.getElementById('subs').classList.contains('on')"): break
+                await asyncio.sleep(0.3); await shot('radio_' + name); print(name + ':', await say())
+            await talk('hollow'); await page.tap('#tRadio'); await asyncio.sleep(3); await talk('clearwater'); await page.tap('#tRadio'); await asyncio.sleep(3); await talk('tape')
+            await page.set_viewport_size({'width': 800, 'height': 380}); await asyncio.sleep(6); await talk('wide'); await page.set_viewport_size({'width': 412, 'height': 800}); await asyncio.sleep(3)
+            for n in ('off', 'on'): await page.tap('#tRadio'); await asyncio.sleep(2); print(n + ':', await say())
+            g, br, hb = await box('tGas'), await box('tBrake'), await box('tHand'); print('pedals', g, br, hb)
             await touch('touchStart', [(2, g[0], g[1])]); await asyncio.sleep(6); await shot('gas'); print('gas:', await car())
             await touch('touchStart', [(2, g[0], g[1]), (1, 90, 640)]); await touch('touchMove', [(2, g[0], g[1]), (1, 50, 640)]); await asyncio.sleep(2); await shot('steer'); print('left:', await car())
             await touch('touchEnd', [(2, g[0], g[1])]); await touch('touchEnd', []); await touch('touchStart', [(3, br[0], br[1])]); await asyncio.sleep(6); print('brake:', await car()); await touch('touchEnd', []); await asyncio.sleep(1)

@@ -39,7 +39,7 @@ const glide = (param, v, tc = 0.4) => param.setTargetAtTime(v, AUDIO.ctx.current
 function startAudio(given = null) {
   if (AUDIO.started || (TEST_MODE && !AUDIO.forceTest)) return; AUDIO.started = true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
-  const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null;
+  const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null; AUDIO.radio = null;
   AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; chain(AUDIO.master, lim, ctx.destination);
   AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); chain(AUDIO.out, AUDIO.wall, AUDIO.master);
   { // the echo: hills and house fronts, dark and long
@@ -99,7 +99,7 @@ function updateAudio(dt) {
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);
-  carSounds(ddt); deaconSound(ddt);
+  carSounds(ddt); deaconSound(ddt); radioSound(ddt);
 }
 const _aR = new THREE.Vector3(), _aV = new THREE.Vector3();
 

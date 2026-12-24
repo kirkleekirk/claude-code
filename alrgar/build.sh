@@ -5,7 +5,7 @@ cd "$(dirname "$0")" || exit 1
 mkdir -p dist
 grep -v '^#' src/ORDER | sed '/^$/d' | while read -r f; do
   if [ "$f" = "@assets" ]; then
-    for a in assets/tex/* assets/rooms/* assets/people/* assets/snd/*; do
+    for a in assets/tex/* assets/rooms/* assets/people/* assets/snd/* assets/voice/*; do
       [ -f "$a" ] || continue
       n=${a#assets/}; printf '<script type="text/plain" data-asset="%s">' "${n%.*}"; base64 < "$a" | tr -d '\n'; printf '</script>\n'
     done
