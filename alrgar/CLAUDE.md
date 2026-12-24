@@ -115,7 +115,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
 | `05f_world_landmarks.js` | Ball field, graded pads, `buildLandmarks()` |
 | `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, chain-link wire |
-| `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, scarecrows, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
+| `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
+| `05ha_scarecrow.js` | The scarecrows (`CROWS`): cloth surfaces from formulas (`surf`), one sheet with plaid, denim, burlap face, straw and hat |
 | `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
 | `05ia_span_ends.js` | The ends of the Widow's Span: abutments and bridge seats, arched parapets, the 1931 end posts with their lanterns, sidewalk ramps, joints, the pipe railing. `agedCast(geo, colour, foot, seed)` colours old cast concrete with streaks and moss. `roadsideDress(…, bridge)` bolts the guardrail to the posts |
 | `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), the shell of Lorraine's office (walk-in, real glass, hinged door and bell; its inside is in 05x), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
@@ -314,6 +315,8 @@ These are learned the hard way. Follow them.
 - **Bushes** come from `clumpGeo` (`salalGeo` low and spilling, `makeShrubGeo` upright): stems in the middle, arching ones round them that reach the ground. Never a dome of cards: it shows a cut bottom and a hollow top.
 - The forest floor (moss cushions, dry needles, dark humus) is the `dG` part of `SPLAT_GLSL`.
 - Fallen leaves lose their colour at night (`lmat` in `05h_world_october.js`); red and brown would turn into black holes in the lawn.
+- **Maples and alders** are one skin: `weldWood` moves the rings near every joint onto the smooth union of trunk, limbs and roots (`grow` with `weld`). A tube simply stuck into another looks like a sausage.
+- Fallen leaves are drawn by `paintMapleLeaf` (`leafLitterTex` drifts, `oneLeafTex` single ones); `nightLeaves(mat)` gives a leaf material its night tone.
 - **Chimney smoke** is one ribbon per chimney, bent and torn in its shader (`smAt` in `07b_life.js`), not a row of puffs.
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
