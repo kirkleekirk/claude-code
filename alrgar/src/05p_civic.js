@@ -316,10 +316,12 @@ function gothicWindow(F, x, y0, w, h, z, o) {
   else { const zg = z - deep + 0.03, b = 0.045, Z = zg + 0.03; if (w > 0.8) { const y1 = o.door ? o.door : y0; if (!o.door) T.bar(x - b / 2, x + b / 2, y1, ys, zg, Z + 0.02, 'flr'); const e2 = Math.acos(1 - w / (4 * R)), M = 5; for (const s of [-1, 1]) for (let i = 0; i < M; i++) { const f = (j) => { const a = j / M * e2; return [x + s * (-R + R * Math.cos(a)) + s * 0, ys + R * Math.sin(a), Z - 0.005]; }; const p = f(i), e = f(i + 1); T.strut([p[0], p[1], p[2]], [e[0], e[1], e[2]], b, b); } } const g0 = o.door || y0; F.glass(x, (g0 + yt) / 2, zg, w, yt - g0, { room: 'grange', lit: o.lit ?? 4, cover: [COVER.stained, 1], seed: fractOf(x * 3.7 + y0 * 1.3 + F.m.elements[14] * 0.37) }); }
   W.put(F, o.bucket || 'siding', o.color); T.put(F, 'trim', o.trim); I.put(F, 'trim', o.trim.clone().multiplyScalar(0.86));
 }
+let CHURCH_AT = null;   // the middle of its lot
 function churchDoors(F, x, w, h, z, col) {   // a pair in tongue-and-groove, long strap hinges, ring pulls
   const S = new MeshBits(), I = new MeshBits(); for (const s of [-1, 1]) { const n = 6, bw = w / 2 / n; for (let i = 0; i < n; i++) { const a = x + s * (i * bw + 0.004), b = x + s * ((i + 1) * bw - 0.004); S.bar(Math.min(a, b), Math.max(a, b), 0.02, h, z - 0.03, z, 'flr'); } S.bar(x + (s > 0 ? 0 : -w / 2), x + (s > 0 ? w / 2 : 0), 0.02, h, z - 0.04, z - 0.012, 'f'); for (const y of [0.38, h * 0.52, h - 0.32]) { I.bar(Math.min(x + s * w / 2, x + s * 0.16), Math.max(x + s * w / 2, x + s * 0.16), y - 0.022, y + 0.022, z, z + 0.008); I.bar(x + s * 0.2 - 0.035, x + s * 0.2 + 0.035, y - 0.045, y + 0.045, z, z + 0.007); } const g = new THREE.TorusGeometry(0.05, 0.009, 6, 14); F.add('dark', g, x + s * 0.1, 0.98, z + 0.022, C(0x1a1816)); I.bar(x + s * 0.1 - 0.025, x + s * 0.1 + 0.025, 1.0, 1.08, z, z + 0.012); } S.put(F, 'trim', col); I.put(F, 'dark', C(0x1a1816));
 }
 function buildChurch(side, z0) {
+  CHURCH_AT = { x: (side === 'E' ? 1 : -1) * 32, z: z0 + 13 };
   const sx = side === 'E' ? 1 : -1, F = new Frame(sx * 21, 0, z0 + 13, sx > 0 ? -Math.PI / 2 : Math.PI / 2), w = 11, d = 22, FLr = 0.62, H = 6.2, rise = 5.2, wall = C(0xe4e0d4), tc = C(0xece8de), roofC = C(0x565a58), stone = C(0xa8a294), q = mulberry32(1891), hw = w / 2, tw = 1.8, zT = 3.2, HTw = 11.2; CIVIC.church = F;
   // ---- the nave
   const L = sideFrame(F, -1, -hw), R = sideFrame(F, 1, hw), BK = subFrame(F, 0, 0, -d, Math.PI), O = { color: wall, trim: tc }, win = [-3.5, -8.1, -12.7, -17.3];

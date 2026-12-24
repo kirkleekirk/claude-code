@@ -59,15 +59,21 @@ function paintMapleLeaf(g, s, r, base) { // one fallen leaf round the origin, st
   g.strokeStyle = col(1.42, 0.8); g.lineWidth = Math.max(1, s * 0.022); for (const [x, y] of tips) { g.beginPath(); g.moveTo(0, 0); g.lineTo(x, y); g.stroke(); } g.lineWidth = Math.max(0.6, s * 0.011); for (const [x, y] of tips) for (const t of [0.4, 0.62]) for (const e of [-1, 1]) { g.beginPath(); g.moveTo(x * t, y * t); g.lineTo(x * (t + 0.2) - y * 0.16 * e, y * (t + 0.2) + x * 0.16 * e); g.stroke(); } g.restore();
   g.strokeStyle = col(0.9); g.lineWidth = Math.max(1.4, s * 0.034); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 0.06, s * 0.28, (r() - 0.5) * s * 0.3, s * (0.42 + 0.2 * r())); g.stroke(); g.restore();
 }
+function leafTex(c) { // a sheet whose empty parts carry the colour of the leaves beside them: a canvas makes them black, and from afar that black creeps into the leaves
+  const W = c.width, H = c.height, g = c.getContext('2d'), I = g.getImageData(0, 0, W, H).data, n = 32, sm = mkCanvas(n), q = sm.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, n, n); const L = q.getImageData(0, 0, n, n).data, o = new Uint8Array(W * H * 4), av = [0, 0, 0, 0];
+  for (let i = 0; i < L.length; i += 4) for (let k = 0; k < 4; k++) av[k] += k < 3 ? L[i + k] * L[i + 3] : L[i + 3];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = ((H - 1 - y) * W + x) * 4, m = (Math.floor(y / H * n) * n + Math.floor(x / W * n)) * 4, a = I[i + 3], e = 1 - smooth(60, 120, a), h = L[m + 3] > 24; for (let k = 0; k < 3; k++) o[j + k] = lerp(I[i + k], h ? L[m + k] : av[k] / av[3], e); o[j + 3] = a; }
+  const t = new THREE.DataTexture(o, W, H, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = MAX_ANISO; t.needsUpdate = true; return t;
+}
 function leafLitterTex() { // wet leaves lying flat, thickest in the middle of the drift: the undermost dark and sodden, the last ones to fall still yellow
   const S = P().tex < 1024 ? 768 : 1024, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(1031), N = 118; g.clearRect(0, 0, S, S);
   for (let i = 0; i < N; i++) { const q = Math.pow(r(), 0.62) * S * 0.44, a = r() * 6.28, s = S * (0.062 + r() * 0.052), base = LEAF_BROWNS[Math.min(5, Math.floor(clamp(i / N * 0.62 + r() * 0.5, 0, 0.999) * 6))]; g.save(); g.translate(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q); g.rotate(r() * 6.28); paintMapleLeaf(g, s, mulberry32(r() * 1e6 | 0), base); g.restore(); }
   g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 90; i++) { const x = r() * S, y = r() * S, q = S * (0.03 + r() * 0.07), gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, `rgba(30,18,8,${0.1 + r() * 0.16})`); gr.addColorStop(1, 'rgba(30,18,8,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }
-  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  return leafTex(c);
 }
 function oneLeafTex() { // nine single leaves in a 3 x 3 sheet, for the ones that lie on their own
   const S = 768, c = mkCanvas(S), g = c.getContext('2d'), r = mulberry32(1032); g.clearRect(0, 0, S, S); for (let k = 0; k < 9; k++) { g.save(); g.translate((k % 3 + 0.5) * 256, (Math.floor(k / 3) + 0.56) * 256); paintMapleLeaf(g, 165, mulberry32(1100 + k), LEAF_BROWNS[[5, 4, 5, 3, 5, 4, 2, 5, 3][k]]); g.restore(); }
-  const t = toTex(c, { srgb: true, repeat: false }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  return leafTex(c);
 }
 function nightLeaves(mat) { // by night the eye sees how light a leaf is, not its colour: red and brown must not turn into black holes, nor yellow glow
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : ''; mat.onBeforeCompile = (sh, rr) => { prev.call(mat, sh, rr); sh.uniforms.uLeafN = U.night; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLeafN;').replace('#include <color_fragment>', `#include <color_fragment>

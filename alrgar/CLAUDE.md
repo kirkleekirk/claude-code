@@ -115,6 +115,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05e_world_harbor.js` | `pilings`, `segBox` (shared by older waterfront parts) |
 | `05f_world_landmarks.js` | Ball field, graded pads, `buildLandmarks()` |
 | `05g_world_history.js` | Ghost signs, corner-building side walls, the historical marker (1885/1889), memorial park, bandstand, chain-link wire |
+| `05gb_ruin.js` | The Cascade House (1891), the hotel that burned on October 31, 1922: foundation laid stone by stone, steps, two-storey chimney, tub and bed, on the open lot at the south end of Main Street (`RUIN.F`). A candle burns in the upper hearth from 2:37 to 3:14. `shadeBits` colours a `MeshBits` point by point, `fieldStone` makes one laid stone |
 | `05h_world_october.js` | Pumpkins and jack-o'-lanterns, corn stalks, leaves, posters (MISSING: Molly Ashgrove, curfew…), festival banners |
 | `05ha_scarecrow.js` | The scarecrows (`CROWS`): cloth surfaces from formulas (`surf`), one sheet with plaid, denim, burlap face, straw and hat |
 | `05i_world_north.js` | **Checkpoint 4:** the Lantern Hours Diner, Highway 9 roadside dressing, the Widow's Span, the storm checkpoint, the Old Ferry Dock and its mud path, edge blocks, `updateNorth()` |
@@ -316,7 +317,8 @@ These are learned the hard way. Follow them.
 - The forest floor (moss cushions, dry needles, dark humus) is the `dG` part of `SPLAT_GLSL`.
 - Fallen leaves lose their colour at night (`lmat` in `05h_world_october.js`); red and brown would turn into black holes in the lawn.
 - **Maples and alders** are one skin: `weldWood` moves the rings near every joint onto the smooth union of trunk, limbs and roots (`grow` with `weld`). A tube simply stuck into another looks like a sausage.
-- Fallen leaves are drawn by `paintMapleLeaf` (`leafLitterTex` drifts, `oneLeafTex` single ones); `nightLeaves(mat)` gives a leaf material its night tone.
+- Fallen leaves are drawn by `paintMapleLeaf` (`leafLitterTex` drifts, `oneLeafTex` single ones); `nightLeaves(mat)` gives a leaf material its night tone. `leafTex(canvas)` fills the empty parts of a leaf sheet with leaf colour, so far patches do not turn black.
+- **Unmown lots:** `roughAt(x, z)` (0 lawn, 1 tall autumn grass) bleaches the ground, lets the turf grow and plants `hay`. `MOWN` lists greens that are kept short.
 - **Chimney smoke** is one ribbon per chimney, bent and torn in its shader (`smAt` in `07b_life.js`), not a row of puffs.
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 

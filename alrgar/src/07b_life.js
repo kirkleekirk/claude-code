@@ -144,7 +144,7 @@ function zoneFromRoads(p) {
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt);
+  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt); updateRuin();
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (audioOn()) harborSounds(dt);
 }

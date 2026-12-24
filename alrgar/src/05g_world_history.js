@@ -116,4 +116,4 @@ function chainMat() {   // close up it is wire; further off the diamonds melt in
   m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = min( diffuseColor.rgb / max( diffuseColor.a, 0.02 ), vec3( 0.42 ) ); if ( diffuseColor.a < 0.01 ) discard;'); };
   m.customProgramCacheKey = () => 'chain'; return m;
 }
-function buildHistory() { buildGhostSigns(); buildMarker(); buildMemorialPark(); buildMill(); }
+function buildHistory() { buildGhostSigns(); buildMarker(); buildMemorialPark(); buildMill(); buildRuin(); }
