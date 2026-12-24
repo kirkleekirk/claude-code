@@ -105,10 +105,10 @@ function buildDecid() {
   const moss = windify(wetMat({ tex: TEX.barkmoss, vcol: true, color: 0xe6ecdc, wetDark: 0.62, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 1.3 }), 0.3), pale = windify(wetMat({ tex: TEX.bark, vcol: true, norm: 0.27, neutral: 0.6, wetDark: 0.7, wetRough: 0.6, wetScale: 0.6, wetReflect: 0.05, normalScale: 0.7 }), 0.3);
   const leaf = windify(foliageMat({ map: tex, vcol: true, fold: 2, sheen: 0.4, rough: 0.6, cut: 0.4, bias: 0.8, thin: 0.16, spread: 0.46, env: 1, bare: 'vMapUv.x < 0.5 && vMapUv.y < 0.5' }), 0.5), cap = low ? 26 : 60;
   DECID.tris = geos.map((g) => g.attributes.position.count / 3); DECID.maxD = low ? 52 : 115;
-  DECID.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [k === 2 || k === 3 ? pale : moss, leaf], cap); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
+  DECID.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [k === 2 || k === 3 ? pale : moss, leaf], cap); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; shadowCount(im, im.userData); scene.add(im); return im; });
   const it = bakeImpostors(DECIDIMP, geos, (k, unlit) => [unlit((k === 2 || k === 3 ? TEX.bark : TEX.barkmoss).map, false), unlit(tex, true)]), quad = new THREE.PlaneGeometry(2, 2);
   DECID.look = new THREE.InstancedBufferAttribute(new Float32Array(YARD_TREES.length), 1); DECID.look.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aLook', DECID.look);
-  DECID.imp = new THREE.InstancedMesh(quad, impostorMat(it, DECIDIMP), YARD_TREES.length); DECID.imp.frustumCulled = false; DECID.imp.count = 0; scene.add(DECID.imp); DECID.impTex = it;
+  DECID.imp = new THREE.InstancedMesh(quad, impostorMat(it, DECIDIMP), YARD_TREES.length); DECID.imp.frustumCulled = false; DECID.imp.renderOrder = 1; DECID.imp.count = 0; scene.add(DECID.imp); DECID.impTex = it;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   YARD_TREES.forEach((t, i) => {
     const y = drawnHeight(t.x, t.z), v = t.kind === 0 ? i % 2 : t.kind === 2 ? 4 + (i % 3) : 2 + (i % 2); q.setFromAxisAngle(UP, t.kind === 2 ? Math.atan2(-t.lz, t.lx) + Math.sin(t.x * 3.7 + t.z) * 0.22 : (t.x * 7.3 + t.z) % 6.28);
@@ -118,14 +118,15 @@ function buildDecid() {
   });
 }
 function updateDecid(force) {
-  if (!DECID.imp) return; const c = camera.position; if (!force && c.distanceToSquared(DECID.last) < 16) return; DECID.last.copy(c);
-  const nh = DECID.hi.map(() => 0), near = [], far2 = DECID.maxD * DECID.maxD; let ni = 0;
+  if (!DECID.imp) return false; const c = camera.position; if (!force && DECID.wn === WEDGE.n && c.distanceToSquared(DECID.last) < 16) return false; DECID.last.copy(c); DECID.wn = WEDGE.n;
+  DECID.nf = DECID.hi.map(() => 0); const nh = DECID.hi.map(() => 0), near = [], far2 = DECID.maxD * DECID.maxD; let ni = 0;
   const far = (t, dx, dz) => { DECID.look.array[ni] = (t.lx || t.lz ? (-dz * t.lx + dx * t.lz >= 0 ? 1 : -1) : t.f) * (1 + t.v); DECID.imp.instanceMatrix.array.set(t.m, ni++ * 16); };   // the lean of a roadside maple shows on the side it really has from here
-  for (const t of DECID.list) { const dx = t.x - c.x, dz = t.z - c.z, d2 = dx * dx + dz * dz; if (d2 < far2) near.push([d2, t, dx, dz]); else if (d2 < 1.96e6) far(t, dx, dz); }
+  for (const t of DECID.list) { const dx = t.x - c.x, dz = t.z - c.z, d2 = dx * dx + dz * dz; if (d2 < far2) near.push([d2, t, dx, dz]); else if (d2 < 1.96e6 && inWedge(dx, dz, 9)) far(t, dx, dz); }
   near.sort((a, b) => a[0] - b[0]);
-  const hiL = []; for (const q of near) { const t = q[1], H = DECID.hi[t.v]; if (nh[t.v] < H.instanceMatrix.count) { H.instanceMatrix.array.set(t.m, nh[t.v]++ * 16); hiL.push(q); } else far(t, q[2], q[3]); }
+  const hiL = [], back = []; for (const q of near) { const t = q[1], H = DECID.hi[t.v], k = nh[t.v]; if (k < H.instanceMatrix.count) { nh[t.v]++; if (inWedge(q[2], q[3], 9)) { hiL.push(q); H.instanceMatrix.array.set(t.m, DECID.nf[t.v]++ * 16); } else back.push(t); } else if (inWedge(q[2], q[3], 9)) far(t, q[2], q[3]); }
+  const nf = DECID.nf, end = nf.slice(); for (const t of back) DECID.hi[t.v].instanceMatrix.array.set(t.m, end[t.v]++ * 16);
   DECID.far = ni; for (const [, t, dx, dz] of hiL) far(t, dx, dz); DECID.all = ni; ni = DECID.far;   // the near ones too, for the mirror pass only
-  DECID.hi.forEach((H, k) => { H.count = nh[k]; H.instanceMatrix.needsUpdate = true; }); DECID.imp.count = ni; DECID.imp.instanceMatrix.needsUpdate = true; DECID.look.needsUpdate = true;
+  DECID.hi.forEach((H, k) => { H.count = H.userData.seen = nf[k]; H.userData.all = nh[k]; H.visible = nh[k] > 0; sendOnly(H.instanceMatrix, nh[k]); }); DECID.imp.count = ni; sendOnly(DECID.imp.instanceMatrix, DECID.all); sendOnly(DECID.look, DECID.all); return true;
 }
 // A bush is a small thicket, not a dome: upright stems in the middle, and round them, at uneven distances, stems that arch over and hang down to the ground, so there is no cut edge anywhere.
 // salal is low and spills outward; the garden shrubs (kind: which quarter of the garden sheet) stand up and stay full

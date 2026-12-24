@@ -72,7 +72,7 @@ class GlassBuilder {
   }
   build(mat) {
     const S = { position: 3, normal: 3, aAvg: 3 }, g = new THREE.BufferGeometry(); for (const k of Object.keys(this.a)) g.setAttribute(k, new THREE.Float32BufferAttribute(this.a[k], S[k] || 4));
-    g.setIndex(this.idx); this.a = null; return chunkIndexed(g, mat, 260, { layer: 0, name: 'windows' });
+    g.setIndex(this.idx); this.a = null; return chunkIndexed(g, mat, 26, { layer: 0, name: 'windows' });
   }
 }
 function streetTexture() {   // what stands on each side of Main Street: colour and roof height every 82 cm, for the reflections in the shop windows

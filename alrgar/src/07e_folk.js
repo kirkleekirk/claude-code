@@ -156,12 +156,15 @@ function folkTint(p, K) { // colours for the regions: 1 shirt or jacket, 2 trous
   const top = p.own && p.own.top ? p.top : of(WEAR[WORN[K.id]] || WEAR.plaid, 3.7), low = { coat: 'twill', oldman: 'twill', lady: 'twill', granny: 'skirt', overall: 'bib', runner: 'track', slicker: 'twill', clear: 'khaki' }[K.id];
   return [c(top, 1.8), low ? c(of(WEAR[low], 7.3), 1.8) : of(WEAR.denim, 7.3), [h * w, h, h / w]];
 }
+function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so the browser turns it into fast code
+  for (let b = 0; b < 17; b++) { const r = b * 9, jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = o0 + b * 12, R = _fR; const tx = _fP[b * 3] - (R[r] * jx + R[r + 1] * jy + R[r + 2] * jz), ty = _fP[b * 3 + 1] - (R[r + 3] * jx + R[r + 4] * jy + R[r + 5] * jz), tz = _fP[b * 3 + 2] - (R[r + 6] * jx + R[r + 7] * jy + R[r + 8] * jz);
+    for (let i = 0; i < 3; i++) { const a = R[r + i] * thin, m = R[r + 3 + i], c = R[r + 6 + i] * thin; D[o + i] = cy * a + sy * c; D[o + 4 + i] = s * m; D[o + 8 + i] = -sy * a + cy * c; }
+    D[o + 3] = cy * tx * thin + sy * tz * thin + px; D[o + 7] = s * ty + py; D[o + 11] = -sy * tx * thin + cy * tz * thin + pz; }
+}
 function drawFolk(p, t, d2) {
   const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; folkPose(p, K, t);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
-  for (let b = 0; b < 17; b++) { const r = b * 9, jx = J[b * 3], jy = J[b * 3 + 1], jz = J[b * 3 + 2], o = o0 + b * 12, R = _fR; const tx = _fP[b * 3] - (R[r] * jx + R[r + 1] * jy + R[r + 2] * jz), ty = _fP[b * 3 + 1] - (R[r + 3] * jx + R[r + 4] * jy + R[r + 5] * jz), tz = _fP[b * 3 + 2] - (R[r + 6] * jx + R[r + 7] * jy + R[r + 8] * jz);
-    for (let i = 0; i < 3; i++) { const a = R[r + i] * thin, m = R[r + 3 + i], c = R[r + 6 + i] * thin; D[o + i] = cy * a + sy * c; D[o + 4 + i] = s * m; D[o + 8 + i] = -sy * a + cy * c; }
-    D[o + 3] = cy * tx * thin + sy * tz * thin + p.pos.x; D[o + 7] = s * ty + p.pos.y; D[o + 11] = -sy * tx * thin + cy * tz * thin + p.pos.z; }
+  folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z);
   const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; }
   const near = P().tex >= 1024 ? 24 : 13, lod = d2 < near * near ? 0 : d2 < near * near * 11 ? 1 : 2, m = K.meshes[lod]; m.geometry.attributes.aRow.array[K.n[lod]++] = row;
   const at = (b, x, y, z, out) => { const o = o0 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }, bm = (b) => { const o = o0 + b * 12; return _M.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); };

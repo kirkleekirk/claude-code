@@ -161,7 +161,7 @@ function updatePeople(dt) {
       p.pos.y = groundHeight(p.pos.x, p.pos.z);
       if (p.moving) p.phase += dt * p.speed * (p.jog ? 3 : 4.4) * (p.kid ? 1.3 : 1);
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
-    const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260) continue;
+    const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260 || (d2 > 150 && !inSight(p.pos.x, p.pos.y + 1, p.pos.z, p.dogRef ? 4 : 1.7))) continue;
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
   updateDogs(dt);

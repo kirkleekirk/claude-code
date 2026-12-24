@@ -11,6 +11,7 @@ renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
+if (!TEST_MODE) renderer.debug.checkShaderErrors = false;   // asking for the compiler's messages makes the page wait for it
 MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 RectAreaLightUniformsLib.init();
 
@@ -99,6 +100,10 @@ const LIGHT_CORE_R2 = 1.1;
 { const k = 'lights_fragment_end';
   THREE.ShaderChunk[k] += `
   { float gl = max( reflectedLight.directSpecular.r, max( reflectedLight.directSpecular.g, reflectedLight.directSpecular.b ) ); reflectedLight.directSpecular /= 1.0 + gl * 0.3; }`; }
+
+// A lamp that does not reach this spot (switched off, out of its cone, too far) is passed over: by day that is all of them, and each one costs a phone a full reflection sum per pixel
+{ const k = 'lights_fragment_begin', re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', c = THREE.ShaderChunk[k], at = c.indexOf('NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )');
+  if (at > 0 && c.slice(0, at).includes(re)) THREE.ShaderChunk[k] = c.slice(0, at).replaceAll(re, 'if ( directLight.visible ) ' + re) + c.slice(at); else console.warn('dark lamp patch skipped: three.js changed its light chunk'); }
 
 // A car has two headlamps, not one in the middle of its bumper: a spot light marked with CAR_DECAY is split into a left and a right lamp of half the strength, so a wet road shows two streaks.
 const CAR_DECAY = 2.001, CAR_LAMP_X = 0.66;
@@ -437,7 +442,7 @@ const SKY_FRAG = `
   }`;
 function makeSkyMesh(radius) {
   const m = new THREE.ShaderMaterial({ uniforms: SKYU, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 24), m); mesh.frustumCulled = false; mesh.renderOrder = -10; return mesh;
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 24), m); mesh.frustumCulled = false; mesh.renderOrder = 50; return mesh;   // last of the solid things: where a house or a tree stands no sky is worked out
 }
 const sky = makeSkyMesh(9000); scene.add(sky);
 sky.onBeforeRender = (r, s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
@@ -448,10 +453,11 @@ const envScene = new THREE.Scene();
 const envSky = makeSkyMesh(40); envScene.add(envSky);
 const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x1b1e1a, fog: false });
 const envGround = new THREE.Mesh(new THREE.CircleGeometry(80, 32), envGroundMat); envGround.rotation.x = -Math.PI / 2; envGround.position.y = -3; envScene.add(envGround);
-let envRT = null, envStamp = -1;
+let envRT = null, envStamp = null, envAt = -9;
 function updateEnvironment(force) {
-  const key = [SKYU.uHorizon.value.getHexString(), SKYU.uZenith.value.getHexString(), (SKYU.uNight.value * 20 | 0)].join();
-  if (!force && key === envStamp) return; envStamp = key;
+  const a = SKYU.uHorizon.value, b = SKYU.uZenith.value, now = [a.r, a.g, a.b, b.r, b.g, b.b, SKYU.uNight.value * 0.4]; let far = 9;
+  if (envStamp) { far = 0; for (let i = 0; i < 7; i++) far = Math.max(far, Math.abs(now[i] - envStamp[i]) / (0.02 + Math.max(now[i], envStamp[i]))); }   // a small change of the sky can wait a little; every new picture of it costs
+  if (!force && (far < 0.02 || (far < 0.12 && P().stillShadow && U.time.value - envAt < 2.5 && U.time.value >= envAt))) return; envStamp = now; envAt = U.time.value;
   const rt = pmrem.fromScene(envScene, 0.02, 0.1, 100, { size: 128 });
   if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture;
 }
@@ -661,10 +667,11 @@ class FogLightPass extends Pass {
 const FOGL = { slots: [] };
 function updateFogLights(pass, dt = 0.016) {   // the nearest glowing lamps; each one fades in and out instead of popping when the set changes
   const cp = camera.position, N = Math.min(8, P().volLights), CAP = Math.min(8, N + 2), dens = VOL.density;
+  if ((FOGL.wait = (FOGL.wait || 0) - dt) <= 0 || dt >= 0.1) { FOGL.wait = 0.12;   // which lamps those are changes slowly
   const held = new Set(); for (const s of FOGL.slots) if (s.on) held.add(s.a);
   const want = new Set(LIGHTS.anchors.filter((a) => a.level > 0.01 && a.glow > 0).map((a) => ({ a, d: a.pos.distanceToSquared(cp) * (held.has(a) ? 0.55 : 1) })).sort((x, y) => x.d - y.d).slice(0, N).map((x) => x.a));
   for (const s of FOGL.slots) { s.on = want.has(s.a); if (s.on) want.delete(s.a); }
-  for (const a of want) { if (FOGL.slots.length >= CAP) break; FOGL.slots.push({ a, w: dt > 0.2 ? 1 : 0, on: true }); }
+  for (const a of want) { if (FOGL.slots.length >= CAP) break; FOGL.slots.push({ a, w: dt > 0.2 ? 1 : 0, on: true }); } }
   for (const s of FOGL.slots) s.w = clamp(s.w + (s.on ? 1 : -1) * dt * 2.4, 0, 1);
   FOGL.slots = FOGL.slots.filter((s) => s.on || s.w > 0);
   FOGL.slots.forEach(({ a, w }, i) => {
@@ -710,6 +717,41 @@ const GradeShader = {
     }`,
 };
 
+// ---------- phones: the last four steps in one ----------
+// The glow, the film curve, the smoothing of edges and the grade are one pass here. Each step of its own would mean writing the whole picture to memory and reading it back.
+class GlowPass extends UnrealBloomPass {   // makes the glow and leaves it to FinishPass to lay it on
+  render(r, writeBuffer, readBuffer) {
+    const q = this._fsQuad, V = this.renderTargetsVertical, H = this.renderTargetsHorizontal, to = (rt, m) => { q.material = m; r.setRenderTarget(rt); q.render(r); }; this.highPassUniforms.tDiffuse.value = readBuffer.texture; this.highPassUniforms.luminosityThreshold.value = this.threshold; to(this.renderTargetBright, this.materialHighPassFilter); let from = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++) { const m = this.separableBlurMaterials[i], u = m.uniforms; u.colorTexture.value = from.texture; u.direction.value = UnrealBloomPass.BlurDirectionX; to(H[i], m); u.colorTexture.value = H[i].texture; u.direction.value = UnrealBloomPass.BlurDirectionY; to(V[i], m); from = V[i]; }
+    const c = this.compositeMaterial.uniforms; c.bloomStrength.value = this.strength; c.bloomRadius.value = this.radius; c.bloomTintColors.value = this.bloomTintColors; to(H[0], this.compositeMaterial);
+  }
+}
+class FinishPass extends Pass {
+  constructor() {
+    super(); this.uniforms = { ...THREE.UniformsUtils.clone(GradeShader.uniforms), tGlow: { value: null }, toneMappingExposure: { value: 1 } }; const g = GradeShader.fragmentShader;
+    this.material = new THREE.RawShaderMaterial({ name: 'finish', uniforms: this.uniforms, depthTest: false, depthWrite: false, vertexShader: 'precision highp float; attribute vec3 position; attribute vec2 uv; varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+      fragmentShader: `precision highp float;
+    #include <tonemapping_pars_fragment>
+    #include <colorspace_pars_fragment>
+    uniform sampler2D tGlow;
+    float lm( vec3 c ) { float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); return sqrt( l / ( l + 0.6 ) ); }   /* about as bright as the finished picture will be */
+    vec3 dn( vec3 c ) { return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
+    vec3 up( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 1e-3 ); }
+    ` + g.replace(/c\.r = texture2D[^\n]*\n/, `c = texture2D( tDiffuse, vUv ).rgb;
+      { vec2 px = 1.0 / uRes; float m = lm( c ), a = lm( texture2D( tDiffuse, vUv + px * vec2( - 0.5, - 0.5 ) ).rgb ), b = lm( texture2D( tDiffuse, vUv + px * vec2( 0.5, - 0.5 ) ).rgb ), d = lm( texture2D( tDiffuse, vUv + px * vec2( - 0.5, 0.5 ) ).rgb ), e = lm( texture2D( tDiffuse, vUv + px * vec2( 0.5, 0.5 ) ).rgb );
+        float lo = min( m, min( min( a, b ), min( d, e ) ) ), hi = max( m, max( max( a, b ), max( d, e ) ) );
+        if ( hi - lo > max( 0.04, hi * 0.125 ) ) {   /* a hard edge: average along it, never across it */
+          vec2 dir = vec2( ( d + e ) - ( a + b ), ( a + d ) - ( b + e ) ); dir = clamp( dir / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( a + b + d + e ) * 0.03, 0.008 ) ), - 6.0, 6.0 ) * px;
+          vec3 s1 = 0.5 * ( dn( texture2D( tDiffuse, vUv - dir / 6.0 ).rgb ) + dn( texture2D( tDiffuse, vUv + dir / 6.0 ).rgb ) ), s2 = 0.5 * s1 + 0.25 * ( dn( texture2D( tDiffuse, vUv - dir * 0.5 ).rgb ) + dn( texture2D( tDiffuse, vUv + dir * 0.5 ).rgb ) ); float l2 = lm( up( s2 ) ); c = up( l2 < lo || l2 > hi ? s1 : s2 );
+        } }
+      c = sRGBTransferOETF( vec4( AgXToneMapping( c + texture2D( tGlow, vUv ).rgb ), 1.0 ) ).rgb;
+`) }); if (!this.material.fragmentShader.includes('AgXToneMapping( c + ')) console.warn('finish pass: the grade changed'); this.q = new FullScreenQuad(this.material);
+  }
+  render(r, writeBuffer, readBuffer) { this.uniforms.tDiffuse.value = readBuffer.texture; this.uniforms.tGlow.value = bloomPass.enabled ? bloomPass.renderTargetsHorizontal[0].texture : FinishPass.none ||= (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })(); this.uniforms.toneMappingExposure.value = r.toneMappingExposure; r.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.q.render(r); }
+  dispose() { this.material.dispose(); this.q.dispose(); }
+}
+const ONE_PASS = () => P().stillShadow && QS.get('onepass') !== '0';
+
 // ---------- composer ----------
 let composer, renderPass, fogLightPass, bloomPass, outputPass, aaPass, gradePass, aoPass;
 let viewW = innerWidth, viewH = innerHeight;
@@ -731,8 +773,8 @@ function updateDres(ms, now) {   // ms: time since the last frame, measured, not
     const helped = avg < DRES.before * 0.92; DRES.before = 0;
     if (!helped) { DRES.wait = 25000; DRES.ceil = 9; setRenderDpr(DRES.from); return; }
   }
-  if (avg > 36 && cur > minDpr() + 0.01) { DRES.before = avg; DRES.from = cur; DRES.ceil = cur; DRES.ceilT = now; DRES.good = 0; DRES.wait = 400; setRenderDpr(Math.max(minDpr(), cur * (avg > 55 ? 0.72 : 0.85))); }
-  else if (avg < 21.5 && cur < maxDpr() - 0.01) { if (++DRES.good >= 2 && (cur * 1.15 < DRES.ceil * 0.99 || now - DRES.ceilT > 60000)) { DRES.good = 0; DRES.wait = 400; setRenderDpr(Math.min(maxDpr(), cur * 1.15)); } }
+  const slow = P().stillShadow ? 25 : 36, quick = P().stillShadow ? 18.4 : 21.5; if (avg > slow && cur > minDpr() + 0.01) { DRES.before = avg; DRES.from = cur; DRES.ceil = cur; DRES.ceilT = now; DRES.good = 0; DRES.wait = 400; setRenderDpr(Math.max(minDpr(), cur * (avg > 55 ? 0.72 : 0.85))); }
+  else if (avg < quick && cur < maxDpr() - 0.01) { if (++DRES.good >= 2 && (cur * 1.15 < DRES.ceil * 0.99 || now - DRES.ceilT > 60000)) { DRES.good = 0; DRES.wait = 400; setRenderDpr(Math.min(maxDpr(), cur * 1.15)); } }
   else DRES.good = 0;
 }
 function buildComposer() {
@@ -753,7 +795,7 @@ function buildComposer() {
     aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     composer.addPass(aoPass);
   }
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(w * P().bloomRes, h * P().bloomRes), 0.55, 0.62, 0.92); bloomPass.enabled = SETTINGS.bloom; composer.addPass(bloomPass);
+  bloomPass = new (ONE_PASS() ? GlowPass : UnrealBloomPass)(new THREE.Vector2(w * P().bloomRes, h * P().bloomRes), 0.55, 0.62, 0.92); bloomPass.enabled = SETTINGS.bloom; composer.addPass(bloomPass);
   bloomPass.materialHighPassFilter.fragmentShader = `
     uniform sampler2D tDiffuse; uniform vec3 defaultColor; uniform float defaultOpacity; uniform float luminosityThreshold; uniform float smoothWidth; varying vec2 vUv;
     void main() { vec4 texel = texture2D( tDiffuse, vUv ); float v = luminance( texel.xyz );
@@ -761,9 +803,12 @@ function buildComposer() {
       gl_FragColor = vec4( texel.rgb * k, 1.0 ); }`;
   bloomPass.materialHighPassFilter.needsUpdate = true;
   { const f = bloomPass.compositeMaterial.uniforms.bloomFactors.value; const want = [1.0, 0.55, 0.26, 0.1, 0.04]; for (let i = 0; i < f.length; i++) f[i] = want[i] ?? 0; }
-  outputPass = new OutputPass(); composer.addPass(outputPass);
-  aaPass = P().aa === 'smaa' ? new SMAAPass() : new FXAAPass(); composer.addPass(aaPass);
-  gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass);
+  if (ONE_PASS()) composer.addPass(gradePass = new FinishPass());
+  else {
+    outputPass = new OutputPass(); composer.addPass(outputPass);
+    aaPass = P().aa === 'smaa' ? new SMAAPass() : new FXAAPass(); composer.addPass(aaPass);
+    gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass);
+  }
   gradePass.uniforms.uRes.value.set(w, h); gradePass.uniforms.uAspect.value = w / h;
   composer.setSize(w, h);
   initReflections();

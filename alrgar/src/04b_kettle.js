@@ -50,7 +50,7 @@ function buildKettle() {
     float od2 = low * uFoot * 2.2 + uAir * ( 0.92 + 1.7 * exp( - max( H, 0.0 ) / 330.0 ) ) + uMist * mist * ( 1.5 * smoothstep( 120.0, 420.0, H ) * ( 1.0 - 0.55 * smoothstep( 900.0, 1500.0, H ) ) );
     gl_FragColor = vec4( mix( c, lit, exp( - od2 ) ), 1.0 );`);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U2, vertexShader: `attribute float aIn, aRib; varying vec3 vDir, vN, vW; varying float vIn, vRib; void main() { vIn = aIn; vRib = aRib; vN = normal; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`, fragmentShader: frag, side: THREE.DoubleSide, fog: false }));
-  m.layers.set(LAYER_GROUND); m.name = 'kettle'; scene.add(m); KETTLE.mesh = m; KETTLE.pos.set(cx, 1580, cz);
+  m.layers.set(LAYER_GROUND); m.renderOrder = 40; m.name = 'kettle'; scene.add(m); KETTLE.mesh = m; KETTLE.pos.set(cx, 1580, cz);
   // ---- the steam, and what lights it from below
   const W = 2600, Hq = 2100, pm = new THREE.ShaderMaterial({ uniforms: { ...U2, uBeat: { value: 0 }, uSteam: { value: 1 } }, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',

@@ -204,7 +204,7 @@ function updateRain(dt) {
   u.uPix.value = (viewH * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)); WIREU.uPix.value = u.uPix.value; GLASSU.pix.value = 1 / u.uPix.value;
   u.uAlpha.value = 0.38;
   // nearest lights tint the drops
-  const cp = camera.position; const list = LIGHTS.anchors.filter((a) => a.level > 0.01).map((a) => ({ a, d: a.pos.distanceToSquared(cp) })).sort((x, y) => x.d - y.d).slice(0, 8);
+  const cp = camera.position; if ((RAIN.wait = (RAIN.wait || 0) - dt) <= 0 || dt >= 0.1) { RAIN.wait = 0.15; RAIN.lamps = LIGHTS.anchors.filter((a) => a.level > 0.01).map((a) => ({ a, d: a.pos.distanceToSquared(cp) })).sort((x, y) => x.d - y.d).slice(0, 8); } const list = RAIN.lamps;
   list.forEach(({ a }, i) => { u.uLP.value[i].copy(a.pos); const s = anchorLevel(a) * Math.min(2.2, a.power * 0.004); u.uLC.value[i].set(a.color.r * s, a.color.g * s, a.color.b * s); });
   u.uLN.value = list.length;
   RAIN.mesh.visible = STATE.rain > 0.01;

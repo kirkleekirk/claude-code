@@ -247,30 +247,39 @@ function buildForest() {
   const needleMat = windify(foliageMat({ map: tex, vcol: true, fold: 0.5, under: 0.62, sheen: 0.22, rough: 0.8, color: FIRLOOK.color, env: FIRLOOK.env, thin: 0.3, spread: 0.52 }), 1);
   const barkMat = windify(wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.72, wetRough: 0.7, wetReflect: 0.05, wetScale: 0.6, normalScale: 1.2 }), 0.4);
   const geos = FIR_KINDS.map((k) => makeFir(k, low ? 0.8 : 1)); FOREST.tris = geos.map((g) => g.attributes.position.count / 3);
-  FOREST.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [barkMat, needleMat], k === 3 ? 24 : P().nearTrees); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
+  FOREST.hi = geos.map((g, k) => { const im = new THREE.InstancedMesh(g, [barkMat, needleMat], k === 3 ? 24 : P().nearTrees); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; shadowCount(im, im.userData); scene.add(im); return im; });
   layFallen(geos, tex);
   const impTex = bakeImpostors(FIRIMP, geos, (k, unlit) => [unlit(TEX.bark.map, false), unlit(tex, true)]), quad = new THREE.PlaneGeometry(2, 2); FOREST.impTex = impTex;
   FOREST.look = new THREE.InstancedBufferAttribute(new Float32Array(FOREST.list.length), 1); FOREST.look.setUsage(THREE.DynamicDrawUsage); quad.setAttribute('aLook', FOREST.look);
-  FOREST.imp = new THREE.InstancedMesh(quad, impostorMat(impTex, FIRIMP), FOREST.list.length); FOREST.imp.frustumCulled = false; FOREST.imp.count = 0; scene.add(FOREST.imp);
+  FOREST.imp = new THREE.InstancedMesh(quad, impostorMat(impTex, FIRIMP), FOREST.list.length); FOREST.imp.frustumCulled = false; FOREST.imp.renderOrder = 1; FOREST.imp.count = 0; scene.add(FOREST.imp);
   FOREST.list.forEach((p, i) => { const f = i % 2 ? 1 : -1; p.look = f * (1 + (p.kind === 0 ? (i >> 1) % 2 : p.kind === 1 ? 2 : p.kind === 2 ? 3 + ((i >> 1) % 2) : 5)); });
   for (const im of [...FOREST.hi, FOREST.imp]) { im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
   updateForest(true);
 }
-function updateForest(force) { updateDecid(force); updateUnder(force); updateTurf(force);
+function forestSquares() {   // the trees sorted by square; a square's matrices, colours and pictures lie side by side
+  const by = new Map(), L = FOREST.list; L.forEach((t, i) => { const k = Math.floor(t.x / 48) * 4096 + Math.floor(t.z / 48); if (!by.has(k)) by.set(k, []); by.get(k).push(i); });
+  const M = new Float32Array(L.length * 16), Cl = new Float32Array(L.length * 3), Lk = new Float32Array(L.length), sq = []; let n = 0;
+  for (const ids of by.values()) { let x = 0, z = 0, r = 0; for (const i of ids) { x += L[i].x / ids.length; z += L[i].z / ids.length; } for (const i of ids) r = Math.max(r, Math.hypot(L[i].x - x, L[i].z - z)); sq.push({ a: n, n: ids.length, x, z, r, ids }); for (const i of ids) { M.set(FOREST.mats.subarray(i * 16, i * 16 + 16), n * 16); Cl.set(FOREST.cols.subarray(i * 3, i * 3 + 3), n * 3); Lk[n++] = L[i].look; } }
+  FOREST.sq = sq; FOREST.sM = M; FOREST.sC = Cl; FOREST.sL = Lk;
+}
+const GREEN = { next: 0, jobs: [(f) => updateRing(TURF, f, 0.8), (f) => updateUnder(f), (f) => updateFirs(f), (f) => updateDecid(f), (f) => updateRing(TURF2, f, 2)] };
+function updateForest(force, dt = 1) {   // phones: one kind of plant per picture, in turn, so that turning round never costs a long frame
+  readWedge(); const all = force || dt >= 0.1 || !P().stillShadow; for (let i = 0; i < 5; i++) { const k = (GREEN.next + i) % 5; if (GREEN.jobs[k](force) && !all) { GREEN.next = (k + 1) % 5; return; } }
+}
+function updateFirs(force) {
   const c = camera.position;
-  if (!force && c.distanceToSquared(FOREST.last) < 36) return;
-  FOREST.last.copy(c);
-  const hiD = P().tex >= 1024 ? 120 : 80, farD = P().midDist * 3.6;
-  const L = FOREST.list, M = FOREST.mats, CL = FOREST.cols, I = FOREST.imp, nh = [0, 0, 0, 0]; let ni = 0, total = 0;
-  const put = (im, j, i) => { im.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), j * 16); im.instanceColor.array.set(CL.subarray(i * 3, i * 3 + 3), j * 3); };
-  const near = [];
-  for (let i = 0; i < L.length; i++) {
-    const p = L[i], dx = p.x - c.x, dz = p.z - c.z, d2 = dx * dx + dz * dz;
-    if (d2 < hiD * hiD) near.push([d2, i]); else if (d2 < farD * farD) { FOREST.look.array[ni] = p.look; put(I, ni++, i); }
-  }
-  near.sort((a, b) => a[0] - b[0]);
-  const hiL = []; for (const [, i] of near) { const p = L[i], H = FOREST.hi[p.kind]; if (total < P().nearTrees && nh[p.kind] < H.instanceMatrix.count) { put(H, nh[p.kind]++, i); total++; hiL.push(i); } else { FOREST.look.array[ni] = p.look; put(I, ni++, i); } }
-  FOREST.far = ni; for (const i of hiL) { FOREST.look.array[ni] = L[i].look; put(I, ni++, i); } FOREST.all = ni; ni = FOREST.far;   // the near ones too, for the mirror pass only
-  FOREST.hi.forEach((H, k) => { H.count = nh[k]; }); I.count = ni; FOREST.look.needsUpdate = true;
-  for (const im of [...FOREST.hi, I]) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+  if (!force && FOREST.wn === WEDGE.n && c.distanceToSquared(FOREST.last) < 36) return false;
+  FOREST.last.copy(c); FOREST.wn = WEDGE.n; if (!FOREST.sq) forestSquares();
+  const hiD = P().tex >= 1024 ? 120 : 80, farD = P().midDist * 3.6, L = FOREST.list, { sM, sC, sL } = FOREST, I = FOREST.imp, IM = I.instanceMatrix.array, IC = I.instanceColor.array, IL = FOREST.look.array, nh = [0, 0, 0, 0], near = []; let ni = 0, total = 0;
+  const one = (k) => { for (let q = 0; q < 16; q++) IM[ni * 16 + q] = sM[k * 16 + q]; IC[ni * 3] = sC[k * 3]; IC[ni * 3 + 1] = sC[k * 3 + 1]; IC[ni * 3 + 2] = sC[k * 3 + 2]; IL[ni++] = sL[k]; };
+  for (const s of FOREST.sq) s.d = Math.hypot(s.x - c.x, s.z - c.z); FOREST.sq.sort((p, q) => p.d - q.d);   // the nearest first: a tree in front saves the pixels of those behind it
+  for (const s of FOREST.sq) { const dx = s.x - c.x, dz = s.z - c.z, d = s.d; if (d - s.r > farD) continue; const seen = inWedge(dx, dz, s.r + 7);
+    if (d - s.r > hiD) { if (!seen) continue; if (d + s.r < farD) { IM.set(sM.subarray(s.a * 16, (s.a + s.n) * 16), ni * 16); IC.set(sC.subarray(s.a * 3, (s.a + s.n) * 3), ni * 3); IL.set(sL.subarray(s.a, s.a + s.n), ni); ni += s.n; continue; } }
+    for (let q = 0; q < s.n; q++) { const p = L[s.ids[q]], ex = p.x - c.x, ez = p.z - c.z, d2 = ex * ex + ez * ez; if (d2 < hiD * hiD) near.push([d2, p, s.a + q, ex, ez]); else if (seen && d2 < farD * farD) one(s.a + q); } }
+  near.sort((a, b) => a[0] - b[0]); const nf = [0, 0, 0, 0], back = [], hiL = [], put = (H, j, k) => { H.instanceMatrix.array.set(sM.subarray(k * 16, k * 16 + 16), j * 16); H.instanceColor.array.set(sC.subarray(k * 3, k * 3 + 3), j * 3); };
+  for (const [, p, k, ex, ez] of near) { const H = FOREST.hi[p.kind], see = inWedge(ex, ez, 7); if (total < P().nearTrees && nh[p.kind] < H.instanceMatrix.count) { total++; nh[p.kind]++; if (see) { put(H, nf[p.kind]++, k); hiL.push(k); } else back.push([p.kind, k]); } else if (see) one(k); }
+  const end = nf.slice(); for (const [kind, k] of back) put(FOREST.hi[kind], end[kind]++, k);
+  FOREST.far = ni; for (const k of hiL) one(k); FOREST.all = ni;   // the near ones too, for the mirror pass only
+  FOREST.hi.forEach((H, k) => { H.count = H.userData.seen = nf[k]; H.userData.all = nh[k]; H.visible = nh[k] > 0; sendOnly(H.instanceMatrix, nh[k]); sendOnly(H.instanceColor, nh[k]); }); I.count = FOREST.far;
+  sendOnly(I.instanceMatrix, ni); sendOnly(I.instanceColor, ni); sendOnly(FOREST.look, ni); return true;
 }

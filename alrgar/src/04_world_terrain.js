@@ -416,17 +416,17 @@ function buildTerrain() {
   // detailed town grid (3 m), base grid (12.5 m), horizon ring (80 m); each sinks where a finer one exists
   const dS = P().tex >= 1024 ? 1260 : 1260, dSeg = P().tex >= 1024 ? 420 : 280, dcx = -120, dcz = -70;
   const inD = (x, z) => Math.abs(x - dcx) < dS / 2 - 8 && Math.abs(z - dcz) < dS / 2 - 8;
-  { const g = terrainGrid(dS, dSeg, dcx, dcz, null, colorFn); TERRA.grid = { x0: dcx - dS / 2, z0: dcz - dS / 2, cs: dS / dSeg, n: dSeg, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 315, { name: 'terrain' }); buildShoulders(); }
+  { const g = terrainGrid(dS, dSeg, dcx, dcz, null, colorFn); TERRA.grid = { x0: dcx - dS / 2, z0: dcz - dS / 2, cs: dS / dSeg, n: dSeg, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 45, { name: 'terrain' }); buildShoulders(); }
   // the mainland landing across the Widow's Span gets its own fine patch
   const mS = 300, mcx = 662, mcz = -500, inM = (x, z) => Math.abs(x - mcx) < mS / 2 - 8 && Math.abs(z - mcz) < mS / 2 - 8;
-  { const n = P().tex >= 1024 ? 100 : 72, g = terrainGrid(mS, n, mcx, mcz, null, colorFn); TERRA.land = { x0: mcx - mS / 2, z0: mcz - mS / 2, cs: mS / n, n, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 400, { name: 'terrain' }); }
+  { const n = P().tex >= 1024 ? 100 : 72, g = terrainGrid(mS, n, mcx, mcz, null, colorFn); TERRA.land = { x0: mcx - mS / 2, z0: mcz - mS / 2, cs: mS / n, n, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 100, { name: 'terrain' }); }
   const so = southPatch(), sS = so.cs * so.n, inS = (x, z) => x > so.x0 + 8 && x < so.x0 + sS - 8 && z > so.z0 - 12 && z < so.z0 + sS - 8;
-  { const g = terrainGrid(sS, so.n, so.x0 + sS / 2, so.z0 + sS / 2, null, colorFn); TERRA.south = { ...so, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 400, { name: 'terrain' }); }
+  { const g = terrainGrid(sS, so.n, so.x0 + sS / 2, so.z0 + sS / 2, null, colorFn); TERRA.south = { ...so, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 100, { name: 'terrain' }); }
   const bS = 3600, bcx = -300, bcz = -120;
   const inB = (x, z) => Math.abs(x - bcx) < bS / 2 - 30 && Math.abs(z - bcz) < bS / 2 - 30;
   const sunk = (x, z) => inD(x, z) || inM(x, z) || inS(x, z);
-  { const g = terrainGrid(bS, 288, bcx, bcz, sunk, colorFn); TERRA.base = { x0: bcx - bS / 2, z0: bcz - bS / 2, cs: bS / 288, n: 288, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 900, { name: 'terrain', skip: sunk }); }
-  chunkIndexed(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat, 4700, { name: 'terrain', skip: inB, receive: false });
+  { const g = terrainGrid(bS, 288, bcx, bcz, sunk, colorFn); TERRA.base = { x0: bcx - bS / 2, z0: bcz - bS / 2, cs: bS / 288, n: 288, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 260, { name: 'terrain', skip: sunk }); }
+  chunkIndexed(terrainGrid(14000, 170, bcx, bcz, inB, colorFn), mat, 1200, { name: 'terrain', skip: inB, receive: false });
   buildKettle();
 }
 

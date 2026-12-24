@@ -9,13 +9,14 @@
 import os, sys, asyncio, time, json, subprocess, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
+Q = os.environ.get('ALRGAR_Q', '')   # more address flags, such as '&drop=1' (the page lets go of its pictures, as in play)
 async def main():
     out, w, h, preset, views = ARGS
     os.makedirs(out, exist_ok=True)
     async with async_playwright() as pw:
         b, page, logs = await open_page(pw, w, h)
         t0 = time.time()
-        await page.goto(f'{GAME}?test=1&preset={preset}')
+        await page.goto(f'{GAME}?test=1&preset={preset}{Q}')
         await page.wait_for_function("window.__ready === true || document.getElementById('loadStatus')?.textContent.startsWith('Something broke')", timeout=300000)
         if not await page.evaluate('window.__ready === true'): print('BOOT error:', await page.evaluate("document.getElementById('loadStatus').textContent"), '\n'.join(l for l in logs if 'rror' in l)[:1500], flush=True); await b.close(); return
         print('ready', round(time.time()-t0,1), flush=True)

@@ -368,7 +368,7 @@ function carMover(type, paintHex, i) { // a car that drives: an empty holder tha
 }
 function buildFleet() { // after every car has been placed: one instanced mesh per body style and level
   const S = CARSYS; buildCarSheet(); S.mat = carPatch(new THREE.MeshStandardMaterial({ map: CARTEX.tex, envMapIntensity: 1.25 })); S.glassMat = carPatch(new THREE.MeshStandardMaterial({ map: CARTEX.tex, envMapIntensity: 1.35, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }), true);
-  const inst = (geo, mat, n, shadow) => { for (const k of ['iPaint', 'iPaint2', 'iLamp']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); } const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
+  const inst = (geo, mat, n, shadow) => { for (const k of ['iPaint', 'iPaint2', 'iLamp']) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); } const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; if (shadow) shadowCount(m, m.userData); scene.add(m); return m; };
   const cnt = {}; for (const c of S.list) cnt[c.kind] = (cnt[c.kind] || 0) + 1;
   for (const k of Object.keys(cnt)) { const sp = CARK[k], lods = [0, 1, 2].map((q) => carBuild(sp, q)); S.kinds[k] = { sp, wheels: lods[0].wheels, body: lods.map((l) => inst(l.geo, S.mat, cnt[k], true)), glass: inst(lods[0].glass, S.glassMat, Math.min(cnt[k], 24), false), tris: lods.map((l) => l.tris) }; S.kinds[k].glass.renderOrder = 2; }
   for (let k = 0; k < 4; k++) S.wheels[k] = [inst(wheelBuild(k, true), S.mat, 160, true), inst(wheelBuild(k, false), S.mat, 400, true)];
@@ -388,20 +388,20 @@ function underCar(m, K) {   // how far the ground lies above or below the plane 
   return [-0.5, 0, 0.5].map((z) => [-0.5, 0, 0.5].map((x) => clamp(g(x * (K.sp.W + 0.55), z * (K.sp.L + 0.75)) - o, -0.4, 0.12)));
 }
 const _kwA = new THREE.Matrix4(), _kwB = new THREE.Matrix4(), _kwQ = new THREE.Quaternion(), _kwE = new THREE.Euler(), _kwP = new THREE.Vector3(), _kwS = new THREE.Vector3(), _kwF = new THREE.Frustum(), _kwM = new THREE.Matrix4(), _kwC = new THREE.Sphere(new THREE.Vector3(), 3.2);
-function updateFleet() {
+function updateFleet() {   // phones: first the cars in the picture, then the ones close by that only throw their shadow into it
   const S = CARSYS; if (!S.ready) return; const cam = camera.position, big = P().tex >= 1024, d0 = big ? 24 : 13, d1 = big ? 85 : 42; for (const m of S.meshes) m.count = 0;
   S.shade.count = 0;
   _kwF.setFromProjectionMatrix(_kwM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const put = (M, m, c) => { const i = M.count; if (i >= M.instanceMatrix.count) return; M.setMatrixAt(i, m); const a = M.geometry.attributes, p = a.iPaint.array, q = a.iPaint2.array, l = a.iLamp.array, o = i * 4; p[o] = c.paint.r; p[o + 1] = c.paint.g; p[o + 2] = c.paint.b; p[o + 3] = c.seed; q[o] = c.paint2.r; q[o + 1] = c.paint2.g; q[o + 2] = c.paint2.b; q[o + 3] = c.age; l[o] = c.lamp[0]; l[o + 1] = c.lamp[1]; l[o + 2] = c.lamp[2]; l[o + 3] = c.plate; M.count = i + 1; };
-  for (const c of S.list) {
+  const still = P().stillShadow && SIGHT.on; for (let pass = 0; pass < (still ? 2 : 1); pass++) { if (pass) for (const M of S.meshes) M.userData.seen = M.count; for (const c of S.list) {
     let m = c.m; if (c.obj) { if (!c.obj.visible) continue; c.obj.updateMatrix(); m = c.obj.matrix; c.x = c.obj.position.x; c.y = c.obj.position.y; c.z = c.obj.position.z; } else if (c.on && !c.on()) continue;
-    const dx = c.x - cam.x, dy = c.y - cam.y, dz = c.z - cam.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > S.far * S.far) continue; if (d2 > 8100) { _kwC.center.set(c.x, c.y + 0.7, c.z); if (!_kwF.intersectsSphere(_kwC)) continue; }   // the near ones always stay in: they cast shadows into view
-    const K = S.kinds[c.kind], lod = d2 < d0 * d0 ? 0 : d2 < d1 * d1 ? 1 : 2; put(K.body[lod], m, c); if (lod === 0) put(K.glass, m, c);
-    if (d2 < 19600 && S.shade.count < S.N) { _kwB.makeScale(K.sp.W + 0.55, 1, K.sp.L + 0.75); _kwB.setPosition(0, 0.006, 0); if (!c.obj && !c.hs) c.hs = underCar(m, K); const h = c.hs || NOHS, a = S.shade.geometry.attributes, o = S.shade.count * 3; a.iHa.array.set(h[0], o); a.iHb.array.set(h[1], o); a.iHc.array.set(h[2], o); S.shade.setMatrixAt(S.shade.count++, _kwA.multiplyMatrices(m, _kwB)); }
+    const dx = c.x - cam.x, dy = c.y - cam.y, dz = c.z - cam.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > S.far * S.far) continue; if (still) { const see = d2 < 49 || inSight(c.x, c.y + 0.7, c.z, 3.2); if (pass ? see || d2 > 3600 : !see) continue; } else if (d2 > 8100) { _kwC.center.set(c.x, c.y + 0.7, c.z); if (!_kwF.intersectsSphere(_kwC)) continue; }   // the near ones always stay in: they cast shadows into view
+    const K = S.kinds[c.kind], lod = pass ? 2 : d2 < d0 * d0 ? 0 : d2 < d1 * d1 ? 1 : 2; put(K.body[lod], m, c); if (lod === 0) put(K.glass, m, c);
+    if (!pass && d2 < 19600 && S.shade.count < S.N) { _kwB.makeScale(K.sp.W + 0.55, 1, K.sp.L + 0.75); _kwB.setPosition(0, 0.006, 0); if (!c.obj && !c.hs) c.hs = underCar(m, K); const h = c.hs || NOHS, a = S.shade.geometry.attributes, o = S.shade.count * 3; a.iHa.array.set(h[0], o); a.iHb.array.set(h[1], o); a.iHc.array.set(h[2], o); S.shade.setMatrixAt(S.shade.count++, _kwA.multiplyMatrices(m, _kwB)); }
     if (lod < 2) for (let k = 0; k < 4; k++) { const w = K.wheels[k >> 1], s = k & 1 ? -1 : 1, R = K.sp.wr; _kwE.set(c.spin * s * -1, s > 0 ? (k < 2 ? c.steer : 0) : Math.PI + (k < 2 ? c.steer : 0), 0, 'YXZ'); _kwQ.setFromEuler(_kwE); _kwB.compose(_kwP.set(s * w.x, R, w.z), _kwQ, _kwS.set(1, R, R)); put(S.wheels[c.wheel][lod], _kwA.multiplyMatrices(m, _kwB), c); }
-  }
+  } }
   S.shade.instanceMatrix.needsUpdate = true; for (const k of ['iHa', 'iHb', 'iHc']) S.shade.geometry.attributes[k].needsUpdate = true;
-  for (const M of S.meshes) { M.visible = M.count > 0; if (!M.count) continue; M.instanceMatrix.needsUpdate = true; for (const k of ['iPaint', 'iPaint2', 'iLamp']) M.geometry.attributes[k].needsUpdate = true; }
+  for (const M of S.meshes) { M.visible = M.count > 0; if (!M.count) continue; if (still) { M.userData.all = M.count; M.count = M.userData.seen; } else M.userData.all = M.userData.seen = M.count; M.instanceMatrix.needsUpdate = true; for (const k of ['iPaint', 'iPaint2', 'iLamp']) M.geometry.attributes[k].needsUpdate = true; }
 }
 // somebody at the wheel of every car that drives past
 function drawDrivers(t) {

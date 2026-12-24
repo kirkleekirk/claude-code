@@ -113,8 +113,9 @@ function roomFill(m) {
   return m;
 }
 function updateRooms(dt) {
+  let shot = false; const reach = P().stillShadow ? 60 : 170;
   LITROOMS.forEach((R, i) => { if (i > 5) return; const a = R.avg || [0, 0, 0, 0, 0], k = (R.o.gain || 1) * (R.o.fill ?? 0.9), c = ROOM_FILL.uRFc.value[i], n = R.U.uRoomNight.value, s = R.U.uRoomSky.value; ROOM_FILL.uRFm.value[i].copy(R.U.uRoomInv.value); ROOM_FILL.uRFa.value[i].copy(R.U.uBoxMin.value); ROOM_FILL.uRFb.value[i].copy(R.U.uBoxMax.value); c.setRGB((a[0] * R.level + a[4] * n.r) * k + a[3] * s.r, (a[1] * R.level + a[4] * n.g) * k + a[3] * s.g, (a[2] * R.level + a[4] * n.b) * k + a[3] * s.b); });
-  const p = camera.position; for (const R of LITROOMS) { const c = R.U.uProbe.value; if (R.env && Math.hypot(p.x - c.x, p.z - c.z) > 170) continue;
+  const p = camera.position; for (const R of LITROOMS) { const c = R.U.uProbe.value; if (R.env && Math.hypot(p.x - c.x, p.z - c.z) > reach) continue;
     R.U.uRoomOn.value = R.level; R.U.uRoomNight.value.setRGB(...(R.o.nightCol || [1, 0.8, 0.56])).multiplyScalar(R.night); R.U.uRoomSky.value.copy(scene.fog.color).multiplyScalar(R.o.sky ?? 1.0); if (R.skyMat) R.skyMat.color.copy(scene.fog.color).multiplyScalar(0.8);
-    if (R.paneMat) R.paneMat.envMapIntensity = 1; R.wait -= dt; const s = R.U.uRoomSky.value, key = [Math.round(R.level * 12), R.o.flicker ? 0 : Math.round(R.night * 8), ...[s.r, s.g, s.b].map((v) => Math.round(Math.log2(v + 0.004) * 3))].join(); if (key !== R.stamp && (R.wait <= 0 || !R.env)) { R.stamp = key; R.wait = 0.6; R.shoot(); } }
+    if (R.paneMat) R.paneMat.envMapIntensity = 1; R.wait -= dt; const s = R.U.uRoomSky.value, key = [Math.round(R.level * 12), R.o.flicker ? 0 : Math.round(R.night * 8), ...[s.r, s.g, s.b].map((v) => Math.round(Math.log2(v + 0.004) * 3))].join(); if (key !== R.stamp && (!R.env || (R.wait <= 0 && !shot))) { shot = true; R.stamp = key; R.wait = 0.6; R.shoot(); } }
 }

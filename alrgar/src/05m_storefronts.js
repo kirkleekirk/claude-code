@@ -34,7 +34,7 @@ class MeshBits {   // small hand-built meshes: only the faces you can see
   }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2)); return g; }
   put(F, bucket, color, least = 0) {   // thin faces go in separately, so they can be dropped where they would be thinner than a pixel
-    const P3 = this.p, K = [[], [], [], []], d = (i, j) => Math.hypot(P3[i * 3] - P3[j * 3], P3[i * 3 + 1] - P3[j * 3 + 1], P3[i * 3 + 2] - P3[j * 3 + 2]);
+    const P3 = this.p, K = [[], [], [], [], []], d = (i, j) => Math.hypot(P3[i * 3] - P3[j * 3], P3[i * 3 + 1] - P3[j * 3 + 1], P3[i * 3 + 2] - P3[j * 3 + 2]);
     for (let v = 0; v < P3.length / 3; v += 6) K[Math.max(least, sizeClass(Math.min(Math.max(d(v, v + 1), d(v + 2, v + 5)), Math.max(d(v, v + 5), d(v + 1, v + 2)))))].push(v);
     K.forEach((L, k) => { if (!L.length) return; const m = new MeshBits(); for (const v of L) { for (let i = v * 3; i < v * 3 + 18; i++) { m.p.push(P3[i]); m.n.push(this.n[i]); } for (let i = v * 2; i < v * 2 + 12; i++) m.t.push(this.t[i]); } TOWN.b[bucket].addMatrix(m.geo(), F.m, color).userData = { cls: k }; }); return this; }
 }

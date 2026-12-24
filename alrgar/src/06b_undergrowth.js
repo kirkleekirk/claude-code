@@ -164,17 +164,18 @@ function underCell(ci, cj) {
   return out;
 }
 function updateUnder(force) {
-  if (!UNDER.kinds) return; const c = camera.position; if (!force && !UNDER.todo && c.distanceToSquared(UNDER.last) < 9) return; UNDER.last.copy(c);
+  if (!UNDER.kinds) return false; const c = camera.position; if (!force && !UNDER.todo && UNDER.wn === WEDGE.n && c.distanceToSquared(UNDER.last) < 9) return false; UNDER.last.copy(c); UNDER.wn = WEDGE.n;
   const cs = UNDER.cs, ci = Math.floor(c.x / cs), cj = Math.floor(c.z / cs), n = Math.ceil(UNDER.Rbig / cs), nn = Math.ceil(UNDER.R / cs) + 1, need = [], K = UNDER.kinds, cnt = K.map(() => 0), t0 = performance.now();
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const d2 = i * i + j * j; if (d2 <= n * n) need.push([d2, ci + i, cj + j]); }
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const d2 = i * i + j * j; if (d2 <= n * n && inWedge((ci + i + 0.5) * cs - c.x, (cj + j + 0.5) * cs - c.z, cs * 0.71 + 3)) need.push([d2, ci + i, cj + j]); }
   need.sort((a, b) => a[0] - b[0]); UNDER.todo = false; let made = 0;
   for (const [d2, i, j] of need) {
     const key = i * 8192 + j; let C2 = UNDER.cells.get(key);
     if (!C2) { if (!force && (made > 3 || performance.now() - t0 > 4)) { UNDER.todo = true; continue; } C2 = underCell(i, j); UNDER.cells.set(key, C2); made++; }
     K.forEach((k, ki) => { const L = C2[k.id]; if (!L || (d2 > (nn + 1) * (nn + 1) && k.id !== 'log' && k.id !== 'logb' && k.id !== 'stump' && k.id !== 'litter' && k.id !== 'brush')) return; for (const it of L) { const dx = it[0] - c.x, dz = it[1] - c.z; if (dx * dx + dz * dz > k.R2 || cnt[ki] >= k.im.instanceMatrix.count) continue; k.im.instanceMatrix.array.set(it[2], cnt[ki] * 16); k.im.instanceColor.array[cnt[ki] * 3] = it[3]; k.im.instanceColor.array[cnt[ki] * 3 + 1] = it[4]; k.im.instanceColor.array[cnt[ki] * 3 + 2] = it[5]; cnt[ki]++; } });
   }
-  K.forEach((k, ki) => { k.im.count = cnt[ki]; k.im.instanceMatrix.needsUpdate = true; k.im.instanceColor.needsUpdate = true; });
+  K.forEach((k, ki) => { k.im.count = cnt[ki]; k.im.visible = cnt[ki] > 0; sendOnly(k.im.instanceMatrix, cnt[ki]); sendOnly(k.im.instanceColor, cnt[ki]); });
   if (UNDER.cells.size > 1600) { for (const [key] of UNDER.cells) { const i = Math.round(key / 8192), j = key - i * 8192; if (Math.hypot(i - ci, j - cj) > n + 6) UNDER.cells.delete(key); } }
+  return true;
 }
 
 // ---------- turf: grass blades round your feet wherever the ground is grass ----------
@@ -212,9 +213,10 @@ function turfCell(T, ci, cj) {
 }
 function updateTurf(force) { updateRing(TURF, force, 0.8); updateRing(TURF2, force, 2); }
 function updateRing(T, force, step) {
-  const c = camera.position; if (!T.im) return; if (!force && !T.todo && Math.hypot(c.x - T.last.x, c.z - T.last.z) < step && Math.abs(c.y - T.last.y) < 2) return; T.last.copy(c); T.todo = false;
-  if (c.y - terrainHeight(c.x, c.z) > 9) { T.im.count = 0; return; } const cs = T.cs, ci = Math.floor(c.x / cs), cj = Math.floor(c.z / cs), n = Math.ceil(T.R / cs), t0 = performance.now(), need = []; let k = 0;
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const dx = Math.max(0, Math.abs((ci + i + 0.5) * cs - c.x) - cs / 2), dz = Math.max(0, Math.abs((cj + j + 0.5) * cs - c.z) - cs / 2); if (dx * dx + dz * dz < T.R * T.R) need.push([dx * dx + dz * dz, ci + i, cj + j]); } need.sort((a, b) => a[0] - b[0]);
+  const c = camera.position; if (!T.im) return false; if (!force && !T.todo && T.wn === WEDGE.n && Math.hypot(c.x - T.last.x, c.z - T.last.z) < step && Math.abs(c.y - T.last.y) < 2) return false; T.last.copy(c); T.todo = false; T.wn = WEDGE.n;
+  if (c.y - terrainHeight(c.x, c.z) > 9) { T.im.count = 0; return false; } const cs = T.cs, ci = Math.floor(c.x / cs), cj = Math.floor(c.z / cs), n = Math.ceil(T.R / cs), t0 = performance.now(), need = []; let k = 0;
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const dx = Math.max(0, Math.abs((ci + i + 0.5) * cs - c.x) - cs / 2), dz = Math.max(0, Math.abs((cj + j + 0.5) * cs - c.z) - cs / 2); if (dx * dx + dz * dz < T.R * T.R && inWedge((ci + i + 0.5) * cs - c.x, (cj + j + 0.5) * cs - c.z, cs * 0.71 + 0.5)) need.push([dx * dx + dz * dz, ci + i, cj + j]); } need.sort((a, b) => a[0] - b[0]);
   for (const [, i, j] of need) { const key = i * 8192 + j; let L = T.cells.get(key); if (!L) { if (!force && performance.now() - t0 > 2.5) { T.todo = true; continue; } T.cells.set(key, L = turfCell(T, i, j)); } for (const it of L) { if (k >= T.cap) break; const dx = it[0] - c.x, dz = it[1] - c.z; if (dx * dx + dz * dz > T.R * T.R) continue; T.im.instanceMatrix.array.set(it[2], k * 16); T.im.instanceColor.array[k * 3] = it[3]; T.im.instanceColor.array[k * 3 + 1] = it[4]; T.im.instanceColor.array[k * 3 + 2] = it[5]; k++; } }
-  T.im.count = k; T.im.instanceMatrix.needsUpdate = true; T.im.instanceColor.needsUpdate = true; if (T.cells.size > 900) for (const key of [...T.cells.keys()].slice(0, 300)) T.cells.delete(key);
+  T.im.count = k; T.im.visible = k > 0; sendOnly(T.im.instanceMatrix, k); sendOnly(T.im.instanceColor, k); if (T.cells.size > 900) for (const key of [...T.cells.keys()].slice(0, 300)) T.cells.delete(key);
+  return true;
 }
