@@ -1582,7 +1582,10 @@ function packPart(K, p, ix, start, count, { far = 0, cls = -1 } = {}) {
 function sealPacks() {   // once everything is built: lists as plain numbers
   const A = PART, n = A.n; for (const k of ['x', 'y', 'z', 'r', 'rh', 'top', 'far']) A[k] = Float32Array.from(A[k]); for (const k of ['start', 'count', 'cls']) A[k] = Int32Array.from(A[k]);
   A.bin = new Uint8Array(n).fill(1); A.order = Uint32Array.from({ length: n }, (_, i) => i);
-  for (const K of PACKS) { const L = K.parts.length; K.parts = Uint32Array.from(K.parts); K.n = K.nl = K.nw = L; K.list = K.parts.slice(); K.wide = K.parts.slice(); for (const q of [K.main, K.sh]) { q.starts = new Int32Array(L); q.counts = new Int32Array(L); } }
+  const lo = new THREE.Vector3(), hi = new THREE.Vector3();
+  for (const K of PACKS) { lo.setScalar(1e9); hi.setScalar(-1e9); for (const i of K.parts) { const x = A.x[i], y = A.y[i], z = A.z[i], r = A.r[i]; lo.set(Math.min(lo.x, x - r), Math.min(lo.y, y - r), Math.min(lo.z, z - r)); hi.set(Math.max(hi.x, x + r), Math.max(hi.y, y + r), Math.max(hi.z, z + r)); }
+    K.geo.boundingBox = new THREE.Box3(lo.clone(), hi.clone()); K.geo.boundingSphere = K.geo.boundingBox.getBoundingSphere(new THREE.Sphere());   // from the parts: by the time three.js asks, the corners themselves may be gone
+    const L = K.parts.length; K.parts = Uint32Array.from(K.parts); K.n = K.nl = K.nw = L; K.list = K.parts.slice(); K.wide = K.parts.slice(); for (const q of [K.main, K.sh]) { q.starts = new Int32Array(L); q.counts = new Int32Array(L); } }
 }
 function fillRuns(K, q, list, nl, skipThin) {   // the runs of a pack inside RUNS.planes; neighbours in the index become one run
   const A = PART, P6 = RUNS.planes, S = q.starts, C = q.counts, b = K.bytes; let n = 0, tris = 0;
@@ -1625,7 +1628,8 @@ function packStatic(geos) {
 }
 const letGo = function () { this.array = null; };
 function onlyOnChip(g) {   // once the graphics chip has these corners the page forgets its own copy (test pages keep it: the audits read it). A lost picture then needs a fresh start, see 08d_lost.js
-  if (TEST_MODE) return g; for (const a of [g.index, ...Object.values(g.attributes)]) if (a) (a.data || a).onUpload(letGo); return g;
+  if (TEST_MODE && QS.get('drop') !== '1') return g; if (!g.boundingSphere) g.computeBoundingSphere();   // three.js still asks for its middle later on
+  for (const a of [g.index, ...Object.values(g.attributes)]) if (a) (a.data || a).onUpload(letGo); return g;
 }
 // Every sheet and scan goes to the chip behind the loading screen, so none is sent while you walk; then the page's own copies (canvases, bitmaps) go. Sheets of numbers that change during play (people, animals) are floats and stay.
 async function hangPictures(progress) {
@@ -11760,7 +11764,7 @@ function setLoad(p, msg) { $('loadBar').style.width = Math.round(p * 100) + '%';
 async function boot() {
   try {
     setLoad(0.03, 'Setting the type'); await loadFonts(); await nextFrame();
-    setLoad(0.1, 'Mixing the paint'); initNoise(); U.noise.value = TEX.noise; FOGU.uFogNoise.value = TEX.noise; await nextFrame();
+    setLoad(0.1, 'Mixing the paint'); initNoise(); U.noise.value = TEX.noise; FOGU.uFogNoise.value = TEX.noise; TEX.noise.clone = function () { return this; };   /* three.js copies the fog's settings for every material; a copy of the texture would send it to the chip again each time */ await nextFrame();
     setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); await loadRooms(); await loadFolk(); buildTextures(); await nextFrame();
     setLoad(0.26, 'Pouring the roads'); buildMaterials(); occInit(); buildRoadIndex(); occMarkRoads(); await nextFrame();
     setLoad(0.32, 'Shaping the land'); buildWater(); buildRoadNetwork(); await nextFrame();

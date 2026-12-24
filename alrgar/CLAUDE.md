@@ -339,6 +339,18 @@ These are learned the hard way. Follow them.
 - **No dice while building:** two loads must give exactly the same town. `Math.random()` is only for things that happen during play.
 - Power poles: `buildPoleAt` (glass insulators, braces), `poleCan` (transformer, on about a third of them, decided by place).
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
+- **Drawing on phones** (`03b_batch.js`). Rainy Main Street on low: 196 draw commands and 0.54 M triangles, was 505 and 1.94 M.
+  - *Packs:* static geometry is one mesh per material (`packOf`), cut into parts (`packPart`, closed by `sealPacks`). Each picture sends only the visible runs, with `WEBGL_multi_draw`. A pack's `drawRange` changes per view, so a test that wants all of it must use the whole index. `packOf`'s mesh is not culled: anything three.js asks about its size must be set in `sealPacks`, because the corners are gone by then.
+  - *Size classes* 0 to 4 say how far a part is drawn (`FAR_OF`); `least: 4` means always.
+  - *Hiding* (`HIDE`, `gatherWalls`, `lookRound`): what stands behind a house or shop is skipped. The check is spread over six pictures (`chunkJob`); its boxes are smaller than the houses by one step, so walking never opens a hole.
+  - *Direction of view:* plants and trees are filled by `inWedge`, people, animals and cars by `inSight`; both keep what throws a shadow into view (`shadowCount`). `sendOnly` uploads only the used part of a list. Plants take turns, one kind per picture (`GREEN`).
+  - *Order:* things, ground (2), terrain (3), Mount Kettle (40), sky (50), so hidden pixels cost nothing.
+  - *Finish:* on phones `FinishPass` does glow, tone map, edges and grade in one go. **Whatever is added to the grade must be added there too.**
+  - Phones stop at 60 pictures a second. `DRES` lowers the sharpness above 25 ms and raises it below 18.4 ms.
+  - To compare: `?hide=0`, `?wedge=0`, `?sight=0`, `?onepass=0`, `?multi=0`, `?pack=0` each turn one part off.
+- **Test mode hides loading bugs.** `?test=1` keeps every copy in memory and skips the last loading steps. After changes to loading, memory or materials run `test/phone.py`: it is the only test that opens the game the way a player does. `?test=1&drop=1` lets the copies go in test mode too.
+- three.js copies the fog's settings for every material. Anything put into `FOGU` must be a plain object or have a `clone` that returns itself (`TEX.noise`), or it is sent to the chip once per material.
+- After loading, a texture made from a canvas cannot be redrawn: `hangPictures` empties the canvas.
 
 ## Status
 
@@ -390,7 +402,7 @@ Not built yet:
 Done: all landmarks, the insides of the diner, the motel office and Room 9, the animals, and recorded sound.
 
 1. **Sweep:** find floating parts and faces in one plane automatically; `collRoad` in the audit should use turned boxes.
-2. **Phones:** sharper picture through `DRES`, fewer draw calls.
+2. **Phones:** done on our side (see "Drawing on phones"); what is missing is how it feels on Shneegle's own phone.
 
 ## Next steps (each one is a checkpoint)
 
