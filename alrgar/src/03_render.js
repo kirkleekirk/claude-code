@@ -223,18 +223,19 @@ const SPLAT_GLSL = `
 // ---------- neon and lit windows on wet ground ----------
 // Every glowing rectangle that matters (a sign, a shop window) is known here. Wet ground mirrors the view ray into the few that count most and drags them out into long streaks,
 // the way rough wet asphalt does. No second picture of the world is needed, so phones get it too; in puddles the real mirror takes over where there is one.
-const WETGLOW = { list: [], on: [], skip: false, MAX: 6, u: { uGlN: { value: 0 }, uGlP: { value: [] }, uGlD: { value: [] }, uGlC: { value: [] }, uGlT: { value: [] }, uGlTex: { value: null } } };
+const WETGLOW = { list: [], on: [], skip: false, MAX: 7, u: { uGlN: { value: 0 }, uGlP: { value: [] }, uGlD: { value: [] }, uGlC: { value: [] }, uGlT: { value: [] }, uGlTex: { value: null } } };
 for (let i = 0; i < WETGLOW.MAX; i++) { WETGLOW.u.uGlP.value.push(new THREE.Vector4()); WETGLOW.u.uGlD.value.push(new THREE.Vector4(1, 0, 1, 0)); WETGLOW.u.uGlC.value.push(new THREE.Vector3()); WETGLOW.u.uGlT.value.push(new THREE.Vector4()); }
 // w, h, color: the rectangle and its average light; level: how far it is on; o.uv, o.i: its picture on the neon sheet and the strength of its tubes; o.panes: a window, and how many panes across
-function addGlint(F, x, y, z, w, h, color, level, o = {}) { if (!WETGLOW.skip) WETGLOW.list.push({ c: F.P(x, y, z), n: F.D(0, 0, 1), r: F.D(1, 0, 0), w: w / 2, h: h / 2, color, lum: color.r * 0.3 + color.g * 0.6 + color.b * 0.1 + 0.1, level, uv: o.uv || [-1, o.panes || 1, -2, 0], i: o.i || 0, s: 0, k: 0 }); }
+function addGlint(F, x, y, z, w, h, color, level, o = {}) { if (!WETGLOW.skip) WETGLOW.list.push({ c: F.P(x, y, z), n: F.D(0, 0, 1), r: F.D(1, 0, 0), w: w / 2, h: h / 2, color, lum: color.r * 0.3 + color.g * 0.6 + color.b * 0.1 + 0.1, level, uv: o.uv || [-1, o.panes || 1, -2, 0], i: o.i || 0, pri: o.pri || 1, s: 0, k: 0 }); }
 function updateGlints() {
-  const L = WETGLOW.on, u = WETGLOW.u, N = P().tex < 1024 ? 4 : WETGLOW.MAX, p = camera.position, e = camera.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / fl, fz = -e[10] / fl; L.length = 0;
+  const L = WETGLOW.on, u = WETGLOW.u, N = P().tex < 1024 ? 5 : WETGLOW.MAX, p = camera.position, e = camera.matrixWorld.elements, fl = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / fl, fz = -e[10] / fl; L.length = 0;
   if (U.wet.value > 0.05 && U.night.value > 0.03) for (const g of WETGLOW.list) {
     const dx = g.c.x - p.x, dz = g.c.z - p.z, d = Math.hypot(dx, dz), front = -(dx * g.n.x + dz * g.n.z); if (d > 95 || front < 0.2) continue; const l = g.level(); if (l < 0.02) continue;
-    g.k = l * smooth(95, 60, d) * smooth(0.2, 1.6, front) * Math.max(smooth(-0.3, 0.3, (dx * fx + dz * fz) / (d || 1)), smooth(7, 4, d)); g.s = g.k * g.lum * Math.sqrt(g.w * g.h) / (d + 5); if (g.s > 0) L.push(g);
+    g.k = l * smooth(95, 60, d) * smooth(0.2, 1.6, front) * Math.max(smooth(-0.3, 0.3, (dx * fx + dz * fz) / (d || 1)), smooth(7, 4, d)); g.s = g.k * g.lum * Math.sqrt(g.w * g.h) * g.pri / (d + 5); if (g.s > 0) L.push(g);
   }
+  const dim = lerp(0.25, 1, smooth(0.03, 0.45, U.night.value));   // by day the sky in the same water outshines a lit window
   L.sort((a, b) => b.s - a.s); const cut = L.length > N ? L[N].s : 0, n = Math.min(N, L.length); u.uGlN.value = n;
-  for (let i = 0; i < n; i++) { const g = L[i], k = g.k * clamp((g.s - cut) / (g.s * 0.35), 0, 1); u.uGlP.value[i].set(g.c.x, g.c.y, g.c.z, g.w); u.uGlD.value[i].set(g.r.x, g.r.z, g.h, g.i * k); u.uGlT.value[i].set(...g.uv); u.uGlC.value[i].set(g.color.r * k, g.color.g * k, g.color.b * k); }   // the weakest fades out before another takes its place
+  for (let i = 0; i < n; i++) { const g = L[i], k = g.k * dim * clamp((g.s - cut) / (g.s * 0.35), 0, 1); u.uGlP.value[i].set(g.c.x, g.c.y, g.c.z, g.w); u.uGlD.value[i].set(g.r.x, g.r.z, g.h, g.i * k); u.uGlT.value[i].set(...g.uv); u.uGlC.value[i].set(g.color.r * k, g.color.g * k, g.color.b * k); }   // the weakest fades out before another takes its place
 }
 const WETGLOW_GLSL = `
   uniform int uGlN; uniform vec4 uGlP[ ${WETGLOW.MAX} ]; uniform vec4 uGlD[ ${WETGLOW.MAX} ]; uniform vec3 uGlC[ ${WETGLOW.MAX} ]; uniform vec4 uGlT[ ${WETGLOW.MAX} ]; uniform sampler2D uGlTex;
@@ -242,7 +243,7 @@ const WETGLOW_GLSL = `
     vec3 s = vec3( 0.0 );
     for ( int i = 0; i < ${WETGLOW.MAX}; i ++ ) {
       if ( i >= uGlN ) break; vec4 a = uGlP[ i ], b = uGlD[ i ]; vec3 n = vec3( - b.y, 0.0, b.x ); float dn = dot( R, n ), dp = dot( a.xyz - p, n ); if ( dp > - 0.05 || dn > - 0.02 ) continue;
-      float t = dp / dn; vec3 h = p + R * t - a.xyz; float wv = 0.04 + t * sp, wu = 0.04 + t * sp * ( 0.1 + nv );   // a tilted facet moves the picture far up and down but little sideways
+      float t = dp / dn; vec3 h = p + R * t - a.xyz; float wv = 0.04 + t * sp, wu = 0.04 + t * sp * ( 0.26 + nv );   // a tilted facet moves the picture far up and down but little sideways
       vec3 c = uGlC[ i ]; float sharp = clamp( 1.7 - 2.6 * wv / b.z, 0.0, 1.0 );
       if ( sharp > 0.0 ) {   // smooth water shows the thing itself: the letters of the sign, the bars and the bright ceiling of a window
         vec4 q = uGlT[ i ]; vec2 m = clamp( vec2( dot( h.xz, b.xy ) / a.w, h.y / b.z ) * 0.5 + 0.5, 0.0, 1.0 );
@@ -262,14 +263,14 @@ function wetMat(o = {}) {
   if (o.normalScale !== undefined) m.normalScale.set(o.normalScale, o.normalScale);
   if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity ?? 1; }
   if (o.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; }
-  const pud = o.puddles || 0, refl = !!o.reflect, mark = !!o.markings, glint = pud > 0 && !o.splat;
+  const pud = o.puddles || 0, refl = !!o.reflect, mark = !!o.markings, film = mark || !!o.film, glint = pud > 0 && !o.splat;
   const wetP = { value: new THREE.Vector4(o.wetRough ?? 0.45, o.wetReflect ?? 0.35, o.wetScale ?? 1.0, pud) };
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
+  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : film ? 'F' : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u);
+    Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u, { uNightW: U.night });
     sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
     if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1; if (oxide) sh.uniforms.tRust = { value: SCAN.rust.map };
     sh.vertexShader = sh.vertexShader
@@ -312,7 +313,7 @@ function wetMat(o = {}) {
         uniform sampler2D uNoise; uniform vec4 uWetP; uniform vec4 uRoadP;
         ${mark ? 'varying vec3 vRoadUV;' : ''}
         ${refl ? 'uniform sampler2D uReflTex; uniform float uReflOn; uniform float uReflY; varying vec4 vReflC;' : ''}
-        ${pud > 0 ? RIPPLE_GLSL : ''}${glint ? WETGLOW_GLSL : ''}`)
+        ${pud > 0 ? RIPPLE_GLSL : ''}${glint ? 'uniform float uNightW;' + WETGLOW_GLSL : ''}`)
       .replace('#include <color_fragment_wet>', `float wetF = uWet * ${o.mixed ? 'vPbr.w' : 'uWetP.z'};
         ${o.fray ? `{ // a loose edge: the ground thins out stone by stone instead of ending on a ruled line
           float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = ${(+o.fray).toFixed(2)};
@@ -347,17 +348,21 @@ function wetMat(o = {}) {
         puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet )${o.fray >= 0.5 ? ` * smoothstep( ${(o.fray * 0.5).toFixed(2)}, ${(o.fray * 1.15).toFixed(2)}, vEdge )` : ''};   /* puddles above 1: ground that holds more water. Loose gravel holds none where it thins out */
         ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
+        float filmR = 0.0;
+        ${film ? `{ float fs = ${mark ? 'texture2D( uNoise, vec2( vRoadUV.x * 0.17, vRoadUV.y * 0.023 ) ).g * 0.5 + texture2D( uNoise, vec2( vRoadUV.x * 0.55 + 0.3, vRoadUV.y * 0.075 ) ).b * 0.32' : 'texture2D( uNoise, vWP.xz * vec2( 0.06, 0.09 ) ).g * 0.5 + texture2D( uNoise, vWP.xz * 0.21 + 0.3 ).b * 0.32'} + texture2D( uNoise, vWP.xz * 0.6 ).r * 0.18;
+          filmR = smoothstep( 0.36, 0.52, fs ) * smoothstep( 0.55, 0.85, uWet ); }   /* rain on asphalt: a skin of water nearly everywhere that mirrors the sky, with dark streaks along the road where the stones stand out of it */` : ''}
         diffuseColor.rgb *= mix( 1.0, uWetDark, wetF * ( 1.0 - paintMask * 0.5 ) );
-        diffuseColor.rgb *= mix( 1.0, 0.68, puddle );
+        diffuseColor.rgb *= mix( 1.0, 0.68, max( puddle, filmR * 0.3 ) );
         float tide = 0.0; ${splat ? `tide = 1.0 - smoothstep( 0.06, 0.34, vWP.y - ( ${WORLD.waterLevel.toFixed(2)} ) - ( nB - 0.5 ) * 0.16 - ( nS - 0.5 ) * 0.08 ); diffuseColor.rgb *= mix( 1.0, 0.5, tide );` : ''}   // sand the last wave reached is dark and shines`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix( roughnessFactor, roughnessFactor * uWetP.x, wetF );
         roughnessFactor = mix( roughnessFactor, 0.42, paintMask );
+        ${film ? 'roughnessFactor = mix( roughnessFactor, 0.13, filmR * 0.85 );' : ''}
         roughnessFactor = mix( mix( roughnessFactor, 0.24, tide ), 0.03, puddle );`)
       .replace('#include <wet_normals>', `${pud > 0 ? `
         {
           vec3 gN = normalize( vNormal );
-          normal = normalize( mix( normal, gN, puddle * 0.93 ) );
+          normal = normalize( mix( normal, gN, max( puddle * 0.93, filmR * 0.74 ) ) );
           if ( uRain > 0.02 && puddle > 0.02 ) {
             vec2 rg = rainRipples( vWP.xz, uTime ) * uRain;
             vec3 rn = normalize( vec3( - rg.x, 1.0, - rg.y ) );
@@ -367,14 +372,17 @@ function wetMat(o = {}) {
         }` : ''}`)
       .replace('#include <aomap_fragment>', `${pud > 0 ? `{ // the flat mirror of a puddle: near the horizon stand houses and firs, not white sky
           vec3 rW = inverseTransformDirection( reflect( - geometryViewDir, normal ), viewMatrix ); float hn = texture2D( uNoise, vec2( atan( rW.z, rW.x ) * 0.35, 0.37 ) ).g;
-          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y ) ), max( puddle, wetF * 0.7 ) );${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
+          float sky = smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y );
+          ${mark ? `{ vec2 px = dFdx( vWP.xz ), py = dFdy( vWP.xz ); float ax = dFdx( vRoadUV.y ), ay = dFdy( vRoadUV.y ); vec2 rd = normalize( vec2( py.y * ax - px.y * ay, px.x * ay - py.x * ax ) + 1e-9 ), rh = rW.xz / max( length( rW.xz ), 1e-4 );
+            float hi = 0.025 + 0.62 * abs( rh.x * rd.y - rh.y * rd.x ) * ( 0.55 + 0.9 * hn ); sky = smoothstep( hi * 0.72, hi + 0.05, rW.y ); }   /* along a road the sky is open nearly down to the horizon */` : ''}
+          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${glint ? ' reflectedLight.directDiffuse *= 1.0 - 0.5 * uNightW * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${glint ? `
         if ( uGlN > 0 && wetF > 0.02 ) {
           vec3 gV = normalize( cameraPosition - vWP ), gN = inverseTransformDirection( normalize( mix( normalize( vNormal ), normal, 0.5 ) ), viewMatrix ); float nv = max( dot( gN, gV ), 0.02 );
-          float film = max( puddle ${refl ? '* ( 1.0 - 0.75 * uReflOn )' : ''}, wetF * min( 1.0, uWetP.y * 1.7 ) );
-          outgoingLight += wetGlints( vWP, reflect( - gV, gN ), nv, mix( 0.05 + 0.3 * roughnessFactor, 0.007, puddle ) ) * film * ( 0.03 + 0.97 * pow( 1.0 - nv, 5.0 ) ) * 2.4;
+          float film = max( puddle ${refl ? '* ( 1.0 - 0.75 * uReflOn )' : ''}, wetF * min( 1.0, uWetP.y * 1.7 )${film ? ' * ( 0.4 + 0.6 * filmR )' : ''} );
+          outgoingLight += wetGlints( vWP, reflect( - gV, gN ), nv, mix( 0.05 + 0.3 * max( roughnessFactor, 0.26 ), 0.007, puddle ) ) * film * ( 0.03 + 0.97 * pow( 1.0 - nv, 5.0 ) ) * 2.4;
         }` : ''}
         ${refl ? `
         if ( uReflOn > 0.5 && abs( vWP.y - uReflY ) < 0.4 ) {
@@ -386,10 +394,11 @@ function wetMat(o = {}) {
                   + textureLod( uReflTex, ruv - vec2( 0.0, 0.02 + 0.06 * roughnessFactor ), lod + 1.0 ).rgb * 0.2;
           float ndv = saturate( dot( normal, normalize( vViewPosition ) ) );
           float F = 0.02 + 0.98 * pow( 1.0 - ndv, 5.0 );
-          float amt = clamp( F * ( puddle + wetF * uWetP.y * ( 1.0 - roughnessFactor ) ) * 1.15, 0.0, 0.95 );
+          float amt = clamp( F * max( puddle + wetF * uWetP.y * ( 1.0 - roughnessFactor ), filmR * 0.8 ) * 1.15, 0.0, 0.95 );
           outgoingLight = mix( outgoingLight, rc, amt );
         }` : ''}
-        #include <opaque_fragment>`);
+        #include <opaque_fragment>
+        ${glint ? 'if ( gl_FragColor.a > 0.97 ) gl_FragColor.a = 1.0 + clamp( max( puddle, wetF * min( 1.0, uWetP.y * 1.8 )' + (film ? ' * ( 0.35 + 0.65 * filmR )' : '') + ' ), 0.0, 1.0 );   /* tells the lamp passes (FARL) how much this ground mirrors */' : ''}`);
   };
   return m;
 }

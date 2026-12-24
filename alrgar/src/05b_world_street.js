@@ -268,7 +268,7 @@ function finishTown() {
   const signMat = decal(wetMat({ tex: { map: SIGNA.tex }, roughness: 0.7, wetScale: 0.4 }));
   const map = { siding: MATS.siding, shingle: MATS.shingle, brick: MATS.brick, wood: MATS.wood, roof: MATS.roof, concreteV: MATS.concreteV, deck: MATS.deck, iron: MATS.iron, rust: MATS.rust, steel: MATS.steel, rock: MATS.rock, signs: signMat, emissive: emissiveMat, emissiveEve: emissiveEveMat, fluor: fluorMat, bulb: bulbMat, bulbEve: bulbEveMat,
     slab: wetMat({ tex: TEX.concrete, vcol: true, wetScale: 0 }), pblock: wetMat({ tex: { normalMap: TEX.cement.normalMap, roughnessMap: TEX.cement.roughnessMap }, vcol: true, grime: true, roughness: 0.8, wetScale: 0 }),   // indoors: a dry floor, painted block
-    ground: wetMat({ tex: TEX.ground, norm: 0.8, neutral: 0.55, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, norm: 0.75, vcol: true, puddles: 0.8, wetDark: 0.55, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
+    ground: wetMat({ tex: TEX.ground, norm: 0.8, neutral: 0.55, vcol: true, puddles: 0.3, wetDark: 0.72, wetRough: 0.6, polygonOffset: true }), pave: wetMat({ tex: TEX.asphalt, norm: 0.75, vcol: true, film: true, puddles: 0.8, wetDark: 0.32, wetRough: 0.35, wetReflect: 0.4, polygonOffset: true }) };
   solidBucket(B).build(MATS.solid);
   for (const k of Object.keys(map)) B[k].build(map[k], { shadow: !['signs', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve'].includes(k) });
   TOWN.glass.build(glassMat()); finishStorefronts();

@@ -27,24 +27,43 @@ function farInit() {
   FARL.lm = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `attribute vec3 iC, iH; attribute vec4 iP, iD, iL; attribute vec2 iW; flat varying vec4 vP, vD, vL; flat varying vec2 vW;
       void main() { vP = iP; vD = iD; vL = iL; vW = iW; gl_Position = projectionMatrix * viewMatrix * vec4( iC + position * iH, 1.0 ); }`,
-    fragmentShader: `uniform sampler2D tN, tScene; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK; flat varying vec4 vP, vD, vL; flat varying vec2 vW;
+    fragmentShader: `uniform sampler2D tN, tScene; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK, uNightK; flat varying vec4 vP, vD, vL; flat varying vec2 vW;
       void main() {
         vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 ) discard;
         vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); if ( d >= vP.w ) discard; L /= max( d, 1e-4 );
         float cut = d / vP.w; cut *= cut; cut = clamp( 1.0 - cut * cut, 0.0, 1.0 );
         float e = cut * cut / ( pow( d, vW.y ) + ${LIGHT_CORE_R2.toFixed(2)} ); if ( vD.w > - 1.5 ) e *= smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); if ( e <= 0.0 ) discard;
-        float nl = dot( q.xyz, L ), sheen = 0.0;
+        float nl = dot( q.xyz, L ), sheen = 0.0, soak = 1.0;
         if ( uWetK > 0.0 && q.y > 0.93 && nl > 0.0 ) {   // the lamp mirrored in a wet road, told as a share of what dark asphalt gives back
           vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.13, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
           sheen = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 42.0 * uWetK * smoothstep( 0.93, 0.99, q.y );
-          if ( sheen > 0.02 ) { vec3 c = texture2D( tScene, uv ).rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) ); sheen *= 1.0 - smoothstep( 0.16, 0.4, ( mx - min( c.r, min( c.g, c.b ) ) ) / max( mx, 1e-5 ) ); }   // grass and dirt have a colour of their own and do not shine
+          float shine = clamp( texture2D( tScene, uv ).a - 1.0, 0.0, 1.0 ); sheen *= shine; soak = 1.0 - 0.5 * uWetK * uNightK * step( 0.004, shine );   // wet ground tells how much it mirrors in the alpha of the picture; grass and dirt do not
         }
-        float rough = smoothstep( 40.0, 160.0, q.w ); e *= mix( max( nl, 0.0 ), max( nl * 0.75 + 0.2, 0.0 ), rough ) + min( sheen, 6.0 );   // far off, leaves and twigs are smaller than a pixel: their facing averages out
+        float rough = smoothstep( 40.0, 160.0, q.w ); e *= mix( max( nl, 0.0 ) * soak, max( nl * 0.75 + 0.2, 0.0 ), rough ) + min( sheen, 6.0 );   // far off, leaves and twigs are smaller than a pixel: their facing averages out
         vec3 k = vL.rgb * e / ( uSkyE * mix( 0.16, 1.0, q.y * 0.5 + 0.5 ) + uFlatE );
         gl_FragColor = vec4( k * ( 1.0 - vW.x ), dot( k, vec3( 0.3, 0.6, 0.1 ) ) * vW.x );
       }` });
+  // 2b: the long streak a lamp draws towards you on a wet road. It lies far outside the lamp's own pool of light, so it gets a strip of ground of its own, from the lamp to your feet; none where something stands in front of the lamp
+  const sg = FARL.sg = inst(box, [['iP', 4], ['iD', 4], ['iL', 4], ['iG', 4]]); u.uNoise = U.noise; u.uNightK = U.night;
+  FARL.sm = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: `attribute vec4 iP, iD, iL, iG; uniform sampler2D tN; uniform vec3 uCamPos, uFwd; flat varying vec4 vP, vD, vL; flat varying float vSee;
+      void main() { vP = iP; vD = iD; vL = iL; vec4 c = projectionMatrix * viewMatrix * vec4( iP.xyz, 1.0 ); vec2 q = c.xy / max( c.w, 0.01 ) * 0.5 + 0.5; float see = 0.0, far = dot( iP.xyz - uCamPos, uFwd );
+        for ( int k = 0; k < 5; k ++ ) { vec2 o = q + ( k == 0 ? vec2( 0.0 ) : vec2( k < 3 ? - 0.006 : 0.006, k % 2 == 0 ? 0.004 : - 0.012 ) ); float z = textureLod( tN, clamp( o, 0.002, 0.998 ), 0.0 ).w; see += z <= 0.0 || z > far - 1.6 ? 0.2 : 0.0; }
+        vSee = c.w > 0.0 && abs( q.x - 0.5 ) < 0.5 && q.y > 0.0 && q.y < 1.0 ? smoothstep( 0.1, 0.7, see ) : iG.w; vec2 f = iP.xz - uCamPos.xz; float len = length( f ); f /= max( len, 0.01 );
+        vec2 g = uCamPos.xz + f * len * 0.5 + f * position.x * ( len * 0.5 + 1.0 ) + vec2( - f.y, f.x ) * position.z * iG.z; gl_Position = projectionMatrix * viewMatrix * vec4( g.x, iG.x + position.y * iG.y, g.y, 1.0 ); }`,
+    fragmentShader: `uniform sampler2D tN, tScene, uNoise; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK; flat varying vec4 vP, vD, vL; flat varying float vSee;
+      void main() {
+        if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.93 ) discard;
+        vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); L /= max( d, 1e-4 ); if ( L.y <= 0.0 ) discard;
+        vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nl = L.y, nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.088, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
+        float s = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 330.0;
+        float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.93, 0.99, q.y ) * vSee;
+        vec4 sc = texture2D( tScene, uv ); s *= clamp( sc.a - 1.0, 0.0, 1.0 ); if ( s <= 0.0 ) discard; vec3 c = sc.rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) );
+        s *= 0.6 + 0.8 * smoothstep( 0.3, 0.7, texture2D( uNoise, wp.xz * 0.37 ).g * 0.5 + texture2D( uNoise, wp.xz * 1.3 ).b * 0.5 ); float mp = max( sc.r, max( sc.g, sc.b ) ); vec3 k = vL.rgb * s * mx / ( 1.0 + 7.0 * mx ) / max( sc.rgb, vec3( 0.1 * mp + 1e-6 ) );   /* the picture is multiplied by this: take its own colour out, so the streak has the lamp's and nothing else */
+         gl_FragColor = vec4( k * 60.0 / ( 60.0 + max( k.r, max( k.g, k.b ) ) ), 0.0 );
+      }` });
   const mk = (g, m) => { const s = new THREE.Scene(), o = new THREE.Mesh(g, m); o.frustumCulled = false; s.matrixWorldAutoUpdate = false; s.add(o); return s; };
-  FARL.ls = mk(lg, FARL.lm);
+  FARL.ls = mk(lg, FARL.lm); FARL.ss = mk(sg, FARL.sm);
   // 3: the glow each far lamp makes in the wet air (the nearest few get theirs from FogLightPass)
   const hg = FARL.hg = inst(new THREE.PlaneGeometry(2, 2), [['iP', 4], ['iD', 4], ['iL', 3]]);
   FARL.hm = new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -60,6 +79,13 @@ function farInit() {
         vec3 c = vL * scat * cone * win * 1.5; c /= 1.0 + max( c.r, max( c.g, c.b ) ) * 2.4; gl_FragColor = vec4( c, 0.0 );
       }` });
   FARL.hs = mk(hg, FARL.hm); FARL.ready = true;
+}
+function farStreaks() {   // the lamps whose streak counts most from here
+  const cp = camera.position, G = FARL.sg, A = G.userData, M = P().tex < 1024 ? 9 : 18, L = []; G.instanceCount = 0; if (U.wet.value < 0.2 || STATE.indoor) return; const gy = groundHeight(cp.x, cp.z, cp.y), eye = cp.y - gy; if (eye > 30 || !(eye > 0)) return;
+  const fw = camera.getWorldDirection(_farV); for (const a of LIGHTS.anchors) { if (a.level < 0.01 || a.inside || a.kind === 'neon' || a.kind === 'head' || a.power < 60) continue; const dx = a.pos.x - cp.x, dz = a.pos.z - cp.z, d2 = dx * dx + dz * dz; if (d2 > 26000 || d2 < 9 || dx * fw.x + dz * fw.z < 0.3 * Math.sqrt(d2)) continue; L.push([a.power * anchorLevel(a) * (1 - smooth(110, 158, Math.sqrt(d2))) / (d2 + 300), a, d2]); }
+  L.sort((p, q) => q[0] - p[0]); const n = Math.min(M, L.length), cut = L.length > M ? L[M][0] : 0; for (let i = 0; i < n; i++) { const [s, a, d2] = L[i], i4 = i * 4, D = a.dir, f = a.power * anchorLevel(a) * clamp((s - cut) / (s * 0.3), 0, 1) * (1 - smooth(110, 158, Math.sqrt(d2))); if (a.foot === undefined) a.foot = drawnHeight(a.pos.x, a.pos.z);
+    A.iP.put(i4, a.pos.x, a.pos.y, a.pos.z, a.real || 0); A.iD.put(i4, D ? D.x : 0, D ? D.y : -1, D ? D.z : 0, D ? Math.cos(a.angle) : -0.2); A.iL.put(i4, a.color.r * f, a.color.g * f, a.color.b * f, D ? Math.cos(a.angle * (1 - a.penumbra)) : 0.2); A.iG.put(i4, (gy + a.foot) / 2, Math.abs(gy - a.foot) / 2 + 1.4, 0.7 + eye * 0.75, d2 < 700 ? 1 : 0); }
+  G.instanceCount = n; for (const k in A) { const a = A[k]; a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
 }
 const _farV = new THREE.Vector3(), _farC = new THREE.Color();
 function farGather() {   // which lamps, how bright, and the box each one can reach
@@ -82,6 +108,6 @@ function farLights(r, w, h) {   // called by FogLightPass before the final blend
   const u = FARL.u, W = Math.max(8, w >> 1), H = Math.max(8, h >> 1); if (FARL.rtL.width !== W || FARL.rtL.height !== H) { FARL.rtN.setSize(W, H); FARL.rtL.setSize(W, H); } farGather(); if (!FARL.n) return false;
   const e = camera.projectionMatrix.elements, hm = camera.matrixWorld.elements; u.tDepth.value = sceneRT.depthTexture; u.tScene.value = sceneRT.texture; u.uTexel.value.set(1 / W, 1 / H); u.uProjInv.value.copy(camera.projectionMatrixInverse); u.uCamWorld.value.copy(camera.matrixWorld); u.uTan.value.set(1 / e[0], 1 / e[5]); u.uCamPos.value.copy(camera.position); camera.getWorldDirection(u.uFwd.value); u.uRight.value.set(hm[0], hm[1], hm[2]); u.uUp.value.set(hm[4], hm[5], hm[6]);
   u.uWetK.value = smooth(0.15, 0.8, U.wet.value); u.uSkyE.value.set(hemi.color.r, hemi.color.g, hemi.color.b).multiplyScalar(hemi.intensity); const ei = scene.environmentIntensity, si = sun.intensity * 0.5; u.uFlatE.value.set(0.12 * ei + sun.color.r * si, 0.17 * ei + sun.color.g * si, 0.2 * ei + sun.color.b * si);
-  const ac = r.autoClear, cc = r.getClearColor(_farC), ca = r.getClearAlpha(); r.autoClear = false; r.setRenderTarget(FARL.rtN); FARL.nq.render(r); r.setRenderTarget(FARL.rtL); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(FARL.ls, camera); r.setClearColor(cc, ca); r.autoClear = ac; return true;
+  const ac = r.autoClear, cc = r.getClearColor(_farC), ca = r.getClearAlpha(); r.autoClear = false; r.setRenderTarget(FARL.rtN); FARL.nq.render(r); r.setRenderTarget(FARL.rtL); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(FARL.ls, camera); farStreaks(); if (FARL.sg.instanceCount) r.render(FARL.ss, camera); r.setClearColor(cc, ca); r.autoClear = ac; return true;
 }
 function farHalos(r, target) { if (!FARL.h) return; const u = FARL.u; u.tEye.value = fogLightPass.u.tEye.value; u.uEye.value.copy(fogLightPass.u.uEye.value); u.uExt.value = fogLightPass.u.uExt.value; const ac = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(FARL.hs, camera); r.autoClear = ac; }

@@ -206,8 +206,8 @@ function buildMotel() {
   occRect(site.cx, site.cz, 70, 48.5, ry, 2); openMark(site.cx, site.cz, 44, 1);
   const lotY = 0.05;
   // ---------- the paved lot with its entry and exit, the gravel behind, the painted stalls
-  M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, fray: 0.35, puddles: 1.5, reflect: true, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
-  M.backMat = wetMat({ color: 0xccc4b8, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
+  M.lotMat = wetMat({ tex: TEX.asphalt, color: 0xd4cfc6, fray: 0.35, film: true, puddles: 1.5, reflect: true, wetDark: 0.29, wetRough: 0.32, wetReflect: 0.52, normalScale: 0.95, polygonOffset: true });
+  M.backMat = wetMat({ color: 0xccc4b8, tex: TEX.gravel, fray: 0.9, puddles: 1.0, reflect: true, wetDark: 0.4, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
   motelApron(F, -35, 20.4, -30.4, -6.8, 3.5, M.lotMat, lotY, 1.2, 7, [[-21.5, -13, -8, -4.0], [7.0, 14.6, -8, -4.0]]);
   motelApron(F, -21.5, -12.8, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 9); motelApron(F, 7.2, 14.4, -9.2, -3.9, 0.8, M.lotMat, lotY + 0.002, 0.2, 11);
   motelApron(F, -28, 30, -49, -33.2, 5, M.backMat, 0.045, 1.8, 13);
@@ -404,6 +404,17 @@ function buildMotelLot(F, y0) {
 }
 function NA() { return MOTEL.NA; }
 
+function tarpTex() { // blue poly sheet: the weave, the square creases from years folded up in a shed, wrinkles, grime, and what the firs drop
+  const W = P().tex < 1024 ? 512 : 1024, H = W * 0.75, r = mulberry32(1978), c = mkCanvas(W, H), g = c.getContext('2d'), b = mkCanvas(W, H), h = b.getContext('2d'), k = W / 1024; g.fillStyle = '#27506f'; g.fillRect(0, 0, W, H); h.fillStyle = '#808080'; h.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, q = (40 + r() * 150) * k, l = r() < 0.5, m = g.createRadialGradient(x, y, 0, x, y, q); m.addColorStop(0, l ? `rgba(120,150,170,${0.05 + r() * 0.1})` : `rgba(24,30,34,${0.1 + r() * 0.2})`); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(x - q, y - q, q * 2, q * 2); }
+  const line = (x0, y0, x1, y1, w, a, col = true) => { const dx = y1 - y0, dy = x0 - x1, l = Math.hypot(dx, dy) || 1, ox = dx / l * w, oy = dy / l * w; for (const [e, v] of [[-0.5, 255], [0.5, 0]]) { h.strokeStyle = `rgba(${v},${v},${v},${a})`; h.lineWidth = w; h.beginPath(); h.moveTo(x0 + ox * e, y0 + oy * e); h.lineTo(x1 + ox * e, y1 + oy * e); h.stroke(); } if (col) { g.strokeStyle = `rgba(170,196,214,${a * 0.3})`; g.lineWidth = Math.max(1, w * 0.6); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } };
+  for (let i = 1; i < 6; i++) line(W * i / 6, 0, W * i / 6 + (r() - 0.5) * 6, H, 3 * k, 0.55); for (let i = 1; i < 5; i++) line(0, H * i / 5, W, H * i / 5 + (r() - 0.5) * 6, 3 * k, 0.55);
+  for (let i = 0; i < 150; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, l = (20 + r() * 120) * k, kx = (r() - 0.5) * 30 * k, ky = (r() - 0.5) * 30 * k, mx = x + Math.cos(a) * l * 0.5 + kx, my = y + Math.sin(a) * l * 0.5 + ky, w = (1.5 + r() * 4) * k, q = 0.12 + r() * 0.28; line(x, y, mx, my, w, q, i % 3 === 0); line(mx, my, x + Math.cos(a) * l, y + Math.sin(a) * l, w, q, i % 3 === 0); }
+for (let i = 0; i < W * 5; i++) { const v = r() < 0.5 ? 0 : 255; h.fillStyle = `rgba(${v},${v},${v},0.09)`; h.fillRect(r() * W, r() * H, 1 + r() * 4 * k, 1); g.fillStyle = `rgba(${v},${v},${v},0.025)`; g.fillRect(r() * W, r() * H, 1 + r() * 5 * k, 1); }
+  for (let i = 0; i < 260; i++) { const x = W * (0.12 + 0.76 * r()), y = r() * H, a = r() * 6.28, l = (6 + r() * 9) * k; g.strokeStyle = ['#5a3c22', '#6b4a28', '#3b2a1a', '#4a5a2c'][Math.floor(r() * 4)]; g.lineWidth = 1.4 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  for (const e of [0, 1]) { g.fillStyle = 'rgba(16,34,52,0.4)'; g.fillRect(e ? W - 14 * k : 0, 0, 14 * k, H); g.fillRect(0, e ? H - 12 * k : 0, W, 12 * k); line(e ? W - 15 * k : 15 * k, 0, e ? W - 15 * k : 15 * k, H, 2 * k, 0.6); const m = g.createLinearGradient(e ? W : 0, 0, e ? W * 0.86 : W * 0.14, 0); m.addColorStop(0, 'rgba(70,60,46,0.45)'); m.addColorStop(1, 'rgba(70,60,46,0)'); g.fillStyle = m; g.fillRect(e ? W * 0.86 : 0, 0, W * 0.14, H); }   // hemmed, and splashed from the road
+  return { map: toTex(c, { srgb: true, repeat: false }), bump: toTex(b, { repeat: false }) };
+}
 // ---------------------------------------------------------------- out the back: the dumpster, the laundry door, the gravel, and Gus Fairweather's truck under a blue tarp
 function motelBackWall(F, zb) {   // a small high bathroom window for every room, its fan, the pipes; the meters at the end
   const { RW, FL, WH, XA0, XB1, NA, NB, FZ } = MOTEL, q = mulberry32(612), tr = C(0xb9b19c), galv = C(0x8d918f), pipe = C(0x70695f), top = FL + WH - 0.18;
@@ -433,18 +444,21 @@ function buildMotelBack(F, y0) {
   { const nz = 60, nx = 40, pos = [], idx = [], z0 = -0.40, z1 = -2.5, hw = 0.925, rail = 1.115, load = [[-0.75, -0.3, 0.3, 0.26, 0.34], [-1.25, 0.25, 0.42, 0.34, 0.38], [-1.85, -0.2, 0.46, 0.42, 0.24], [-2.2, 0.45, 0.24, 0.24, 0.2]];
     const hump = (x, z) => { let h = 0; for (const [cz, cx, wx, wz, hh] of load) h = Math.max(h, hh * Math.pow(Math.max(0, 1 - Math.pow(Math.abs((x - cx) / (wx * 1.7)), 2.4) - Math.pow(Math.abs((z - cz) / (wz * 1.7)), 2.4)), 0.55)); return h; };
     const soft = (x, z) => { let s = 0; for (const [dx, dz] of [[0, 0], [0.09, 0], [-0.09, 0], [0, 0.09], [0, -0.09]]) s += hump(x + dx, z + dz); return s / 5; };                     // cloth bridges the gaps
-    for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const z = lerp(z0, z1, i / nz), u = (j / nx) * 2 - 1, au = Math.abs(u), sg = Math.sign(u), over = Math.max(0, au - 0.8) / 0.2;               // the last fifth hangs over the rail
-      const x = sg * Math.min(au / 0.8, 1) * (hw + 0.012) + sg * (over > 0 ? 0.045 + 0.03 * Math.sin(z * 7.1 + sg) * over : 0), inn = Math.min(au / 0.8, 1), taut = 1 - Math.pow(inn, 5);
-      const y = rail + 0.012 + (soft(x, z) - 0.05 * Math.sin(Math.min(1, inn) * Math.PI)) * taut + (fbm(z * 4.3 + 4, x * 4.1, 3, 9) - 0.5) * 0.035 * taut + 0.012 * Math.sin((z * 1.4 + x * 2.6) * 6) * taut - over * (0.24 + 0.05 * Math.sin(z * 5.3 + sg));
-      pos.push(x, y, z); }
+    const side = (y) => y > 1 ? lerp(0.964, 0.947, (y - 1) / 0.08) : lerp(0.981, 0.964, clamp((y - 0.84) / 0.16, 0, 1)), hem = (z, sg) => 0.27 + 0.035 * Math.abs(Math.sin((z + 0.4) / 0.42 * Math.PI)) + 0.03 * Math.sin(z * 2.1 + sg), ridge = (v) => Math.pow(1 - Math.abs(2 * v - 1), 4);   // the truck's flank; the hem, hanging a little between its eyelets
+    const crease = (x, z) => 0.03 * ridge(fbm(x * 1.7 + z * 2.9 + 3, z * 0.8 - x * 0.5, 2, 14)) + 0.024 * ridge(fbm(x * 0.9 - 7, z * 3.4 + x * 2.2, 2, 15));
+    for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const z = lerp(z0, z1, i / nz), u = (j / nx) * 2 - 1, au = Math.abs(u), sg = Math.sign(u) || 1, over = Math.max(0, au - 0.8) / 0.2, inn = Math.min(au / 0.8, 1), taut = 1 - Math.pow(inn, 5), x0 = sg * inn * (hw + 0.022);   // the last fifth hangs over the rail
+      const y = rail + 0.014 + (soft(x0, z) - 0.05 * Math.sin(inn * Math.PI)) * taut + (crease(x0, z) - 0.012) * smooth(0, 0.3, taut) - over * hem(z, sg) - 0.012 * (1 - smooth(0, 0.25, over)) * (over > 0 ? 1 : 0), fold = 0.5 + 0.5 * Math.sin(z * 15 + sg * 2 + 1.6 * Math.sin(z * 5.3 + sg));
+      const x = over > 0 ? sg * Math.max(hw + 0.022, side(Math.min(y, 1.08)) + 0.012 + (0.034 * fold + 0.012) * smooth(0.1, 1, over)) : x0; pos.push(x, y, z); }
     for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const a = i * (nx + 1) + j, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     { const n = g.attributes.normal; let up = 0; for (let i = 0; i < n.count; i++) up += n.getY(i); if (up < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); } }
-    const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * 0.8, pos[i + 2] * 0.8); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    M.tarpMat = new THREE.MeshStandardMaterial({ color: 0x1f3d50, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.8 });
+    const uv = []; for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) uv.push(j / nx, i / nz); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const tt = tarpTex(); M.tarpMat = new THREE.MeshStandardMaterial({ map: tt.map, bumpMap: tt.bump, bumpScale: 1.6, roughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.8 });
+    { const G = []; for (const sg of [-1, 1]) for (let k = 0; k <= 5; k++) { const z = -0.4 - 0.42 * k, i = clamp(Math.round((z - z0) / (z1 - z0) * nz), 0, nz), at = (i * (nx + 1) + (sg > 0 ? nx : 0)) * 3, rg = new THREE.TorusGeometry(0.012, 0.0045, 5, 12); rg.rotateY(Math.PI / 2); rg.translate(pos[at] + sg * 0.004, pos[at + 1] + 0.022, pos[at + 2] + (k === 0 ? -0.03 : k === 5 ? 0.03 : 0)); G.push(rg); }   // brass eyelets
+      const em = new THREE.Mesh(BGU.mergeGeometries(G, false), new THREE.MeshStandardMaterial({ color: 0x8a7440, roughness: 0.45, metalness: 0.7 })); em.applyMatrix4(mtx); scene.add(em); }
     const m = new THREE.Mesh(g, M.tarpMat); m.applyMatrix4(mtx); m.castShadow = true; m.receiveShadow = true; scene.add(m);
     // rope over it, from cleat to cleat
-    { const rg = []; for (const [za, zb] of [[-0.7, -1.15], [-1.15, -0.7], [-1.6, -2.1], [-2.1, -1.6]]) { const pts = []; for (let k = 0; k <= 16; k++) { const u = k / 16 * 2 - 1, x = u * (hw + 0.05), z = lerp(za, zb, k / 16), inn = Math.min(1, Math.abs(x) / hw), taut = 1 - Math.pow(inn, 5); pts.push(new THREE.Vector3(x, rail + 0.012 + soft(x, z) * taut - (Math.abs(u) === 1 ? 0.3 : 0), z)); } rg.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.007, 5)); }
+    { const rg = []; for (const [za, zb] of [[-0.7, -1.15], [-1.15, -0.7], [-1.6, -2.1], [-2.1, -1.6]]) { const pts = []; for (let k = -2; k <= 18; k++) { const u = clamp(k / 16, 0, 1) * 2 - 1, sg = Math.sign(u) || 1, dn = k < 0 ? -k : k > 16 ? k - 16 : 0, z = lerp(za, zb, k / 16), inn = Math.abs(u), taut = 1 - Math.pow(inn, 5), y = rail + 0.03 + soft(u * hw, z) * taut - dn * 0.15; pts.push(new THREE.Vector3(dn ? sg * (side(Math.min(y, 1.08)) + 0.055) : u * (hw + 0.035), y, z)); } rg.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.007, 5)); }
       const rm = new THREE.Mesh(BGU.mergeGeometries(rg, false), new THREE.MeshStandardMaterial({ color: 0x8a7a58, roughness: 0.95 })); rm.applyMatrix4(mtx); rm.castShadow = true; scene.add(rm); }
   }
   M.lorraineCar = null;

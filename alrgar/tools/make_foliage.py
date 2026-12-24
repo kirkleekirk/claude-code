@@ -88,20 +88,20 @@ if want('maple'):
         for i in sorted(order, key=lambda i: ends[i][1]):
             x, y, a = ends[i]; k = lv[int(q.integers(0, len(lv)))]; k = leaf_autumn(k, q, kinds[int(q.integers(0, len(kinds)))]); g = 0.72 + 0.5 * q.random(); place(im, tint(k, (g, g, g)), (x, y), np.pi / 2 + (q.random() - 0.5) * 1.7, C * (0.17 + 0.07 * q.random()), 0.55 + 0.45 * q.random())
         return im.resize((512, 512), Image.LANCZOS)
-    def bare():   # the end of a maple limb after the leaves are down: every joint throws a pair, and those throw pairs again, so that from below it is a haze and not a few lines
-        q = np.random.default_rng(31); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); left = []
+    def bare():   # the end of a maple limb after the leaves are down. Maple buds sit in pairs: at every joint two shoots leave, one on either side, sweep out and turn up again. Mostly air: the sky must show through a whole crown of these
+        q = np.random.default_rng(58); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); left = []
         def shoot(x, y, a, ln, w, dep):
-            n = (3, 4, 5, 8)[dep]; up = -np.pi / 2 + (x / C - 0.5) * 1.5
+            n = (4, 7, 9)[dep]; up = -np.pi / 2 + (x / C - 0.5) * 0.9; w0 = w
             for i in range(n):
-                f = i / n; a += (q.random() - 0.5) * 0.46 + (up - a) * 0.07; st = ln / n * (1.12 - 0.3 * f); x1, y1 = x + np.cos(a) * st, y + np.sin(a) * st; ww = max(SS * 1.5, w * (1 - 0.7 * f)); g = 0.74 + 0.4 * q.random()
-                if not (4 < x1 < C - 4 and 4 < y1 < C): return
-                d.line([(x, y), (x1, y1)], fill=(int(72 * g), int(62 * g), int(56 * g), 255), width=max(3, int(round(ww))), joint='curve'); k = ww * 0.62; d.ellipse([x1 - k, y1 - k, x1 + k, y1 + k], fill=(int(64 * g), int(54 * g), int(49 * g), 255)); x, y = x1, y1
-                if dep and i < n - 1 and (i or dep < 3):
+                f = i / n; a += (q.random() - 0.5) * 0.3 + (up - a) * (0.13 if dep < 2 else 0.05); st = ln / n * (1.16 - 0.36 * f); ww = max(SS * 1.35, w0 * (1 - 0.72 * f)); x1, y1 = x + np.cos(a) * st, y + np.sin(a) * st; g = 0.72 + 0.4 * q.random()
+                if not (6 < x1 < C - 6 and 6 < y1 < C): return
+                d.line([(x, y), (x1, y1)], fill=(int(58 * g), int(52 * g), int(49 * g), 255), width=max(3, int(round(ww))), joint='curve'); k = ww * 0.6; d.ellipse([x1 - k, y1 - k, x1 + k, y1 + k], fill=(int(54 * g), int(48 * g), int(45 * g), 255)); x, y = x1, y1
+                if dep and 0 < i < n - 1:
                     for sd in (-1, 1):
-                        if q.random() < (0.55, 0.62, 0.72, 0.9)[dep]: shoot(x, y, a + sd * (0.5 + q.random() * 0.55), ln * (0.62 - 0.34 * f) * (0.75 + 0.5 * q.random()), ww * 0.6, dep - 1)
-            e = SS * 1.2; d.ellipse([x - e, y - e * 1.2, x + e, y + e * 1.2], fill=(98, 62, 50, 255)); left.append((x, y))
-        shoot(C * 0.5, C * 0.995, -np.pi / 2, C * 0.78, 6.0 * SS, 3); shoot(C * 0.5, C * 0.985, -np.pi / 2 - 0.55, C * 0.62, 4.6 * SS, 2); shoot(C * 0.5, C * 0.985, -np.pi / 2 + 0.5, C * 0.64, 4.6 * SS, 2)
-        for i in (7, 123, 301): x, y = left[i % len(left)]; k = leaf_autumn(lv[i % len(lv)], q, 'brown'); place(im, tint(k, (0.7, 0.66, 0.62)), (x, y), np.pi / 2 + 0.2, C * 0.075, 0.42)
+                        if q.random() < (0, 0.62, 0.86)[dep]: shoot(x, y, a + sd * (0.72 + q.random() * 0.36), ln * (0.56 - 0.36 * f) * (0.7 + 0.6 * q.random()), ww * 0.62, dep - 1)
+            e = SS * 1.3; d.ellipse([x - e, y - e * 1.4, x + e, y + e * 1.2], fill=(84, 54, 44, 255)); left.append((x, y))
+        shoot(C * 0.5, C * 0.995, -np.pi / 2 + 0.05, C * 0.95, 6.4 * SS, 2)
+        for i in (5, 31): x, y = left[i % len(left)]; k = leaf_autumn(lv[i % len(lv)], q, 'brown'); place(im, tint(k, (0.7, 0.66, 0.62)), (x, y), np.pi / 2 + 0.2, C * 0.07, 0.42)
         im = im.resize((512, 512), Image.LANCZOS); print('bare twig covers', round(float((np.asarray(im)[..., 3] > 100).mean()), 3)); return im
     sheet.paste(twig(['yellow', 'gold', 'yellow', 'green'], 15, 5), (0, 0)); sheet.paste(twig(['gold', 'brown', 'yellow'], 12, 6), (512, 0)); sheet.paste(bare(), (0, 512))
     for i in range(9):

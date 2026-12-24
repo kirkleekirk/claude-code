@@ -93,7 +93,7 @@ function makeDecidGeo(seed, kind) { // kind 0 yard maple (broad, half its leaves
     for (const [t, a, o, l, r0, arch] of L0.slice(0, L0.length - (seed % 2 ? 0 : 1))) {
       const A = a0 + a + (road ? 0 : rn(0.4)), e = T.at(t); e.p.y -= 0.12; const L2 = l * (0.88 + r() * 0.24), n2 = road ? (low ? 7 : 9) : low ? 6 : 7, st = grow(e.p, V(Math.cos(A) * o, 1, Math.sin(A) * o), L2, r0, 0.022, 10, fine ? 12 : 9, (q) => V(arch * 0.075 * q, q < 0.35 ? (road ? 0.1 : 0.05) : arch ? -0.05 * arch * q : 0.05, 0), { wob: 0.34, grey: road ? 0.3 : 0.2, weld: 1.9, step: fine ? 0.13 : 0.18 });
       for (let k = 0; k < n2; k++) { const f = st.at(0.24 + 0.74 * (k + r() * 0.6) / n2), l2 = L2 * (road ? 0.4 - 0.24 * k / n2 : 0.46 - 0.24 * k / n2) * (0.7 + r() * 0.6), c = grow(f.p, fork(f.d, 0.5 + r() * 0.55, k * 2.4 + rn(0.9)), l2, Math.min(f.r * 0.55, 0.075), 0.014, 5, 5, (q) => V(0, 0.09 - 0.05 * arch * q, 0), { shade: 0.86, wob: 0.42, grey: road ? 0.7 : 0.55 });
-        twigs(c, 2, 1.25); for (let j = 0; j < 3; j++) { const h = c.at(0.25 + 0.65 * (j + r() * 0.7) / 3), g = grow(h.p, fork(h.d, 0.5 + r() * 0.5, j * 2.4 + r()), l2 * (0.36 + r() * 0.24), 0.02, 0.007, 3, 3, () => V(0, 0.07, 0), { shade: 0.76, wob: 0.5, grey: 1 }); twigs(g, 2, 1.2); } }
+        twigs(c, 2, 1.25); for (let j = 0; j < 3; j++) { const h = c.at(0.25 + 0.65 * (j + r() * 0.7) / 3), g = grow(h.p, fork(h.d, 0.5 + r() * 0.5, j * 2.4 + r()), l2 * (0.36 + r() * 0.24), 0.02, 0.007, 3, 3, () => V(0, 0.07, 0), { shade: 0.76, wob: 0.5, grey: 1 }); twigs(g, road ? 1 : 2, 1.2); } }
       twigs(st, 3, 1.35); }
     roots(1, 7); weldWood(B, wood, 0.055, 0.1);
   }

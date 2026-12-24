@@ -133,7 +133,7 @@ function foliageMat(o) {
       float mipL = max( 0.0, 0.25 * ( log2( max( dot( tdx, tdx ), 1e-4 ) ) + log2( max( dot( tdy, tdy ), 1e-4 ) ) ) - ${(o.bias === undefined ? 0.6 : o.bias).toFixed(2)}${o.bare ? ` - ( ${o.bare} ? 1.0 : 0.0 )` : ''} );
       vec4 sampledDiffuseColor = textureLod( map, vMapUv, min( mipL, 4.5 ) );
       vec2 tcell = floor( vMapUv * tsz / exp2( floor( mipL + 0.5 ) ) ); float thash = fract( 52.9829189 * fract( dot( tcell, vec2( 0.06711056, 0.00583715 ) ) ) );
-      float lth = ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash; ${o.bare ? `if ( ${o.bare} ) lth = 0.17 + 1.05 * thash;` : ''}   // bare twigs are mostly air: far off they thin out to a haze instead of closing up
+      float lth = ${(o.thin || 0.24).toFixed(2)} + ${(o.spread || 0.5).toFixed(2)} * thash; ${o.bare ? `if ( ${o.bare} ) lth = 0.09 + 0.98 * thash;` : ''}   // bare twigs are mostly air: far off they thin out to a haze instead of closing up
       float cov = clamp( ( sampledDiffuseColor.a - mix( ${(o.cut || 0.36).toFixed(2)}, lth, smoothstep( 0.6, 2.4, mipL ) ) ) / max( fwidth( sampledDiffuseColor.a ), 0.05 ) + 0.5, 0.0, 1.0 ); if ( cov < 0.04 ) discard;
       sampledDiffuseColor.a = cov; diffuseColor *= sampledDiffuseColor;`)
     .replace('#include <alphatest_fragment>', '')

@@ -320,7 +320,11 @@ These are learned the hard way. Follow them.
 - Fallen leaves lose their colour at night (`lmat` in `05h_world_october.js`); red and brown would turn into black holes in the lawn.
 - **Maples and alders** are one skin: `weldWood` moves the rings near every joint onto the smooth union of trunk, limbs and roots (`grow` with `weld`). A tube simply stuck into another looks like a sausage.
 - Fallen leaves are drawn by `paintMapleLeaf` (`leafLitterTex` drifts, `oneLeafTex` single ones); `nightLeaves(mat)` gives a leaf material its night tone. `leafTex(canvas)` fills the empty parts of a leaf sheet with leaf colour, so far patches do not turn black.
-- **Unmown lots:** `roughAt(x, z)` (0 lawn, 1 tall autumn grass) bleaches the ground, lets the turf grow and plants `hay`. `MOWN` lists greens that are kept short.
+- **Wet asphalt:** `film` (`filmR` in `wetMat`, on for every road and for lots with `film: true`) is a skin of water that mirrors the sky, with dark streaks along the road. Soaked ground takes little lamp light at night (`uNightW`; `soak` in `03c_farlights.js` must match it). Wet ground writes how much it mirrors into the alpha of the picture (1 to 2); the lamp passes read it, so never guess "is this asphalt" from colour.
+- **Lamp streaks:** `farStreaks()` gives each visible lamp a strip of wet ground from its foot to the camera and draws its long reflection there, outside its light cone. A streak is dropped when something stands in front of the lamp.
+- **The diner's canopy strip** (`DINER.strip`, `stripMat`, `washMat`) follows the hours of the pink sign. Its even glow on the wall is a baked additive sheet; a row of lamps made blobs. `addGlint(…, { pri })` below 1 lets the sign keep its place in the puddles.
+- **Bare maple twigs** (`bare()` in `tools/make_foliage.py`) are sparse and nearly black, in opposite pairs. The sky must show through a whole crown.
+- **Unmown lots:** `roughAt(x, z)` (0 lawn, 1 tall autumn grass) on open lots and on the bank above the beach bleaches the ground, lets the turf grow and plants `hay`. `MOWN` lists greens that are kept short.
 - **Chimney smoke** is one ribbon per chimney, bent and torn in its shader (`smAt` in `07b_life.js`), not a row of puffs.
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 

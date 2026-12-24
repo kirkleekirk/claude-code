@@ -72,7 +72,7 @@ function buildDiner() {
   const cream = C(0xe9e4d4), teal = C(0x2b7c79), chrome = C(0xc9cdd1), red = C(0xa4232a), dark = C(0x182426), slab = C(0x9a968e);
   DINER.tubeMat = letterMat({ color: 0xffffff, roughness: 0.55, envMapIntensity: 0.8 });
   DINER.lightMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffe0ae, emissiveIntensity: 2.4 });
-  DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.8, reflect: true, wetDark: 0.55, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
+  DINER.lotMat = wetMat({ color: 0xaaa296, tex: TEX.gravel, fray: 0.9, puddles: 1.8, reflect: true, wetDark: 0.36, wetRough: 0.62, wetReflect: 0.3, normalScale: 1.1, polygonOffset: true });
   gravelApron(-23.8, cz, 41, 45, 5, DINER.lotMat, 0.05);
   // foundation and the front step
   F.box('concreteV', -4.05, -0.25, -6.05, 14.5, 0.5, 12.5, slab, 2); F.box('concreteV', 7.2, -0.25, -6.5, 8.2, 0.5, 11.4, slab, 2);
@@ -101,6 +101,19 @@ function buildDiner() {
   for (const x of [-9.2, -4.05, 1.1]) dinerMesh(cylGeo(0.13, 0.13, 0.03, 12), DINER.lightMat, F, x, 4.0, 0.42, 0, false);                 // canopy downlights under the eave
   const eave = addAnchor({ pos: F.P(-4.05, 3.95, 0.5), dir: F.D(0, -1, 0.35).normalize(), color: new THREE.Color(1.0, 0.86, 0.66), power: 120, angle: 1.15, penumbra: 0.8, distance: 10, glow: 0.04, kind: 'diner', group: 'diner' });
   for (const [a, b] of wins) addGlint(F, (a + b) / 2, 1.85, 0, b - a, 1.5, new THREE.Color(0.85, 0.6, 0.34), () => eave.level, { panes: Math.round((b - a) / 1.45) });
+  { // the canopy strip: one warm yellow tube round the edge of the roof, front and south side, on with the sign. It washes the wall below it and lies in every puddle
+    const y = 3.965, zf = 0.55, xs = -11.44, pts = [V3(3.2, y, zf), V3(-4, y, zf), V3(-11.1, y, zf), V3(-11.36, y, zf - 0.03), V3(xs, y, zf - 0.13), V3(xs, y, zf - 0.4), V3(xs, y, -6), V3(xs, y, -12.1)]; DINER.strip = [];
+    DINER.stripMat = new THREE.MeshStandardMaterial({ color: 0xe9e2c4, roughness: 0.25, emissive: new THREE.Color(1.0, 0.74, 0.24), emissiveIntensity: 0 }); const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
+    F.box('metal', -11.4, 4.08, -5.95, 0.2, 0.12, 12.5, chrome, 1); dinerMesh(new THREE.TubeGeometry(path, 90, 0.024, 7), DINER.stripMat, F, 0, 0, 0, 0, false);
+    const cl = []; for (let x = 2.9; x > -11.2; x -= 0.94) { const c = boxGeo(0.025, 0.07, 0.05); c.translate(x, y + 0.035, zf); cl.push(c); } for (let z = -0.3; z > -12; z -= 0.94) { const c = boxGeo(0.05, 0.07, 0.025); c.translate(xs, y + 0.035, z); cl.push(c); } F.add('metal', BGU.mergeGeometries(cl), 0, 0, 0, C(0x3c3f42));
+    const lamp = (x, z, dx, dz) => DINER.strip.push(addAnchor({ pos: F.P(x, y - 0.05, z), dir: F.D(dx, -1, dz).normalize(), color: new THREE.Color(1.0, 0.72, 0.26), power: 7, angle: 1.45, penumbra: 0.95, distance: 10, glow: 0.05, kind: 'neon', group: 'blink' }));
+    for (const x of [1.6, -1.2, -4, -6.8, -9.6]) lamp(x, zf + 1.0, 0, -0.1); for (const z of [-1.6, -4.6, -7.6, -10.6]) lamp(xs - 1.0, z, 0.1, 0);
+    // the wash itself: an even glow on the wall, strongest right under the tube, laid over the panels and the ribbed foot (the glass between stays clear)
+    const W = meshBuf(), glow = (p0, p1, y0, y1, n, off) => { const m = 9, b = W.pos.length / 3; for (let i = 0; i <= m; i++) for (const p of [p0, p1]) { const yy = lerp(y0, y1, i / m), h = y - yy + 0.04, v = off * off / (off * off + h * h) * (0.55 + 0.45 * off / Math.hypot(off, h)); W.pos.push(p[0], yy, p[1]); W.nor.push(...n); W.uv.push(0, 0); W.col.push(v, v, v); } for (let i = 0; i < m; i++) { const a = b + i * 2; W.idx.push(a, a + 1, a + 3, a, a + 3, a + 2); } };
+    glow([-11.2, 0.045], [3.0, 0.045], 2.66, 3.93, [0, 0, 1], 0.62); glow([-11.0, 0.12], [-4.62, 0.12], 0.1, 1.02, [0, 0, 1], 0.9); glow([-3.48, 0.12], [3.0, 0.12], 0.1, 1.02, [0, 0, 1], 0.9);
+    glow([-11.245, -12.0], [-11.245, -0.05], 2.68, 3.93, [-1, 0, 0], 0.42); glow([-11.32, -12.0], [-11.32, -0.05], 0.1, 1.02, [-1, 0, 0], 0.7);
+    DINER.washMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); DINER.wash = dinerMesh(bufGeo(W), DINER.washMat, F, 0, 0, 0, 0, false);
+    const on = () => DINER.stripOn || 0, gc = new THREE.Color(5.5, 3.9, 1.2); addGlint(F, -4.1, y, zf + 0.04, 14.6, 0.09, gc, on, { pri: 0.3 }); const SF = subFrame(F, xs - 0.04, 0, -5.9, -Math.PI / 2); addGlint(SF, 0, y, 0, 12.2, 0.09, gc, on, { pri: 0.25 }); }
   const pink = '#ff4fa8', pinkCore = '#ffe6f2';
   const main = neonWords(F, [{ t: 'Lantern', gap: true }, { t: 'H', flicker: 0.35 }, { t: 'ours' }], -4.05, 5.16, 0.17, 1.85, pink, pinkCore, 6.5, [16.4, 31.2], 0xff4fa8, true);
   main[0].anchor = addAnchor({ pos: F.P(-4.05, 6.4, 1.6), dir: F.D(0, -0.7, 1).normalize(), color: new THREE.Color(0xff62ae), power: 62, angle: 1.2, penumbra: 0.85, distance: 26, glow: 0.2, kind: 'neon', group: 'neon' });
@@ -363,6 +376,7 @@ function updateNorth(dt) {
   const h = STATE.hour, t = U.time.value, cam = camera.position;
   DINER.open = isOnHours(h, [6, 22]); DINER.cars = isOnHours(h, [6.5, 21.6]);
   if (DINER.lightMat) DINER.lightMat.emissiveIntensity = DINER.open ? 2.4 : 0.25;
+  if (DINER.strip) { const on = isOnHours(h, [16.4, 31.2]) ? 0.97 + 0.03 * Math.sin(t * 43) : 0; DINER.stripOn = on; DINER.stripMat.emissiveIntensity = on * 5.5; for (const a of DINER.strip) a.level = on; DINER.washMat.color.setRGB(1.0, 0.7, 0.25).multiplyScalar(on * 0.5 * Math.exp(-DINER.F.P(-4, 2, 0).distanceTo(cam) * 0.012)); DINER.wash.visible = on > 0; }
   for (const R of [DINE.room, DINE.kitchen]) if (R) { const want = DINER.open ? 1 : R === DINE.kitchen ? 0.05 : 0.015; R.level += (want - R.level) * (dt > 0 ? 1 - Math.exp(-dt * 3) : 1); }
   if (DINER.glassMat) DINER.glassMat.emissiveIntensity = DINER.open && !STATE.indoor ? 0.05 * (LOOK.night ?? 0) : 0; // the windows read warm from the lot after dark
   if (DINER.mercMat) DINER.mercMat.emissiveIntensity = (LOOK.lamps ?? 0) * 9;

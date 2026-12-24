@@ -380,7 +380,7 @@ function buildTerrain() {
     const spur = nr && nr.road.spec.was ? 1 - smooth(9, 22, nr.d) : 0; w[1] = nr ? (1 - smooth(nr.half + 0.9, nr.half + 2.6 + (patch - 0.5) * 2.4, nr.d)) * (1 - 0.86 * spur) : 0; if (spur > 0) w[0] = lerp(w[0], 0.55 + 0.45 * smooth(0.35, 0.6, patch), spur);
     w[2] = smooth(-5, 0.5, s); w[3] = smooth(0.2, 0.42, slope) * (1 - 0.6 * w[2]);
     const v = 0.8 + 0.42 * fbm(x * 0.13 + 3, z * 0.13, 2, 25), dry = smooth(0.5, 0.8, fbm(x * 0.08 + 11, z * 0.08, 2, 26)) * lawn, wet = smooth(3, 11, s);
-    c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); const rough = lawn > 0.4 ? roughAt(x, z) : 0; if (rough > 0) { c.r *= 1 + 0.42 * rough; c.g *= 1 + 0.13 * rough; c.b *= 1 - 0.16 * rough; w[0] = Math.max(w[0], rough * 0.6 * smooth(0.36, 0.6, fbm(x * 0.11 + 7, z * 0.11, 2, 92))); }   // unmown: bleached, with last year's thatch showing
+    c.setRGB(v * (1 + 0.26 * dry), v * (1 + 0.1 * dry), v * (1 - 0.1 * dry)); const rough = lawn > 0.4 || s < -5 && s > -32 ? roughAt(x, z) : 0; if (rough > 0) { c.r *= 1 + 0.42 * rough; c.g *= 1 + 0.13 * rough; c.b *= 1 - 0.16 * rough; w[0] = Math.max(w[0], rough * 0.6 * smooth(0.36, 0.6, fbm(x * 0.11 + 7, z * 0.11, 2, 92))); }   // unmown: bleached, with last year's thatch showing
     if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); if (spur > 0) w[3] *= 1 - 0.6 * spur; c.multiplyScalar(1 - 0.46 * Math.max(canopy, spur * 0.7));   // it is dark under the firs
     const bank = smooth(-19, -14, s) * (1 - smooth(-5.5, -2.5, s)); if (bank > 0) { w[0] = lerp(w[0], smooth(0.4, 0.62, fbm(x * 0.21, z * 0.21 + h * 0.3, 2, 27)), bank); w[3] = lerp(w[3], smooth(0.56, 0.7, fbm(x * 0.11 + 5, z * 0.11, 2, 28)), bank * 0.85); c.multiplyScalar(lerp(1, 0.8, bank)); }   // the cut bank above the beach: grass, bare earth and rock in patches
@@ -514,20 +514,20 @@ function buildRoadNetwork() {
 const MATS = {};
 function buildMaterials() {
   const refl = true;
-  MATS.roadMain = wetMat({ tex: TEX.asphalt, markings: true, centerLine: true, parkLines: true, roadHalf: WORLD.mainStreet.roadHalf, puddles: 0.9, reflect: refl, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
-  MATS.roadPlain = wetMat({ tex: TEX.asphalt, markings: true, roadHalf: 5, puddles: 0.9, reflect: refl, wetDark: 0.5, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
-  MATS.roadHwy = wetMat({ tex: TEX.asphalt, fray: 0.15, markings: true, centerLine: true, edgeLines: true, roadHalf: 3.7, puddles: 0.8, reflect: refl, wetDark: 0.5, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.9, polygonOffset: true });
-  MATS.roadRes = wetMat({ tex: TEX.asphalt, fray: 0.24, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
-  MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.55, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
-  MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.52, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
-  MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
+  MATS.roadMain = wetMat({ tex: TEX.asphalt, markings: true, centerLine: true, parkLines: true, roadHalf: WORLD.mainStreet.roadHalf, puddles: 0.9, reflect: refl, wetDark: 0.27, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
+  MATS.roadPlain = wetMat({ tex: TEX.asphalt, markings: true, roadHalf: 5, puddles: 0.9, reflect: refl, wetDark: 0.27, wetRough: 0.32, wetReflect: 0.55, normalScale: 0.9, polygonOffset: true });
+  MATS.roadHwy = wetMat({ tex: TEX.asphalt, fray: 0.15, markings: true, centerLine: true, edgeLines: true, roadHalf: 3.7, puddles: 0.8, reflect: refl, wetDark: 0.27, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.9, polygonOffset: true });
+  MATS.roadRes = wetMat({ tex: TEX.asphalt, fray: 0.24, markings: true, roadHalf: 3.15, ragged: true, puddles: 1.0, reflect: refl, wetDark: 0.27, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xe6e2dc });
+  MATS.roadRural = wetMat({ tex: TEX.asphalt, fray: 0.26, markings: true, centerLine: 2, roadHalf: 3.3, ragged: true, puddles: 0.9, reflect: refl, wetDark: 0.27, wetRough: 0.36, wetReflect: 0.45, normalScale: 1.0, polygonOffset: true, color: 0xdedad2 });
+  MATS.roadFront = wetMat({ tex: TEX.asphalt, fray: 0.22, markings: true, centerLine: 2, roadHalf: 3.4, ragged: true, puddles: 0.95, reflect: refl, wetDark: 0.27, wetRough: 0.34, wetReflect: 0.5, normalScale: 0.95, polygonOffset: true });
+  MATS.gravelRoad = wetMat({ color: 0xd8d0c4, tex: TEX.gravel, fray: 0.55, puddles: 1.0, reflect: refl, wetDark: 0.44, wetRough: 0.55, wetReflect: 0.25, normalScale: 0.75, polygonOffset: true });
   MATS.spur = wetMat({ color: 0x8f8069, tex: TEX.gravel, fray: 0.7, puddles: 0.45, reflect: refl, wetDark: 0.6, wetRough: 0.6, wetReflect: 0.18, normalScale: 0.9, polygonOffset: true });   // a logging road: old gravel gone to earth
   MATS.spurEdge = wetMat({ color: 0x867861, tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.66, wetRough: 0.74, wetReflect: 0.08, normalScale: 1.2, polygonOffset: true });
   MATS.rut = wetMat({ color: 0x6b5c49, tex: TEX.gravel, fray: 0.6, puddles: 1.25, reflect: refl, wetDark: 0.55, wetRough: 0.42, wetReflect: 0.3, normalScale: 0.6, polygonOffset: true }); MATS.rut.polygonOffsetUnits = -8;
-  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.68, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
+  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.54, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
   MATS.concrete = wetMat({ tex: TEX.concrete, puddles: 0.35, reflect: refl, wetDark: 0.62, wetRough: 0.45, wetReflect: 0.35 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
-  MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.6, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
+  MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.44, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
   MATS.siding = wetMat({ grime: true, tex: TEX.siding, vcol: true, wetDark: 0.85, wetRough: 0.75, wetScale: 0.45, normalScale: 0.9 });
   MATS.shingle = wetMat({ grime: true, tex: TEX.shingle, vcol: true, wetDark: 0.8, wetRough: 0.75, wetScale: 0.6, normalScale: 1.0 });
   MATS.brick = wetMat({ grime: true, tex: TEX.brick, vcol: true, wetDark: 0.78, wetRough: 0.7, wetScale: 0.5 });

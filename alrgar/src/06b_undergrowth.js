@@ -86,7 +86,9 @@ function nearGround(m, R, flutter, from = 0) { // shrink to nothing at the edge 
 const ROUGH = { cs: 4, x0: -300, z0: -440, nx: 140, nz: 220, a: null }, MOWN = [[25, 118, 27, 27], [19, -151, 27, 24], [125, 78, 52, 78]];   // [x, z, half width, half depth]: the memorial, the bandstand green, the school and ball field
 function buildRough() {
   const G = ROUGH, A = G.a = new Float32Array(G.nx * G.nz); if (CHURCH_AT) MOWN.push([CHURCH_AT.x, CHURCH_AT.z, 24, 24]); const HL = HOUSES.map((h) => [h.x - Math.sin(h.ang) * h.d / 2, h.z - Math.cos(h.ang) * h.d / 2, Math.max(h.w, h.d) / 2]);
-  for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) { const x = G.x0 + i * G.cs, z = G.z0 + j * G.cs; if (Math.max(openAt(x, z), coreMask(x, z) * 0.9) < 0.4 || MOWN.some((m) => Math.abs(x - m[0]) < m[2] && Math.abs(z - m[1]) < m[3])) continue; let d = 99; for (const h of HL) { const dx = h[0] - x, dz = h[1] - z; if (Math.abs(dx) < 34 && Math.abs(dz) < 34) d = Math.min(d, Math.hypot(dx, dz) - h[2]); } A[j * G.nx + i] = smooth(7, 13, d + 7 * (fbm(x * 0.06 + 31, z * 0.06, 2, 91) - 0.5)); }
+  for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) { const x = G.x0 + i * G.cs, z = G.z0 + j * G.cs, sh = x - shoreX(z);
+    if (sh > -32 && sh < -5) { A[j * G.nx + i] = 0.78 * smooth(-31, -23, sh) * (1 - smooth(-10, -7, sh)) * (0.55 + 0.45 * smooth(0.36, 0.58, fbm(x * 0.045 + 3, z * 0.045, 2, 93))); continue; }   // the top of the bank above the beach: nobody has ever cut it
+    if (Math.max(openAt(x, z), coreMask(x, z) * 0.9) < 0.4 || MOWN.some((m) => Math.abs(x - m[0]) < m[2] && Math.abs(z - m[1]) < m[3])) continue; let d = 99; for (const h of HL) { const dx = h[0] - x, dz = h[1] - z; if (Math.abs(dx) < 34 && Math.abs(dz) < 34) d = Math.min(d, Math.hypot(dx, dz) - h[2]); } A[j * G.nx + i] = smooth(7, 13, d + 7 * (fbm(x * 0.06 + 31, z * 0.06, 2, 91) - 0.5)); }
 }
 function roughAt(x, z) {
   if (!ROUGH.a) buildRough(); const G = ROUGH, u = (x - G.x0) / G.cs, v = (z - G.z0) / G.cs, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= G.nx - 1 || j >= G.nz - 1) return 0;
