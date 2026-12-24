@@ -14,13 +14,16 @@ function farInit() {
   const u = FARL.u = { tDepth: { value: null }, tN: { value: FARL.rtN.texture }, uTexel: { value: new THREE.Vector2() }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uTan: { value: new THREE.Vector2() }, uSkyE: { value: new THREE.Vector3() }, uFlatE: { value: new THREE.Vector3() }, uCamPos: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3() }, uExt: { value: 0.05 }, tEye: { value: null }, uEye: { value: new THREE.Vector4() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uWetK: { value: 0 }, tScene: { value: null } };
   // 1: which way each surface faces, and how far away it is
   FARL.nq = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
-    uniform sampler2D tDepth; uniform mat4 uProjInv, uCamWorld; uniform vec2 uTexel; varying vec2 vUv;
+    uniform sampler2D tDepth, tScene; uniform mat4 uProjInv, uCamWorld; uniform vec2 uTexel; varying vec2 vUv;
     vec3 vpos( vec2 uv ) { vec2 sz = vec2( textureSize( tDepth, 0 ) ); uv = ( floor( uv * sz + 0.25 ) + 0.5 ) / sz;   /* the middle of a half-size pixel lies on the corner of four real ones: always take the same of them, or flat ground gets stripes */ float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }
     void main() {
       if ( texture2D( tDepth, vUv ).x >= 1.0 ) { gl_FragColor = vec4( 0.0 ); return; }
       vec3 P = vpos( vUv ), l = P - vpos( vUv - vec2( uTexel.x, 0.0 ) ), r = vpos( vUv + vec2( uTexel.x, 0.0 ) ) - P, b = P - vpos( vUv - vec2( 0.0, uTexel.y ) ), t = vpos( vUv + vec2( 0.0, uTexel.y ) ) - P;
       vec3 c = cross( abs( l.z ) < abs( r.z ) ? l : r, abs( b.z ) < abs( t.z ) ? b : t ); c /= max( length( c ), 1e-9 );
-      gl_FragColor = vec4( mat3( uCamWorld ) * c, - P.z );
+      vec3 n = mat3( uCamWorld ) * c;
+      if ( n.y < 0.93 && texture2D( tScene, vUv ).a > 1.02 ) {   /* wet ground, yet it seems to stand up: one layer of asphalt ends on another. Look at the slope over a wider stretch before believing it */
+        vec3 w = mat3( uCamWorld ) * ( vpos( vUv + vec2( 0.0, 2.0 * uTexel.y ) ) - vpos( vUv - vec2( 0.0, 2.0 * uTexel.y ) ) ); if ( abs( w.y ) < 0.13 * length( w ) ) n = vec3( 0.0, 1.0, 0.0 ); }
+      gl_FragColor = vec4( n, - P.z );
     }` }));
   // 2: the lamps, added up. rgb: how many times the sky light; a: the same for the part that real lights already do
   const lg = FARL.lg = inst(box, [['iC', 3], ['iH', 3], ['iP', 4], ['iD', 4], ['iL', 4], ['iW', 2]]);

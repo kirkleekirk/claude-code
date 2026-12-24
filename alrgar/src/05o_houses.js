@@ -150,6 +150,14 @@ function latticePanel(F, x0, x1, y0, y1, z, color) {   // crossed laths in a fra
   const M = new MeshBits(), w = 0.021; for (const s of [-1, 1]) for (let k = x0 - (y1 - y0); k < x1; k += 0.125) { let a = [k, y0], b = [k + y1 - y0, y1]; if (a[0] < x0) a = [x0, y0 + x0 - k]; if (b[0] > x1) b = [x1, y1 - (b[0] - x1)]; if (b[0] - a[0] < 0.1) continue; const f = (p) => s > 0 ? p : [x0 + x1 - p[0], p[1]], A = f(a), B = f(b), zz = z + (s > 0 ? 0.006 : 0); M.face([A[0] - w * s, A[1] + w, zz], [A[0] + w * s, A[1] - w, zz], [B[0] + w * s, B[1] - w, zz], [B[0] - w * s, B[1] + w, zz], [0, 0, 1]); }
   M.ring(x0 - 0.02, x1 + 0.02, y0 - 0.02, y1 + 0.02, 0.07, z, z + 0.022, false); M.put(F, 'trim', color); new MeshBits().quad([x0, y0, z - 0.09], [x1, y0, z - 0.09], [x1, y1, z - 0.09], [x0, y1, z - 0.09]).put(F, 'dark', C(0x0f0e0c));
 }
+function skirtBoards(F, x0, x1, y0, y1, z1, color) {   // upright boards round a porch, each its own tone, a dark gap between them, a few standing proud or a little short at the top
+  const r = mulberry32((Math.abs(Math.round(F.P(0, 0, 0).x * 37 + F.P(0, 0, 0).z * 91)) + 7) >>> 0), T = [new MeshBits(), new MeshBits(), new MeshBits(), new MeshBits()], K = [0.8, 0.94, 1.06, 1.2];
+  const run = (len, put) => { const n = Math.max(1, Math.round(len / 0.142)), w = len / n; for (let i = 0; i < n; i++) put(T[Math.floor(r() * 4)], i * w + 0.004, (i + 1) * w - 0.004, y1 - (r() < 0.12 ? r() * 0.05 : 0), r() * 0.012, r() * 9); };
+  const uv = (a, b, y, o) => [[a + o, y0 + o * 3], [b + o, y0 + o * 3], [b + o, y + o * 3], [a + o, y + o * 3]];
+  run(x1 - x0, (M, a, b, y, d, o) => M.face([x0 + a, y0, z1 + d], [x0 + b, y0, z1 + d], [x0 + b, y, z1 + d], [x0 + a, y, z1 + d], [0, 0, 1], uv(a, b, y, o)));
+  for (const s of [-1, 1]) { const x = s < 0 ? x0 : x1; run(z1, (M, a, b, y, d, o) => M.face([x + s * d, y0, a], [x + s * d, y0, b], [x + s * d, y, b], [x + s * d, y, a], [s, 0, 0], uv(a, b, y, o))); }
+  T.forEach((M, i) => { if (M.p.length) M.put(F, 'wood', color.clone().multiplyScalar(K[i])); }); new MeshBits().bar(x0 + 0.02, x1 - 0.02, y0, y1, 0, z1 - 0.02, 'flr').put(F, 'dark', C(0x0f0e0c));
+}
 const TURNED = [[0.058, 0.0], [0.058, 0.02], [0.045, 0.035], [0.062, 0.06], [0.05, 0.085], [0.044, 0.13], [0.056, 0.32], [0.05, 0.56], [0.041, 0.84], [0.052, 0.88], [0.04, 0.905], [0.058, 0.95], [0.058, 1.0]];
 function porchPost(F, M, x, z, y0, y1, o) {
   if (o.kind === 'pier') { const h = y0 + 0.84, B = new MeshBits(), t = o.pierTile; B.bar(x - 0.23, x + 0.23, -o.found, h, z - 0.23, z + 0.23, 'flrk', t); B.put(F, o.pier, o.pierC); new MeshBits().bar(x - 0.275, x + 0.275, h, h + 0.055, z - 0.275, z + 0.275, 'flrtbk').put(F, 'concreteV', C(0xb0aca2)); M.taper(x, z, h + 0.055, y1 - 0.09, 0.145, 0.105); M.bar(x - 0.165, x + 0.165, h + 0.055, h + 0.13, z - 0.165, z + 0.165, 'flrtk'); M.bar(x - 0.135, x + 0.135, y1 - 0.09, y1, z - 0.135, z + 0.135, 'flrbk'); M.bar(x - 0.12, x + 0.12, y1 - 0.15, y1 - 0.13, z - 0.12, z + 0.12, 'flrtbk'); return; }
@@ -176,7 +184,7 @@ function housePorch(F, o) {
   // what closes the gap under the floor
   if (!conc) { const y0 = -found + 0.12, y1 = FL - 0.235, pz = pd - 0.06, wall = (bucket, col, t, inset) => { const W = new MeshBits(); W.bar(x0 + inset, x1 - inset, y0, y1, 0, pz, 'flr', t); W.put(F, bucket, col); };
     if (o.skirt === 'lattice') { const bs = o.kind === 'pier' ? PS : [x0 + 0.06, ...PS.slice(1, -1), x1 - 0.06]; for (let i = 0; i < bs.length - 1; i++) { const a = bs[i] + (o.kind === 'pier' ? 0.27 : 0.06), b = bs[i + 1] - (o.kind === 'pier' ? 0.27 : 0.06); if (b - a > 0.2 && !(bs[i] < doorX && bs[i + 1] > doorX && b - a < 1.7)) latticePanel(F, a, b, y0, y1 - 0.02, pz, trim); else new MeshBits().quad([a, y0, pz - 0.08], [b, y0, pz - 0.08], [b, y1, pz - 0.08], [a, y1, pz - 0.08]).put(F, 'dark', C(0x0f0e0c)); } for (const s of [-1, 1]) { const D = sideFrame(F, s, s < 0 ? x0 + 0.05 : x1 - 0.05); latticePanel(D, s < 0 ? 0.06 : -pz + 0.1, s < 0 ? pz - 0.1 : -0.06, y0, y1 - 0.02, -0.02, trim); } }
-    else if (o.skirt === 'brick') wall('brick', C(0xffffff), 2, 0.04); else if (o.skirt === 'boards') wall('wood', o.floorC, 1, 0.04); else wall('concreteV', C(0xa9a59b), 2, 0.05); }
+    else if (o.skirt === 'brick') wall('brick', C(0xffffff), 2, 0.04); else if (o.skirt === 'boards') skirtBoards(F, x0 + 0.04, x1 - 0.04, y0, y1, pz, o.floorC); else wall('concreteV', C(0xa9a59b), 2, 0.05); }
   const Y = o.floorY + FL; platO(F, x0, x1, -0.05, pd, Y); colO(F, x0, x0 + 0.22, 0, pd); colO(F, x1 - 0.22, x1, 0, pd); if (doorX - 0.8 - x0 > 0.2) colO(F, x0, doorX - 0.8, zb - 0.1, pd); if (x1 - doorX - 0.8 > 0.2) colO(F, doorX + 0.8, x1, zb - 0.1, pd); return PS;
 }
 // split logs, their ends to the front and back. The stack is centred on cx, cz
