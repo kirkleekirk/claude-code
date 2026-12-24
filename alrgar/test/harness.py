@@ -23,7 +23,7 @@ async def open_page(pw, w=1280, h=720):
     gpu = os.environ.get('ALRGAR_GPU') == '1'
     args = ['--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-sandbox'] + ([] if gpu else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     b = await pw.chromium.launch(**({'executable_path': exe} if exe else {}), headless=True, args=args)
-    ctx = await b.new_context(viewport={'width': w, 'height': h})
+    ctx = await b.new_context(viewport={'width': w, 'height': h}, **({'has_touch': True, 'is_mobile': True} if os.environ.get('ALRGAR_TOUCH') == '1' else {}))   # ALRGAR_TOUCH=1: a phone, with its buttons
     page = await ctx.new_page()
     logs = []
     page.on('console', lambda m: logs.append(f'[{m.type}] {m.text}'))

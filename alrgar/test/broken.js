@@ -1,0 +1,11 @@
+// With run_js.py, on low and on medium: looks for broken numbers (NaN, infinity) in the light. One lamp with such a number blacks out every reflection on its way.
+// Part 1 goes through the lamp lists from thousands of places without drawing; part 2 draws a few places at night in the rain and reads the pictures. Both must be 0.
+(() => {
+  const out = [], q = mulberry32(5), list = new Set(); let n = 0, bad = 0, seen = 0; TEST_API.set({ hour: 22, rain: 0.5, fog: 0.3, wet: 0.9 }); TEST_API.pose(1.2, 1.7, 63, 0, -0.08); TEST_API.frame();
+  const lists = () => { for (const [g, name] of [[FARL.lg, 'lamp'], [FARL.sg, 'streak'], [FARL.hg, 'halo']]) for (const k in g.userData) { const a = g.userData[k].array, m = g.instanceCount * g.userData[k].itemSize; for (let i = 0; i < m; i++) if (!Number.isFinite(a[i])) return name + ' ' + k; } return null; };
+  for (const r of ROADS) for (let i = 0; i < r.S.length; i += 3) for (let k = 0; k < 3; k++) { const s = r.S[i], x = s.x + (q() - 0.5) * 9, z = s.z + (q() - 0.5) * 9, yaw = q() * 6.28; TEST_API.pose(x, groundHeight(x, z) + 1.7, z, yaw, -0.08); camera.updateMatrixWorld(true); farGather(); farStreaks(); seen += FARL.sg.instanceCount; n++; const w = lists(); if (w) { bad++; if (list.size < 12) list.add(`${w} from ${r.spec.id} ${x.toFixed(0)},${z.toFixed(0)} yaw ${yaw.toFixed(2)}`); } }
+  out.push(...list, `lists: ${n} places, ${(seen / n).toFixed(1)} streaks each, ${bad} broken`);
+  const read = (rt) => { const w = rt.width, h = rt.height, b = new Uint16Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, b); let c = 0; for (let i = 0; i < b.length; i++) if ((b[i] & 0x7c00) === 0x7c00) c++; return c; }; let m = 0, worse = 0; const t0 = performance.now();
+  while (performance.now() - t0 < 35000) { const r = ROADS[Math.floor(q() * ROADS.length)], s = r.S[Math.floor(q() * r.S.length)], yaw = q() * 6.28; TEST_API.set({ hour: [21, 23, 2, 5][m % 4] }); TEST_API.pose(s.x, groundHeight(s.x, s.z) + 1.6, s.z, yaw, -0.08); TEST_API.frame(); m++; const a = read(sceneRT), b = read(FARL.rtL); if (a || b) { worse++; out.push(`picture ${a}, lamps ${b} from ${r.spec.id} ${s.x.toFixed(0)},${s.z.toFixed(0)} yaw ${yaw.toFixed(2)}`); } }
+  out.push(`pictures: ${m} places, ${worse} broken`); return out.join('\n');
+})()

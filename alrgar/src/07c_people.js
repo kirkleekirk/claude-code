@@ -82,7 +82,7 @@ function buildCast() {
     st(b4.a, Math.PI, [7, 19.5], 'sit', { kind: 'oldman', desk: 0.77, seatH: 0.52, top: 0x5a5a62, hair: 0xb0a890, hat: null }); st(b4.b, 0, [7, 19.5], 'sit', { kind: 'granny', desk: 0.77, seatH: 0.52, top: 0x7a5a5a, hair: 0xc8c0b0, hat: null }); // the old couple who never speak
     st(D.seats.counter[4], -Math.PI / 2, [11, 21], 'sit', { kind: 'clear', desk: 1.08, seatH: 0.8, top: 0x8ea8b8, pants: 0xd8d4c8, hat: null }); }                     // the man in the Clearwater sweater, with his celery
   if (CHECK.eli.lengthSq() > 0) { const e = st(CHECK.eli.clone(), CHECK.eliYaw, [0, 24], 'flash', { top: 0xd8b020, pants: 0x2a2a2a, hat: 0xd8b020 }); const f = new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw));
-    addAnchor({ pos: e.pos.clone().add(new THREE.Vector3(0, 1.25, 0)).addScaledVector(f, 0.55), dir: f.clone().setY(-0.45).normalize(), color: new THREE.Color(1, 0.9, 0.72), power: 13, angle: 0.4, penumbra: 1, distance: 24, glow: 0.08, kind: 'flashlight', group: 'street' }); }
+    e.lamp = addAnchor({ pos: e.pos.clone().add(new THREE.Vector3(-f.z * 0.2, 1.02, f.x * 0.2)).addScaledVector(f, 0.62), dir: f.clone().setY(-0.33).normalize(), color: new THREE.Color(1, 0.9, 0.72), power: 13, angle: 0.4, penumbra: 1, distance: 24, glow: 0.08, kind: 'flashlight', group: 'street' }); }
   // porch sitters at dusk
   let ps = 0; const chairs = [];
   for (const h of HOUSES) { if (ps >= 7 || h.abandoned || h.porch === 'stoop' || r() > 0.08) continue; const F = new Frame(h.x, h.floorY, h.z, h.ang); st(F.P(h.doorX + 1.35, -0.04, 1.02), h.ang, ps % 2 ? [16, 21.5] : [7, 9.5], 'sit', { seatH: 0.44 });
@@ -166,7 +166,7 @@ function updatePeople(dt) {
   updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   drawHero(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
-  PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
+  PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
 }
 // ---------- manners: walkers step round you, and give you a look as they pass ----------
 function stepRound(p, cam, dt) {

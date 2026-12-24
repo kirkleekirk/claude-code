@@ -701,29 +701,34 @@ const VOL = { density: 1 };
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
     uSat: { value: 0.85 }, uContrast: { value: 1.05 }, uShadowTint: { value: new THREE.Vector3(1, 1, 1) }, uHighTint: { value: new THREE.Vector3(1, 1, 1) },
-    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) } },   // the last three: rain on the Deacon's windshield (08ea_deacon_rain.js)
+    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) }, uFear: { value: 0 }, uPulse: { value: 0 } },   // tDrops, uDrops, uBreathC: rain on the Deacon's windshield (08ea_deacon_rain.js); uFear, uPulse: his nerve and his heart (08g_nerve.js)
   vertexShader: FS_VERT,
   fragmentShader: `
-    uniform sampler2D tDrops; uniform float uDrops; uniform vec3 uBreathC;
+    uniform sampler2D tDrops; uniform float uDrops, uFear, uPulse; uniform vec3 uBreathC;
     uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uShadowTint, uHighTint; uniform float uSat, uContrast, uVignette, uGrain, uTime, uAspect, uCA, uLetterbox, uDim; uniform vec2 uRes;
     varying vec2 vUv;
     float h12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
+    vec3 pic( vec2 p ) { return texture2D( tDiffuse, p ).rgb; }
     void main() {
-      vec2 dc = vUv - 0.5;
-      vec3 c; vec2 uvG = vUv; vec4 dG = vec4( 0.0 );   /* where this pixel looks: straight ahead, or bent by a drop on the glass */
+      vec2 dc = vUv - 0.5; float fe = 0.0;
+      if ( uFear > 0.002 ) { float an = atan( dc.y, dc.x ); fe = length( dc ) * 2.0 + 0.05 * sin( an * 3.0 + uTime * 0.53 ) + 0.035 * sin( an * 5.0 - uTime * 0.81 ) + 0.02 * sin( an * 11.0 + uTime * 1.3 ); }   /* how far out, on an edge that creeps */
+      vec3 c; vec2 uvG = vUv - dc * uPulse * uFear * 0.016; vec4 dG = vec4( 0.0 );   /* where this pixel looks: straight ahead, or bent by a drop on the glass */
       if ( uDrops > 0.5 ) { dG = texture2D( tDrops, vUv ); vec2 o = dG.r > 0.002 ? ( dG.rg * 255.0 - 128.0 ) / 127.0 : vec2( 0.0 ); o *= abs( o ) * vec2( 0.16 / uAspect, 0.16 ); uvG = clamp( vUv + o, 0.001, 0.999 ); if ( texture2D( tDrops, uvG ).r < 0.002 ) { uvG = clamp( vUv + o * 0.25, 0.001, 0.999 ); if ( texture2D( tDrops, uvG ).r < 0.002 ) uvG = vUv; } }   /* never into the cabin */
       c.r = texture2D( tDiffuse, uvG - dc * uCA ).r; c.g = texture2D( tDiffuse, uvG ).g; c.b = texture2D( tDiffuse, uvG + dc * uCA ).b;
+      if ( uFear > 0.002 ) { float b = min( 1.0, uFear * 1.15 ) * smoothstep( 0.95 - 0.6 * min( uFear, 1.0 ), 1.45 - 0.45 * min( uFear, 1.0 ), fe ); if ( b > 0.01 ) { vec2 r = vec2( 0.009 / max( uAspect, 1.0 ), 0.009 * min( uAspect, 1.0 ) ) * ( 0.4 + b + 0.35 * uPulse ), s = vec2( cos( uTime * 0.6 ), sin( uTime * 0.6 ) ); vec2 t = vec2( - s.y, s.x );
+        c = mix( c, ( pic( uvG + r * s ) + pic( uvG - r * s ) + pic( uvG + r * t ) + pic( uvG - r * t ) + pic( uvG + r * ( s + t ) * 0.4 ) ) * 0.2, min( 1.0, b * 1.6 ) ); } }   /* the edges swim */
       c = mix( c * ( 1.0 - 0.8 * dG.b ), uBreathC, dG.a );
       c = max( c * uGain + uLift * ( 1.0 - c ), 0.0 );
       c = pow( c, 1.0 / uGamma );
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
       float mx = max( c.r, max( c.g, c.b ) ), dim = uDim * ( 1.0 - smoothstep( 0.14, 0.56, mx ) );   // in the dark the eye loses colour, green first of all; whatever a lamp or a neon tube lights keeps it
       c.g -= dim * 0.45 * max( 0.0, c.g - max( c.r, c.b ) );
-      c = mix( vec3( l ), c, uSat * ( 1.0 - 0.42 * dim ) );
+      c = mix( vec3( l ), c, uSat * ( 1.0 - 0.42 * dim ) * ( 1.0 - 0.4 * min( uFear, 1.0 ) ) );
       { vec3 k = clamp( c, 0.0, 1.0 ), lo = 0.44 * pow( k / 0.44, vec3( uContrast ) ), hi = 1.0 - 0.56 * pow( ( 1.0 - k ) / 0.56, vec3( uContrast ) ); c = mix( lo, hi, step( 0.44, k ) ); }   // an S-curve: shadows get deeper without ever clipping to black
       c *= mix( uShadowTint, uHighTint, smoothstep( 0.05, 0.75, l ) );
       float v = length( dc * vec2( uAspect, 1.0 ) );
       c *= 1.0 - uVignette * smoothstep( 0.35, 1.05, v );
+      if ( uFear > 0.002 ) c *= 1.0 - min( 1.0, uFear * 1.05 ) * smoothstep( 1.08 - 0.6 * uFear - 0.05 * uPulse, 1.62 - 0.5 * uFear, fe );
       float g = h12( vUv * uRes + fract( uTime * 7.13 ) * 931.0 ) - 0.5;
       c += g * uGrain * ( 1.15 - l );
       float lb = uLetterbox * 0.5 * ( 1.0 - ( uRes.y / uRes.x ) * 2.39 );
@@ -752,7 +757,7 @@ class FinishPass extends Pass {
     float lm( vec3 c ) { float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); return sqrt( l / ( l + 0.6 ) ); }   /* about as bright as the finished picture will be */
     vec3 dn( vec3 c ) { return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
     vec3 up( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 1e-3 ); }
-    ` + g.replace(/c\.r = texture2D[^\n]*\n/, `c = texture2D( tDiffuse, uvG ).rgb;
+    ` + g.replace('return texture2D( tDiffuse, p ).rgb;', 'return sRGBTransferOETF( vec4( AgXToneMapping( texture2D( tDiffuse, p ).rgb + texture2D( tGlow, p ).rgb ), 1.0 ) ).rgb;').replace(/c\.r = texture2D[^\n]*\n/, `c = texture2D( tDiffuse, uvG ).rgb;
       { vec2 px = 1.0 / uRes; vec3 A = texture2D( tDiffuse, uvG + px * vec2( - 0.5, - 0.5 ) ).rgb, B = texture2D( tDiffuse, uvG + px * vec2( 0.5, - 0.5 ) ).rgb, D = texture2D( tDiffuse, uvG + px * vec2( - 0.5, 0.5 ) ).rgb, E = texture2D( tDiffuse, uvG + px * vec2( 0.5, 0.5 ) ).rgb; float m = lm( c ), a = lm( A ), b = lm( B ), d = lm( D ), e = lm( E );
         vec3 nb = max( ( A + B + D + E - c ) / 3.0, 0.0 );   /* exactly the pixels round this one, without it */
         float lo = min( m, min( min( a, b ), min( d, e ) ) ), hi = max( m, max( max( a, b ), max( d, e ) ) );

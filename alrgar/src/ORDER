@@ -74,6 +74,10 @@
 08fc_ledger_draw.js
 08fd_ledger.js
 08fe_map.js
+08g_nerve.js
+08ga_whispers.js
+08gb_nerve_sound.js
+08gc_handy.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js

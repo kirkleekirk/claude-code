@@ -108,6 +108,10 @@ function cornice(F, x0, x1, y, col, kind, r) {   // y = top
   m.put(F, 'trim', col);
 }
 const SPILL = [];   // light from the windows on the sidewalk: { F, x0, x1, lit, col }
+function shopFloors() {   // the floor of every entrance and the slab before every door, for feet. After the land is laid out, so nothing is placed differently
+  for (const p of SHOPS) { const T = ROOMS[p.s.room] || ROOMS.mercantile, front = T[9], xd = p.s.doorX ?? T[8], put = (x0, x1, z0, z1, y) => { const a = p.F.P(x0, 0, z0), b = p.F.P(x1, 0, z1); PLATFORMS.push({ x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), y: 0.15 + y }); };
+    put(-p.w / 2, p.w / 2, front === 'recess' || front === 'cinema' ? -1.45 : -0.4, 0.02, front === 'recess' || front === 'cinema' ? 0.012 : 0); if (front === 'flush') put(xd - 0.75, xd + 0.75, -0.1, 0.43, 0.045); if (front === 'civic') put(-1.3, 1.3, -0.1, 0.8, 0.05); } PLATFORMS.grid = null;
+}
 function storeColliders(F, list) { for (const [x0, x1, z0, z1] of list) { const a = F.P(x0, 0, z0), b = F.P(x1, 0, z1); COLLIDERS.push({ x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }); } }
 
 // ---------- the building ----------

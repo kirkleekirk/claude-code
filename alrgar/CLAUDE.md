@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves. Nerve, flashlight battery, combat, Second Sight and the debug menu come next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, and Nerve with the flashlight battery, coffee and cigarettes. Combat, Second Sight, the weapon wheel and the debug menu come next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -39,9 +39,10 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | WASD and mouse | Move and look; Shift runs |
   | Right mouse button | Aim (camera over the shoulder) |
   | V | Camera: close, further back, through his eyes |
-  | F / E | Flashlight / use what the prompt names (look at a clue, open a door, go to bed) |
+  | F / E | Flashlight (with an empty battery: put fresh ones in) / use what the prompt names (look at a clue, open a door, go to bed, drink something) |
+  | C | On foot: a cigarette, if he has one. Gamepad: right on the cross. Touch: the cigarette button, which only shows when it would help |
   | J / M | The Ledger / its map. In the book: arrows or A and D turn pages, 1 to 4 jump to a part, J or Escape closes. Touch: the book button, pull a page over or tap its side, tap beside the book to close |
-  | N | Free camera (Space and C rise and sink) |
+  | N | Free camera (Space and C rise and sink; there C is not the cigarette) |
   | T | Cycle the rain |
   | `[` and `]` | Hour back and forward |
   | Tab | Panel (shots, time, weather) |
@@ -75,15 +76,18 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
 | `test/phone.py [play] [drive] [save] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, goes through the radio (upright and sideways, waiting for subtitles), uses the pedals, steers, brakes and gets out; it takes about seven minutes. `save` reads a note, takes the key, turns pages, sleeps, reloads, continues, meets a broken save and starts over; every line must end in "ok". Test mode never saves unless the address has `&save=1`. `lost` also takes the picture away and checks the way back. |
-| `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `car:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). `car0:` parks the empty Deacon with Wade beside it (then `run:driveEnter()`), `cside:` films from a point in the car's own space. |
+| `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `car:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). `hud:name` is a picture with everything written on the screen, `raw:name` one of the camera as a `run:` step left it. `car0:` parks the empty Deacon with Wade beside it (then `run:driveEnter()`), `cside:` films from a point in the car's own space. |
 | `test/drive.js`, `test/laps.js`, `test/crash.js`, `test/traffic.js`, `test/sidewalk.js` | With `run_js.py`: the Deacon's speed, brakes and turning circle; a robot driver along every road both ways; rough treatment at 22 places (never inside a wall, never under the ground); do the other cars and the people make room (`touching` and `people touched` must be about 0). Run them after changes to the car, colliders, traffic or walkers. |
 | `test/inout.js` | With `run_js.py`: getting in and out from three places. Prints the top speed and hardest jerk of every joint (below 100 m/s²) and where he ends up. |
 | `tools/measure_walls.js` + `tools/pack_walls.py` | Measures how high every collider really is and writes `src/04c_wall_heights.js`. Run again after moving or adding something solid; a collider without a height counts as 3 m. |
 | `test/radio.js` | With `run_js.py`: listens to both stations for three days without a sound card, prints the running order of the first day and everything that comes twice, out of its hours or never. |
+| `test/nerve.js` | With `run_js.py`: does Nerve fall and come back where it should (dark, light, eerie places, radio, coffee, cigarettes, sleep), does the battery run down and get swapped. Must end with "0 faults". |
+| `test/handy.js` | With `run_js.py`: measures his left hand while he smokes and drinks, standing and walking: speed, jerk, bend of the wrist, distance from the lips. Must end with "0 faults". Run it after changes to `08gc_handy.js`, the grips or the body. |
+| `test/broken.js` | With `run_js.py`, on `low` **and** `medium`: looks for numbers that are none (0/0) in the lists of lamps from 3,759 places and in finished pictures. Every count must be 0. |
 | `test/ledger.py out w h preset what…` | **Pictures of the Ledger and of the closer looks**: page ids, `turn:0.4`, `few`, `new`, `all`, `look:<clue>:<seconds>`, `hour:<h>`, `run:<js>`. Look at a changed clue by day and at 21:00, upright and wide. |
 | `test/ledger.js` | With `run_js.py`: draws every page and lists words that overlap or leave the paper, and names on the map that touch. Must end with "0 faults". |
 | `tools/make_sketches.py shoot DIR [ids]`, then `draw DIR [ids]` | Makes the pencil sketches (`assets/ink/*.webp`): photographs the clue through its own `look`, then draws it. Run both for a clue whenever its look or the thing itself changes. |
-| `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. |
+| `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. `ALRGAR_TOUCH=1` opens it like a phone, with the thumb buttons; `ALRGAR_Q='&hide=0'` adds to the address. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
 
@@ -169,6 +173,10 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08fc_ledger_draw.js` | Draws a page as a list of strokes, so the same page can be written line by line or shown at once: paper, ink, red pencil, sketches, coffee rings (`CUPS`), torn pages |
 | `08fd_ledger.js` | **The book itself**: one or two pages, turning leaves, tabs, the page he is writing on during a closer look (`CARD`), what he takes with him (`TAKES`) |
 | `08fe_map.js` | The hand-drawn map: roads from `ROADS`, rows of shops and houses, names that find their own free spot (`mapNames`), places he has been (`PLACES`) |
+| `08g_nerve.js` | **Nerve and the flashlight battery.** `NERVE` is how he is doing (`low` 0..1, `eerie`, `jolt`), `GAME.nerve` the number (0 to 100). `nerveFlow` lets it fall in the dark and near `EERIE` places and come back in light and with music; `nerveShock(n)` is a fright, `nerveGive(n)` a help, `SCARES` the frights the world gives by itself. `CELL_LIFE` is how long a battery lasts, `flashKey` the switch, `freshCells` a swap. `nerveStep` sets `uFear` and `uPulse`, which the grade **and** `FinishPass` draw (dark closing in, blur, heartbeat). Also here: `coldBreath`, `airPuff`, `heroMouth` |
+| `08ga_whispers.js` | The whispers (`WHISPERS`), recorded as `assets/voice/W_*.ogg` |
+| `08gb_nerve_sound.js` | What he hears: heart, shock, whispers, steps behind him, a far telephone, and all the small near sounds (switch, batteries, lighter, breath, cup, till). Each has a part above 300 Hz, or a phone speaker plays nothing |
+| `08gc_handy.js` | **What his hands do**: smoking and drinking as a list of steps (`HANDY_WAY`: from one grip to another), `drinkIt(item, give, hot, from)`, the flashlight prop (`drawTorch`). `GRIP` holds where each thing sits in the hand |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
 | `09aa_radio_music.js` | **The music on the radio**, all ours: `SONGS` holds chords and tunes as short text, `songNotes(key)` turns one into a list of notes, `radioBand()` plays the instruments (guitar, organ, vibraphone, voices, drums) note by note. The notes of the next song are worked out in a worker (`bandFor`, `bandReady`) |
@@ -352,6 +360,13 @@ These are learned the hard way. Follow them.
 - Highlights of real lamps on cars have a soft limit (`directSpecular` in `05l_cars.js`); without it a chrome bumper in the headlights is a white hole.
 - three.js unrolls the loops over lights: a variable declared in a patched light chunk must sit inside its own braces.
 
+- **Hands hold things by grips.** Everybody's hand is one rigid open C, so a cigarette, cup, rod or flashlight only fits where the fingers really are: `GRIP` (places relative to the left wrist, mirrored for the right). `gripAt` works out the wrist for "this point of the hand lies here, and it points there", `gripTo` moves an arm from one grip to another. Never place a prop beside a hand by eye: put it at the grip and move the wrist.
+- `HERO.toward` is a direction he turns to with real steps while he stands (a cup on a counter). Walking clears it.
+- **A phone has two real point lights.** A short light such as the lighter's flame must ask for one about a second before it is needed (`level` 0.012), or it burns down before the lamp is free.
+- **0/0 in a list of lamps** blacks out every reflection on that strip of street: the numbers go into a texture and spread. Guard each division where a weight can be 0, and run `test/broken.js`.
+- `shopFloors()` gives the entrances and door slabs of the Main Street shops walking floors. A new shopfront with a raised entrance needs one too, or feet sink into it.
+- An apostrophe in a comment inside a single-quoted shader string ends the string.
+
 ### Learned in the big redo (after checkpoint 5)
 
 - **A colour in the code is the surface's real brightness.** Scans are calibrated so the tint is the result. A material without `vcol: true` ignores every tint without a word.
@@ -466,7 +481,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Nerve, flashlight battery, combat, Second Sight, weapon wheel, missions P0 to P5, a settings menu, the debug menu (backtick key).
+- Combat, Second Sight, weapon wheel, missions P0 to P5, a settings menu, the debug menu (backtick key).
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
@@ -483,7 +498,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in. Next the rest of phase C (Nerve, combat, Second Sight, debug menu) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. Next the rest of phase C (combat, Second Sight, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

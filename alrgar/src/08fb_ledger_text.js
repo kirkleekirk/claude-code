@@ -4,6 +4,7 @@
 // =====================================================================================
 const PAGES = {   // place: the headline · text: what he writes · marks: words and arrows on the sketch [text, x, y, turn, from x, from y, to x, to y], the sketch being 520 by 390
   start: { place: 'Highway 9, the bridge', text: "Gus left a message on my machine. Twelve past three in the morning, a pay phone, rain. He says this island is paying on something old. Four times, every thirty-seven years, and this is the year.|He said don’t come. Then he said bring salt.|So I brought salt." },
+  lost: { place: 'The ferry dock', text: "Came to standing up. End of the old ferry dock, toes over the edge, shoes full of water. First gray light.|Last thing I had hold of was the dark, and something in it saying my name. Then nothing. Hours of nothing.|I’ve lost nights before. But I remember paying for those." },
   salt: { place: 'Driftwood, room 9', text: "Salt at the door, salt at the window, no gaps. He taught me that before he taught me to drive.|The door is fine. The window line is broken, and it was broken from the outside.|So he was in here when it tried.", marks: [['broken here', 168, 66, -0.05, 226, 76, 300, 196]] },
   cork: { place: 'Driftwood, room 9', text: "1885, settlers lost in a storm. 1922, four fishermen off Hesper Point. 1959, a girl, nine years old, off the bridge. String from every one of them to the same mountain.|1885 and 37. 1922 and 37. 1959 and 37.|I did it three times. It keeps coming out to now." },
   tape: { place: 'Driftwood, room 9', text: "A tape, with his lettering on it: DON’T PLAY AFTER DARK.|With Gus that isn’t a warning. That’s a recipe.|I’m taking it. The Deacon has a deck, and I’d rather hear it with an engine running." },
@@ -38,6 +39,6 @@ const BEASTS = {
   watcher: { title: '', sub: '', need: ['eyes', 'mark', 'crow'], of: 3, torn: true, text: "No page. He cut it out clean, down to the thread.|So this is mine: eight feet, two eyes, stands where the trees start. Everything else we ever hunted wanted something. This one keeps count.", red: ['I took this one out. Don’t go looking for it, kid.   G.', 64, 760, -0.03] },
 };
 const THINGS = {   // what he carries: name, a remark
-  torch: ['Flashlight', 'Gus’s, once. Heavy as a wrench.'], lighter: ['Lighter', 'Danny’s. Works when it wants to.'], smokes: ['Cigarettes', (n) => `${n} left. Quitting in November.`], keys: ['Keys, the Deacon', ''],
+  torch: ['Flashlight', 'Gus’s, once. Heavy as a wrench.'], lighter: ['Lighter', 'Danny’s. Works when it wants to.'], smokes: ['Cigarettes', (n) => `${n} left. Quitting in November.`], keys: ['Keys, the Deacon', ''], cells: ['Batteries', (n) => (n > 1 ? `${n} sets. D cells. They always die at night.` : 'One set. D cells. They always die at night.')],
   key: ['Key, LOOP RD SPUR 4', 'Gus’s cabin'], tape: ['Tape', 'DON’T PLAY AFTER DARK. It’s dark a lot here.'],
 };

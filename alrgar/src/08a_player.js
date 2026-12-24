@@ -31,14 +31,14 @@ function heroPose(p, K, t) {
     fRot(a + 1, -lerp(0.15 + 0.05 * q * s, lerp(0.16 + 0.24 * Math.max(0, -sw), 1.42 + 0.22 * -sw + 0.18 * spr, run), m), -0.12 * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
   fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
-  const reach = (s, w, x, y, z, ex, ey, ez, rx, ry) => { if (w < 0.004) return; const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S = a * 3, k = smooth(0, 1, w); let mx = Q[e] - (Q[S] + Q[h]) / 2, my = Q[e + 1] - (Q[S + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
-    fIK(J, a, lerp(Q[h], x, k), lerp(Q[h + 1], y, k), lerp(Q[h + 2], z, k), lerp(mx, ex, k), lerp(my, ey, k), lerp(mz, ez, k)); fFollow(a + 2, rx * k, ry * k, 0); };
-  if (H.torch > 0.003) { const S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.05 * u, fz = (0.31 + 0.05 * aim) * u, fy = (-0.31 + 0.12 * aim + 0.16 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run); reach(-1, H.torch, _fP[S] + rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] - rx * n + fz * c, -0.55, -0.85, -0.45, -0.2, 0); }
+  if (H.torch > 0.003) { const S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.04 * u, fz = (0.27 + 0.05 * aim) * u, fy = (-0.42 + 0.1 * aim + 0.13 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run), cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), b = H.beam;
+    torchHold(K, J, smooth(0, 1, H.torch), _fP[S] - rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] + rx * n + fz * c, [b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy]); }
+  if (HANDY.kind) handyPose(K, u);   // a cigarette, a cup: 08gc_handy.js
 }
 
 // ---------------------------------------------------------------- where he stands
 function heroAt(x, eyeY, z, yaw) {   // put down here: feet on whatever is under those eyes
-  const H = HERO; lookStop(); ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = 0; H.idle = 0; H.yaw = yaw; H.snap = true; if (H.body) H.body.g = null;
+  const H = HERO; lookStop(); ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = 0; H.idle = 0; H.toward = null; H.yaw = yaw; H.snap = true; if (H.body) H.body.g = null;
   if (!H.body) { H.body = { pos: H.p, yaw: 0, phase: 0, scale: 1, seedA: 0.4, kind: FOLK.on && FOLK.kinds.wade ? 'wade' : 'logger', mode: 'hero', pose: heroPose, tint: [[0.150, 0.118, 0.078], [0.60, 0.64, 0.72], [1, 1, 1]], hat: null, hours: [0, 24], top: 0x4a3c2c, pants: 0x2a3a5a, skin: 0xd8a888, hair: 0x33251b, look: 0 }; if (COLLIDERS[0].top === undefined) readWallTops(); }
 }
 function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this circle
@@ -54,7 +54,7 @@ function heroStep(dt, f, s, run) {
   let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) * (1 - 0.34 * Math.abs(s) / Math.max(mag, 0.08) - (f < 0 ? 0.15 : 0)) : run && mag > 0.3 ? lerp(2.7, inside ? 3.0 : 5.2, smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.6 : 1.9, (mag - 0.08) / 0.92);
   if (on) { const e = 0.6, l = Math.hypot(wx, wz) || 1, foot = H.p.y + 0.3, up = clamp((groundHeight(H.p.x + wx / l * e, H.p.z + wz / l * e, foot) - groundHeight(H.p.x - wx / l * e, H.p.z - wz / l * e, foot)) / (2 * e), -1, 1); H.hill = lerp(H.hill || 0, up, ex(4)); want *= clamp(1 - Math.max(0, H.hill) * 0.85 + Math.min(0, H.hill + 0.35) * 0.6, 0.45, 1); }
   // ---- turning: quick on the spot, a wide arc at a run; the feet follow the shoulders
-  const face = strafe ? C.yaw + Math.PI : on ? Math.atan2(wx, wz) : H.yaw, off = wrapA(face - H.yaw), most = strafe ? 11 : lerp(7.5, 3.7, smooth(1.4, 5, H.speed)); H.turn = lerp(H.turn, clamp(off * (strafe ? 14 : 10), -most, most), ex(18)); const dy = Math.abs(H.turn * dt) > Math.abs(off) && H.turn * off > 0 ? off : H.turn * dt; H.yaw = wrapA(H.yaw + dy);
+  if (on || strafe) H.toward = null; const face = strafe ? C.yaw + Math.PI : on ? Math.atan2(wx, wz) : H.toward ?? H.yaw, off = wrapA(face - H.yaw), most = strafe ? 11 : lerp(7.5, 3.7, smooth(1.4, 5, H.speed)); H.turn = lerp(H.turn, clamp(off * (strafe ? 14 : 10), -most, most), ex(18)); const dy = Math.abs(H.turn * dt) > Math.abs(off) && H.turn * off > 0 ? off : H.turn * dt; H.yaw = wrapA(H.yaw + dy);
   // ---- speed: it takes a moment to get going and a moment to stop
   want *= 1 - 0.38 * (H.body.g?.st || 0);   // slower on stairs and steep ground
   const back = Math.abs(off) > 1.9 && H.speed > 2.4; if (!strafe) want *= back ? 0.1 : 0.3 + 0.7 * Math.max(0, Math.cos(off)); const was = H.speed, up = lerp(5.2, 3.4, smooth(1.5, 4.5, H.speed)), dn = back ? 13 : lerp(6.5, 8.5, smooth(2, 5, H.speed)); H.speed += clamp(want - H.speed, -dn * dt, up * dt);
@@ -118,14 +118,14 @@ function heroCamera(dt) {
   free = Math.min(free, sameRoom(sx, y, sz, fx, fy, fz, dist, dt));
   H.boom = H.snap ? free : free < H.boom ? Math.min(lerp(H.boom, free, ex(16)), free + 0.1) : lerp(H.boom, free, ex(3)); H.snap = false;
   camera.position.set(sx - fx * H.boom, y - fy * H.boom, sz - fz * H.boom); { const g = groundHeight(camera.position.x, camera.position.z, ME.y - C.eye + 0.9) + 0.2; if (camera.position.y < g) camera.position.y = g; }
-  const s = 0.0016 + 0.0014 * run + 0.0006 * H.wind, w = (n, o) => Math.sin(t * n + o) * 0.6 + Math.sin(t * n * 2.13 + o * 1.7) * 0.4;   // nobody holds a camera quite still
-  camera.rotation.set(C.pitch + s * w(0.71, 1) + 0.0022 * run * Math.sin(H.ph * 12.566), C.yaw + s * w(0.53, 4), s * 0.9 * w(0.43, 2) + 0.004 * run * Math.sin(H.ph * 6.2832) - H.bank * 0.06, 'YXZ'); camBlend(dt); camera.updateMatrixWorld(); H.cam.copy(camera.position); heroTorch();
+  const low = NERVE.low + 0.6 * NERVE.jolt, s = 0.0016 + 0.0014 * run + 0.0006 * H.wind + 0.0034 * low, w = (n, o) => Math.sin(t * n + o) * 0.6 + Math.sin(t * n * 2.13 + o * 1.7) * 0.4;   // nobody holds a camera quite still
+  camera.rotation.set(C.pitch + s * w(0.71, 1) + 0.0022 * run * Math.sin(H.ph * 12.566), C.yaw + s * w(0.53, 4) + 0.0011 * low * shiver(t, 1), s * 0.9 * w(0.43, 2) + 0.0009 * low * shiver(t, 2) + 0.004 * run * Math.sin(H.ph * 6.2832) - H.bank * 0.06, 'YXZ'); camBlend(dt); camera.updateMatrixWorld(); H.cam.copy(camera.position); heroTorch();
 }
 const _tA = new THREE.Vector3(), _tB = new THREE.Vector3(), _tM = new THREE.Matrix4();
 function heroTorch() {   // the light leaves his hand, not the lens, and lands where you look (as far as his arm can turn)
   const H = HERO, C = CAM; if (CAM.mode !== 'walk' || H.view === 2) { flashlight.position.set(0.25, -0.25, 0); flashlight.target.position.set(0.1, -0.35, -5); flashlight.updateMatrixWorld(); flashlight.target.updateMatrixWorld(); H.hand.setFromMatrixPosition(flashlight.matrixWorld); H.beam.setFromMatrixPosition(flashlight.target.matrixWorld).sub(H.hand).normalize(); torchRoom(); return; }
   const l = wrapA(C.yaw + Math.PI - H.yaw), yaw = H.yaw + clamp(l, -1.35, 1.35) * (1 - smooth(2.2, 2.9, Math.abs(l))), cp = Math.cos(C.pitch), far = 9; if (H.row < 0) H.hand.set(H.p.x - Math.cos(H.yaw) * 0.22 + Math.sin(H.yaw) * 0.34, H.p.y + 1.18, H.p.z + Math.sin(H.yaw) * 0.22 + Math.cos(H.yaw) * 0.34);
-  _tB.copy(camera.position); _tB.x += Math.sin(yaw) * cp * far; _tB.y += Math.sin(C.pitch) * far; _tB.z += Math.cos(yaw) * cp * far; H.beam.subVectors(_tB, H.hand).normalize();
+  _tB.copy(camera.position); _tB.x += Math.sin(yaw) * cp * far; _tB.y += Math.sin(C.pitch) * far; _tB.z += Math.cos(yaw) * cp * far; { const q = far * 0.013 * (NERVE.low + 0.5 * NERVE.jolt); if (q > 0.001) { _tB.x += q * shiver(U.time.value, 3); _tB.y += q * shiver(U.time.value, 4); _tB.z += q * shiver(U.time.value, 5); } } H.beam.subVectors(_tB, H.hand).normalize();   // the beam trembles with him
   torchFrom();
 }
 function torchFrom() {   // from his hand (H.hand) along H.beam, in the camera's own measures
@@ -136,19 +136,20 @@ function roomOf(x, y, z, grow) {   // the walk-in room this point is in (its box
   for (const R of LITROOMS) { const c = R.U.uProbe.value; if (Math.abs(c.x - x) > 14 || Math.abs(c.z - z) > 14) continue; _tL.set(x, y, z).applyMatrix4(R.U.uRoomInv.value); const b = R.box; if (_tL.x > b[0] - grow && _tL.x < b[1] + grow && _tL.z > b[4] - grow && _tL.z < b[5] + grow && _tL.y > b[2] - 0.6 && _tL.y < b[3] + 0.4) return R; } return null;
 }
 function torchRoom() {   // indoors the spot on the wall lights the rest of the room
-  const H = HERO, B = ROOM_TORCH.uRBnc.value; TORCH.pos.copy(H.hand).addScaledVector(H.beam, 0.2); TORCH.dir.copy(H.beam); TORCH.glow = STATE.indoor ? 0.12 : 1.3; if (!flashOn) { B.w = 0; return; }
-  const h = H.hand, g = boomClear(h.x, h.y, h.z, h.x + H.beam.x * 9, h.y + H.beam.y * 9, h.z + H.beam.z * 9, 0.01) * 9, R = roomOf(h.x, h.y, h.z, 0.1), gain = (d) => { const k = clamp((d + 0.45) / 3.6, 0.16, 1); H.gain = lerp(H.gain ?? k, k, 1 - Math.exp(-H.dt * 9)); flashlight.intensity = 330 * H.gain; };   // close to a wall the eye would shut down; here the lamp does
+  const H = HERO, B = ROOM_TORCH.uRBnc.value; TORCH.pos.copy(H.hand).addScaledVector(H.beam, 0.2); TORCH.dir.copy(H.beam); TORCH.glow = (STATE.indoor ? 0.12 : 1.3) * NERVE.cell; if (!flashOn) { B.w = 0; return; }
+  const h = H.hand, g = boomClear(h.x, h.y, h.z, h.x + H.beam.x * 9, h.y + H.beam.y * 9, h.z + H.beam.z * 9, 0.01) * 9, R = roomOf(h.x, h.y, h.z, 0.1), gain = (d) => { const k = clamp((d + 0.45) / 3.6, 0.16, 1); H.gain = lerp(H.gain ?? k, k, 1 - Math.exp(-H.dt * 9)); flashlight.intensity = 330 * H.gain * NERVE.cell; };   // close to a wall the eye would shut down; here the lamp does
   if (!R) { B.w = 0; gain(g); return; } const b = R.box; _tD.copy(H.beam).transformDirection(R.U.uRoomInv.value); let t = 1e9, ax = 0; const q = [_tL.x, _tL.y, _tL.z], d = [_tD.x, _tD.y, _tD.z]; for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1e-5) continue; const e = ((d[k] > 0 ? b[k * 2 + 1] : b[k * 2]) - q[k]) / d[k]; if (e < t) { t = e; ax = k; } }
   const N = ROOM_TORCH.uRBncN.value; if (g < t - 0.1) { t = g; N.copy(H.beam).negate(); } else { N.set(ax === 0 ? -Math.sign(d[0]) : 0, ax === 1 ? -Math.sign(d[1]) : 0, ax === 2 ? -Math.sign(d[2]) : 0).transformDirection(R.F.m); }
-  gain(t); t = Math.max(0.15, t - 0.12); B.set(h.x + H.beam.x * t, h.y + H.beam.y * t, h.z + H.beam.z * t, 3.6 * H.gain);
+  gain(t); t = Math.max(0.15, t - 0.12); B.set(h.x + H.beam.x * t, h.y + H.beam.y * t, h.z + H.beam.z * t, 3.6 * H.gain * NERVE.cell);
 }
 function heroBone(b, x, y, z, out) { const D = FOLK.data, o = HERO.row * FOLK.W * 4 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }
 function heroTooClose() { const dx = camera.position.x - HERO.p.x, dz = camera.position.z - HERO.p.z, d = Math.hypot(dx, dz); return camera.position.y - HERO.p.y < 2.1 && (d < 0.36 || (d < 0.9 && dx * Math.sin(CAM.yaw) + dz * Math.cos(CAM.yaw) < 0.42)); }   // no room for the camera: you see through his eyes for a moment
 function drawHero(t) {   // from updatePeople, among the others
   const H = HERO; if ((DRIVE.on || (DRIVE.act && DRIVE.act.kind !== 'walk')) && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose() || lookHides()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
   if (!FOLK.on) { drawPerson(H.body, t); H.hand.set(H.p.x + Math.sin(H.yaw) * 0.4, H.p.y + 1.15, H.p.z + Math.cos(H.yaw) * 0.4); return; }
-  H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); const e = FOLK.kinds[H.body.kind].ends[1]; heroBone(10, e[0] + 0.012, e[1] + 0.045, e[2] + 0.02, H.hand);
-  if (H.torch > 0.35) { _tA.copy(H.beam); _tB.set(0, 1, 0).cross(_tA).normalize(); const up = _hw.crossVectors(_tA, _tB); _tM.makeBasis(_tB, up, _tA).setPosition(H.hand.x - _tA.x * 0.06, H.hand.y - _tA.y * 0.06, H.hand.z - _tA.z * 0.06); FOLK.prop('torch', _tM); }
+  H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); { const K = FOLK.kinds[H.body.kind], u = K.h / 1.75, c = GRIP.tube; heroBone(10, K.J[30] - c[0] * u, K.J[31] + c[1] * u, K.J[32] + c[2] * u, H.hand); }
+  if (H.torch > 0.35) { _tA.copy(H.beam); _tB.set(0, 1, 0).cross(_tA).normalize(); const up = _hw.crossVectors(_tA, _tB); _tM.makeBasis(_tB, up, _tA).setPosition(H.hand.x - _tA.x * 0.095, H.hand.y - _tA.y * 0.095, H.hand.z - _tA.z * 0.095); drawTorch(_tM, flashOn ? NERVE.cell : 0); }
+  handyDraw();
 }
 
 // ---------------------------------------------------------------- a gamepad, if there is one: sticks, A run, B or right stick the view, X use, Y or up the light, left trigger aim
@@ -159,7 +160,7 @@ function readPad(dt) {
   PAD.x = mx; PAD.y = -my; if (lx || ly) { const k = lerp(2.7, 1.3, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * 0.7 * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
   if (mx || my) CAM.soft = true;
   if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(13)) wiperKey(); if (hit(15)) radioKey(1); if (hit(14)) radioKey(-1); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
-  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) useIt(); if (hit(3) || hit(12)) setFlash(!flashOn); if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
+  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) useIt(); if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
@@ -169,7 +170,7 @@ function findUse() {
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : ''; if (best !== USE.a || label !== USE.label) { USE.a = best; USE.label = label; const el = $('use'); el.classList.toggle('on', !!best); if (best) $('useText').textContent = label; }
 }
 const GETOUT = { label: 'Get out', run: () => driveOut() };
-function lightKey() { if (DRIVE.act && DRIVE.act.kind !== 'walk') return; if (DRIVE.on) carLights(); else setFlash(!flashOn); }
+function lightKey() { if (DRIVE.act && DRIVE.act.kind !== 'walk') return; if (DRIVE.on) carLights(); else flashKey(); }
 function useIt() { if (LOOKC.on) return lookDone(); if (DRIVE.act) return; if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
 const VIEWS = ['Close behind', 'Further back', 'Through his eyes'], CARVIEWS = ['Behind the car', 'Further back', 'At the wheel'];
 function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (DRIVE.on) { H.snap = true; H.quiet = 9; showToast(CARVIEWS[H.view]); return; } if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }

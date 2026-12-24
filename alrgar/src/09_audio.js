@@ -95,7 +95,7 @@ function updateAudio(dt) {
   const dark = Math.max(smooth(18.4, 19.8, h), 1 - smooth(4.2, 5.6, h));
   if (dark > 0.5 && wild > 0.6 && dry > 0.5 && !room) { if (AUDIO.hush > 0) AUDIO.hush -= ddt; else if ((AUDIO.nextHush -= ddt) < 0) { AUDIO.hush = 9 + Math.random() * 14; AUDIO.nextHush = 100 + Math.random() * 180; } } else AUDIO.hush = 0;   // now and then everything out there stops at once
   vol('crickets', AUDIO.hush > 0 ? 0 : dark * dry * wild * 0.13 * (1 - dead), AUDIO.hush > 0 ? 0.03 : 2.5);
-  vol('unease', EDGE.k > 0.1 ? 0.3 * EDGE.k : night * (room || shed ? 0 : 1) * (AUDIO.hush > 0 ? 0.24 : (wild * 0.05 + dead * 0.14 + STATE.fogExtra * 0.05) * (0.6 + 0.4 * Math.sin(t * 0.11))), AUDIO.hush > 0 ? 3 : 4);
+  vol('unease', EDGE.k > 0.1 ? 0.3 * EDGE.k : 0.16 * NERVE.low * (DRIVE.on ? 0.3 : 1) + 0.1 * NERVE.eerie + night * (room || shed ? 0 : 1) * (AUDIO.hush > 0 ? 0.24 : (wild * 0.05 + dead * 0.14 + STATE.fogExtra * 0.05) * (0.6 + 0.4 * Math.sin(t * 0.11))), AUDIO.hush > 0 ? 3 : 4);
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);

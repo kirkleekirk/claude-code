@@ -141,10 +141,10 @@ function radioArm(J, S, w) {   // the right hand leaves the rim backwards, goes 
 const SUBS = { line: null, i: -1, t: 0, radio: false };
 function subSay(who, text, times, sec, wait = 0, radio = false) {   // times: [length, start of every sentence…] or nothing
   const q = text.split(/(?<=[.!?])\s+/).filter(Boolean), n = text.length, P = []; let c = 0; q.forEach((s, i) => { const t = times?.[i + 1] ?? c / n * sec, l = P.at(-1); c += s.length; if (l && l[1].length + s.length < 84 && t - l[2] < s.length * 0.03 + 0.28) l[1] += ' ' + s; else P.push([t, s, 0]); P.at(-1)[2] = t + s.length / 15.5; });
-  SUBS.line = { who, P, end: sec + 0.5 }; SUBS.i = -1; SUBS.t = -wait; SUBS.radio = radio;
+  SUBS.line = { who, P, end: sec + 0.5 }; SUBS.i = -1; SUBS.t = -wait; SUBS.radio = radio === true; SUBS.soft = radio === 'whisper';
 }
 function subOff() { SUBS.line = null; SUBS.radio = false; }
 function subStep(dt) {   // from updateHUD
   const S = SUBS, L = S.line, el = S.el ??= $('subs'); let i = -1; if (L) { S.t += dt; if (S.t > L.end) subOff(); else if (SETTINGS.subs !== false && (!S.radio || RADIO.heard > 0.25)) while (i + 1 < L.P.length && L.P[i + 1][0] <= S.t + 0.04) i++; }
-  const key = i < 0 ? null : L.P[i]; if (key === S.key) return; S.key = key; el.classList.toggle('on', !!key); if (key) { el.replaceChildren(); if (L.who) { const b = document.createElement('b'); b.textContent = L.who; el.append(b); } el.append(key[1]); el.classList.toggle('radio', S.radio); }
+  const key = i < 0 ? null : L.P[i]; if (key === S.key) return; S.key = key; el.classList.toggle('on', !!key); if (key) { el.replaceChildren(); if (L.who) { const b = document.createElement('b'); b.textContent = L.who; el.append(b); } el.append(key[1]); el.classList.toggle('radio', S.radio); el.classList.toggle('soft', !!S.soft); }
 }

@@ -6,8 +6,10 @@
 #   go:1.5                           seconds of play (60 steps a second)
 #   turn:0.8,-0.1                    turn the view by this (radians), at once
 #   view:0|1|2   aim:1|0   torch:1|0
+#   hud:name                         a picture with everything that is written on the screen (ALRGAR_TOUCH=1: as on a phone)
+#   raw:name                         a picture of what is there (after a run: that placed the camera and called renderFrame)
 #   snap:name                        a picture;  strip:name,n,dt  n pictures dt apart
-#   side:name,n,dt,angle,dist[,h]    the same, seen from outside: angle from his front, distance, height of the camera
+#   side:name,n,dt,angle,dist[,h[,y[,lens]]]   the same, seen from outside: angle from his front (positive: from his left), distance, height of the camera, height it looks at, lens
 #   car0:x,z,yaw[,hour[,rain[,fog]]] the empty Deacon stands there, and Wade beside it on the driver's side (then run:driveEnter())
 #   cside:name,n,dt,px,py,pz,ax,ay,az   n pictures dt apart from a point beside the Deacon toward another (its own space: x left, y up, z nose)
 #   run:<js>                         prints the answer
@@ -18,7 +20,7 @@ SETUP = '''window.HT = { play(s) { const n = Math.max(1, Math.round(s * 60)); fo
   put(x, y, z, yaw) { CAM.mode = 'walk'; HERO.view = HT.v ?? 0; CAM.yaw = yaw; CAM.pitch = -0.08; const g = y ?? groundHeight(x, z) ; camera.position.set(x, g + CAM.eye, z); camera.rotation.set(CAM.pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); FOREST.last.set(1e9, 0, 0); HERO.snap = true; updateUnder?.(true); return 1; },
   car(x, z, yaw) { if (DRIVE.on) driveQuit(); HT.put(x, null, z, yaw + Math.PI); HT.play(0.05); deaconPut(x, z, yaw); DRIVE.moved = true; HERO.view = HT.v ?? 0; driveEnter(true); return 1; },
   draw() { renderFrame(1 / 60); return 1; },
-  out(a, d, h, P) { const lp = flashlight.getWorldPosition(new THREE.Vector3()), lt = flashlight.target.getWorldPosition(new THREE.Vector3()), l0 = flashlight.position.clone(), t0 = flashlight.target.position.clone(), c = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, w = HERO.yaw + a; if (P) { carP(P[0], P[1], P[2], camera.position); camera.fov = 40; camera.lookAt(carP(P[3], P[4], P[5], new THREE.Vector3())); } else { camera.position.set(HERO.p.x + Math.sin(w) * d, HERO.p.y + h, HERO.p.z + Math.cos(w) * d); camera.fov = 40; camera.lookAt(HERO.p.x, HERO.p.y + 0.95, HERO.p.z); } camera.updateProjectionMatrix(); camera.updateMatrixWorld(); { const m = camera.matrixWorld.clone().invert(); flashlight.position.copy(lp).applyMatrix4(m); flashlight.target.position.copy(lt).applyMatrix4(m); camera.updateMatrixWorld(true); } renderFrame(1 / 60); flashlight.position.copy(l0); flashlight.target.position.copy(t0); camera.position.copy(c); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return 1; } }; 1'''
+  out(a, d, h, P, y = 0.95, lens = 40) { const lp = flashlight.getWorldPosition(new THREE.Vector3()), lt = flashlight.target.getWorldPosition(new THREE.Vector3()), l0 = flashlight.position.clone(), t0 = flashlight.target.position.clone(), c = camera.position.clone(), q = camera.quaternion.clone(), f = camera.fov, w = HERO.yaw + a; if (P) { carP(P[0], P[1], P[2], camera.position); camera.fov = 40; camera.lookAt(carP(P[3], P[4], P[5], new THREE.Vector3())); } else { camera.position.set(HERO.p.x + Math.sin(w) * d, HERO.p.y + h, HERO.p.z + Math.cos(w) * d); camera.fov = lens; camera.lookAt(HERO.p.x, HERO.p.y + y, HERO.p.z); } camera.updateProjectionMatrix(); camera.updateMatrixWorld(); { const m = camera.matrixWorld.clone().invert(); flashlight.position.copy(lp).applyMatrix4(m); flashlight.target.position.copy(lt).applyMatrix4(m); camera.updateMatrixWorld(true); } renderFrame(1 / 60); flashlight.position.copy(l0); flashlight.target.position.copy(t0); camera.position.copy(c); camera.quaternion.copy(q); camera.fov = f; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return 1; } }; 1'''
 async def main():
     out, w, h, preset, steps = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5:]; os.makedirs(out, exist_ok=True)
     async with async_playwright() as pw:
@@ -46,12 +48,14 @@ async def main():
             elif k == 'aim': await ev(f'HERO.aimOn = !!{v}; 1')
             elif k == 'torch': await ev(f'setFlash(!!{v}); 1')
             elif k == 'snap': await ev('HT.draw()'); await shot(v)
+            elif k == 'raw': await shot(v)
+            elif k == 'hud': await ev("(document.body.classList.remove('photo'), HT.draw(), updateHUD(0.1), 1)"); await asyncio.sleep(1.2); await shot(v); await ev("document.body.classList.add('photo')")
             elif k == 'strip':
                 n, c, d = v.split(','); 
                 for i in range(int(c)): await ev('HT.draw()'); await shot(f'{n}{i:02d}'); await ev(f'HT.play({d})')
             elif k == 'side':
-                q = v.split(','); n, c, d, a, r = q[0], int(q[1]), q[2], q[3], q[4]; hh = q[5] if len(q) > 5 else '1.1'
-                for i in range(c): await ev(f'HT.out({a},{r},{hh})'); await shot(f'{n}{i:02d}'); await ev(f'HT.play({d})')
+                q = v.split(','); n, c, d, a, r = q[0], int(q[1]), q[2], q[3], q[4]; hh = q[5] if len(q) > 5 else '1.1'; yl = ', null, ' + ', '.join(q[6:8]) if len(q) > 6 else ''
+                for i in range(c): await ev(f'HT.out({a},{r},{hh}{yl})'); await shot(f'{n}{i:02d}'); await ev(f'HT.play({d})')
             elif k == 'run': print('run ->', (await ev(v))[:1500], flush=True)
             if time.time() - t1 > 6: print(k, v[:30], round(time.time() - t1, 1), 's', flush=True)
         print('\n'.join([l for l in logs if 'error' in l.lower() or 'warn' in l.lower()][:12])); await b.close()

@@ -1,10 +1,11 @@
 # Speaks the lines of the game with Kokoro-82M v1.0, an open speech model (Apache 2.0), and packs them small.
-#   python tools/make_voices.py [ID,ID…]      -> assets/voice/<ID>.ogg   (all lines of src/09ab_radio_script.js that have none yet, or the ones named)
+#   python tools/make_voices.py [ID,ID…]      -> assets/voice/<ID>.ogg   (all lines of the SCRIPTS below that have none yet, or the ones named)
 #   It also writes src/09ac_radio_times.js: how long each line is and when each of its sentences starts, for the subtitles.
 # Needs: pip install onnxruntime numpy soundfile pyworld misaki spacy num2words phonemizer-fork espeakng-loader "setuptools<81", ffmpeg, and in the folder ALRGAR_VOICE:
 #   kokoro.onnx, voices.bin (kokoro-onnx format), vocab.json (the "vocab" of the model's config.json) and spacy/ (the model en_core_web_sm, unpacked)
 import sys, os, re, io, json, zipfile, subprocess, pathlib
 import numpy as np
+SCRIPTS = ['src/09ab_radio_script.js', 'src/08ga_whispers.js']   # tables of lines, plain JSON between two marks
 K = os.environ['ALRGAR_VOICE']; ROOT = pathlib.Path(__file__).resolve().parent.parent; OUT = ROOT / 'assets/voice'; SR = 24000
 # who: voices and their shares, speed, pitch (1 = as recorded; the mouth grows or shrinks with it), what the line went through
 WHO = {
@@ -14,11 +15,13 @@ WHO = {
     'olsen': ('am_echo*0.7+am_onyx*0.3', 0.92, 0.94, 'mic'), 'rook': ('am_adam*0.7+am_michael*0.3', 0.95, 0.99, 'mic'), 'june': ('af_sarah*0.6+af_sky*0.4', 1.1, 1.0, 'mic'),
     'realtor': ('af_jessica*0.6+af_aoede*0.4', 1.0, 1.02, 'mic'), 'joy': ('af_heart', 0.82, 1.0, 'mic'), 'todd': ('am_liam', 0.98, 1.05, 'mic'), 'girl': ('af_nicole*0.35+af_sky*0.65', 0.74, 1.2, 'mic'),
     'gus': ('am_santa*0.45+am_adam*0.55', 0.92, 0.9, 'tape'),
+    'breath': ('af_nicole*0.8+af_sky*0.2', 0.8, 1.0, 'whisper'), 'danny': ('am_liam*0.7+am_puck*0.3', 0.84, 1.04, 'whisper'), 'low': ('am_onyx*0.6+am_adam*0.4', 0.78, 0.94, 'whisper'),   # nobody is there
 }
 FX = {
     'mic': 'highpass=f=70,equalizer=f=190:t=q:w=0.9:g=2.5,equalizer=f=3400:t=q:w=0.9:g=2,acompressor=threshold=-24dB:ratio=3.5:attack=6:release=120:makeup=6dB',
     'hot': 'highpass=f=90,equalizer=f=2600:t=q:w=0.8:g=4,acompressor=threshold=-30dB:ratio=7:attack=3:release=70:makeup=12dB',
     'phone': 'highpass=f=330:p=2,lowpass=f=3300:p=2,equalizer=f=1500:t=q:w=0.8:g=4,acompressor=threshold=-26dB:ratio=5:attack=4:release=90:makeup=8dB,volume=0.86',
+    'whisper': 'highpass=f=420:p=2,equalizer=f=2700:t=q:w=0.9:g=4,equalizer=f=5200:t=q:w=0.9:g=3,acompressor=threshold=-28dB:ratio=3:attack=4:release=90:makeup=8dB',
     'tape': 'highpass=f=240:p=2,lowpass=f=3700:p=2,equalizer=f=900:t=q:w=0.9:g=3,vibrato=f=4.5:d=0.02,acompressor=threshold=-26dB:ratio=4:attack=5:release=110:makeup=7dB',
 }
 class Voices:
@@ -46,6 +49,9 @@ def gravel(x):   # an old smoker's voice: every second beat of the vocal cords i
     import pyworld as pw
     f, t = pw.harvest(x.astype(np.float64), SR, f0_floor=55, f0_ceil=300); ph = np.cumsum(np.interp(np.arange(len(x)) / SR, t, f)) / SR; r = np.random.default_rng(5); env = np.convolve(np.abs(x), np.ones(400) / 400, 'same'); n = np.convolve(r.standard_normal(len(x)), [0.5, 0, -0.5], 'same')
     on = np.interp(np.arange(len(x)) / SR, t, (f > 0).astype(float)); return (x * (1 - 0.30 * on * (0.5 - 0.5 * np.cos(np.pi * ph * 2 / 2))) + 0.22 * env * n).astype(np.float32)
+def whisper(x):   # the same mouth, but breath in place of the vocal cords
+    import pyworld as pw
+    x = x.astype(np.float64); f, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=420); sp = pw.cheaptrick(x, f, t, SR); y = pw.synthesize(np.zeros_like(f), sp, np.ones_like(sp), SR); n = min(len(x), len(y)); return (y[:n] / max(1e-6, np.abs(y).max()) * 0.8).astype(np.float32)
 def line(v, who, text):
     voice, speed, pitch, fx = WHO[who]; out = []; marks = []; at = 0   # marks: letters spoken so far, seconds
     for bit in re.split(r'(\||\[\d*\.?\d+\])', text):
@@ -53,7 +59,7 @@ def line(v, who, text):
         if not bit: continue
         if bit == '|': out.append(np.zeros(int(0.22 * SR), np.float32)); continue
         if bit[0] == '[': out.append(np.zeros(int(float(bit[1:-1]) * SR), np.float32)); continue
-        x, _ = v.say(bit, voice, speed / pitch); x = trim(x); t = sum(map(len, out)) / SR / pitch; marks += [(at, t), (at + len(only(bit)), t + len(x) / SR / pitch)]; at += len(only(bit)); out.append(gravel(x) if who == 'gus' else x)
+        x, _ = v.say(bit, voice, speed / pitch); x = trim(x); t = sum(map(len, out)) / SR / pitch; marks += [(at, t), (at + len(only(bit)), t + len(x) / SR / pitch)]; at += len(only(bit)); out.append(gravel(x) if who == 'gus' else whisper(x) if fx == 'whisper' else x)
     return np.concatenate(out), pitch, fx, marks
 only = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
 def times(shown, marks, sec):   # when each sentence of the subtitle starts. Shown and spoken text have the same letters, so counting letters finds the place
@@ -66,7 +72,7 @@ def write(k, x, pitch, fx, _=0, kbps=15):
     e = np.convolve(y ** 2, np.ones(2400) / 2400, 'same'); loud = np.sqrt(e[e > e.max() * 0.03].mean()); y *= 0.16 / loud; y = np.tanh(y * 1.02) * 0.98   # all lines equally loud while somebody speaks
     f = OUT / f'{k}.ogg'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', f'{kbps}k', '-vbr', 'on', '-application', 'voip', '-cutoff', '8000', '-frame_duration', '60', '-map_metadata', '-1', '-fflags', '+bitexact', str(f)], input=y.astype(np.float32).tobytes(), check=True); return f.stat().st_size, len(y) / SR
 if __name__ == '__main__':
-    L = json.loads((ROOT / 'src/09ab_radio_script.js').read_text().split('/*JSON*/')[1]); OUT.mkdir(exist_ok=True); want = sys.argv[1].split(',') if len(sys.argv) > 1 else [k for k in L if not (OUT / f'{k}.ogg').exists()]; v = Voices(); size = sec = 0
+    L = {k: q for f in SCRIPTS for k, q in json.loads((ROOT / f).read_text().split('/*JSON*/')[1]).items()}; OUT.mkdir(exist_ok=True); want = sys.argv[1].split(',') if len(sys.argv) > 1 else [k for k in L if not (OUT / f'{k}.ogg').exists()]; v = Voices(); size = sec = 0
     TF = ROOT / 'src/09ac_radio_times.js'; T = json.loads(TF.read_text().split('/*JSON*/')[1]) if TF.exists() else {}
     for k in want: a = line(v, L[k][0], L[k][-1]); b, s = write(k, *a); size += b; sec += s; T[k] = times(L[k][1], a[3], s); print(f'{k:14}{s:6.1f} s {b / 1024:6.1f} KB', T[k][1:], flush=True)
     TF.write_text('// Written by tools/make_voices.py: id: [seconds, start of each sentence of the subtitle…]\nconst RADIO_TIMES = /*JSON*/' + json.dumps({k: T[k] for k in L if k in T}).replace('], ', '],\n') + '/*JSON*/;\n'); print(f'{len(want)} lines, {sec:.0f} s, {size / 1024:.0f} KB')
