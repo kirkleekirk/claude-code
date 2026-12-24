@@ -114,7 +114,7 @@ function heroCamera(dt) {
   H.boom = H.snap ? free : free < H.boom ? Math.min(lerp(H.boom, free, ex(16)), free + 0.1) : lerp(H.boom, free, ex(3)); H.snap = false;
   camera.position.set(sx - fx * H.boom, y - fy * H.boom, sz - fz * H.boom); { const g = groundHeight(camera.position.x, camera.position.z, ME.y - C.eye + 0.9) + 0.2; if (camera.position.y < g) camera.position.y = g; }
   const s = 0.0016 + 0.0014 * run + 0.0006 * H.wind, w = (n, o) => Math.sin(t * n + o) * 0.6 + Math.sin(t * n * 2.13 + o * 1.7) * 0.4;   // nobody holds a camera quite still
-  camera.rotation.set(C.pitch + s * w(0.71, 1) + 0.0022 * run * Math.sin(H.ph * 12.566), C.yaw + s * w(0.53, 4), s * 0.9 * w(0.43, 2) + 0.004 * run * Math.sin(H.ph * 6.2832) - H.bank * 0.06, 'YXZ'); camera.updateMatrixWorld(); H.cam.copy(camera.position); heroTorch();
+  camera.rotation.set(C.pitch + s * w(0.71, 1) + 0.0022 * run * Math.sin(H.ph * 12.566), C.yaw + s * w(0.53, 4), s * 0.9 * w(0.43, 2) + 0.004 * run * Math.sin(H.ph * 6.2832) - H.bank * 0.06, 'YXZ'); camBlend(dt); camera.updateMatrixWorld(); H.cam.copy(camera.position); heroTorch();
 }
 const _tA = new THREE.Vector3(), _tB = new THREE.Vector3(), _tM = new THREE.Matrix4();
 function heroTorch() {   // the light leaves his hand, not the lens, and lands where you look (as far as his arm can turn)
@@ -137,7 +137,7 @@ function torchRoom() {   // indoors the spot on the wall lights the rest of the 
 function heroBone(b, x, y, z, out) { const D = FOLK.data, o = HERO.row * FOLK.W * 4 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }
 function heroTooClose() { const dx = camera.position.x - HERO.p.x, dz = camera.position.z - HERO.p.z, d = Math.hypot(dx, dz); return camera.position.y - HERO.p.y < 2.1 && (d < 0.36 || (d < 0.9 && dx * Math.sin(CAM.yaw) + dz * Math.cos(CAM.yaw) < 0.42)); }   // no room for the camera: you see through his eyes for a moment
 function drawHero(t) {   // from updatePeople, among the others
-  const H = HERO; if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
+  const H = HERO; if (DRIVE.on && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
   if (!FOLK.on) { drawPerson(H.body, t); H.hand.set(H.p.x + Math.sin(H.yaw) * 0.4, H.p.y + 1.15, H.p.z + Math.cos(H.yaw) * 0.4); return; }
   H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); const e = FOLK.kinds[H.body.kind].ends[1]; heroBone(10, e[0] + 0.012, e[1] + 0.045, e[2] + 0.02, H.hand);
   if (H.torch > 0.35) { _tA.copy(H.beam); _tB.set(0, 1, 0).cross(_tA).normalize(); const up = _hw.crossVectors(_tA, _tB); _tM.makeBasis(_tB, up, _tA).setPosition(H.hand.x - _tA.x * 0.06, H.hand.y - _tA.y * 0.06, H.hand.z - _tA.z * 0.06); FOLK.prop('torch', _tM); }
@@ -149,15 +149,19 @@ function readPad(dt) {
   let g = null; try { for (const q of navigator.getGamepads?.() || []) if (q && q.connected && q.axes.length >= 4) { g = q; break; } } catch (e) { } if (!g) { if (PAD.on) { PAD.on = false; PAD.x = PAD.y = PAD.lx = PAD.ly = 0; PAD.run = false; HERO.aimOn = false; } return; } PAD.on = true;
   const dead = (x, y) => { const l = Math.hypot(x, y), k = l < 0.16 ? 0 : Math.min(1, (l - 0.16) / 0.8) / l; return [x * k, y * k]; }, [mx, my] = dead(g.axes[0], g.axes[1]), [lx, ly] = dead(g.axes[2], g.axes[3]), b = (i) => (g.buttons[i]?.value ?? 0) > 0.4, hit = (i) => b(i) && !PAD.was[i];
   PAD.x = mx; PAD.y = -my; if (lx || ly) { const k = lerp(2.7, 1.3, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * 0.7 * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
-  if (mx || my) CAM.soft = true; if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) useIt(); if (hit(3) || hit(12)) setFlash(!flashOn); if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
+  if (mx || my) CAM.soft = true;
+  if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
+  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) useIt(); if (hit(3) || hit(12)) setFlash(!flashOn); if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
 const ACTIONS = [], USE = { a: null, d: 0 };
 function findUse() {
-  let best = null, bd = 1e9; if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0); if (s < bd) { bd = s; best = a; } }
+  let best = null, bd = 1e9; if (DRIVE.on) best = Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null; else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0); if (s < bd) { bd = s; best = a; } }
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : ''; if (best !== USE.a || label !== USE.label) { USE.a = best; USE.label = label; const el = $('use'); el.classList.toggle('on', !!best); if (best) $('useText').textContent = label; }
 }
-function useIt() { if (USE.a && !HERO.locked) USE.a.run(); }
-const VIEWS = ['Close behind', 'Further back', 'Through his eyes'];
-function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }
+const GETOUT = { label: 'Get out', run: () => driveOut() };
+function lightKey() { if (DRIVE.on) carLights(); else setFlash(!flashOn); }
+function useIt() { if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
+const VIEWS = ['Close behind', 'Further back', 'Through his eyes'], CARVIEWS = ['Behind the car', 'Further back', 'At the wheel'];
+function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (DRIVE.on) { H.snap = true; H.quiet = 9; showToast(CARVIEWS[H.view]); return; } if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }

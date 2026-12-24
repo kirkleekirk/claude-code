@@ -33,7 +33,9 @@ function updateCamera(dt) {
   let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x + PAD.x;
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
   const run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
-  const fly = CAM.mode === 'fly'; if (!fly && HERO.view !== 2) { heroStep(dt, f, s, !!run); return; }   // behind him: 08a_player.js. Below: the free camera, and through his eyes
+  const fly = CAM.mode === 'fly'; if (DRIVE.wantIn && !fly) { DRIVE.wantIn = false; driveEnter(true); }
+  if (DRIVE.on) { if (fly) driveQuit(); else if (driveStep(dt, f, s)) return; }   // at the wheel: 08e_deacon.js
+  if (!fly && HERO.view !== 2) { heroStep(dt, f, s, !!run); return; }   // behind him: 08a_player.js. Below: the free camera, and through his eyes
   const speed = fly ? (run ? 45 : 10) : (run ? 5.4 : 1.75);
   _fwd.set(-Math.sin(CAM.yaw), 0, -Math.cos(CAM.yaw)); _right.set(-_fwd.z, 0, _fwd.x);
   _mv.set(0, 0, 0).addScaledVector(_fwd, f).addScaledVector(_right, s);
@@ -154,7 +156,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV' && !e.repeat) nextView();
   if (e.code === 'KeyE' && !e.repeat) useIt();
   if (e.code === 'KeyN' && !e.repeat) { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); showToast(CAM.mode === 'walk' ? 'Back on your feet' : 'Free camera'); }
-  if (e.code === 'KeyF') setFlash(!flashOn);
+  if (e.code === 'KeyF' && !e.repeat) lightKey();
   if (e.code === 'KeyP') document.body.classList.toggle('photo');
   if (e.code === 'KeyT') { STATE.rain = STATE.rain < 0.05 ? 0.35 : STATE.rain < 0.5 ? 0.7 : STATE.rain < 0.85 ? 1.0 : 0; syncUI(); showToast(`Rain ${Math.round(STATE.rain * 100)}%`); }
   if (e.code === 'BracketRight') { STATE.hour = (STATE.hour + 1) % 24; syncUI(); }
@@ -186,8 +188,9 @@ addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; });
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   const hold = (id, v) => { const b = document.getElementById(id); b.addEventListener('touchstart', (e) => { CAM.upDown = v; e.preventDefault(); e.stopPropagation(); }, { passive: false }); b.addEventListener('touchend', () => { CAM.upDown = 0; }); };
   hold('tUp', 1); hold('tDown', -1);
+  for (const [id, key, v] of [['tGas', 'gas', 1], ['tBrake', 'brk', 1], ['tHand', 'hand', true]]) { const b = document.getElementById(id), set = (on) => { DRIVE.touch[key] = on ? v : typeof v === 'number' ? 0 : false; b.classList.toggle('lit', on); }; b.addEventListener('touchstart', (e) => { set(true); e.preventDefault(); e.stopPropagation(); }, { passive: false }); for (const q of ['touchend', 'touchcancel']) b.addEventListener(q, () => set(false)); }
   const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
-  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', () => setFlash(!flashOn)); tap('tView', nextView); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt);
+  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt);
 })();
 
 // =====================================================================================

@@ -131,8 +131,8 @@ function bakeStep(kind) {
   else { thump(0, 76, 0.034, 0.38); burst(0, 0.055, 0.55, 260, 3000); burst(toe, 0.075, 0.46, 800, 6000); grains(7, 0.24, 0.3, 1700, 8000); }   // grass
   let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= 0.8 / mx * Math.min(1, (n - i) / 400); return b;
 }
-function footing() {   // what is under the shoes
-  const c = ME, x = c.x, z = c.z, foot = c.y - CAM.eye, M = MOTEL, I = MILL.inside;
+function footing(x = ME.x, z = ME.z, foot = ME.y - CAM.eye) {   // what is under the shoes, or the tyres
+  const M = MOTEL, I = MILL.inside;
   if (M.in9) return 'carpet'; if (CABIN.in) return 'wood'; if (STATE.indoor) return 'floor'; if (I && x > I.x0 && x < I.x1 && z > I.z0 && z < I.z1) return 'concrete';
   const g = drawnHeight(x, z), n = nearestRoad(x, z), on = n && n.d < n.half + 0.1, core = coreMask(x, z), top = on ? Math.max(g, n.y) : g;
   if (foot > top + 0.3) return core > 0.6 ? 'concrete' : 'wood'; if (on) return n.style === 'gravel' ? 'gravel' : 'asphalt'; if (core > 0.9 && Math.abs(x) < 6.4) return 'asphalt';

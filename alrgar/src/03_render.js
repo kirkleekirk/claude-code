@@ -24,7 +24,7 @@ const LAYER_RAIN = 1, LAYER_GROUND = 2, LAYER_FINE = 3;   // not in the mirror o
 
 // ---------- global shared uniforms ----------
 const U = {
-  time: { value: 0 }, wet: { value: 0.85 }, rain: { value: 0.5 }, pudTh: { value: 0.52 }, noise: { value: null },
+  carI: { value: new THREE.Matrix4().makeTranslation(0, -900, 0) }, time: { value: 0 }, wet: { value: 0.85 }, rain: { value: 0.5 }, pudTh: { value: 0.52 }, noise: { value: null },
   reflTex: { value: null }, reflMat: { value: new THREE.Matrix4() }, reflOn: { value: 0 }, reflY: { value: 0.0 },
   wind: { value: new THREE.Vector2(1.4, 0.5) }, night: { value: 0 }, windows: { value: 0 },
 };
@@ -107,15 +107,17 @@ const LIGHT_CORE_R2 = 1.1;
 
 // A car has two headlamps, not one in the middle of its bumper: a spot light marked with CAR_DECAY is split into a left and a right lamp of half the strength, so a wet road shows two streaks.
 const CAR_DECAY = 2.001, CAR_LAMP_X = 0.66;
+// And it is a dipped beam, not a torch: the brightest band lies just under the horizon, so the road is lit evenly from the bumper out to forty metres; above that line only a little spills up the trees. rho: how far above the middle of the beam, az: how far to the side, nl: how squarely the light falls on the surface
+const CAR_BEAM = (rho, az, nl) => `mix( mix( 0.65, 0.65 + 3.0 * exp( - 18.0 * ${az} * ${az} ), smoothstep( 0.0, 0.075, ${rho} ) ), 0.2, smoothstep( 0.084, 0.115, ${rho} ) ) * inversesqrt( clamp( ${nl}, 0.02, 1.0 ) )`;   /* the last part gives flat ground a larger share than a white mailbox, or the box burns out before the road shows */
 { const k = 'lights_fragment_begin', src = THREE.ShaderChunk[k], at = src.indexOf('SpotLight spotLight;'), info = 'getSpotLightInfo( spotLight, geometryPosition, directLight );', re = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   let q = src.slice(at); const ok = at > 0 && q.includes(info) && q.includes(re);
   if (ok) {
     q = q.replace('SpotLight spotLight;', 'SpotLight spotLight; bool carLamps; vec3 lampSide;')
       .replace(info, `carLamps = spotLight.decay > 2.0005; lampSide = carLamps ? normalize( cross( spotLight.direction, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) * ${CAR_LAMP_X.toFixed(2)} : vec3( 0.0 ); spotLight.position += lampSide;
 		${info}
-		if ( carLamps ) directLight.color *= 0.5;`)
+		if ( carLamps ) { float rho = dot( spotLight.direction - directLight.direction, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ); float az = dot( directLight.direction, lampSide ) * ${(1 / CAR_LAMP_X).toFixed(3)}; directLight.color *= 0.5 * ${CAR_BEAM('rho', 'az', 'dot( geometryNormal, directLight.direction )')}; }`)
       .replace(re, `${re}
-		if ( carLamps ) { spotLight.position -= 2.0 * lampSide; ${info} directLight.color *= 0.5; ${re} }`);
+		if ( carLamps ) { spotLight.position -= 2.0 * lampSide; ${info} float rho = dot( spotLight.direction - directLight.direction, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ); float az = dot( directLight.direction, lampSide ) * ${(1 / CAR_LAMP_X).toFixed(3)}; directLight.color *= 0.5 * ${CAR_BEAM('rho', 'az', 'dot( geometryNormal, directLight.direction )')}; ${re} }`);
     THREE.ShaderChunk[k] = src.slice(0, at) + q;
   } else console.warn('car lamp patch skipped: three.js changed its light chunk'); }
 
@@ -243,10 +245,16 @@ function updateGlints() {
   L.sort((a, b) => b.s - a.s); const cut = L.length > N ? L[N].s : 0, n = Math.min(N, L.length); u.uGlN.value = n;
   for (let i = 0; i < n; i++) { const g = L[i], k = g.k * dim * clamp((g.s - cut) / (g.s * 0.35), 0, 1); u.uGlP.value[i].set(g.c.x, g.c.y, g.c.z, g.w); u.uGlD.value[i].set(g.r.x, g.r.z, g.h, g.i * k); u.uGlT.value[i].set(...g.uv); u.uGlC.value[i].set(g.color.r * k, g.color.g * k, g.color.b * k); }   // the weakest fades out before another takes its place
 }
-const WETGLOW_GLSL = `
+// The Deacon stands between the wet road and whatever would shine in it: from p, looking along d, how much gets past its body and its cabin (0 to 1)
+const CARSEE_GLSL = `
+  uniform mat4 uCarI;
+  float carSlab( vec3 o, vec3 m, vec3 c, vec3 h ) { vec3 n = m * ( o - c ), k = abs( m ) * h, a = - n - k, b = k - n; float t = max( max( max( a.x, a.y ), a.z ), 0.0 ); return smoothstep( - 0.05, 0.3 + 0.32 * t, min( min( b.x, b.y ), b.z ) - t ); }
+  float carSee( vec3 p, vec3 d ) { vec3 o = ( uCarI * vec4( p, 1.0 ) ).xyz; if ( dot( o.xz, o.xz ) > 200.0 || abs( o.y ) > 3.0 ) return 1.0;
+    vec3 r = mat3( uCarI ) * d; r += ( 1.0 - step( 1e-4, abs( r ) ) ) * 1e-4; vec3 m = 1.0 / r; return ( 1.0 - carSlab( o, m, vec3( 0.0, 0.63, 0.0 ), vec3( 0.96, 0.33, 2.6 ) ) ) * ( 1.0 - carSlab( o, m, vec3( 0.0, 1.12, - 0.6 ), vec3( 0.7, 0.2, 1.1 ) ) ); }`;
+const WETGLOW_GLSL = CARSEE_GLSL + `
   uniform int uGlN; uniform vec4 uGlP[ ${WETGLOW.MAX} ]; uniform vec4 uGlD[ ${WETGLOW.MAX} ]; uniform vec3 uGlC[ ${WETGLOW.MAX} ]; uniform vec4 uGlT[ ${WETGLOW.MAX} ]; uniform sampler2D uGlTex;
   vec3 wetGlints( vec3 p, vec3 R, float nv, float sp ) {
-    vec3 s = vec3( 0.0 );
+    vec3 s = vec3( 0.0 ); float see = carSee( p, R );
     for ( int i = 0; i < ${WETGLOW.MAX}; i ++ ) {
       if ( i >= uGlN ) break; vec4 a = uGlP[ i ], b = uGlD[ i ]; vec3 n = vec3( - b.y, 0.0, b.x ); float dn = dot( R, n ), dp = dot( a.xyz - p, n ); if ( dp > - 0.05 || dn > - 0.02 ) continue;
       float t = dp / dn; vec3 h = p + R * t - a.xyz; float wv = 0.04 + t * sp, wu = 0.04 + t * sp * ( 0.26 + nv );   // a tilted facet moves the picture far up and down but little sideways
@@ -256,7 +264,7 @@ const WETGLOW_GLSL = `
         if ( q.z > q.x ) { vec3 tx = textureLod( uGlTex, mix( q.xy, q.zw, m ), clamp( log2( 60.0 * wv / b.z + 1.0 ) - 1.0, 0.0, 4.0 ) ).rgb; c = mix( c, tx * tx * b.w, sharp ); }
         else { float f = abs( fract( m.x * q.y ) - 0.5 ) * 2.0, nz = textureLod( uNoise, vec2( m.x * a.w * 0.11 + a.x * 0.07, m.y * 0.16 + a.z * 0.07 ), 0.0 ).g; c *= mix( 1.0, ( 1.0 - 0.85 * smoothstep( 0.88, 0.95, f ) ) * ( 0.3 + 1.1 * smoothstep( 0.1, 1.0, m.y ) ) * ( 0.35 + 1.3 * smoothstep( 0.3, 0.7, nz ) ), sharp ); }
       }
-      s += c * ( 1.0 - smoothstep( - wu, wu, abs( dot( h.xz, b.xy ) ) - a.w ) ) * ( 1.0 - smoothstep( - wv, wv, abs( h.y ) - b.z ) ) * ( a.w / ( a.w + wu ) ) * ( b.z / ( b.z + wv ) );
+      s += c * ( uGlT[ i ].z < - 2.5 ? 1.0 : see ) * ( 1.0 - smoothstep( - wu, wu, abs( dot( h.xz, b.xy ) ) - a.w ) ) * ( 1.0 - smoothstep( - wv, wv, abs( h.y ) - b.z ) ) * ( a.w / ( a.w + wu ) ) * ( b.z / ( b.z + wv ) );
     }
     return s;
   }`;
@@ -277,7 +285,7 @@ function wetMat(o = {}) {
   m.defines.RIPPLE_LAYERS = ripples; if (wear) m.defines.ROAD_WEAR = 1;   // set here, not in onBeforeCompile: a define that appears while a program is built makes three.js build it a second time
   m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : film ? 'F' : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? (o.fray >= 0.5 ? 'F' : 'f') + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u, { uNightW: U.night });
+    Object.assign(sh.uniforms, { uCarI: U.carI, uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u, { uNightW: U.night });
     if (o.fray) sh.uniforms.uFray = { value: +o.fray }; sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
     if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1; if (oxide) sh.uniforms.tRust = { value: SCAN.rust.map };
     sh.vertexShader = sh.vertexShader
@@ -382,7 +390,7 @@ function wetMat(o = {}) {
           float sky = smoothstep( 0.02 + 0.2 * hn, 0.2 + 0.34 * hn, rW.y );
           ${mark ? `{ vec2 px = dFdx( vWP.xz ), py = dFdy( vWP.xz ); float ax = dFdx( vRoadUV.y ), ay = dFdy( vRoadUV.y ); vec2 rd = normalize( vec2( py.y * ax - px.y * ay, px.x * ay - py.x * ax ) + 1e-9 ), rh = rW.xz / max( length( rW.xz ), 1e-4 );
             float hi = 0.025 + 0.62 * abs( rh.x * rd.y - rh.y * rd.x ) * ( 0.55 + 0.9 * hn ); sky = smoothstep( hi * 0.72, hi + 0.05, rW.y ); }   /* along a road the sky is open nearly down to the horizon */` : ''}
-          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${film ? ' reflectedLight.indirectSpecular *= mix( 1.0, 0.3 + 0.7 * max( filmR, puddle ), wetF );' : ''}${glint ? ' reflectedLight.directSpecular *= 1.0 - 0.93 * ( 1.0 - smoothstep( 0.05, 0.5, uNightW ) );   /* no sun through this cloud: wet ground mirrors the grey sky, never a bright disc */ reflectedLight.directDiffuse *= 1.0 - 0.64 * smoothstep( 0.0, 0.5, uNightW ) * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
+          reflectedLight.indirectSpecular *= mix( 1.0, mix( 0.16, 1.0, sky ), max( max( puddle, filmR ), wetF * 0.7 ) );${film ? ' reflectedLight.indirectSpecular *= mix( 1.0, 0.3 + 0.7 * max( filmR, puddle ), wetF );' : ''}${glint ? ' { float cs = carSee( vWP, rW ); reflectedLight.indirectSpecular *= mix( 1.0, 0.1 + 0.9 * cs, max( max( puddle, filmR ), wetF * 0.7 ) ); reflectedLight.directSpecular *= mix( 1.0, cs, min( wetF, 1.0 ) ); }   /* the car is dark in the wet road, and hides the lamps behind it */ reflectedLight.directSpecular *= 1.0 - 0.93 * ( 1.0 - smoothstep( 0.05, 0.5, uNightW ) );   /* no sun through this cloud: wet ground mirrors the grey sky, never a bright disc */ reflectedLight.directDiffuse *= 1.0 - 0.64 * smoothstep( 0.0, 0.5, uNightW ) * min( wetF, 1.0 );   /* lamp light sinks into soaked ground: at night it is nearly black, and what shines is the mirror in it (FARL does the same) */' : ''}${splat ? ' { float dull = mix( 1.0, 0.1, ( 1.0 - puddle ) * ( 1.0 - tide ) * smoothstep( 40.0, 180.0, length( vViewPosition ) ) ); { float cv = smoothstep( 0.5, 0.95, vMix.x ) * ( 1.0 - vMix.y ) * ( 1.0 - vMix.z ) * ( 1.0 - vMix.w ); dull *= mix( 1.0, 0.18, cv * ( 1.0 - 0.6 * puddle ) ); }   /* under the firs there is no sky to mirror */ reflectedLight.indirectSpecular *= dull; reflectedLight.directSpecular *= dull; }   /* far off, grass and brush stand up: wet as they are, a hillside does not mirror the sky */' : ''} }` : ''}
         #include <aomap_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${glint ? `
@@ -505,14 +513,14 @@ const _cf = new THREE.Vector3();
 function assignPool(pool, anchors) {
   const cp = camera.position; camera.getWorldDirection(_cf);
   const held = new Set(); for (const l of pool) if (l.userData.a && !l.userData.out) held.add(l.userData.a);
-  const scored = anchors.filter((a) => a.level > 0.01).map((a) => { const dx = a.pos.x - cp.x, dy = a.pos.y - cp.y, dz = a.pos.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); const front = (dx * _cf.x + dy * _cf.y + dz * _cf.z) / (d + 1e-3); return { a, s: d * (front < -0.2 ? 1.8 : 1.0) * (held.has(a) ? 0.7 : 1.0) }; }).sort((x, y) => x.s - y.s).slice(0, pool.length).map((x) => x.a);
+  const scored = anchors.filter((a) => a.level > 0.01).map((a) => { const dx = a.pos.x - cp.x, dy = a.pos.y - cp.y, dz = a.pos.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); const front = (dx * _cf.x + dy * _cf.y + dz * _cf.z) / (d + 1e-3); return { a, s: a.first ? -1 : d * (front < -0.2 ? 1.8 : 1.0) * (held.has(a) ? 0.7 : 1.0) }; }).sort((x, y) => x.s - y.s).slice(0, pool.length).map((x) => x.a);
   const want = new Set(scored);
   for (const l of pool) { const u = l.userData; if (!u.a) continue; if (want.has(u.a)) { u.out = false; want.delete(u.a); } else u.out = true; }   // a light that is no longer wanted dims out instead of snapping off
   for (const a of want) { const l = pool.find((x) => !x.userData.a); if (!l) break; l.userData.a = a; l.userData.f = 0; l.userData.out = false; }
 }
 function updateLightPool(dt) {
   LIGHTS.timer -= dt;
-  if (LIGHTS.timer <= 0) { LIGHTS.timer = 0.2; assignPool(LIGHTS.spots, LIGHTS.anchors.filter((a) => a.dir)); assignPool(LIGHTS.points, LIGHTS.anchors.filter((a) => !a.dir)); }
+  if (LIGHTS.timer <= 0) { LIGHTS.timer = 0.2; assignPool(LIGHTS.spots, LIGHTS.anchors.filter((a) => a.dir && a.kind !== 'tail')); assignPool(LIGHTS.points, LIGHTS.anchors.filter((a) => !a.dir && a.kind !== 'tail')); }
   for (const l of [...LIGHTS.spots, ...LIGHTS.points]) {
     const u = l.userData, a = u.a; l.visible = true;   // never hidden: a changing light count would recompile every lit material
     if (!a) { l.intensity = 0; continue; }

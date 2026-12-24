@@ -20,7 +20,7 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildMystery(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -55,7 +55,7 @@ function step(dt) {
   if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt);
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
-  updateFleet(); updateProps(); updateCivic();
+  updateDeacon(dt); updateFleet(); updateProps(); updateCivic();
   updateAudio(dt);
 }
 function renderFrame(dt) {
@@ -74,6 +74,8 @@ addEventListener('resize', () => onResize());
 const TEST_API = {
   shot(id) { applyShot(id); },
   set(o) { Object.assign(STATE, o); },
+  walk(x, z, yaw) { CAM.mode = 'walk'; heroAt(x, groundHeight(x, z) + CAM.eye, z, yaw); CAM.yaw = yaw + Math.PI; CAM.pitch = -0.08; HERO.snap = true; HERO.cam.copy(camera.position); FOREST.last.set(1e9, 0, 0); return [DRIVE.on, DRIVE.p.x, DRIVE.p.z, DRIVE.u, DRIVE.dmg]; },
+  car: () => [DRIVE.on, DRIVE.p.x, DRIVE.p.z, DRIVE.u, DRIVE.dmg, DRIVE.steer, HERO.view],
   pose(x, y, z, yaw, pitch) { camera.position.set(x, y, z); CAM.yaw = yaw; CAM.pitch = pitch; CAM.mode = 'fly'; camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); FOREST.last.set(1e9, 0, 0); },
   frame(dt = 0.5, n = 1) { for (let i = 0; i < n; i++) { step(dt); renderFrame(dt); } return renderer.info.render; },
   hide(what) { if (what === 'imp') FOREST.imp.visible = false; if (what === 'hi') FOREST.hi.forEach((h) => { h.visible = false; }); if (what === 'rain') { RAIN.mesh.visible = false; } },

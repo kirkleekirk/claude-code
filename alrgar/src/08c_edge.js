@@ -25,6 +25,7 @@ function updateEdge(dt) {
   E.blind = E.turn > 0 ? smooth(0, 0.8, E.turn) * (1 - smooth(1.05, 1.7, E.turn)) : 0;
 }
 function edgeReturn() {
+  if (DRIVE.on) { carReturn(); return; }
   const E = EDGE, p = ME; let b = E.back, hx, hz;
   const near = (x, z) => { let m = 1e12, r = null; for (const q of ROADS) for (const s of q.S) { const e = (s.x - x) ** 2 + (s.z - z) ** 2; if (e < m) { m = e; r = s; } } return [r, Math.sqrt(m)]; };
   if (!b) { const [r, m] = near(p.x, p.z), k = Math.min(1, 38 / m); b = [lerp(r.x, p.x, k), lerp(r.z, p.z, k)]; }

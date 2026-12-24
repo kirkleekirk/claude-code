@@ -31,38 +31,38 @@ function farInit() {
   FARL.lm = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `attribute vec3 iC, iH; attribute vec4 iP, iD, iL; attribute vec2 iW; flat varying vec4 vP, vD, vL; flat varying vec2 vW;
       void main() { vP = iP; vD = iD; vL = iL; vW = iW; gl_Position = projectionMatrix * viewMatrix * vec4( iC + position * iH, 1.0 ); }`,
-    fragmentShader: `uniform sampler2D tN, tScene; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK, uNightK; flat varying vec4 vP, vD, vL; flat varying vec2 vW;
+    fragmentShader: CARSEE_GLSL + `uniform sampler2D tN, tScene; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK, uNightK; flat varying vec4 vP, vD, vL; flat varying vec2 vW;
       void main() {
         vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 ) discard;
         vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); if ( d >= vP.w ) discard; L /= max( d, 1e-4 );
         float cut = d / vP.w; cut *= cut; cut = clamp( 1.0 - cut * cut, 0.0, 1.0 );
-        float e = cut * cut / ( pow( d, vW.y ) + ${LIGHT_CORE_R2.toFixed(2)} ); if ( vD.w > - 1.5 ) e *= smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); if ( e <= 0.0 ) discard;
+        float e = cut * cut / ( pow( d, abs( vW.y ) ) + ${LIGHT_CORE_R2.toFixed(2)} ); if ( vD.w > - 1.5 ) e *= smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); if ( vW.y > 2.0005 ) { float rho = - L.y - vD.y, az = dot( L.xz, normalize( vec2( - vD.z, vD.x ) ) ); e *= ${CAR_BEAM('rho', 'az', 'dot( q.xyz, L )')}; } if ( e <= 0.0 ) discard;
         float nl = dot( q.xyz, L ), sheen = 0.0, soak = 1.0;
-        if ( uWetK > 0.0 && q.y > 0.93 && nl > 0.0 ) {   // the lamp mirrored in a wet road, told as a share of what dark asphalt gives back
+        if ( uWetK > 0.0 && q.y > 0.93 && nl > 0.0 && vW.y > 0.0 ) {   // the lamp mirrored in a wet road, told as a share of what dark asphalt gives back
           vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.13, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
           sheen = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 42.0 * uWetK * smoothstep( 0.93, 0.99, q.y );
-          float shine = clamp( texture2D( tScene, uv ).a - 1.0, 0.0, 1.0 ); sheen *= shine; soak = 1.0 - 0.64 * uWetK * smoothstep( 0.0, 0.5, uNightK ) * step( 0.004, shine );   // wet ground tells how much it mirrors in the alpha of the picture; grass and dirt do not
+          float shine = clamp( texture2D( tScene, uv ).a - 1.0, 0.0, 1.0 ); sheen *= shine; if ( sheen > 0.0 ) sheen *= carSee( wp, vec3( - V.x, V.y, - V.z ) ); soak = 1.0 - 0.64 * uWetK * smoothstep( 0.0, 0.5, uNightK ) * step( 0.004, shine );   // wet ground tells how much it mirrors in the alpha of the picture; grass and dirt do not
         }
         float rough = smoothstep( 40.0, 160.0, q.w ); e *= mix( max( nl, 0.0 ) * soak, max( nl * 0.75 + 0.2, 0.0 ), rough ) + min( sheen, 6.0 );   // far off, leaves and twigs are smaller than a pixel: their facing averages out
         vec3 k = vL.rgb * e / ( uSkyE * mix( 0.16, 1.0, q.y * 0.5 + 0.5 ) + uFlatE );
         gl_FragColor = vec4( k * ( 1.0 - vW.x ), dot( k, vec3( 0.3, 0.6, 0.1 ) ) * vW.x );
       }` });
   // 2b: the long streak a lamp draws towards you on a wet road. It lies far outside the lamp's own pool of light, so it gets a strip of ground of its own, from the lamp to your feet; none where something stands in front of the lamp
-  const sg = FARL.sg = inst(box, [['iP', 4], ['iD', 4], ['iL', 4], ['iG', 4]]); u.uNoise = U.noise; u.uNightK = U.night;
+  const sg = FARL.sg = inst(box, [['iP', 4], ['iD', 4], ['iL', 4], ['iG', 4]]); u.uNoise = U.noise; u.uNightK = U.night; u.uCarI = U.carI;
   FARL.sm = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `attribute vec4 iP, iD, iL, iG; uniform sampler2D tN; uniform vec3 uCamPos, uFwd; flat varying vec4 vP, vD, vL; flat varying float vSee;
       void main() { vP = iP; vD = iD; vL = iL; vec4 c = projectionMatrix * viewMatrix * vec4( iP.xyz, 1.0 ); vec2 q = c.xy / max( c.w, 0.01 ) * 0.5 + 0.5; float see = 0.0, far = dot( iP.xyz - uCamPos, uFwd );
         for ( int k = 0; k < 5; k ++ ) { vec2 o = q + ( k == 0 ? vec2( 0.0 ) : vec2( k < 3 ? - 0.006 : 0.006, k % 2 == 0 ? 0.004 : - 0.012 ) ); float z = textureLod( tN, clamp( o, 0.002, 0.998 ), 0.0 ).w; see += z <= 0.0 || z > far - 1.6 ? 0.2 : 0.0; }
         vSee = c.w > 0.0 && abs( q.x - 0.5 ) < 0.5 && q.y > 0.0 && q.y < 1.0 ? smoothstep( 0.1, 0.7, see ) : iG.w; vec2 f = iP.xz - uCamPos.xz; float len = length( f ); f /= max( len, 0.01 );
         vec2 g = uCamPos.xz + f * len * 0.5 + f * position.x * ( len * 0.5 + 1.0 ) + vec2( - f.y, f.x ) * position.z * iG.z; gl_Position = projectionMatrix * viewMatrix * vec4( g.x, iG.x + position.y * iG.y, g.y, 1.0 ); }`,
-    fragmentShader: `uniform sampler2D tN, tScene, uNoise; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK; flat varying vec4 vP, vD, vL; flat varying float vSee;
+    fragmentShader: CARSEE_GLSL + `uniform sampler2D tN, tScene, uNoise; uniform mat4 uCamWorld; uniform vec2 uTexel, uTan; uniform vec3 uSkyE, uFlatE, uCamPos; uniform float uWetK; flat varying vec4 vP, vD, vL; flat varying float vSee;
       void main() {
         if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.8 ) discard;
         vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); L /= max( d, 1e-4 ); if ( L.y <= 0.0 ) discard;
         vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nl = L.y, nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.06, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
         float s = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 150.0;
         float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.8, 0.94, q.y ) * vSee;
-        vec4 sc = texture2D( tScene, uv ); s *= clamp( sc.a - 1.0, 0.0, 1.0 ); if ( s <= 0.0 ) discard; vec3 c = sc.rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) );
+        vec4 sc = texture2D( tScene, uv ); s *= clamp( sc.a - 1.0, 0.0, 1.0 ); if ( s > 0.0 ) s *= carSee( wp, vec3( - V.x, V.y, - V.z ) ); if ( s <= 0.0 ) discard; vec3 c = sc.rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) );
         s *= 0.6 + 0.8 * smoothstep( 0.3, 0.7, texture2D( uNoise, wp.xz * 0.37 ).g * 0.5 + texture2D( uNoise, wp.xz * 1.3 ).b * 0.5 ); float mp = max( sc.r, max( sc.g, sc.b ) ); vec3 k = vL.rgb * s * mx / ( 1.0 + 7.0 * mx ) / max( sc.rgb, vec3( 0.1 * mp + 1e-6 ) );   /* the picture is multiplied by this: take its own colour out, so the streak has the lamp's and nothing else */
          gl_FragColor = vec4( k * 60.0 / ( 60.0 + max( k.r, max( k.g, k.b ) ) ), 0.0 );
       }` });
@@ -102,7 +102,7 @@ function farGather() {   // which lamps, how bright, and the box each one can re
     if (D && dn > 0.6 && a.angle < 1.35) { if (a.gh === undefined) a.gh = Math.max(1, a.pos.y - drawnHeight(a.pos.x, a.pos.z)); const t = Math.min(R, (a.gh + 3.5) / dn), w = Math.min(R, t * Math.tan(a.angle)); cx += D.x * t / 2; cy += D.y * t / 2; cz += D.z * t / 2; hx = w + Math.abs(D.x) * t / 2; hy = dn * t / 2 + 0.4 + w * (1 - dn); hz = w + Math.abs(D.z) * t / 2; }
     else if (D) { const w = R * Math.min(1, Math.sin(Math.min(a.angle, 1.57))); cx += D.x * R / 2; cy += D.y * R / 2; cz += D.z * R / 2; hx = Math.abs(D.x) * R / 2 + w; hy = Math.min(w, 14); hz = Math.abs(D.z) * R / 2 + w; }
     if (I > 0.001) { const i3 = n * 3, i4 = n * 4; L.iC.put(i3, cx, cy, cz); L.iH.put(i3, hx, hy, hz); L.iP.put(i4, a.pos.x, a.pos.y, a.pos.z, R);
-      if (D) L.iD.put(i4, D.x, D.y, D.z, Math.cos(a.angle)); else L.iD.put(i4, 0, -1, 0, -2); L.iL.put(i4, a.color.r * I, a.color.g * I, a.color.b * I, D ? Math.cos(a.angle * (1 - a.penumbra)) : 0); L.iW.put(n * 2, a.real, a.kind === 'head' ? CAR_DECAY : 2); n++; }
+      if (D) L.iD.put(i4, D.x, D.y, D.z, Math.cos(a.angle)); else L.iD.put(i4, 0, -1, 0, -2); L.iL.put(i4, a.color.r * I, a.color.g * I, a.color.b * I, D ? Math.cos(a.angle * (1 - a.penumbra)) : 0); L.iW.put(n * 2, a.real, a.kind === 'head' ? CAR_DECAY : a.dull ? -2 : 2); n++; }
     const g = a.glow * lv * VOL.density * (a.kind === 'neon' ? 0.55 : 1) * (1 - (slot.get(a) || 0)); if (g > 1e-4 && ahead > 6 && fogLightPass.u.uStrength.value > 0) { const p = a.gpos || a.pos, i4 = h * 4; H.iP.put(i4, p.x, p.y, p.z, a.dir ? 9 : 5); if (D) H.iD.put(i4, D.x, D.y, D.z, Math.cos(Math.min(a.angle * 1.15, 1.5))); else H.iD.put(i4, 0, -1, 0, -2); H.iL.put(h * 3, a.color.r * g, a.color.g * g, a.color.b * g); h++; }
   }
   for (const [g, c] of [[FARL.lg, n], [FARL.hg, h]]) { g.instanceCount = c; for (const k in g.userData) { const a = g.userData[k]; a.clearUpdateRanges(); a.addUpdateRange(0, c * a.itemSize); a.needsUpdate = true; } } FARL.n = n; FARL.h = h;

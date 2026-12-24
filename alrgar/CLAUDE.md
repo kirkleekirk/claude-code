@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You now play as Wade Calloway in third person (`08a_player.js`). Driving the Deacon, the radio, combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Rain on the windshield, engine sound, doors, the radio, then combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -45,8 +45,9 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | `[` and `]` | Hour back and forward |
   | Tab | Panel (shots, time, weather) |
   | P | Photo mode (hides the UI) |
+  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, V camera (behind, further back, at the wheel), E get out |
   | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel |
-  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use |
+  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
 
@@ -72,8 +73,9 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/gait.js` | With `run_js.py`: **measures the walk.** `skate` (does the shoe on the ground slide?) must be 0.00 while walking, `steps/s` about 2, `jerk` below about 15 for walking. Replace `'__TOWN__'` by `'x'` to measure the townspeople. Run it after every change to poses or movement. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
-| `test/phone.py [play] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `lost` also takes the picture away and checks the way back. |
-| `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). |
+| `test/phone.py [play] [drive] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, uses the pedals, steers, brakes and gets out. `lost` also takes the picture away and checks the way back. |
+| `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `car:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). |
+| `test/drive.js`, `test/laps.js`, `test/crash.js`, `test/traffic.js`, `test/sidewalk.js` | With `run_js.py`: the Deacon's speed, brakes and turning circle; a robot driver along every road both ways; rough treatment at 22 places (never inside a wall, never under the ground); do the other cars and the people make room (`touching` and `people touched` must be about 0). Run them after changes to the car, colliders, traffic or walkers. |
 | `tools/measure_walls.js` + `tools/pack_walls.py` | Measures how high every collider really is and writes `src/04c_wall_heights.js`. Run again after moving or adding something solid; a collider without a height counts as 3 m. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. |
 
@@ -145,6 +147,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
 | `08a_player.js` | **Wade, the player.** `HERO` (place, speed, camera, flashlight), `ME` (his eyes), gait with feet on the ground (`heroPose`), camera arm (`heroCamera`, `boomClear`, `sameRoom`), flashlight from his hand (`heroTorch`), gamepad, `ACTIONS` (push `{at, r, label, on, run}` to offer something to use) |
+| `08e_deacon.js` | **The Deacon.** `DRIVE` (`D`) is its state, `DK` its measures. `carRun` moves it (four wheels on the ground, grip by surface in `GROUNDS`, handbrake), `carBump`/`boxHit` stop it at `COLLIDERS`, trunks and cars, `carCamera` follows, `drivePose` and `wadeAtWheel` seat Wade and lay his hands on the rim, `driveEnter`/`driveOut` change between walking and driving, `deaconInWay` tells the traffic about it, `carDodge` makes people step aside or walk round it. Left stuck and far away, it is towed back to Main Street |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `08b_title.js` | The title screen: slow live shots of the town behind the name (`TITLE.shots`), cut through black; `titleEnd` puts the player where they belong |
 | `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
@@ -298,6 +301,17 @@ These are learned the hard way. Follow them.
 - **Never play a walk as joint angles over a clock.** That was the first version, and Shneegle saw it at once: feet skate, slow walkers take tiny fast steps, a stop is a snap from one pose to another. Move the feet first (`07eb_walk.js`), then put hips and legs over them. Judge a walk by a film from the side (`side:` in `test/hero.py`), not by single pictures.
 - Every half-size pass has the same trap: contact shade (`AOV` in `03_render.js`) and far lamps both take the middle of a real pixel. Far lamp light on someone closer than 14 m is read with his own depth, or his outline gets a dotted line.
 
+### The car (phase B)
+
+- A car's lamps are a **dipped beam** (`CAR_BEAM` in `03_render.js`, used by the real lights and by `03c_farlights.js`): brightest just under the horizon, narrow, with a larger share for flat ground than for a white mailbox. A plain cone lights only the metre before the bumper.
+- The Deacon's lamps dim when something solid stands close ahead (`lampRoom`), or a parked car turns white. Its tail lamps are no real lights (kind `tail`, `dull`): a real point light draws one red blob in wet ground instead of two streaks.
+- `carSee` (`CARSEE_GLSL`) keeps street lamps from shining on wet ground through the car. Pass it to anything new that mirrors light on the ground.
+- Traffic asks `aheadOf` for whoever is in its lane, on any route. Integrate `c.s` with the speed after braking, or waiting cars creep.
+- Mailboxes go through `offRoad(x, z, gap)`; nothing thin may stand closer than 35 cm to asphalt.
+- Someone who goes round the parked car picks a side once per pass and works out the distance from their own path all the time. A distance remembered from the way there points into the car on the way back.
+- `FOLK.thin` is 0 at the wheel: otherwise the driver's own hands thin out in front of the camera.
+- three.js unrolls the loops over lights: a variable declared in a patched light chunk must sit inside its own braces.
+
 ### Learned in the big redo (after checkpoint 5)
 
 - **A colour in the code is the surface's real brightness.** Scans are calibrated so the tint is the result. A material without `vcol: true` ignores every tint without a word.
@@ -412,7 +426,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Driving the Deacon (the black '67 sedan, parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- The Deacon's tyre spray, wipers and rain on the glass, engine sound, doors and dents (it drives; it is parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
 ## Left to do in the big redo
@@ -429,7 +443,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; next the Deacon, its radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done and the Deacon drives; next its rain, sound, doors and dents, the radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

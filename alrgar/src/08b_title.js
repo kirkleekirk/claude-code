@@ -30,6 +30,6 @@ function titleStep() { // in place of updateCamera while the title is up. Timed 
 }
 function titleLeave() { if (TITLE.leave) return; TITLE.leave = performance.now(); $('shade').classList.remove('off'); $('loading').classList.add('go'); }
 function titleEnd() {
-  const b = TITLE.back; TITLE.on = false; camera.position.fromArray(b.p); CAM.yaw = b.yaw; CAM.pitch = b.pitch; CAM.mode = b.mode; CAM.vel.set(0, 0, 0); Object.assign(STATE, b.state); LIGHTS.timer = 0; FOREST.last.set(1e9, 0, 0); syncUI();
+  const b = TITLE.back; TITLE.on = false; camera.position.fromArray(b.p); CAM.yaw = b.yaw; CAM.pitch = b.pitch; CAM.mode = b.mode; CAM.vel.set(0, 0, 0); Object.assign(STATE, b.state); LIGHTS.timer = 0; FOREST.last.set(1e9, 0, 0); syncUI(); if (b.car) DRIVE.wantIn = true;
   document.body.classList.remove('title'); const L = $('loading').classList; let n = 0; const wait = () => { if (n++ < 4) return requestAnimationFrame(wait); L.add('fade'); setTimeout(() => L.add('hidden'), 1300); }; wait();
 }

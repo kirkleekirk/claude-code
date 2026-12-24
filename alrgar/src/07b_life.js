@@ -45,6 +45,12 @@ function buildTraffic() {
   });
 }
 const _tq = new THREE.Quaternion(), _te = new THREE.Euler();
+const _lead = { v: 99, meets: false };
+function aheadOf(c, i) {   // how fast this car may go behind whoever is in its lane, whatever route they are on; meets: somebody comes the other way
+  const L = _lead, m = c.mesh.position, yaw = c.yawP; L.v = 99; L.meets = false; if (yaw === undefined || !c.mesh.visible) return L; const hx = Math.sin(yaw), hz = Math.cos(yaw);
+  TRAFFIC.cars.forEach((o, j) => { if (o === c || !o.act || !o.mesh.visible || o.yawP === undefined) return; const q = o.mesh.position, ex = q.x - m.x, ez = q.z - m.z; let a = ex * hx + ez * hz; if (a > 65 || a < -9) return; const side = Math.abs(ex * hz - ez * hx), same = Math.sin(o.yawP) * hx + Math.cos(o.yawP) * hz; if (Math.abs(a) < 0.05) a = j < i ? 0.1 : -0.1;
+    if (same < -0.3) { if (side < 6 && (o.v > 0.3 || a < 13 || j < i)) L.meets = true; return; } if (a <= 0 || a > 45 || same < 0.3 || side > 1.7) return; const gap = a - 5.1, room = 1.8 + 0.55 * c.v, v = o.turnT > 0 ? 0 : o.v; L.v = Math.min(L.v, gap < room ? Math.max(0, v - (room - gap) * 1.1 - (gap < 0.8 ? 1.5 : 0)) : Math.sqrt(v * v + 6 * (gap - room))); }); return L;
+}
 function updateTraffic(dt) {
   if (!TRAFFIC.cars.length) return;
   const k = LOOK, lightsOn = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
@@ -58,7 +64,7 @@ function updateTraffic(dt) {
     if (!c.act) { c.mesh.visible = false; c.head.level = 0; c.tail.level = 0; if (c.red) c.red.level = c.blue.level = 0; return; }
     // keep distance from the car ahead on the same route and direction
     let vt = c.vmax;
-    for (const o of TRAFFIC.cars) { if (o === c || o.rt !== c.rt || o.dir !== c.dir || !o.mesh.visible) continue; const ahead = (o.s - c.s) * c.dir; if (ahead > 0 && ahead < 16) vt = Math.min(vt, o.v * (ahead < 9 ? 0.4 : 0.95)); }
+    const lead = aheadOf(c, i); vt = Math.min(vt, Math.max(lead.v, 0));
     let x, z, dx, dz, p;
     if (c.turnT > 0) { // a U-turn at the end of a street: pull forward, swing across to the other lane, come back the other way
       c.turnT -= dt; const k = smooth(0, 1, 1 - Math.max(0, c.turnT) / 2.6); p = routeAt(rt, c.s, c.p);
@@ -66,12 +72,14 @@ function updateTraffic(dt) {
       x = p.x - az * lane + ax * fwd; z = p.z + ax * lane + az * fwd; dx = Math.sin(a); dz = Math.cos(a);
       if (c.turnT <= 0) { c.dir *= -1; c.v = 1.5; }
     } else {
-      c.v = lerp(c.v, vt, Math.min(1, dt * 1.5)); c.s += c.v * dt * c.dir;
+      const v0 = c.v; c.v = lerp(c.v, vt, Math.min(1, dt * 1.5)); if (c.v > lead.v) c.v = Math.max(lead.v, Math.min(v0, c.v) - 8.5 * dt); c.s += v0 * dt * c.dir;   // by the speed it ended up with last time, or a waiting car creeps
       if (c.s < 0 || c.s > rt.len) { if (rt.loop) c.s = (c.s % rt.len + rt.len) % rt.len; else { c.s = clamp(c.s, 0, rt.len); c.turnT = 2.6; c.v = 0; } }
       p = routeAt(rt, c.s, c.p); dx = p.dx * c.dir; dz = p.dz * c.dir;
       let off = 0;   // someone is standing in the road: ease off and steer around them, toward whichever side is closer
       { const lx = p.x - dz * 1.75, lz = p.z + dx * 1.75, ex = cam.x - lx, ez = cam.z - lz, ahead = ex * dx + ez * dz, side = ex * -dz + ez * dx, low = cam.y - p.y < 3.2;   // side > 0: they are to the right of the lane centre
-        if (low && ahead > -4 && ahead < 26 && Math.abs(side) < 2.3) { off = side > -0.35 ? side - 2.3 : side + 2.3; if (off > 1.3) off = side - 2.3; c.v = Math.min(c.v, lerp(c.v, ahead < 14 ? 4 : 7, Math.min(1, dt * 2.5))); } }
+        if (low && !DRIVE.on && ahead > -4 && ahead < 26 && Math.abs(side) < 2.3) { off = side > -0.35 ? side - 2.3 : side + 2.3; if (off > 1.3) off = side - 2.3; c.v = Math.min(c.v, lerp(c.v, ahead < 14 ? 4 : 7, Math.min(1, dt * 2.5))); } }
+      { const B = deaconInWay(p.x - dz * 1.75, p.z + dx * 1.75, dx, dz, c.v); if (c.stun > 0) c.stun -= dt;   // the Deacon ahead: up to it, wait, lean on the horn, and round it if nobody moves it
+        if (B) { c.held = c.v < 0.6 ? (c.held || 0) + dt : Math.max(0, (c.held || 0) - dt * 0.3); if (B.still && B.way !== null && ((c.held > 5 && (!lead.meets || B.way > 0)) || c.pass)) { c.pass = true; off = B.way; c.v = Math.min(c.v, Math.min(3.4, 0.8 + 1.1 * Math.abs(c.off || 0))); } else { c.pass = false; if (c.v > B.v) c.v = Math.max(B.v, Math.min(v0, c.v) - 8.5 * dt); } if (c.held > 3 && !(c.honk > 0)) { c.honk = 5 + Math.random() * 8; DRIVE.beep?.(c); } } else { c.held = 0; c.pass = false; } c.honk = (c.honk || 0) - dt; if (c.stun > 0) c.v = Math.max(0, Math.min(v0, c.v) - 7 * dt); }
       c.off = lerp(c.off || 0, off, 1 - Math.exp(-dt * (off ? 2.6 : 0.9)));
       const slew = (c.off - (c.offP ?? c.off)) / Math.max(dt, 1e-3) / Math.max(c.v, 3); c.offP = c.off;
       x = p.x - dz * (1.75 + c.off); z = p.z + dx * (1.75 + c.off);              // drive on the right

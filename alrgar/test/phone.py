@@ -1,5 +1,6 @@
 # phone.py : opens the built page like an Android phone would, under a hosted page's strict security rules, taps Enter, saves shots/phone.png, prints every message
 # phone.py play : also walks, runs, turns and taps every button with made-up fingers (shots/play_*.png)
+# phone.py drive : gets into the Deacon on Main Street, drives off with thumbs on the pedals, steers, brakes, looks from the driver's seat and gets out (shots/drive_*.png)
 # phone.py lost : also takes the graphics chip away from the page, as a phone does when it is short of memory, and checks that the player comes back to the same place (shots/lost1.png, lost2.png)
 import os, sys, asyncio, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,6 +39,17 @@ async def main():
             for bt in ('tFlash', 'tView', 'tView', 'tView', 'tRun'):
                 vis = await page.evaluate("(id)=>{const e=document.getElementById(id),r=e.getBoundingClientRect();return [getComputedStyle(e).display,r.x,r.y,r.width,r.height].join()}", bt); print(bt, vis); await page.tap('#' + bt); await asyncio.sleep(3); await shot(bt + ('_' + str(await page.evaluate("document.getElementById('toast').textContent")) if bt == 'tView' else ''))
             print('page:', await page.evaluate("document.body.className"), '| run button', await page.evaluate("document.getElementById('tRun').className"))
+        if 'drive' in sys.argv:
+            cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/drive_{n}.png', timeout=60000); car = lambda: page.evaluate("ALRGAR.car().map(v => typeof v === 'number' ? +v.toFixed(2) : v).join()")
+            async def touch(kind, pts): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in pts]})
+            box = lambda i: page.evaluate("(id)=>{const r=document.getElementById(id).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,r.height]}", i)
+            await page.evaluate("ALRGAR.walk(7.1, 96.4, -1.7)"); await asyncio.sleep(6); await shot('door'); print('use:', await page.evaluate("[document.getElementById('use').className, document.body.className, document.getElementById('use').textContent].join(' | ')"))
+            await page.tap('#use'); await asyncio.sleep(9); await shot('in'); print('in the car:', await car()); g, br, hb = await box('tGas'), await box('tBrake'), await box('tHand'); print('pedals', g, br, hb)
+            await touch('touchStart', [(2, g[0], g[1])]); await asyncio.sleep(6); await shot('gas'); print('gas:', await car())
+            await touch('touchStart', [(2, g[0], g[1]), (1, 90, 640)]); await touch('touchMove', [(2, g[0], g[1]), (1, 50, 640)]); await asyncio.sleep(2); await shot('steer'); print('left:', await car())
+            await touch('touchEnd', [(2, g[0], g[1])]); await touch('touchEnd', []); await touch('touchStart', [(3, br[0], br[1])]); await asyncio.sleep(6); print('brake:', await car()); await touch('touchEnd', []); await asyncio.sleep(1)
+            for k in range(2): await page.tap('#tView'); await asyncio.sleep(4)
+            await shot('inside'); print('view:', await car()); await page.tap('#tFlash'); await asyncio.sleep(2); await page.tap('#use'); await asyncio.sleep(8); await shot('out'); print('out:', await car(), await page.evaluate("document.body.className"))
         if 'lost' in sys.argv:
             await page.evaluate("ALRGAR.pose(-40, 6, 60, 0.6, -0.1); document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); await asyncio.sleep(3)
             print('kept:', await page.evaluate("localStorage.getItem('alrgar.back')")); await page.screenshot(path=ROOT+'/shots/lost1.png', timeout=60000)
