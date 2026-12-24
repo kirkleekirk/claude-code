@@ -132,7 +132,7 @@ function bakeStep(kind) {
   let mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] *= 0.8 / mx * Math.min(1, (n - i) / 400); return b;
 }
 function footing() {   // what is under the shoes
-  const c = camera.position, x = c.x, z = c.z, foot = c.y - CAM.eye, M = MOTEL, I = MILL.inside;
+  const c = ME, x = c.x, z = c.z, foot = c.y - CAM.eye, M = MOTEL, I = MILL.inside;
   if (M.in9) return 'carpet'; if (CABIN.in) return 'wood'; if (STATE.indoor) return 'floor'; if (I && x > I.x0 && x < I.x1 && z > I.z0 && z < I.z1) return 'concrete';
   const g = drawnHeight(x, z), n = nearestRoad(x, z), on = n && n.d < n.half + 0.1, core = coreMask(x, z), top = on ? Math.max(g, n.y) : g;
   if (foot > top + 0.3) return core > 0.6 ? 'concrete' : 'wood'; if (on) return n.style === 'gravel' ? 'gravel' : 'asphalt'; if (core > 0.9 && Math.abs(x) < 6.4) return 'asphalt';

@@ -126,12 +126,12 @@ function updateMotel(dt) {
   if (M.glassMat) M.glassMat.emissiveIntensity = op && !STATE.indoor ? 0.04 * night : 0;
   { const O = DRIFT.office; if (O) { const want = op ? 1 : 0.012; O.level += (want - O.level) * (dt > 0 ? 1 - Math.exp(-dt * 4) : 1); O.night = op ? 0.75 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 7.1) + (Math.sin(t * 0.7) > 0.6 ? 0.25 : 0) : 0.0; if (DRIFT.hands) { DRIFT.hands[0].rotation.z = -(h % 12) / 12 * 6.28318; DRIFT.hands[1].rotation.z = -(h % 1) * 6.28318; } } }
   if (M.lobbyLights) for (const a of M.lobbyLights) a.level = op;
-  if (M.door) { const d = cam.distanceTo(M.doorPos), want = M.open && d < 2.6 ? 1.4 : 0;
+  if (M.door) { const d = ME.distanceTo(M.doorPos), want = M.open && d < 2.6 ? 1.4 : 0;
     if (want > 0 && M.doorAng < 0.05 && M.bell <= 0) { doorBell(0.45, M.doorPos); M.bell = 1.8; } M.bell -= dt;
     M.doorAng = lerp(M.doorAng, want, 1 - Math.exp(-dt * (want > 0 ? 5 : 2.5))); M.door.rotation.y = M.F.ry + M.doorAng; }
   // ---- Room 9
   if (R) {
-    const near = cam.distanceTo(R.doorPos), want = near < 3.2 ? -1.55 : -0.34;
+    const near = ME.distanceTo(R.doorPos), want = near < 3.2 ? -1.55 : -0.34;
     R.doorAng = lerp(R.doorAng, want, 1 - Math.exp(-dt * (want < -1 ? 2.2 : 0.9))); R.door.rotation.y = R.F.ry + R.doorAng;
     // the porch light over this door: it dies, and comes back, on its own time
     const pOn = lamps > 0.3 && isOnHours(h, [17.4, 30.9]) ? 1 : 0, ph = t * 0.37; let f = 1;

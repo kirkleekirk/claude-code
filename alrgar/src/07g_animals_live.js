@@ -63,7 +63,7 @@ function flyBird(b, dt, cam) {
 }
 function launch1(b, from, delay) { b.st = 1; b.t = -delay; b.wary = false; const dx = b.home.x - from.x, dz = b.home.z - from.z, l = Math.hypot(dx, dz) || 1, a = (h11(b.seed + WILD.t) - 0.5) * 1.3, c = Math.cos(a), s = Math.sin(a); b.ax = (dx * c - dz * s) / l; b.az = (dx * s + dz * c) / l; b.pos.copy(b.home); b.v.set(b.ax * 1.5, 2.2, b.az * 1.5); b.R = 16 + (b.seed % 7) * 3; b.h = (b.seed % 5) * 1.6; b.sg = b.seed % 2 < 1 ? 1 : -1; b.cx = b.home.x + b.ax * 20; b.cz = b.home.z + b.az * 20; b.cy = Math.max(b.home.y + 10, 14); b.stay = 28 + (b.seed % 1) * 40; b.amp = 1; }
 function updateBirds(dt = 0.016) {
-  const t = WILD.t = U.time.value, cam = camera.position, h = STATE.hour; WILD.day = isOnHours(h, [6.6, 18.7]) && STATE.rain < 0.93; WILD.night = !isOnHours(h, [5.6, 20]); const gulls = isOnHours(h, [5.6, 19.6]) && STATE.rain < 0.93; dt = Math.min(dt, 0.08);
+  const t = WILD.t = U.time.value, cam = ME, h = STATE.hour; WILD.day = isOnHours(h, [6.6, 18.7]) && STATE.rain < 0.93; WILD.night = !isOnHours(h, [5.6, 20]); const gulls = isOnHours(h, [5.6, 19.6]) && STATE.rain < 0.93; dt = Math.min(dt, 0.08);
   for (const K of Object.values(BIRD.kinds)) for (const s of BIRD.sets) K[s].n = 0;
   for (const g of WILD.groups) {
     const crow = g.kind === 'crow', dg = g.c.distanceTo(cam), reach = g.air ? 320 : crow ? 150 : 200; if (dg > reach + 40) continue; const here = g.air ? (crow ? WILD.day : gulls) : crow ? WILD.day || g.birds.some((b) => b.st > 0) : true; if (!here) continue;
@@ -144,7 +144,7 @@ function lookDog(d, at, dt, amount = 1) {   // turn the head to something: half 
 }
 function woof(d, vol) { d.barkT = 0; if (audioOn()) { const dd = d.pos.distanceTo(camera.position); bark(d.pos, vol * clamp(1 - dd / 240, 0, 1) / (1 + dd * 0.02), 1, d.id === 'beag' ? 330 : d.id === 'coll' ? 270 : d.id === 'shep' ? 185 : 205); } }
 function updateDogs(dt) {
-  const t = U.time.value, h = STATE.hour, cam = camera.position, W = PEOPLE.watcher; ANIM.used = 0; GLINT.n = 0; for (const D of Object.values(ANIM.dogs)) D.near.n = D.far.n = D.hair.n = 0; dt = Math.min(dt, 0.1); ANIM.shine.value = flashOn ? 1 : 0;
+  const t = U.time.value, h = STATE.hour, cam = ME, W = PEOPLE.watcher; ANIM.used = 0; GLINT.n = 0; for (const D of Object.values(ANIM.dogs)) D.near.n = D.far.n = D.hair.n = 0; dt = Math.min(dt, 0.1); ANIM.shine.value = flashOn ? 1 : 0;
   for (const d of HOUNDS.list) {
     d.t += dt; d.barkT += dt; const dc = Math.hypot(d.pos.x - cam.x, d.pos.z - cam.z); let wag = 0, face = null, amount = 1;
     if (d.mood === 'walk') {

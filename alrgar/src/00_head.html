@@ -62,7 +62,7 @@
   #zone { position:absolute; right:22px; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:right; opacity:0;
     transition:opacity 1.4s ease; text-shadow:0 2px 8px rgba(0,0,0,.9); }
   #zone.show { opacity:1; }
-  @media (pointer:coarse) { #zone { bottom:calc(12px + env(safe-area-inset-bottom)); } #zone .z1 { font-size:min(7vw,28px) !important; line-height:1.15; } #zone .z2 { font-size:min(3.2vw,12px) !important; margin-top:0 !important; } }   /* clear of the thumb buttons */
+  @media (pointer:coarse) { #zone { bottom:calc(166px + env(safe-area-inset-bottom)); } #zone .z1 { font-size:min(7vw,28px) !important; line-height:1.15; } #zone .z2 { font-size:min(3.2vw,12px) !important; margin-top:0 !important; } }   /* clear of the thumb buttons */
   #zone .z1 { font-size:min(7vw,34px); font-style:italic; color:#f0eadc; }
   #zone .z2 { font-size:min(3.6vw,15px); letter-spacing:.22em; text-transform:uppercase; color:#b7b0a0; margin-top:2px; font-family: Georgia, serif; }
   #hint { position:absolute; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%);
@@ -106,7 +106,18 @@
     color:#e9e4d8; font:600 13px Georgia, serif; display:flex; align-items:center; justify-content:center; pointer-events:auto; }
   #tUp { right:18px; bottom:calc(140px + env(safe-area-inset-bottom)); }
   #tDown { right:18px; bottom:calc(78px + env(safe-area-inset-bottom)); }
-  #tRun { right:80px; bottom:calc(78px + env(safe-area-inset-bottom)); }
+  #tRun { right:18px; bottom:calc(26px + env(safe-area-inset-bottom)); }
+  #tFlash { right:82px; bottom:calc(26px + env(safe-area-inset-bottom)); }
+  #tView { right:18px; bottom:calc(90px + env(safe-area-inset-bottom)); }
+  body:not(.fly) #tUp, body:not(.fly) #tDown, body.fly #tView, body.fly #tRun { display:none; }
+  #tDown { bottom:calc(96px + env(safe-area-inset-bottom)); } #tUp { bottom:calc(158px + env(safe-area-inset-bottom)); }
+  .tbtn svg { width:24px; height:24px; fill:none; stroke:#e9e4d8; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .tbtn.lit { border-color:#d9b36a; } .tbtn.lit svg { stroke:#e9c988; }
+  #stick.run { border-color:rgba(217,179,106,.55); }
+  #use { position:fixed; right:50%; transform:translateX(50%); bottom:calc(15% + env(safe-area-inset-bottom)); z-index:6; display:none; align-items:center; gap:10px; padding:8px 16px 8px 8px; border-radius:26px; background:rgba(8,10,11,.62);
+    border:1px solid rgba(255,255,255,.16); color:#efeadf; font:400 16px Georgia, serif; letter-spacing:.02em; pointer-events:auto; cursor:pointer; }
+  #use.on { display:flex; } #use b { width:30px; height:30px; border-radius:50%; border:1px solid rgba(233,228,216,.6); display:flex; align-items:center; justify-content:center; font:600 14px Georgia, serif; }
+  body.title #use, body.photo #use { display:none; }
   body.photo #hud, body.photo #menuBtn, body.photo #touch { display:none; }
 </style>
 <script type="importmap">
@@ -143,8 +154,11 @@
   <div id="stick"><i></i></div>
   <div class="tbtn" id="tUp">UP</div>
   <div class="tbtn" id="tDown">DN</div>
-  <div class="tbtn" id="tRun">RUN</div>
+  <div class="tbtn" id="tRun"><svg viewBox="0 0 24 24"><circle cx="14.5" cy="4.2" r="1.9"/><path d="M12.6 8.4 9.8 13l3.6 2.4-1 5.4M12.6 8.4l3.2 3.4 3.2-.6M12.6 8.4 8.6 8.2 6.4 11M9.6 14.6 7 17.6H3.6"/></svg></div>
+  <div class="tbtn" id="tFlash"><svg viewBox="0 0 24 24"><path d="M6.8 7.6h10.4l-2.5 4.6v8.1a1 1 0 0 1-1 1h-3.4a1 1 0 0 1-1-1v-8.1zM7.7 9.6h8.6M12 14.4v2.2M12 2.2v2.6M6.9 3.2l1.2 2M17.1 3.2l-1.2 2"/></svg></div>
+  <div class="tbtn" id="tView"><svg viewBox="0 0 24 24"><path d="M3 8h4l1.6-2.4h6.8L17 8h4v11H3z"/><circle cx="12" cy="13.2" r="3.4"/></svg></div>
 </div>
+<div id="use"><b>E</b><span id="useText"></span></div>
 
 <button id="menuBtn" title="Menu (Tab)">&#9776;</button>
 <div id="panel">
@@ -162,7 +176,8 @@
   <label>Extra fog <span id="fogVal"></span></label>
   <input type="range" id="fogSlider" min="0" max="1" step="0.01">
   <h3>Camera</h3>
-  <div class="row"><button id="modeBtn">Mode: Walk</button><button id="photoBtn">Hide interface (P)</button></div>
+  <div class="row"><button id="viewBtn">Change view (V)</button><button id="modeBtn">Free camera (N)</button></div>
+  <div class="row"><button id="photoBtn">Hide interface (P)</button></div>
   <div class="tog">Flashlight (F) <input type="checkbox" id="flashTog"></div>
   <h3>Sound</h3>
   <div class="tog">Sound <input type="checkbox" id="optSound"></div>
@@ -174,6 +189,6 @@
   <div class="tog">Bloom <input type="checkbox" id="optBloom"></div>
   <div class="tog">Film grain <input type="checkbox" id="optGrain"></div>
   <div class="tog">Show frame rate <input type="checkbox" id="optFps"></div>
-  <div class="note">Controls &mdash; Desktop: click the view to look around, WASD to move, Shift to run, V switches walk and fly, Space and C rise and sink in fly mode, [ and ] change the hour, R cycles rain, F flashlight, P hides the interface, Tab opens this menu, 1 to 7 jump to shots. Phone: left thumb moves, right thumb looks.</div>
+  <div class="note">Controls &mdash; Phone: the left thumb walks (pull further to run), the right thumb looks round. The buttons are run, flashlight and camera; a word appears when something can be used. Keyboard: click the view, then WASD and the mouse, Shift runs, right mouse button looks over the shoulder, F flashlight, E use, V camera, N free camera (Space and C rise and sink), [ and ] change the hour, T cycles the rain, P hides the interface, Tab opens this menu. A gamepad works too.</div>
   <div class="note">Recordings &mdash; rain: Alex (alex36917); thunder: Digifish Music; surf: Luftrum; all from freesound.org under CC BY 4.0, cut and mixed for the game. Wind: Felix Blume. Running water: Gluckose. Birds: Kevin Garlic. Crickets: Lisa Redfern. Diner: stephan. Crow: davidworksonline. Hum: kaligari. People: MakeHuman. Scanned surfaces: Poly Haven and ambientCG.</div>
 </div>

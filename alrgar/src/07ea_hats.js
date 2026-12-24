@@ -59,6 +59,6 @@ function hatGeo(kind, fine) {
 function buildHats(N) {
   const tex = hatSheet(), mat = (rough, bump) => { const m = new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: bump, roughness: rough, vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'hat'; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, smoothstep( 0.62, 0.9, diffuseColor.a ) ); diffuseColor.a = 1.0;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { float nl = dot( normal, normal ); if ( ! ( nl > 0.5 && nl < 1.5 ) ) normal = nonPerturbedNormal; }   // seen edge-on the weave has no slope to work with'); }; return roomFill(m); };
   const cloth = mat(0.95, 1.6), rubber = mat(0.42, 0.5), out = {};
-  for (const k of ['beanie', 'cap', 'trucker', 'sou']) out[k] = [true, false].map((fine) => { const m = new THREE.InstancedMesh(hatGeo(k, fine), k === 'sou' ? rubber : cloth, N); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); return m; });
+  for (const k of ['beanie', 'cap', 'trucker', 'sou']) out[k] = [true, false].map((fine) => { const m = new THREE.InstancedMesh(hatGeo(k, fine), k === 'sou' ? rubber : cloth, N); m.count = 0; m.frustumCulled = false; m.castShadow = !P().stillShadow; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); return m; });
   return out;
 }

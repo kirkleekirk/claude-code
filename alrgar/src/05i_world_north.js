@@ -178,8 +178,7 @@ function buildDiner() {
   colL(F, -11.3, -4.6, -0.22, 0.02); colL(F, -3.5, 3.3, -0.22, 0.02); colL(F, -11.25, -10.95, -12.2, -0.2); colL(F, -11.25, 3.3, -12.2, -11.9); colL(F, 2.95, 11.15, -12.2, -0.95);
   dryBox(F, -11.3, 3.1, -12.2, 0.55, 3.9); platL(F, -11.0, 3.0, -12.0, -0.15, gy + 0.27); { const a = F.P(-11, 0, -12), b = F.P(3, 0, 0); DINER.inside = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; }
   // ---- out front: newspaper box and a bench by the door
-  F.box('paintedMetal', -6.1, 0.35, 0.75, 0.5, 1.1, 0.45, C(0x2a4a8a), 1); F.sign(-6.1, 0.72, 0.977, 0.42, 0.16, signUV('HERALD', 'block', 2.6, '#2a4a8a', '#ffffff')); colL(F, -6.4, -5.8, 0.5, 1.0);
-  F.box('wood', -1.9, 0.25, 0.85, 1.8, 0.06, 0.45, C(0x6a4a32), 1); F.box('wood', -1.9, 0.58, 0.64, 1.8, 0.35, 0.05, C(0x6a4a32), 1); for (const sx of [-0.75, 0.75]) { F.box('metal', -1.9 + sx, 0.005, 0.85, 0.06, 0.45, 0.4, C(0x1a1c1c), 1); F.box('metal', -1.9 + sx, 0.47, 0.6, 0.05, 0.5, 0.04, C(0x1a1c1c), 1); }
+  { const G = subFrame(F, 0, -0.2, 0, 0); propNews(subFrame(G, -6.1, 0, 0.75, 0), 0x24508c, 'HERALD', ''); parkBench(G, -1.9, 0.86, 0); }
   // ---- the lot: the payphone at the far corner by the road (forty paces from the door), two mercury lamps, the roadside sign
   { const px = -8.2, pz = -303.4, py = drawnHeight(px, pz), PF = new Frame(px, py, pz, -Math.PI / 2);
     gusPhone(PF); addAnchor({ pos: PF.P(0, 2.0, 0.42), color: new THREE.Color(0.8, 0.92, 1.0), power: 7, distance: 6, glow: 0.015, kind: 'fluor', group: 'street' });
@@ -382,7 +381,7 @@ function updateNorth(dt) {
   if (DINER.mercMat) DINER.mercMat.emissiveIntensity = (LOOK.lamps ?? 0) * 9;
   if (DINER.phoneMat) DINER.phoneMat.emissiveIntensity = (LOOK.lamps ?? 0) * 2.2;
   if (DINER.welcomeMat) DINER.welcomeMat.emissiveIntensity = (LOOK.lamps ?? 0) * 0.32;
-  if (DINER.door) { const d = cam.distanceTo(DINER.doorPos), want = DINER.open && d < 2.7 ? -1.35 : 0;
+  if (DINER.door) { const d = ME.distanceTo(DINER.doorPos), want = DINER.open && d < 2.7 ? -1.35 : 0;
     if (want < 0 && DINER.doorAng > -0.05 && DINER.bell <= 0) { doorBell(0.5); DINER.bell = 1.5; } DINER.bell -= dt;
     DINER.doorAng = lerp(DINER.doorAng, want, 1 - Math.exp(-dt * (want < 0 ? 5 : 2.5))); DINER.door.rotation.y = DINER.F.ry + DINER.doorAng; }
   const I = DINER.inside; STATE.indoor = !!I && cam.x > I.x0 && cam.x < I.x1 && cam.z > I.z0 && cam.z < I.z1 && cam.y < DINER.floorY + 3.8;

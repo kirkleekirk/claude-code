@@ -144,7 +144,7 @@ function drawPerson(p, t) {
 }
 function updatePeople(dt) {
   if (!PEOPLE.meshes.hips) return;
-  const t = U.time.value, h = STATE.hour, cam = camera.position; pcReset(); if (SHADES.m) SHADES.m.count = 0; if (FOLK.on) folkBegin();
+  const t = U.time.value, h = STATE.hour, cam = ME; pcReset(); if (SHADES.m) SHADES.m.count = 0; if (FOLK.on) folkBegin();
   for (const p of PEOPLE.list) {
     if (p.drive) { p.active = false; continue; }   // drivers are drawn with their cars
     let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse);
@@ -166,7 +166,7 @@ function updatePeople(dt) {
   }
   updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
+  drawHero(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1, 0.35 + 0.25 * Math.sin(t * 3), 0.1);
 }
 // ---------- manners: walkers step round you, and give you a look as they pass ----------
@@ -183,7 +183,7 @@ function stepRound(p, cam, dt) {
 function bumpPeople(q, r = 0.62) { for (const p of PEOPLE.list) if (p.active && !p.drive && Math.abs(q.y - 1 - p.pos.y) < 1.5) { const dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-3) { q.x += dx / d * (r - d); q.z += dz / d * (r - d); } } }
 function lerpAngle(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
 function updateWatcher(p, dt) { // stands where the woods begin and watches you; never there when you get close
-  const cam = camera.position; if (p.gone > 0) { p.gone -= dt; return false; }
+  const cam = ME; if (p.gone > 0) { p.gone -= dt; return false; }
   const sp = p.spots[p.spot]; p.pos.set(sp.x, groundHeight(sp.x, sp.z), sp.z);
   const to = new THREE.Vector3().subVectors(cam, p.pos), dist = to.length(); p.yaw = Math.atan2(to.x, to.z);
   const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); const looking = fwd.dot(to.clone().normalize().negate()) > 0.93;

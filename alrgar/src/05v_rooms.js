@@ -4,7 +4,7 @@
 // and kept in the corners of every surface. Chrome and polished floors reflect the real room (a picture taken from its middle and stretched to the walls).
 // Use: R = new Room(name, F, [x0, x1, y0, y1, z0, z1], {...}); R.begin(); build with the finishes below as buckets; R.finish(); then R.level says how bright the lamps are.
 // =====================================================================================
-const LITROOMS = [];
+const LITROOMS = [], ROOM_TORCH = { uRBnc: { value: new THREE.Vector4(0, -99, 0, 0) }, uRBncN: { value: new THREE.Vector3(0, 1, 0) } };   // where the flashlight's spot lies on a wall: from there it lights the rest of the room (power in w)
 // roughness, metalness, glows with the lamps, glows with the night lights. Buckets called rWood* carry the wood picture, rPrint* a cell of the room's own sheet
 const FINISH = { rPlaster: [0.93, 0, 0, 0], rPaint: [0.46, 0, 0, 0], rEnamel: [0.2, 0, 0, 0], rVinyl: [0.36, 0, 0, 0], rCeramic: [0.14, 0, 0, 0], rGloss: [0.08, 0, 0, 0], rCloth: [0.97, 0, 0, 0], rRubber: [0.7, 0, 0, 0], rChrome: [0.12, 1, 0, 0], rSteel: [0.32, 1, 0, 0], rBrass: [0.28, 1, 0, 0], rIron: [0.62, 0.5, 0, 0], rPrint: [0.55, 0, 0, 0], rPrintLit: [0.4, 0, 0.62, 0.03], rGlobe: [0.25, 0, 3.4, 0.12], rGlow: [0.3, 0, 1.5, 1.5], rGlowOn: [0.3, 0, 1.7, 0], rMirror: [0.03, 1, 0, 0], rScreen: [0.2, 0, 0, 1.5], rWood: [0.5, 0, 0, 0], rWoodRaw: [0.85, 0, 0, 0] };
 class Room {
@@ -12,7 +12,7 @@ class Room {
     this.name = name; this.F = F; this.box = box; this.lamps = []; this.wins = []; this.blocks = []; this.o = o; this.level = 1; this.night = 1; this.sky = new THREE.Color(0, 0, 0);
     this.alb = { x0: [0.5, 0.47, 0.4], x1: [0.5, 0.47, 0.4], y0: [0.25, 0.24, 0.22], y1: [0.6, 0.57, 0.5], z0: [0.5, 0.47, 0.4], z1: [0.5, 0.47, 0.4], ...(o.alb || {}) };
     const mn = new THREE.Vector3(box[0], box[2], box[4]), mx = new THREE.Vector3(box[1], box[3], box[5]), pc = [(box[0] + box[1]) / 2, lerp(box[2], box[3], 0.42), (box[4] + box[5]) / 2];   // all in the room's own directions, whichever way the building is turned
-    this.U = { uRoomOn: { value: 1 }, uRoomNight: { value: new THREE.Color(1, 0.8, 0.56) }, uRoomSky: { value: new THREE.Color(0, 0, 0) }, uRoomK: { value: 2.6 }, uBoxMin: { value: mn }, uBoxMax: { value: mx }, uRoomInv: { value: F.m.clone().invert() }, uProbeL: { value: new THREE.Vector3(...pc) }, uProbe: { value: F.P(...pc) } };
+    this.U = { uRoomOn: { value: 1 }, uRoomNight: { value: new THREE.Color(1, 0.8, 0.56) }, uRoomSky: { value: new THREE.Color(0, 0, 0) }, uRoomK: { value: 2.6 }, uRoomDim: { value: new THREE.Color(0, 0, 0) }, ...ROOM_TORCH, uBoxMin: { value: mn }, uBoxMax: { value: mx }, uRoomInv: { value: F.m.clone().invert() }, uProbeL: { value: new THREE.Vector3(...pc) }, uProbe: { value: F.P(...pc) } };
     this.mats = []; this.cap = new THREE.Scene(); this.env = null; this.stamp = ''; this.wait = 0; this.extra = []; LITROOMS.push(this);
   }
   begin() { this.keep = {}; for (const k of Object.keys(FINISH)) { this.keep[k] = TOWN.b[k]; TOWN.b[k] = new Bucket(k); } return this; }
@@ -27,9 +27,10 @@ class Room {
     const m = wetMat({ vcol: true, wetScale: 0, ...o }), base = m.onBeforeCompile, key = m.customProgramCacheKey(), U2 = this.U; m.customProgramCacheKey = () => key + 'room';
     m.onBeforeCompile = (sh) => { base(sh); Object.assign(sh.uniforms, U2);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n attribute vec4 aLit; attribute float aNight; varying vec4 vLit; varying float vNight;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vLit = aLit; vNight = aNight;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n varying vec4 vLit; varying float vNight; uniform float uRoomOn, uRoomK; uniform vec3 uRoomNight, uRoomSky, uBoxMin, uBoxMax, uProbeL; uniform mat4 uRoomInv;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n varying vec4 vLit; varying float vNight; uniform float uRoomOn, uRoomK; uniform vec3 uRoomNight, uRoomSky, uBoxMin, uBoxMax, uProbeL, uRoomDim, uRBncN; uniform vec4 uRBnc; uniform mat4 uRoomInv;')
         .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace(/(vec4 envMapColor = textureLod\( envMap, envMapRotation \* reflectVec, roughnessToMip)/, `{ mat3 rI = mat3( uRoomInv ); vec3 lp = ( uRoomInv * vec4( vWP, 1.0 ) ).xyz, lr = rI * reflectVec, pf = max( ( uBoxMax - lp ) / lr, ( uBoxMin - lp ) / lr ); reflectVec = transpose( rI ) * ( lp + lr * max( 0.05, min( min( pf.x, pf.y ), pf.z ) ) - uProbeL ); }\n\t\t\t$1`))
-        .replace('#include <lights_fragment_end>', `vec3 roomE = max( vLit.rgb, 0.0 ) * uRoomOn + max( vNight, 0.0 ) * uRoomNight + max( vLit.a, 0.0 ) * uRoomSky;
+        .replace('#include <lights_fragment_end>', `vec3 roomE = max( vLit.rgb, 0.0 ) * uRoomOn + max( vNight, 0.0 ) * uRoomNight + max( vLit.a, 0.0 ) * uRoomSky + uRoomDim;
+        if ( uRBnc.w > 0.0 ) { vec3 bl = uRBnc.xyz - vWP; float b2 = dot( bl, bl ); bl /= sqrt( b2 + 1e-4 ); roomE += vec3( 1.0, 0.93, 0.8 ) * uRBnc.w * ( 0.3 + 0.7 * max( dot( ( vec4( normal, 0.0 ) * viewMatrix ).xyz, bl ), 0.0 ) ) * ( 0.35 + 0.65 * max( - dot( bl, uRBncN ), 0.0 ) ) / ( 0.7 + b2 ); }
         irradiance = vec3( 0.0 ); iblIrradiance = PI * roomE; radiance *= clamp( dot( roomE, vec3( 0.333 ) ) * uRoomK / max( uRoomOn, 0.05 ), 0.1, 1.15 );
         #include <lights_fragment_end>
         reflectedLight.directDiffuse *= 0.3;`); };
@@ -112,9 +113,12 @@ function roomFill(m) {
       #include <lights_fragment_end>`); };
   return m;
 }
+const ROOM_FLOOR = 0.034;
 function updateRooms(dt) {
   let shot = false; const reach = P().stillShadow ? 60 : 170;
-  LITROOMS.forEach((R, i) => { if (i > 5) return; const a = R.avg || [0, 0, 0, 0, 0], k = (R.o.gain || 1) * (R.o.fill ?? 0.9), c = ROOM_FILL.uRFc.value[i], n = R.U.uRoomNight.value, s = R.U.uRoomSky.value; ROOM_FILL.uRFm.value[i].copy(R.U.uRoomInv.value); ROOM_FILL.uRFa.value[i].copy(R.U.uBoxMin.value); ROOM_FILL.uRFb.value[i].copy(R.U.uBoxMax.value); c.setRGB((a[0] * R.level + a[4] * n.r) * k + a[3] * s.r, (a[1] * R.level + a[4] * n.g) * k + a[3] * s.g, (a[2] * R.level + a[4] * n.b) * k + a[3] * s.b); });
+  LITROOMS.forEach((R, i) => { if (i > 5) return; const a = R.avg || [0, 0, 0, 0, 0], k = (R.o.gain || 1) * (R.o.fill ?? 0.9), c = ROOM_FILL.uRFc.value[i], n = R.U.uRoomNight.value, s = R.U.uRoomSky.value; ROOM_FILL.uRFm.value[i].copy(R.U.uRoomInv.value); ROOM_FILL.uRFa.value[i].copy(R.U.uBoxMin.value); ROOM_FILL.uRFb.value[i].copy(R.U.uBoxMax.value); c.setRGB((a[0] * R.level + a[3] * n.r) * k + a[4] * s.r, (a[1] * R.level + a[3] * n.g) * k + a[4] * s.g, (a[2] * R.level + a[3] * n.b) * k + a[4] * s.b);
+    const need = Math.max(0, ROOM_FLOOR - (0.3 * c.r + 0.6 * c.g + 0.1 * c.b)); R.U.uRoomDim.value.setRGB(0.72 * need, 0.96 * need, 1.2 * need); c.r += 0.72 * need; c.g += 0.96 * need; c.b += 1.2 * need;   // no room is ever quite black: the eye gets used to it
+    const b = ROOM_TORCH.uRBnc.value; if (b.w > 0) { const q = R.U.uProbe.value, d2 = (q.x - b.x) ** 2 + (q.y - b.y) ** 2 + (q.z - b.z) ** 2; if (d2 < 90) { const e = 0.013 * b.w; c.r += e; c.g += 0.93 * e; c.b += 0.8 * e; } } });
   const p = camera.position; for (const R of LITROOMS) { const c = R.U.uProbe.value; if (R.env && Math.hypot(p.x - c.x, p.z - c.z) > reach) continue;
     R.U.uRoomOn.value = R.level; R.U.uRoomNight.value.setRGB(...(R.o.nightCol || [1, 0.8, 0.56])).multiplyScalar(R.night); R.U.uRoomSky.value.copy(scene.fog.color).multiplyScalar(R.o.sky ?? 1.0); if (R.skyMat) R.skyMat.color.copy(scene.fog.color).multiplyScalar(0.8);
     if (R.paneMat) R.paneMat.envMapIntensity = 1; R.wait -= dt; const s = R.U.uRoomSky.value, key = [Math.round(R.level * 12), R.o.flicker ? 0 : Math.round(R.night * 8), ...[s.r, s.g, s.b].map((v) => Math.round(Math.log2(v + 0.004) * 3))].join(); if (key !== R.stamp && (!R.env || (R.wait <= 0 && !shot))) { shot = true; R.stamp = key; R.wait = 0.6; R.shoot(); } }

@@ -546,12 +546,12 @@ class FogLightPass extends Pass {
     this.u = { tDiffuse: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
       uLP: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uLC: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uLD: { value: Array.from({ length: N }, () => new THREE.Vector4(0, -1, 0, -2)) },
       uCount: { value: 0 }, uStrength: { value: 1 }, uExt: { value: 0.05 }, tEye: { value: null }, uEye: { value: new THREE.Vector4(0, 0, 0, 0) }, tAO: { value: null }, uAORes: { value: new THREE.Vector2(1, 1) }, uAOOn: { value: 0 }, uAOAmt: { value: 0.9 },
-      ...FOGU, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, tFar: { value: null }, uFar: { value: 0 }, uFarCap: { value: new THREE.Vector3(1, 1, 1) } };
+      ...FOGU, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, tFar: { value: null }, tFarN: { value: null }, uFar: { value: 0 }, uFarCap: { value: new THREE.Vector3(1, 1, 1) } };
     this.material = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
       #define AO_FAR 160.0
       uniform sampler2D tDiffuse, tDepth, tAO; uniform mat4 uProjInv, uCamWorld; uniform vec3 uCamPos; uniform vec2 uAORes; uniform float uAOOn, uAOAmt; uniform sampler2D tEye; uniform vec4 uEye;
       uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform vec4 uLD[8]; uniform int uCount; uniform float uStrength; uniform float uExt;
-      uniform vec3 fogColor, uFarCap; uniform float fogDensity, uFar; uniform sampler2D tFar;
+      uniform vec3 fogColor, uFarCap; uniform float fogDensity, uFar; uniform sampler2D tFar, tFarN;
       ${FOG_FUNC.replaceAll('cameraPosition', 'uCamPos')}
       varying vec2 vUv;
       void main() {
@@ -583,6 +583,10 @@ class FogLightPass extends Pass {
         }
         acc *= uStrength; acc /= 1.0 + max( acc.r, max( acc.g, acc.b ) ) * 2.4;   // soft shoulder with a low ceiling: a close lamp or a headlight can never paint the screen white
         float ao = 1.0, fg = depth < 1.0 ? alrgarFog( wp ) : 1.0; vec4 far = uFar > 0.5 && uAOOn < 0.5 ? texture2D( tFar, vUv ) : vec4( 0.0 ), fs = vec4( 0.0 );
+        if ( uFar > 0.5 && uAOOn < 0.5 && depth < 1.0 && - vp.z < 14.0 ) {   // round someone close by: his light must not come from the street behind him
+          vec2 fz = vec2( textureSize( tFar, 0 ) ), px = 1.0 / fz; float z = - vp.z, lim = 0.12 * z + 0.05;
+          if ( abs( texture2D( tFarN, vUv - px * 0.5 ).w - z ) > lim || abs( texture2D( tFarN, vUv + px * 0.5 ).w - z ) > lim || abs( texture2D( tFarN, vUv + vec2( px.x, - px.y ) * 0.5 ).w - z ) > lim || abs( texture2D( tFarN, vUv + vec2( - px.x, px.y ) * 0.5 ).w - z ) > lim ) {
+            vec2 b0 = ( floor( vUv * fz - 0.5 ) + 0.5 ) * px; float sw = 1e-4; far *= 1e-4; for ( int j = 0; j < 4; j ++ ) { vec2 q = b0 + vec2( j == 1 || j == 3 ? px.x : 0.0, j > 1 ? px.y : 0.0 ); float w = exp( - abs( texture2D( tFarN, q ).w - z ) / lim * 3.0 ); far += texture2D( tFar, q ) * w; sw += w; } far /= sw; } }
         if ( uAOOn > 0.5 && depth < 1.0 ) {   // depth-aware upsampling of the half-size occlusion
           vec2 tp = vUv * uAORes - 0.5, f = fract( tp ), b0 = ( floor( tp ) + 0.5 ) / uAORes, px = 1.0 / uAORes; float z = - vp.z, sw = 0.0, sa = 0.0;
           for ( int j = 0; j < 4; j ++ ) {
@@ -603,7 +607,7 @@ class FogLightPass extends Pass {
     this.fsQuad = new FullScreenQuad(this.material);
     // Contact shade: ambient occlusion from the depth buffer at half size. It is what seats cars, trunks, walls and people on the ground on every preset, phones included.
     const AOV = `uniform sampler2D tDepth; uniform mat4 uProjInv; uniform vec2 uTexel; varying vec2 vUv;
-      vec3 vpos( vec2 uv ) { float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }`;
+      vec3 vpos( vec2 uv ) { vec2 q = vec2( textureSize( tDepth, 0 ) ); uv = ( floor( uv * q - 0.001 ) + 0.5 ) / q; float d = texture2D( tDepth, uv ).x; vec4 p = uProjInv * vec4( uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 ); return p.xyz / p.w; }   /* the middle of a real pixel: on the corner between four it drew stripes on slopes */`;
     this.aoU = { tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2(1, 1) }, uProj: { value: 1 }, uAspect: { value: 1 } };
     this.aoMat = new THREE.ShaderMaterial({ uniforms: this.aoU, vertexShader: FS_VERT, depthTest: false, depthWrite: false, fragmentShader: `
       #define AO_FAR 160.0
@@ -659,17 +663,17 @@ class FogLightPass extends Pass {
       this.aoBlurU.tAO.value = this.rtA.texture; renderer.setRenderTarget(this.rtB); this.aoBlurQuad.render(renderer); this.u.tAO.value = this.rtB.texture;
     }
     const far = farLights(renderer, sceneRT.width, sceneRT.height); this.u.uFar.value = far ? 1 : 0; this.u.fogColor.value.copy(scene.fog.color); this.u.fogDensity.value = scene.fog.density;
-    if (far) { this.u.tFar.value = FARL.rtL.texture; this.u.uFarCap.value.copy(FARL.u.uSkyE.value).add(FARL.u.uFlatE.value).multiplyScalar(0.42 / Math.PI); }   // nothing in town reflects more than about 0.42: a lit window or a neon tube is not a very white wall
+    if (far) { this.u.tFar.value = FARL.rtL.texture; this.u.tFarN.value = FARL.rtN.texture; this.u.uFarCap.value.copy(FARL.u.uSkyE.value).add(FARL.u.uFlatE.value).multiplyScalar(0.42 / Math.PI); }   // nothing in town reflects more than about 0.42: a lit window or a neon tube is not a very white wall
     const out = this.renderToScreen ? null : writeBuffer; renderer.setRenderTarget(out); this.fsQuad.render(renderer); if (far) farHalos(renderer, out);
   }
   dispose() { for (const o of [this.material, this.aoMat, this.aoBlur, this.fsQuad, this.aoQuad, this.aoBlurQuad, this.rtA, this.rtB, this.rtE, this.eyeA, this.eyeB, ...(this.rtE1 || [])]) o?.dispose(); EYE.snap = 3; }
 }
-const FOGL = { slots: [] };
+const FOGL = { slots: [], torch: null };
 function updateFogLights(pass, dt = 0.016) {   // the nearest glowing lamps; each one fades in and out instead of popping when the set changes
   const cp = camera.position, N = Math.min(8, P().volLights), CAP = Math.min(8, N + 2), dens = VOL.density;
   if ((FOGL.wait = (FOGL.wait || 0) - dt) <= 0 || dt >= 0.1) { FOGL.wait = 0.12;   // which lamps those are changes slowly
   const held = new Set(); for (const s of FOGL.slots) if (s.on) held.add(s.a);
-  const want = new Set(LIGHTS.anchors.filter((a) => a.level > 0.01 && a.glow > 0).map((a) => ({ a, d: a.pos.distanceToSquared(cp) * (held.has(a) ? 0.55 : 1) })).sort((x, y) => x.d - y.d).slice(0, N).map((x) => x.a));
+  const want = new Set(LIGHTS.anchors.filter((a) => a.level > 0.01 && a.glow > 0).map((a) => ({ a, d: a.pos.distanceToSquared(cp) * (held.has(a) ? 0.55 : 1) })).sort((x, y) => x.d - y.d).slice(0, FOGL.torch ? N - 1 : N).map((x) => x.a)); if (FOGL.torch) want.add(FOGL.torch);
   for (const s of FOGL.slots) { s.on = want.has(s.a); if (s.on) want.delete(s.a); }
   for (const a of want) { if (FOGL.slots.length >= CAP) break; FOGL.slots.push({ a, w: dt > 0.2 ? 1 : 0, on: true }); } }
   for (const s of FOGL.slots) s.w = clamp(s.w + (s.on ? 1 : -1) * dt * 2.4, 0, 1);

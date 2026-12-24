@@ -4,7 +4,7 @@
 // =====================================================================================
 const GONE = { on: false, key: 'alrgar.back', keep: 30 * 60e3 };
 function placeNow() {   // where the player is, or will be once the title is gone
-  const b = TITLE.on && TITLE.back; return b ? { p: b.p, yaw: b.yaw, pitch: b.pitch, hour: b.state.hour, rain: b.state.rain, fog: b.state.fogExtra } : { p: camera.position.toArray(), yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra };
+  const b = TITLE.on && TITLE.back; return b ? { p: b.p, yaw: b.yaw, pitch: b.pitch, hour: b.state.hour, rain: b.state.rain, fog: b.state.fogExtra } : { p: (CAM.mode === 'walk' ? ME : camera.position).toArray(), yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra };
 }
 function placeTo(d) {
   if (!d || !Array.isArray(d.p) || d.p.length !== 3 || !d.p.every(Number.isFinite)) return; const T = TITLE.on, b = T ? TITLE.back : CAM, s = T ? b.state : STATE; if (T) b.p = d.p; else camera.position.fromArray(d.p);

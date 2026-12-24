@@ -43,7 +43,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  if (TITLE.on) titleStep(); else updateCamera(dt); updateEdge(dt); readSight();
+  if (TITLE.on) titleStep(); else updateCamera(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);

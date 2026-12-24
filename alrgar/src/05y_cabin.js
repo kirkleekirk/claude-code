@@ -207,7 +207,7 @@ function cabinKnock(pos, v) { if (!audioOn()) return; const ctx = AUDIO.ctx, t0 
 function updateCabin(dt) {
   const B = CABIN; if (!B.F) return; const cam = camera.position, d = cam.distanceTo(B.pos), t = U.time.value, night = U.night.value, foot = B.F.m.elements[13]; B.in = d < 9 && cam.y > foot - 0.1 && cam.y < foot + 6 && inObb(B.inside, cam.x, cam.z); if (B.in) STATE.indoor = true; if (d > 150) return;
   // ---- the door opens for you, shuts behind you, and once in a while does neither
-  const dd = cam.distanceTo(B.doorPos), dark = night > 0.6; if (night < 0.25) { B.told = 0; B.knock = 0; } else if (B.in && dark && !B.quiet) { const was = B.told; B.told += dt; const hit = (k) => was < k && B.told >= k; for (const k of [16, 17.15, 18.3]) if (hit(k)) cabinKnock(B.doorPos, 0.9); }
+  const dd = ME.distanceTo(B.doorPos), dark = night > 0.6; if (night < 0.25) { B.told = 0; B.knock = 0; } else if (B.in && dark && !B.quiet) { const was = B.told; B.told += dt; const hit = (k) => was < k && B.told >= k; for (const k of [16, 17.15, 18.3]) if (hit(k)) cabinKnock(B.doorPos, 0.9); }
   const self = B.told > 23 && B.told < 60, want = B.open ?? (dd < 2.3 || self ? 1.72 : 0); if (want > 0.5 && B.doorAng < 0.06 && !B.creaked) { cabinCreak(B.doorPos, self ? 0.75 : 0.4, self ? 3.2 : 1.5); B.creaked = true; } if (B.doorAng < 0.03 && want === 0) B.creaked = false;
   B.doorAng = lerp(B.doorAng, want, 1 - Math.exp(-dt * (self && dd > 2.3 ? 0.55 : want > 0 ? 3.2 : 1.1))); if (B.door3) B.door3.rotation.y = B.F.ry + B.doorAng;
   const come = B.haunt ?? (B.told > 15 ? 1 : 0); B.prints.visible = B.hand.visible = B.page.visible = come > 0; if (come) { B.prints.material.opacity = B.hand.material.opacity = 0.85; }

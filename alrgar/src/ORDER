@@ -9,6 +9,7 @@
 03b_batch.js
 03c_farlights.js
 04_world_terrain.js
+04c_wall_heights.js
 04b_kettle.js
 05a_room_table.js
 05a_windows.js
@@ -56,6 +57,7 @@
 07g_animals_live.js
 07d_mystery.js
 08_camera_ui.js
+08a_player.js
 08b_title.js
 08c_edge.js
 08d_lost.js

@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** A ("World Look"), the explorable beta map slice. There is no player character, driving or missions yet. You explore with a free camera that can walk or fly. Checkpoints 1 to 5 are built.
+- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You now play as Wade Calloway in third person (`08a_player.js`). Driving the Deacon, the radio, combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -36,13 +36,17 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | Input | Action |
   | --- | --- |
   | Click | Capture the mouse |
-  | WASD and mouse | Move and look |
-  | V | Switch between walk and fly |
-  | F | Flashlight |
-  | R | Cycle the rain |
+  | WASD and mouse | Move and look; Shift runs |
+  | Right mouse button | Aim (camera over the shoulder) |
+  | V | Camera: close, further back, through his eyes |
+  | F / E | Flashlight / use what the prompt names |
+  | N | Free camera (Space and C rise and sink) |
+  | T | Cycle the rain |
   | `[` and `]` | Hour back and forward |
   | Tab | Panel (shots, time, weather) |
   | P | Photo mode (hides the UI) |
+  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel |
+  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
 
@@ -67,7 +71,9 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/feet.js` | With `run_js.py`: does everybody stand on the ground as drawn? Lists each spot that is off by more than 2 cm. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
-| `test/phone.py [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `lost` also takes the picture away and checks the way back. |
+| `test/phone.py [play] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `lost` also takes the picture away and checks the way back. |
+| `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). |
+| `tools/measure_walls.js` + `tools/pack_walls.py` | Measures how high every collider really is and writes `src/04c_wall_heights.js`. Run again after moving or adding something solid; a collider without a height counts as 3 m. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
@@ -91,6 +97,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `03b_batch.js` | Draw-call batching: size classes, chunks, `solidBucket`, `addStatic` (receives shadows, casts none), `instanced`. `packStatic` stores the town in half the memory (shared corners, 4-byte normals, half-float colours) |
 | `03c_farlights.js` | **Every lamp that is not one of the few real lights** (street lamps, porches, pumps, headlights): a half-size pass after the scene works out their light from the depth picture (`farLights`), matched to the real lights by the known sky light (`hemi`), and gives them their glow (`farHalos`). A lamp's share fades as a real light takes it over (`a.real`). Costs nothing by day; `?far=0` or `FARL.on` turns it off |
 | `04_world_terrain.js` | `ROAD_SPECS` (all roads as spline control points), road sampling, `syncJunctions`, terrain (`baseHeight`, `terrainHeight`, `groundHeight`, `shoreX`, `mainlandX`), graded lots (`addFlat`), occupancy grid `OCC`, `COLLIDERS`, `PLATFORMS`, `RAMPS`, `Bucket` (merged static geometry) |
+| `04c_wall_heights.js` | Generated: `c.top` (height) and `c.thin` for every collider, so the camera behind Wade looks over low things and never sits inside a wall |
 | `04b_kettle.js` | **Mount Kettle.** It fades into the exact piece of sky behind it (the sky shader, stopped before it writes), so it is always visible over the ridge. `KETTLE.glow` is how awake it is (0.6 now, 1 after the prologue), the crater beats like a heart after dark, a lamp burns in the fire lookout from 1:36 to 3:24. For tests: `KETTLE.force` (beat), `KETTLE.lampOn` |
 | `05a_room_table.js`, `05a_windows.js` | The rooms behind windows (`ROOMS`, rendered by `tools/make_rooms.py`), the glass shader, curtains, lettering on glass |
 | `05_world_town.js` | `Frame` builder, shop buildings (`SHOPS`), sign and neon atlases (`signUV`, `neonUV`), window glass with interior mapping (`TOWN.glass`, `GLASSU`) |
@@ -135,6 +142,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07f_animals.js` | Bodies of the dogs (four breeds, five coats), crows and gulls: smooth flesh from rounded shapes (`Flesh`), skeleton and gaits (`dogRig`, `poseDog`), fur in shells, the feather sheet |
 | `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
+| `08a_player.js` | **Wade, the player.** `HERO` (place, speed, camera, flashlight), `ME` (his eyes), gait with feet on the ground (`heroPose`), camera arm (`heroCamera`, `boomClear`, `sameRoom`), flashlight from his hand (`heroTorch`), gamepad, `ACTIONS` (push `{at, r, label, on, run}` to offer something to use) |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `08b_title.js` | The title screen: slow live shots of the town behind the name (`TITLE.shots`), cut through black; `titleEnd` puts the player where they belong |
 | `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
@@ -280,6 +288,13 @@ These are learned the hard way. Follow them.
 - Under 2 million triangles and under 300 draw calls.
 - Build and test with the low preset too: phones get it automatically.
 
+### The player (phase B)
+
+- **Whatever reacts to the player reads `ME`** (Wade's eyes), never `camera.position`: the camera hangs three metres behind him. The camera is right for what is seen: exposure, level of detail, `STATE.indoor`.
+- In test mode the game starts in first person (`HERO.view = 2`), so all older picture tests stay the same. `test/hero.py` switches to third person.
+- People get soft light (`SOFT_LIGHT` in `07e_folk.js`): it creeps round a body and the ground gives some back. With plain lamp light he is half orange and half black.
+- Every half-size pass has the same trap: contact shade (`AOV` in `03_render.js`) and far lamps both take the middle of a real pixel. Far lamp light on someone closer than 14 m is read with his own depth, or his outline gets a dotted line.
+
 ### Learned in the big redo (after checkpoint 5)
 
 - **A colour in the code is the surface's real brightness.** Scans are calibrated so the tint is the result. A material without `vcol: true` ignores every tint without a word.
@@ -394,7 +409,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Player character, driving the Deacon (the black '67 sedan, parked at (4.7, 96)), combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- Driving the Deacon (the black '67 sedan, parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
 ## Left to do in the big redo
@@ -411,7 +426,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`: the hunter and the Deacon, missions P0 to P5, UI, saves, the debug menu, then audio.
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; next the Deacon, its radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

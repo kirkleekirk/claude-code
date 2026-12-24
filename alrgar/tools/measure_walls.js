@@ -1,0 +1,25 @@
+// python3 test/run_js.py tools/measure_walls.js low > walls.json ; python3 tools/pack_walls.py walls.json
+// How high is each thing you can bump into? The camera behind the player looks over a fence and round a house. For every collider: the lowest and the highest point of what really stands there,
+// up to the first gap you could look through. The answers go into src/04c_wall_heights.js, found again by place, so a new collider never shifts the others.
+(() => {
+  const B = COLLIDERS.map((c) => { const cx = c.cx ?? (c.x0 + c.x1) / 2, cz = c.cz ?? (c.z0 + c.z1) / 2, ry = c.ry ?? 0; return { cx, cz, hx: (c.hx ?? (c.x1 - c.x0) / 2) + 0.03, hz: (c.hz ?? (c.z1 - c.z0) / 2) + 0.03, c: Math.cos(ry), s: Math.sin(ry), x0: c.x0 - 0.05, x1: c.x1 + 0.05, z0: c.z0 - 0.05, z1: c.z1 + 0.05, g: terrainHeight(cx, cz) - 1.5, h: new Uint8Array(200), n: 0 }; });
+  const G = new Map(), cs = 4; B.forEach((b, i) => { for (let x = Math.floor(b.x0 / cs); x <= Math.floor(b.x1 / cs); x++) for (let z = Math.floor(b.z0 / cs); z <= Math.floor(b.z1 / cs); z++) { const k = x * 8192 + z; if (!G.has(k)) G.set(k, []); G.get(k).push(i); } });
+  const skip = new Set(), add = (m) => m && m.traverse?.((o) => skip.add(o)); for (const h of FOREST.hi) add(h); add(FOREST.imp); for (const h of DECID.hi || []) add(h); add(DECID.imp); add(SHADES.m); for (const K of Object.values(FOLK.kinds)) K.meshes.forEach(add);
+  const chunk = new Set(CHUNKS.map((c) => c.m)), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], mw = new THREE.Matrix4(), im = new THREE.Matrix4(), seen = new Int32Array(B.length); let stamp = 0, tris = 0;
+  const vis = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  const cut = (P, a, s, lim) => { const O = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], dp = lim - s * p[a], dq = lim - s * q[a]; if (dp >= 0) O.push(p); if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); O.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); } } return O; };
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    if (!o.isMesh || skip.has(o) || /terrain|water|road|sky|rain|swash/i.test(o.name || '') || (!chunk.has(o) && !vis(o) && !o.isInstancedMesh)) return; const g = o.geometry, p = g.attributes.position; if (!p) return; const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (mat.blending === THREE.AdditiveBlending || mat.isSpriteMaterial || mat.isShaderMaterial || (o.layers.mask === 4)) return; if (CARSYS.meshes.includes(o)) return; if (o.isInstancedMesh && !o.count) return;
+    const ix = g.index, all = !!o.userData.pack, n0 = ix ? ix.count : p.count, a0 = all ? 0 : g.drawRange.start, a1 = all ? n0 : Math.min(n0, a0 + g.drawRange.count), C = o.isInstancedMesh ? o.count : 1; if (a1 - a0 < 3 || (a1 - a0) * C / 3 > 4e6) return;
+    for (let c = 0; c < C; c++) { if (o.isInstancedMesh) { o.getMatrixAt(c, im); mw.multiplyMatrices(o.matrixWorld, im); } else mw.copy(o.matrixWorld);
+      for (let i = a0; i + 2 < a1; i += 3) { for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(mw); tris++;
+        const x0 = Math.min(v[0].x, v[1].x, v[2].x), x1 = Math.max(v[0].x, v[1].x, v[2].x), z0 = Math.min(v[0].z, v[1].z, v[2].z), z1 = Math.max(v[0].z, v[1].z, v[2].z); if (x1 - x0 > 60 || z1 - z0 > 60 || !(x1 >= x0)) continue; stamp++;
+        for (let X = Math.floor(x0 / cs); X <= Math.floor(x1 / cs); X++) for (let Z = Math.floor(z0 / cs); Z <= Math.floor(z1 / cs); Z++) { const L = G.get(X * 8192 + Z); if (!L) continue; for (const q of L) { if (seen[q] === stamp) continue; seen[q] = stamp; const b = B[q]; if (x1 < b.x0 || x0 > b.x1 || z1 < b.z0 || z0 > b.z1) continue;
+          let P = v.map((w) => { const dx = w.x - b.cx, dz = w.z - b.cz; return [dx * b.c - dz * b.s, w.y, dx * b.s + dz * b.c]; }); for (const [a, s, l] of [[0, 1, b.hx], [0, -1, b.hx], [2, 1, b.hz], [2, -1, b.hz]]) { P = cut(P, a, s, l); if (P.length < 3) break; } if (P.length < 3) continue;
+          let lo = 1e9, hi = -1e9; for (const w of P) { lo = Math.min(lo, w[1]); hi = Math.max(hi, w[1]); } const i0 = Math.max(0, Math.floor((lo - b.g) * 10)), i1 = Math.min(199, Math.floor((hi - b.g) * 10)); for (let k = i0; k <= i1; k++) b.h[k] = 1; b.n++; } } } } });
+  const out = B.map((b, i) => { const base = Math.round(15 + 10 * (groundHeight(b.cx, b.cz, b.g + 2.0) - b.g - 1.5)); let a = -1, z = -1, gap = 0; for (let k = Math.max(0, base - 3); k < 200; k++) { if (b.h[k]) { if (a < 0) a = k; z = k; gap = 0; } else if (a >= 0 && ++gap > (z > base + 6 ? 4 : 9)) break; } const car = PARKED.some((p) => Math.hypot(p.x - b.cx, p.z - b.cz) < 0.3);
+    return [+b.cx.toFixed(2), +b.cz.toFixed(2), a < 0 ? null : +(b.g + a / 10).toFixed(1), a < 0 ? null : +(b.g + (z + 1) / 10).toFixed(1), +(b.g + base / 10).toFixed(2), +b.hx.toFixed(2), +b.hz.toFixed(2), car ? 1 : 0, COLLIDERS[i].on ? 1 : 0]; });
+  return JSON.stringify({ tris, out });
+})()

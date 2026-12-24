@@ -23,6 +23,7 @@ function farInit() {
       vec3 n = mat3( uCamWorld ) * c;
       if ( n.y < 0.93 && texture2D( tScene, vUv ).a > 1.02 ) {   /* wet ground, yet it seems to stand up: one layer of asphalt ends on another. Look at the slope over a wider stretch before believing it */
         vec3 w = mat3( uCamWorld ) * ( vpos( vUv + vec2( 0.0, 2.0 * uTexel.y ) ) - vpos( vUv - vec2( 0.0, 2.0 * uTexel.y ) ) ); if ( abs( w.y ) < 0.13 * length( w ) ) n = vec3( 0.0, 1.0, 0.0 ); }
+      float hop = max( max( l.z, - r.z ), max( b.z, - t.z ) ); n *= 1.0 - 0.8 * smoothstep( 0.3, 0.7, hop / ( 1.0 - 0.08 * P.z ) ) * smoothstep( 14.0, 8.0, - P.z );   /* the outline of someone close by: the picture there is half street, and multiplying that by his lamp light drew a dotted line round him */
       gl_FragColor = vec4( n, - P.z );
     }` }));
   // 2: the lamps, added up. rgb: how many times the sky light; a: the same for the part that real lights already do

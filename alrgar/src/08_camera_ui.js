@@ -2,11 +2,12 @@
 // =====================================================================================
 // PLAYER / CAMERA — walk and fly camera, desktop and touch input, reference shots
 // =====================================================================================
-const CAM = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), mode: 'walk', eye: 1.68, run: false, keys: {}, stick: { x: 0, y: 0 }, upDown: 0, bob: 0, locked: false };
-const flashlight = new THREE.SpotLight(0xfff1dc, 0, 45, 0.42, 0.55, 2); flashlight.castShadow = false;
+const CAM = { yaw: 0, pitch: 0, vel: new THREE.Vector3(), mode: 'walk', eye: 1.68, run: false, keys: {}, stick: { x: 0, y: 0 }, upDown: 0, bob: 0, locked: false, soft: IS_TOUCH };
+const flashlight = new THREE.SpotLight(0xfff1dc, 0, 45, 0.5, 0.92, 2); flashlight.castShadow = false;   // a bright middle that runs out softly
+const TORCH = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), color: new THREE.Color(1, 0.94, 0.84), power: 200, angle: 0.4, glow: 1.3, level: 1, flicker: 0, phase: 0, kind: 'torch', group: 'always' };   // its beam in the fog
 camera.add(flashlight); flashlight.position.set(0.25, -0.25, 0); camera.add(flashlight.target); flashlight.target.position.set(0.1, -0.35, -5);
 let flashOn = false;
-function setFlash(on) { flashOn = on; flashlight.intensity = on ? 260 : 0; const t = document.getElementById('flashTog'); if (t) t.checked = on; }
+function setFlash(on) { flashOn = on; flashlight.intensity = on ? 330 : 0; FOGL.torch = on ? TORCH : null; FOGL.wait = 0; const t = document.getElementById('flashTog'); if (t) t.checked = on; document.getElementById('tFlash')?.classList.toggle('lit', on); }
 
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
 function collide(p, r = 0.35) {
@@ -27,12 +28,12 @@ function collide(p, r = 0.35) {
   }
 }
 function updateCamera(dt) {
-  const k = CAM.keys;
-  let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y;
-  let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x;
+  readPad(dt); const k = CAM.keys;
+  let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y + PAD.y;
+  let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x + PAD.x;
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  const run = CAM.run || k.ShiftLeft || k.ShiftRight;
-  const fly = CAM.mode === 'fly';
+  const run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
+  const fly = CAM.mode === 'fly'; if (!fly && HERO.view !== 2) { heroStep(dt, f, s, !!run); return; }   // behind him: 08a_player.js. Below: the free camera, and through his eyes
   const speed = fly ? (run ? 45 : 10) : (run ? 5.4 : 1.75);
   _fwd.set(-Math.sin(CAM.yaw), 0, -Math.cos(CAM.yaw)); _right.set(-_fwd.z, 0, _fwd.x);
   _mv.set(0, 0, 0).addScaledVector(_fwd, f).addScaledVector(_right, s);
@@ -51,7 +52,7 @@ function updateCamera(dt) {
     p.y = lerp(p.y, gy, 1 - Math.exp(-dt * 14));
   } else { p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.4); }
   camera.rotation.set(CAM.pitch, CAM.yaw, 0, 'YXZ');
-  camera.updateMatrixWorld();
+  camera.updateMatrixWorld(); heroTorch(); if (!fly) { HERO.p.set(p.x, p.y - CAM.eye, p.z); HERO.yaw = CAM.yaw + Math.PI; HERO.v.copy(CAM.vel); HERO.cam.copy(p); ME.copy(p); }
 }
 function lookAtYP(from, to) { const d = new THREE.Vector3().subVectors(to, from); return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) }; }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -150,10 +151,12 @@ addEventListener('keydown', (e) => {
   if (isTyping()) return;
   CAM.keys[e.code] = true;
   if (e.code === 'Tab') { e.preventDefault(); togglePanel(); }
-  if (e.code === 'KeyV') { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); showToast(CAM.mode === 'walk' ? 'Walk' : 'Fly'); }
+  if (e.code === 'KeyV' && !e.repeat) nextView();
+  if (e.code === 'KeyE' && !e.repeat) useIt();
+  if (e.code === 'KeyN' && !e.repeat) { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); showToast(CAM.mode === 'walk' ? 'Back on your feet' : 'Free camera'); }
   if (e.code === 'KeyF') setFlash(!flashOn);
   if (e.code === 'KeyP') document.body.classList.toggle('photo');
-  if (e.code === 'KeyR') { STATE.rain = STATE.rain < 0.05 ? 0.35 : STATE.rain < 0.5 ? 0.7 : STATE.rain < 0.85 ? 1.0 : 0; syncUI(); showToast(`Rain ${Math.round(STATE.rain * 100)}%`); }
+  if (e.code === 'KeyT') { STATE.rain = STATE.rain < 0.05 ? 0.35 : STATE.rain < 0.5 ? 0.7 : STATE.rain < 0.85 ? 1.0 : 0; syncUI(); showToast(`Rain ${Math.round(STATE.rain * 100)}%`); }
   if (e.code === 'BracketRight') { STATE.hour = (STATE.hour + 1) % 24; syncUI(); }
   if (e.code === 'BracketLeft') { STATE.hour = (STATE.hour + 23) % 24; syncUI(); }
   if (/^Digit[1-9]$/.test(e.code)) { const i = +e.code.slice(5) - 1; if (SHOTS[i]) applyShot(SHOTS[i].id); }
@@ -161,7 +164,10 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { CAM.keys[e.code] = false; });
 canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked) canvasEl.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { CAM.locked = document.pointerLockElement === canvasEl; });
-addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.yaw -= e.movementX * 0.0022; CAM.pitch = clamp(CAM.pitch - e.movementY * 0.0022, -1.45, 1.45); });
+const lookBy = (dx, dy) => { const k = 1 - 0.45 * HERO.aim, far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
+addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
+addEventListener('mousedown', (e) => { if (CAM.locked && e.button === 2) HERO.aimOn = true; }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
+addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; });
 // touch: left thumb stick, right thumb look
 (function touchControls() {
   const tz = document.getElementById('touch'); if (IS_TOUCH) tz.classList.add('on'); else tz.querySelectorAll('.tbtn').forEach((b) => b.classList.add('hidden'));
@@ -172,15 +178,16 @@ addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.yaw -= e.mov
   lz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; e.preventDefault(); }, { passive: false });
   addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
-      if (t.identifier === sid) { let dx = t.clientX - sx, dy = t.clientY - sy; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l; } CAM.stick.x = dx / m; CAM.stick.y = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-      if (t.identifier === lid) { CAM.yaw -= (t.clientX - lx) * 0.0055; CAM.pitch = clamp(CAM.pitch - (t.clientY - ly) * 0.0045, -1.4, 1.4); lx = t.clientX; ly = t.clientY; }
+      if (t.identifier === sid) { let dx = t.clientX - sx, dy = t.clientY - sy; const l = Math.hypot(dx, dy), m = 50; CAM.push = l > m * 1.7; stick.classList.toggle('run', CAM.push || CAM.run); if (l > m) { dx *= m / l; dy *= m / l; } CAM.stick.x = dx / m; CAM.stick.y = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+      if (t.identifier === lid) { lookBy((t.clientX - lx) * 0.0055, (t.clientY - ly) * 0.0045); lx = t.clientX; ly = t.clientY; }
     }
   }, { passive: false });
-  const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; CAM.stick.x = CAM.stick.y = 0; stick.style.display = 'none'; knob.style.transform = ''; } if (t.identifier === lid) lid = null; } };
+  const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; CAM.stick.x = CAM.stick.y = 0; CAM.push = false; stick.style.display = 'none'; knob.style.transform = ''; } if (t.identifier === lid) lid = null; } };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   const hold = (id, v) => { const b = document.getElementById(id); b.addEventListener('touchstart', (e) => { CAM.upDown = v; e.preventDefault(); e.stopPropagation(); }, { passive: false }); b.addEventListener('touchend', () => { CAM.upDown = 0; }); };
   hold('tUp', 1); hold('tDown', -1);
-  document.getElementById('tRun').addEventListener('touchstart', (e) => { CAM.run = !CAM.run; e.currentTarget.style.borderColor = CAM.run ? '#d9b36a' : ''; e.preventDefault(); }, { passive: false });
+  const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', () => setFlash(!flashOn)); tap('tView', nextView); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt);
 })();
 
 // =====================================================================================
@@ -196,7 +203,7 @@ function syncUI() {
   $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour);
   $('rainSlider').value = STATE.rain; $('rainVal').textContent = Math.round(STATE.rain * 100) + '%';
   $('fogSlider').value = STATE.fogExtra; $('fogVal').textContent = Math.round(STATE.fogExtra * 100) + '%';
-  $('clockRun').checked = STATE.clockRun; $('modeBtn').textContent = 'Mode: ' + (CAM.mode === 'walk' ? 'Walk' : 'Fly');
+  $('clockRun').checked = STATE.clockRun; $('modeBtn').textContent = CAM.mode === 'walk' ? 'Free camera (N)' : 'Back on your feet (N)'; document.body.classList.toggle('fly', CAM.mode === 'fly');
   document.querySelectorAll('#shotList button').forEach((b) => b.classList.toggle('on', b.dataset.id === currentShot));
 }
 function initUI() {
@@ -207,6 +214,7 @@ function initUI() {
   $('fogSlider').oninput = (e) => { STATE.fogExtra = +e.target.value; syncUI(); };
   $('clockRun').onchange = (e) => { STATE.clockRun = e.target.checked; };
   $('modeBtn').onclick = () => { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); };
+  $('viewBtn').onclick = nextView;
   $('photoBtn').onclick = () => { document.body.classList.add('photo'); togglePanel(false); showToast('Press P or tap twice to show the interface'); };
   canvasEl.addEventListener('dblclick', () => document.body.classList.remove('photo'));
   $('flashTog').onchange = (e) => setFlash(e.target.checked);
@@ -220,7 +228,7 @@ function initUI() {
   tog('optGrain', 'grain'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
   tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
   $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
-  $('hint').textContent = IS_TOUCH ? 'Left thumb moves · right thumb looks · menu for shots and time' : 'Click to look · WASD move · Shift run · V fly · Tab menu · 1-7 shots';
+  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · Tab menu';
   setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
   syncUI();
 }
@@ -235,7 +243,7 @@ const ZONES = [
 let zoneNow = null, zoneTimer = 0;
 function updateZone(dt) {
   if (CAM.mode === 'fly' && camera.position.y > 40) return;
-  const z = zoneFromRoads(camera.position);
+  const z = zoneFromRoads(ME);
   if (z && (!zoneNow || z.name !== zoneNow.name)) { zoneNow = z; $('zone1').textContent = z.name; $('zone2').textContent = z.sub; $('zone').classList.add('show'); zoneTimer = 4.5; }
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
 }
@@ -246,7 +254,7 @@ function updateHUD(dt) {
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
   fpsAcc += dt; fpsN++; fpsT += dt;
   if (SETTINGS.showFps && fpsT > 0.5) { const i = renderer.info; $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${i.render.calls} calls · ${(i.render.triangles / 1000).toFixed(0)}k tris`; fpsAcc = 0; fpsN = 0; fpsT = 0; }
-  updateZone(dt);
+  updateZone(dt); findUse();
 }
 // film grain overlay for the loading screen
 (function grainOverlay() { const c = $('grainOverlay'), g = c.getContext('2d'), img = g.createImageData(256, 256); for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); })();

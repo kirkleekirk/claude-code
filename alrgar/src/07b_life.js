@@ -49,7 +49,7 @@ function updateTraffic(dt) {
   if (!TRAFFIC.cars.length) return;
   const k = LOOK, lightsOn = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
   const h = STATE.hour, want = Math.round(isOnHours(h, [7, 19]) ? 12 : isOnHours(h, [19, 23.5]) ? 7 : isOnHours(h, [5, 7]) ? 5 : 3);
-  const cam = camera.position;
+  const cam = ME;   // the player, not the camera behind him
   TRAFFIC.cars.forEach((c, i) => {
     const rt = TRAFFIC.routes[c.rt];
     // cars join and leave the roads out of sight: a car only appears or vanishes more than 90 m from the camera
