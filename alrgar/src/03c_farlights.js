@@ -40,7 +40,7 @@ function farInit() {
         if ( uWetK > 0.0 && q.y > 0.93 && nl > 0.0 ) {   // the lamp mirrored in a wet road, told as a share of what dark asphalt gives back
           vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.13, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
           sheen = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 42.0 * uWetK * smoothstep( 0.93, 0.99, q.y );
-          float shine = clamp( texture2D( tScene, uv ).a - 1.0, 0.0, 1.0 ); sheen *= shine; soak = 1.0 - 0.5 * uWetK * uNightK * step( 0.004, shine );   // wet ground tells how much it mirrors in the alpha of the picture; grass and dirt do not
+          float shine = clamp( texture2D( tScene, uv ).a - 1.0, 0.0, 1.0 ); sheen *= shine; soak = 1.0 - 0.64 * uWetK * smoothstep( 0.0, 0.5, uNightK ) * step( 0.004, shine );   // wet ground tells how much it mirrors in the alpha of the picture; grass and dirt do not
         }
         float rough = smoothstep( 40.0, 160.0, q.w ); e *= mix( max( nl, 0.0 ) * soak, max( nl * 0.75 + 0.2, 0.0 ), rough ) + min( sheen, 6.0 );   // far off, leaves and twigs are smaller than a pixel: their facing averages out
         vec3 k = vL.rgb * e / ( uSkyE * mix( 0.16, 1.0, q.y * 0.5 + 0.5 ) + uFlatE );
@@ -58,8 +58,8 @@ function farInit() {
       void main() {
         if ( vSee <= 0.0 ) discard; vec2 uv = gl_FragCoord.xy * uTexel; vec4 q = texture2D( tN, uv ); if ( q.w <= 0.0 || q.y < 0.8 ) discard;
         vec3 wp = ( uCamWorld * vec4( vec3( ( uv * 2.0 - 1.0 ) * uTan, - 1.0 ) * q.w, 1.0 ) ).xyz, L = vP.xyz - wp; float d = length( L ); L /= max( d, 1e-4 ); if ( L.y <= 0.0 ) discard;
-        vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nl = L.y, nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.088, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
-        float s = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 330.0;
+        vec3 V = normalize( uCamPos - wp ), Hv = normalize( L + V ); float nl = L.y, nh = max( Hv.y, 0.0 ), nv = max( V.y, 0.02 ), al = 0.06, a2 = al * al, dn = nh * nh * ( a2 - 1.0 ) + 1.0;
+        float s = nl * a2 / ( 3.1416 * dn * dn ) * 0.5 / ( nl * sqrt( a2 + ( 1.0 - a2 ) * nv * nv ) + nv * sqrt( a2 + ( 1.0 - a2 ) * nl * nl ) ) * ( 0.04 + 0.96 * pow( 1.0 - max( dot( V, Hv ), 0.0 ), 5.0 ) ) * 150.0;
         float cone = smoothstep( vD.w, vL.w, - dot( L, vD.xyz ) ); s *= mix( 0.3, 1.0 - 0.6 * vP.w, cone ) / ( d * d + 2.0 ) * uWetK * smoothstep( 0.8, 0.94, q.y ) * vSee;
         vec4 sc = texture2D( tScene, uv ); s *= clamp( sc.a - 1.0, 0.0, 1.0 ); if ( s <= 0.0 ) discard; vec3 c = sc.rgb / ( uSkyE + uFlatE ); float mx = max( c.r, max( c.g, c.b ) );
         s *= 0.6 + 0.8 * smoothstep( 0.3, 0.7, texture2D( uNoise, wp.xz * 0.37 ).g * 0.5 + texture2D( uNoise, wp.xz * 1.3 ).b * 0.5 ); float mp = max( sc.r, max( sc.g, sc.b ) ); vec3 k = vL.rgb * s * mx / ( 1.0 + 7.0 * mx ) / max( sc.rgb, vec3( 0.1 * mp + 1e-6 ) );   /* the picture is multiplied by this: take its own colour out, so the streak has the lamp's and nothing else */

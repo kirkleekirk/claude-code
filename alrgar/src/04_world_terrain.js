@@ -534,7 +534,7 @@ function buildMaterials() {
   MATS.trim = wetMat({ grime: true, tex: { normalMap: TEX.wood.normalMap }, vcol: true, roughness: 0.62, wetDark: 0.9, wetRough: 0.6, wetScale: 0.4, normalScale: 0.3 });
   MATS.wood = wetMat({ grime: true, tex: TEX.wood, vcol: true, wetDark: 0.72, wetRough: 0.6, wetScale: 0.7 });
   MATS.roof = wetMat({ moss: true, tex: TEX.roof, vcol: true, roughness: 0.92, wetDark: 0.72, wetRough: 0.66, wetReflect: 0.08, wetScale: 1.0 });
-  MATS.deck = wetMat({ tex: TEX.deck, vcol: true, puddles: 0.25, wetDark: 0.58, wetRough: 0.5, wetReflect: 0.16, normalScale: 1.1 });
+  MATS.deck = wetMat({ tex: TEX.deck, vcol: true, film: true, puddles: 0.25, wetDark: 0.46, wetRough: 0.42, wetReflect: 0.3, normalScale: 1.1 });
   MATS.iron = wetMat({ grime: true, tex: TEX.iron, vcol: true, metalness: 0.3, wetDark: 0.72, wetRough: 0.6, wetScale: 0.8 });
   MATS.steel = wetMat({ tex: TEX.steel, vcol: true, flake: 0.24, wetDark: 0.74, wetRough: 0.55, wetScale: 0.8 });
   MATS.rock = wetMat({ tex: TEX.rock, vcol: true, norm: 0.8, neutral: 0.85, color: SCAN.rock ? 0xffffff : 0xe0e0e0, wetDark: 0.6, wetRough: 0.42, wetScale: 0.9, normalScale: 0.9 });   // laid and loose stone, tinted stone by stone

@@ -133,7 +133,7 @@ class Frame {
 }
 const TOWN = { b: {}, glass: null, lamps: [] };
 function initTown() {
-  for (const k of ['siding', 'shingle', 'brick', 'trim', 'wood', 'roof', 'metal', 'paintedMetal', 'dark', 'awning', 'concreteV', 'signs', 'concrete', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve', 'slab', 'pblock', 'deck', 'iron', 'rust', 'steel', 'rock', 'gloss', 'mirror']) TOWN.b[k] = new Bucket(k);
+  for (const k of ['siding', 'shingle', 'brick', 'trim', 'wood', 'roof', 'metal', 'paintedMetal', 'dark', 'awning', 'concreteV', 'signs', 'concrete', 'emissive', 'emissiveEve', 'ground', 'pave', 'fluor', 'bulb', 'bulbEve', 'slab', 'walk', 'pblock', 'deck', 'iron', 'rust', 'steel', 'rock', 'gloss', 'mirror']) TOWN.b[k] = new Bucket(k);
   TOWN.glass = new GlassBuilder();
 }
 const C = (hex) => new THREE.Color(hex);
