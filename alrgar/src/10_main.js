@@ -21,7 +21,7 @@ async function boot() {
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
     setLoad(0.66, 'Growing the firs'); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
-    setLoad(0.72, 'Calling the rain'); buildRain(); initLightPool(); configureShadows(); buildComposer(); initUI();
+    setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
     holdStill(); setLoad(0.82, 'Compiling shaders'); await nextFrame();
@@ -55,7 +55,7 @@ function step(dt) {
   if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt);
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
-  updateDeacon(dt); updateFleet(); updateProps(); updateCivic();
+  updateDeacon(dt); sprayStep(dt); updateFleet(); updateProps(); updateCivic();
   updateAudio(dt);
 }
 function renderFrame(dt) {

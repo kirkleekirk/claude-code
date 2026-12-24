@@ -135,6 +135,7 @@ function footing(x = ME.x, z = ME.z, foot = ME.y - CAM.eye) {   // what is under
   const M = MOTEL, I = MILL.inside;
   if (M.in9) return 'carpet'; if (CABIN.in) return 'wood'; if (STATE.indoor) return 'floor'; if (I && x > I.x0 && x < I.x1 && z > I.z0 && z < I.z1) return 'concrete';
   const g = drawnHeight(x, z), n = nearestRoad(x, z), on = n && n.d < n.half + 0.1, core = coreMask(x, z), top = on ? Math.max(g, n.y) : g;
+  if (x > 206 && x < 545 && Math.abs(z + 503) < 5.3 && foot > top + 0.3 && foot > WORLD.waterLevel + 3) return Math.abs(z + 503) < 3.7 ? 'asphalt' : 'concrete';   // the deck of the Widow's Span
   if (foot > top + 0.3) return core > 0.6 ? 'concrete' : 'wood'; if (on) return n.style === 'gravel' ? 'gravel' : 'asphalt'; if (core > 0.9 && Math.abs(x) < 6.4) return 'asphalt';
   for (const s of SURFACES) if (inObb(s, x, z)) return s.k;
   if (g < WORLD.waterLevel + 2.6 && x > shoreX(z) - 12) return 'sand'; if (core > 0.9 && Math.abs(x) < 26) return Math.abs(x) < 13 ? 'concrete' : 'asphalt'; const o = occGet(x, z); return o > 0 && o < 255 ? 'grass' : 'leaves';

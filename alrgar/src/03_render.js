@@ -672,7 +672,7 @@ class FogLightPass extends Pass {
     }
     const far = farLights(renderer, sceneRT.width, sceneRT.height); this.u.uFar.value = far ? 1 : 0; this.u.fogColor.value.copy(scene.fog.color); this.u.fogDensity.value = scene.fog.density;
     if (far) { this.u.tFar.value = FARL.rtL.texture; this.u.tFarN.value = FARL.rtN.texture; this.u.uFarCap.value.copy(FARL.u.uSkyE.value).add(FARL.u.uFlatE.value).multiplyScalar(0.42 / Math.PI); }   // nothing in town reflects more than about 0.42: a lit window or a neon tube is not a very white wall
-    const out = this.renderToScreen ? null : writeBuffer; renderer.setRenderTarget(out); this.fsQuad.render(renderer); if (far) farHalos(renderer, out);
+    const out = this.renderToScreen ? null : writeBuffer; renderer.setRenderTarget(out); this.fsQuad.render(renderer); if (far) farHalos(renderer, out); dropsPass(renderer);
   }
   dispose() { for (const o of [this.material, this.aoMat, this.aoBlur, this.fsQuad, this.aoQuad, this.aoBlurQuad, this.rtA, this.rtB, this.rtE, this.eyeA, this.eyeB, ...(this.rtE1 || [])]) o?.dispose(); EYE.snap = 3; }
 }
@@ -701,16 +701,19 @@ const VOL = { density: 1 };
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
     uSat: { value: 0.85 }, uContrast: { value: 1.05 }, uShadowTint: { value: new THREE.Vector3(1, 1, 1) }, uHighTint: { value: new THREE.Vector3(1, 1, 1) },
-    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 } },
+    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) } },   // the last three: rain on the Deacon's windshield (08ea_deacon_rain.js)
   vertexShader: FS_VERT,
   fragmentShader: `
+    uniform sampler2D tDrops; uniform float uDrops; uniform vec3 uBreathC;
     uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uShadowTint, uHighTint; uniform float uSat, uContrast, uVignette, uGrain, uTime, uAspect, uCA, uLetterbox, uDim; uniform vec2 uRes;
     varying vec2 vUv;
     float h12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
     void main() {
       vec2 dc = vUv - 0.5;
-      vec3 c;
-      c.r = texture2D( tDiffuse, vUv - dc * uCA ).r; c.g = texture2D( tDiffuse, vUv ).g; c.b = texture2D( tDiffuse, vUv + dc * uCA ).b;
+      vec3 c; vec2 uvG = vUv; vec4 dG = vec4( 0.0 );   /* where this pixel looks: straight ahead, or bent by a drop on the glass */
+      if ( uDrops > 0.5 ) { dG = texture2D( tDrops, vUv ); vec2 o = dG.r > 0.002 ? ( dG.rg * 255.0 - 128.0 ) / 127.0 : vec2( 0.0 ); o *= abs( o ) * vec2( 0.16 / uAspect, 0.16 ); uvG = clamp( vUv + o, 0.001, 0.999 ); if ( texture2D( tDrops, uvG ).r < 0.002 ) { uvG = clamp( vUv + o * 0.25, 0.001, 0.999 ); if ( texture2D( tDrops, uvG ).r < 0.002 ) uvG = vUv; } }   /* never into the cabin */
+      c.r = texture2D( tDiffuse, uvG - dc * uCA ).r; c.g = texture2D( tDiffuse, uvG ).g; c.b = texture2D( tDiffuse, uvG + dc * uCA ).b;
+      c = mix( c * ( 1.0 - 0.8 * dG.b ), uBreathC, dG.a );
       c = max( c * uGain + uLift * ( 1.0 - c ), 0.0 );
       c = pow( c, 1.0 / uGamma );
       float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -749,16 +752,16 @@ class FinishPass extends Pass {
     float lm( vec3 c ) { float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); return sqrt( l / ( l + 0.6 ) ); }   /* about as bright as the finished picture will be */
     vec3 dn( vec3 c ) { return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
     vec3 up( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 1e-3 ); }
-    ` + g.replace(/c\.r = texture2D[^\n]*\n/, `c = texture2D( tDiffuse, vUv ).rgb;
-      { vec2 px = 1.0 / uRes; vec3 A = texture2D( tDiffuse, vUv + px * vec2( - 0.5, - 0.5 ) ).rgb, B = texture2D( tDiffuse, vUv + px * vec2( 0.5, - 0.5 ) ).rgb, D = texture2D( tDiffuse, vUv + px * vec2( - 0.5, 0.5 ) ).rgb, E = texture2D( tDiffuse, vUv + px * vec2( 0.5, 0.5 ) ).rgb; float m = lm( c ), a = lm( A ), b = lm( B ), d = lm( D ), e = lm( E );
+    ` + g.replace(/c\.r = texture2D[^\n]*\n/, `c = texture2D( tDiffuse, uvG ).rgb;
+      { vec2 px = 1.0 / uRes; vec3 A = texture2D( tDiffuse, uvG + px * vec2( - 0.5, - 0.5 ) ).rgb, B = texture2D( tDiffuse, uvG + px * vec2( 0.5, - 0.5 ) ).rgb, D = texture2D( tDiffuse, uvG + px * vec2( - 0.5, 0.5 ) ).rgb, E = texture2D( tDiffuse, uvG + px * vec2( 0.5, 0.5 ) ).rgb; float m = lm( c ), a = lm( A ), b = lm( B ), d = lm( D ), e = lm( E );
         vec3 nb = max( ( A + B + D + E - c ) / 3.0, 0.0 );   /* exactly the pixels round this one, without it */
         float lo = min( m, min( min( a, b ), min( d, e ) ) ), hi = max( m, max( max( a, b ), max( d, e ) ) );
         if ( hi - lo > max( 0.04, hi * 0.125 ) ) {   /* a hard edge: average along it, never across it */
           vec2 dir = vec2( ( d + e ) - ( a + b ), ( a + d ) - ( b + e ) ); dir = clamp( dir / ( min( abs( dir.x ), abs( dir.y ) ) + max( ( a + b + d + e ) * 0.03, 0.008 ) ), - 6.0, 6.0 ) * px;
-          vec3 s1 = 0.5 * ( dn( texture2D( tDiffuse, vUv - dir / 6.0 ).rgb ) + dn( texture2D( tDiffuse, vUv + dir / 6.0 ).rgb ) ), s2 = 0.5 * s1 + 0.25 * ( dn( texture2D( tDiffuse, vUv - dir * 0.5 ).rgb ) + dn( texture2D( tDiffuse, vUv + dir * 0.5 ).rgb ) ); float l2 = lm( up( s2 ) ); c = up( l2 < lo || l2 > hi ? s1 : s2 );
+          vec3 s1 = 0.5 * ( dn( texture2D( tDiffuse, uvG - dir / 6.0 ).rgb ) + dn( texture2D( tDiffuse, uvG + dir / 6.0 ).rgb ) ), s2 = 0.5 * s1 + 0.25 * ( dn( texture2D( tDiffuse, uvG - dir * 0.5 ).rgb ) + dn( texture2D( tDiffuse, uvG + dir * 0.5 ).rgb ) ); float l2 = lm( up( s2 ) ); c = up( l2 < lo || l2 > hi ? s1 : s2 );
           c = mix( c, nb, 0.85 * smoothstep( 0.55, 0.95, abs( ( a + b + d + e ) * 0.25 - m ) / ( hi - lo ) ) );   /* a pixel that stands all alone (a leaf seen from its edge) gives way to its neighbours */
         } }
-      c = sRGBTransferOETF( vec4( AgXToneMapping( c + texture2D( tGlow, vUv ).rgb ), 1.0 ) ).rgb;
+      c = sRGBTransferOETF( vec4( AgXToneMapping( c + texture2D( tGlow, uvG ).rgb ), 1.0 ) ).rgb;
 `) }); if (!this.material.fragmentShader.includes('AgXToneMapping( c + ')) console.warn('finish pass: the grade changed'); this.q = new FullScreenQuad(this.material);
   }
   render(r, writeBuffer, readBuffer) { this.uniforms.tDiffuse.value = readBuffer.texture; this.uniforms.tGlow.value = bloomPass.enabled ? bloomPass.renderTargetsHorizontal[0].texture : FinishPass.none ||= (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })(); this.uniforms.toneMappingExposure.value = r.toneMappingExposure; r.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.q.render(r); }

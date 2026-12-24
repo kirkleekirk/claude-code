@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Rain on the windshield, engine sound, doors, the radio, then combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass and tyre spray are in. Engine sound, doors, the radio, then combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -45,9 +45,9 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | `[` and `]` | Hour back and forward |
   | Tab | Panel (shots, time, weather) |
   | P | Photo mode (hides the UI) |
-  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, V camera (behind, further back, at the wheel), E get out |
-  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel |
-  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right |
+  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), V camera (behind, further back, at the wheel), E get out |
+  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, down the wipers |
+  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right, a button for the wipers |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
 
@@ -108,6 +108,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05n_props.js` | Street props, `lathe`, `roundBox` |
 | `05b_world_street.js` | Main Street furniture, wires, `finishTown()` (builds every bucket) |
 | `05l_cars.js` | All cars: bodies, glass, wheels, drivers, `placeCar` |
+| `05la_deacon_inside.js` | **Inside the Deacon.** `deaconCabin(k)` builds dash, dials, wheel, benches, doors and headliner with the tools `carBuild` hands it; `dashSheet` paints dials, badge, radio and wood; `dashBits`/`moveBits` are the needles, clock hands and wipers (`WIPER` holds their pivots and stroke). `DASH.at(x, t, h)` is a point on the windshield, `DASH.pane` all its glass for the rain. Materials: region 10 is the cabin (`aSurf.w` = its daylight), 11 the same lit with the lamps |
 | `05c_world_houses.js` | Neighbourhood houses (`planHouse`, `buildHouse`, `HOUSES`), fences, mailboxes, power poles (`polesAlong`), street signs |
 | `05cb_yards.js` | What people keep in their yards (`YARD_KIT`: boat on a trailer, crab pots, satellite dish, washing, garden, leaf bags…), lawn signs (`lawnCell`) and the yellow ribbons for Molly on the poles. Runs after the dogs, only on free ground; the forest keeps clear of `YARDS.spots` without re-rolling. `test/run_js.py` with `YARDS.spots` lists where everything stands |
 | `05o_houses.js` | House parts: roofs, porches, steps, railings, chimneys, fences, mailboxes |
@@ -148,6 +149,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07d_mystery.js` | Sigils, the flickering cemetery lamp, the ringing payphone (`MYST.booth`, now the diner payphone), town sounds |
 | `08a_player.js` | **Wade, the player.** `HERO` (place, speed, camera, flashlight), `ME` (his eyes), gait with feet on the ground (`heroPose`), camera arm (`heroCamera`, `boomClear`, `sameRoom`), flashlight from his hand (`heroTorch`), gamepad, `ACTIONS` (push `{at, r, label, on, run}` to offer something to use) |
 | `08e_deacon.js` | **The Deacon.** `DRIVE` (`D`) is its state, `DK` its measures. `carRun` moves it (four wheels on the ground, grip by surface in `GROUNDS`, handbrake), `carBump`/`boxHit` stop it at `COLLIDERS`, trunks and cars, `carCamera` follows, `drivePose` and `wadeAtWheel` seat Wade and lay his hands on the rim, `driveEnter`/`driveOut` change between walking and driving, `deaconInWay` tells the traffic about it, `carDodge` makes people step aside or walk round it. Left stuck and far away, it is towed back to Main Street |
+| `08ea_deacon_rain.js` | **The Deacon in the rain.** `WIPES`: the wipers (`k` below 1 lets the story slow them) and when each angle was last wiped, so drops come back in the right places. `DROPS`: a picture of the glass from the seat (red and green: how a drop bends the view, blue: shade, alpha: breath on the glass, `uBreath`), which `GradeShader` **and** `FinishPass` use to bend the finished picture. `SPRAY`: mist from the wheels of the Deacon and the three nearest cars, by wetness and speed |
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `08b_title.js` | The title screen: slow live shots of the town behind the name (`TITLE.shots`), cut through black; `titleEnd` puts the player where they belong |
 | `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
@@ -310,6 +312,8 @@ These are learned the hard way. Follow them.
 - Mailboxes go through `offRoad(x, z, gap)`; nothing thin may stand closer than 35 cm to asphalt.
 - Someone who goes round the parked car picks a side once per pass and works out the distance from their own path all the time. A distance remembered from the way there points into the car on the way back.
 - `FOLK.thin` is 0 at the wheel: otherwise the driver's own hands thin out in front of the camera.
+- What lies in front of the windshield or right on it (hands, dash, wipers) is left out of `DROPS` by depth and marked with red 0; the last pass never bends a view into it.
+- It does not rain inside the car: a moving dry box (`DRY.car` in `07_weather_time.js`). Rain streaks lean by the car's own speed (`uGo`).
 - three.js unrolls the loops over lights: a variable declared in a patched light chunk must sit inside its own braces.
 
 ### Learned in the big redo (after checkpoint 5)
@@ -426,7 +430,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- The Deacon's tyre spray, wipers and rain on the glass, engine sound, doors and dents (it drives; it is parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- The Deacon's engine sound, doors and dents (it drives; it is parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
 ## Left to do in the big redo
@@ -443,7 +447,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done and the Deacon drives; next its rain, sound, doors and dents, the radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done, the Deacon drives, and its cabin and rain are in; next its sound, doors and dents, the radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

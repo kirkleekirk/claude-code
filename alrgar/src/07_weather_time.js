@@ -132,8 +132,9 @@ const RAIN = { mesh: null, mat: null, box: new THREE.Vector3(36, 24, 36), splash
 const DRY = { list: [], near: [], at: new THREE.Vector3(1e9, 0, 0), a: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, b: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, n: { value: 0 } };
 function dryBox(F, x0, x1, z0, z1, y) { const c = F.P((x0 + x1) / 2, y, (z0 + z1) / 2); DRY.list.push({ cx: c.x, cz: c.z, y: c.y, hx: Math.abs(x1 - x0) / 2, hz: Math.abs(z1 - z0) / 2, c: Math.cos(F.ry), s: Math.sin(F.ry) }); }   // y: underside of the roof, in the frame's own height
 function updateDry(p) {   // the eight nearest go to the rain shader
+  if (DRIVE.inside) { const D = DRIVE, i = Math.min(7, DRY.near.length); DRY.a.value[i].set(D.p.x - Math.sin(D.yaw) * 0.45, D.p.z - Math.cos(D.yaw) * 0.45, 0.8, 1.15); DRY.b.value[i].set(Math.cos(D.yaw), Math.sin(D.yaw), D.p.y + 1.32, 0); DRY.n.value = i + 1; DRY.car = true; } else if (DRY.car) { DRY.car = false; DRY.at.set(1e9, 0, 0); }   // it does not rain inside the Deacon
   if (p.distanceToSquared(DRY.at) < 0.4) return; DRY.at.copy(p); const far = (o) => { const r = Math.max(o.hx, o.hz); return Math.hypot(Math.max(0, Math.abs(o.cx - p.x) - r), Math.max(0, Math.abs(o.cz - p.z) - r)); };
-  DRY.near = DRY.list.map((o) => [o, far(o)]).filter((q) => q[1] < 20).sort((u, v) => u[1] - v[1]).slice(0, 8).map((q) => q[0]); DRY.near.forEach((o, i) => { DRY.a.value[i].set(o.cx, o.cz, o.hx, o.hz); DRY.b.value[i].set(o.c, o.s, o.y, 0); }); DRY.n.value = DRY.near.length;
+  DRY.near = DRY.list.map((o) => [o, far(o)]).filter((q) => q[1] < 20).sort((u, v) => u[1] - v[1]).slice(0, 8).map((q) => q[0]); DRY.near.forEach((o, i) => { DRY.a.value[i].set(o.cx, o.cz, o.hx, o.hz); DRY.b.value[i].set(o.c, o.s, o.y, 0); }); DRY.n.value = Math.max(DRY.near.length, DRY.car ? DRY.n.value : 0);
 }
 const isDry = (x, y, z) => DRY.near.some((o) => { const dx = x - o.cx, dz = z - o.cz; return y < o.y && Math.abs(dx * o.c - dz * o.s) < o.hx && Math.abs(dx * o.s + dz * o.c) < o.hz; });
 function buildRain() {
@@ -142,11 +143,11 @@ function buildRain() {
   const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
   const off = new Float32Array(N * 4), r = mulberry32(12); for (let i = 0; i < N; i++) { off[i * 4] = r(); off[i * 4 + 1] = r(); off[i * 4 + 2] = r(); off[i * 4 + 3] = r(); }
   g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = N;
-  const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uBox: { value: RAIN.box }, uCam: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3(1.2, -9.5, 0.4) }, uLen: { value: 0.55 }, uWidth: { value: 0.0038 },
+  const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uBox: { value: RAIN.box }, uCam: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3(1.2, -9.5, 0.4) }, uGo: { value: new THREE.Vector3() }, uLen: { value: 0.55 }, uWidth: { value: 0.0038 },
     uCount: { value: 0.5 }, uAmb: { value: new THREE.Vector3(0.1, 0.1, 0.1) }, uLP: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uLC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uLN: { value: 0 }, uPix: { value: 800 }, uAlpha: { value: 0.5 } }]);
   Object.assign(u, FOGU, { uDryA: DRY.a, uDryB: DRY.b, uDryN: DRY.n });
   RAIN.mat = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
-    vertexShader: `attribute vec4 aOff; uniform float uTime; uniform vec3 uBox; uniform vec3 uCam; uniform vec3 uVel; uniform float uLen; uniform float uWidth; uniform float uCount; uniform vec3 uAmb;
+    vertexShader: `attribute vec4 aOff; uniform float uTime; uniform vec3 uBox; uniform vec3 uCam; uniform vec3 uVel, uGo; uniform float uLen; uniform float uWidth; uniform float uCount; uniform vec3 uAmb;
       uniform vec3 uLP[8]; uniform vec3 uLC[8]; uniform int uLN; uniform float uPix; uniform vec4 uDryA[8], uDryB[8]; uniform int uDryN;
       varying vec2 vUv; varying vec3 vCol; varying float vA;
       
@@ -158,13 +159,13 @@ ${THREE.ShaderChunk.fog_pars_vertex}
         vec3 origin = uCam - uBox * 0.5;
         vec3 p = mod( aOff.xyz * uBox + v * uTime - origin, uBox ) + origin;
         for ( int i = 0; i < 8; i ++ ) { if ( i >= uDryN ) break; vec2 d = p.xz - uDryA[ i ].xy; vec4 b = uDryB[ i ]; if ( p.y < b.z && abs( d.x * b.x - d.y * b.y ) < uDryA[ i ].z && abs( d.x * b.y + d.y * b.x ) < uDryA[ i ].w ) on = 0.0; }
-        vec3 dir = normalize( v );
+        vec3 rel = v - uGo, dir = normalize( rel );   /* seen from a moving car it comes at you */
         vec3 toCam = normalize( cameraPosition - p );
         vec3 side = normalize( cross( dir, toCam ) );
         float dist = length( cameraPosition - p );
         float w = uWidth; float pixW = w * uPix / dist; float aa = 1.0;
         if ( pixW < 1.0 ) { aa = max( pixW, 0.05 ); w = w / aa; }
-        float len = uLen * ( 0.7 + aOff.w * 0.6 );
+        float len = uLen * ( 0.7 + aOff.w * 0.6 ) * min( 2.2, length( rel ) / length( v ) );
         vec3 transformed = p + side * position.x * w + dir * ( position.y + 0.5 ) * len;
         vUv = uv;
         vec3 c = uAmb;
@@ -199,7 +200,7 @@ function updateRain(dt) {
   updateDry(camera.position); u.uTime.value = U.time.value; u.uCam.value.copy(camera.position);
   u.uCount.value = clamp(STATE.rain * 1.15, 0, 1);
   u.uVel.value.set(U.wind.value.x * (0.6 + STATE.rain), -9.5, U.wind.value.y * (0.6 + STATE.rain));
-  const fl = STATE.flash * 2.5;
+  if (DRIVE.on) u.uGo.value.copy(DRIVE.v); else u.uGo.value.set(0, 0, 0); const fl = STATE.flash * 2.5;
   const ambL = (k.envI || 0.3) * 0.11 + fl; u.uAmb.value.set(ambL * 0.95, ambL, ambL * 1.02);
   u.uPix.value = (viewH * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)); WIREU.uPix.value = u.uPix.value; GLASSU.pix.value = 1 / u.uPix.value;
   u.uAlpha.value = 0.38;

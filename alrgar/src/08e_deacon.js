@@ -119,6 +119,12 @@ function carLamps(dt) {
 const CAMB = { k: 0, len: 1, p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 55 };
 function camFrom(len) { CAMB.k = 1; CAMB.len = len; CAMB.p.copy(camera.position); CAMB.q.copy(camera.quaternion); CAMB.f = camera.fov; }   // the next camera takes over from this one within len seconds
 function camBlend(dt) { const B = CAMB; if (B.k <= 0) return; B.k -= dt / B.len; if (B.k <= 0) { B.k = 0; return; } const e = B.k * B.k * (3 - 2 * B.k); camera.position.lerp(B.p, e); camera.quaternion.slerp(B.q, e); }
+// ---------------------------------------------------------------- what the dials show, and the wipers
+function dashStep(dt) {   // every picture, whether he sits in it or not
+  const D = DRIVE, on = D.run >= 1 ? 1 : D.run > 0 ? 0.6 : 0, ex = (r) => 1 - Math.exp(-dt * r), a = Math.abs(D.u) * 2.237; D.inside = D.on && HERO.view === 2;
+  D.key = lerp(D.key || 0, D.run > 0 ? 1 : 0, ex(2.2)); D.mph = lerp(D.mph || 0, a, ex(7)); D.fuel = D.fuel ?? 0.63; D.warm = lerp(D.warm ?? 0.05, D.run >= 1 ? 0.46 : 0.05, 1 - Math.exp(-dt / (D.run >= 1 ? 90 : 600))); D.oil = lerp(D.oil || 0, on * (0.3 + 0.34 * smooth(500, 3200, D.rpm)), ex(3)); D.amp = lerp(D.amp || 0, D.run > 0 && D.run < 1 ? -0.3 : on * (0.05 + 0.08 * smooth(700, 1800, D.rpm) - 0.05 * (D.glow || 0)), ex(5));
+  wiperStep(dt); if (camera.position.distanceToSquared(D.p) < 100) moveBits(D, D.wipeA ?? WIPER.a0);
+}
 function carCamera(dt) {
   const D = DRIVE, H = HERO, C = CAM, K = D.cam, ex = (r) => (H.snap ? 1 : 1 - Math.exp(-dt * r)), sp = Math.abs(D.u), tall = camera.aspect < 1 ? 1 : 0, t = U.time.value, inside = H.view === 2, fast = smooth(6, 30, sp); H.quiet += dt; H.dt = dt;
   const dirYaw = sp > 3 ? Math.atan2(D.v.x * Math.sign(D.u), D.v.z * Math.sign(D.u)) : D.yaw, base = wrapA(lerpAngle(D.yaw, dirYaw, inside ? 0 : 0.35) + Math.PI + (D.lookBack ? Math.PI : 0)), hill = -D.pp;
@@ -148,7 +154,7 @@ function driveStep(dt, f, s) {
 }
 function driveEnter(now = false) {
   const D = DRIVE, H = HERO; if (D.on || !D.obj) return; if (!H.body) heroAt(ME.x, ME.y, ME.z, D.yaw); D.on = true; D.out = false; D.awake = true; D.run = now ? 1 : 0.01; D.lit = (LOOK.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4; if (flashOn) setFlash(false); H.aimOn = false; H.aim = 0; if (!D.man) D.man = { ...H.body, pose: drivePose, scale: 0.94, drive: true, mode: 'sit', pos: new THREE.Vector3() };
-  if (!now) camFrom(1.15); const y = CAM.yaw; H.snap = true; H.quiet = 9; H.cam.copy(camera.position); if (H.view !== 2) CAM.yaw = y; H.bodyYaw = 0; CAM.run = false; document.body.classList.add('drive'); $('tRun').classList.remove('lit'); if (!D.told) { D.told = true; $('hint').style.transition = 'none'; $('hint').style.opacity = 1; $('hint').textContent = IS_TOUCH ? 'Left thumb steers · pedals on the right' : 'W gas · S brake · A D steer · Space handbrake · F lights · E get out'; setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 7000); }
+  if (!now) camFrom(1.15); const y = CAM.yaw; H.snap = true; H.quiet = 9; H.cam.copy(camera.position); if (H.view !== 2) CAM.yaw = y; H.bodyYaw = 0; CAM.run = false; document.body.classList.add('drive'); $('tRun').classList.remove('lit'); if (!D.told) { D.told = true; $('hint').style.transition = 'none'; $('hint').style.opacity = 1; $('hint').textContent = IS_TOUCH ? 'Left thumb steers · pedals on the right' : 'W gas · S brake · A D steer · Space handbrake · F lights · C wipers · E get out'; setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 7000); }
   USE.a = null; findUse(); $('tFlash').classList.toggle('lit', D.lit); D.start?.(now);
 }
 function freeSpot(x, z, y) { _dB.set(x, y + CAM.eye, z); collide(_dB, 0.36); if (Math.hypot(_dB.x - x, _dB.z - z) > 0.06 || Math.abs(groundHeight(x, z, y + 0.3) - y) > 0.55) return false; let ok = true; trunksNear(x, z, 0.35, () => { ok = false; }); return ok; }
@@ -166,7 +172,7 @@ function carReturn() {   // the map's edge turned the car round: it is on a road
   const say = ['The road bends back on itself', 'You never turned round', 'It wants you in town']; setTimeout(() => showToast(say[Math.min(E.turned - 1, 2)]), 3800);
 }
 function updateDeacon(dt) {   // nobody in it: it rolls to a stop and settles. Left where no car gets out by itself, it is back at the curb on Main Street once you have walked away
-  const D = DRIVE; if (!D.obj || D.on) return; if (D.awake) carRun(dt, 0, 0, 0, false); if ((D.lostT = (D.lostT || 0) + dt) < 1) return; D.lostT = 0;
+  const D = DRIVE; if (!D.obj) return; dashStep(dt); if (D.on) return; if (D.awake) carRun(dt, 0, 0, 0, false); if ((D.lostT = (D.lostT || 0) + dt) < 1) return; D.lostT = 0;
   const far = (ME.x - D.p.x) ** 2 + (ME.z - D.p.z) ** 2 > 70 * 70 && (camera.position.x - D.p.x) ** 2 + (camera.position.z - D.p.z) ** 2 > 60 * 60; if (!D.moved || !far || !carStuck()) return; const home = D.home; if ((ME.x - home[0]) ** 2 + (ME.z - home[1]) ** 2 < 60 * 60) return;
   deaconPut(home[0], home[1], home[2]); D.moved = false; showToast('Somebody towed the Deacon back to Main Street');
 }
