@@ -4,6 +4,27 @@
 // leaves, posters on every pole (MISSING: MOLLY ASHGROVE), the festival banner over Main Street
 // =====================================================================================
 const OCT = { pumpkins: [], lanterns: [], bales: [], leaves: [], posters: [], stalks: [], lanternMat: null };
+// a jack-o'-lantern to stand next to: the skin is laid rib by rib, the cuts follow it, their rims show the pale flesh and the light is hottest where the candle is
+function carvedPumpkin(F, x, y, z, ry, s, skinB = 'rVinyl', glowB = 'rGlow') {
+  const A = 60, N = 20, pos = [], uv = [], col = [], idx = [], c = new THREE.Color(), skin = C(0xb8581a), deep = C(0x6a2a0a), pale = C(0x94702c);
+  const at = (a, th, out = 0) => {   // a point of the skin: a runs round it (0 = the front), th from the crown down
+    const f = ((a / 6.28319 * 10 + 0.5) % 1 + 1) % 1, rib = Math.sqrt(Math.sin(Math.PI * clamp(f, 0.004, 0.996))), si = Math.pow(Math.sin(th), 0.9), cy = Math.cos(th), n = 0.5 + 0.5 * Math.sin(a * 3 + 1.3) * Math.sin(th * 2.2 + a), r = 0.226 * si * (1 - 0.13 * (1 - rib) * Math.sqrt(si)) * (0.97 + 0.05 * n) + out;
+    return { p: [Math.sin(a) * r, 0.136 + 0.166 * Math.sign(cy) * Math.pow(Math.abs(cy), 0.85) - (cy > 0 ? 0.055 : -0.03) * Math.exp(-(si * si) / 0.17), Math.cos(a) * r], rib, n, cy };
+  };
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= A; i++) { const q = at(i / A * 6.28319, Math.PI * j / N); pos.push(...q.p); uv.push(i / A, 1 - j / N); c.copy(deep).lerp(skin, 0.25 + 0.75 * q.rib).lerp(pale, q.cy > 0.75 ? (q.cy - 0.75) * 1.4 : 0).multiplyScalar(0.84 + 0.26 * q.n); col.push(c.r, c.g, c.b); if (j < N && i < A) { const o = j * (A + 1) + i; idx.push(o, o + A + 1, o + 1, o + 1, o + A + 1, o + A + 2); } }
+  { const o = pos.length / 3, S = 10, K = 6; for (let k = 0; k <= K; k++) for (let i = 0; i <= S; i++) { const t = k / K, a = i / S * 6.28319, q = (k === 0 ? 0.05 : 0.026 - 0.004 * t + (k === K ? 0.008 : 0)) * (i % 2 ? 0.8 : 1); pos.push(0.05 * t * t + Math.cos(a) * q, 0.246 + 0.115 * t - 0.03 * t * t, 0.02 * t * t - Math.sin(a) * q); uv.push(0.75, 0.02); c.set(k === K ? 0x8a7650 : 0x4e4a22).multiplyScalar(i % 2 ? 0.7 : 1); col.push(c.r, c.g, c.b); if (k < K && i < S) { const e = o + k * (S + 1) + i; idx.push(e, e + 1, e + S + 1, e + 1, e + S + 2, e + S + 1); } }
+    const e = pos.length / 3; pos.push(0.05, 0.333, 0.02); uv.push(0.75, 0.02); c.set(0x8a7650); col.push(c.r, c.g, c.b); for (let i = 0; i < S; i++) idx.push(e, e - S - 1 + i, e - S + i); }
+  const M = F.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(s, s, s)));
+  const put = (b, P, U, Co, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); g.setIndex(I); g.computeVertexNormals(); TOWN.b[b].addMatrix(g, M, null, true); };
+  put(skinB, pos, uv, col, idx);
+  // the face, cut by somebody who took their time: triangle eyes that look a little worried, a crooked grin with three teeth
+  const k = 0.0122, mid = 1.62, eye = [[-36, 9], [-12, 13], [-22, 33]], grin = [[-41, -13], [-29, -20], [-26, -12], [-16, -13], [-15, -23], [-3, -24], [9, -23], [10, -14], [20, -13], [23, -20], [31, -18], [41, -10], [35, -28], [24, -37], [13, -41], [12, -33], [2, -33], [1, -42], [-12, -41], [-25, -36], [-34, -28]];
+  const cuts = [eye, eye.map(([a, b]) => [-a + 1, b + 1.5]).reverse(), [[-6, -3], [6, -2], [0, 8]], grin], ccw = (P) => P.reduce((t, [a, b], i) => { const [e, f] = P[(i + 1) % P.length]; return t + a * f - e * b; }, 0) > 0;
+  const lay = (P, out, shade, b) => { const Q = [], U = [], Co = [], I = [], tri = (a, b2, c2, d) => { if (d) { const h = (m, n) => [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2], e = h(a, b2), f = h(b2, c2), g = h(c2, a); tri(a, e, g, d - 1); tri(e, b2, f, d - 1); tri(g, f, c2, d - 1); tri(e, f, g, d - 1); return; } for (const v of [a, b2, c2]) { I.push(Q.length / 3); Q.push(...at(v[0] * k, mid - v[1] * k, out).p); U.push(0, 0); Co.push(...shade(v)); } };
+    for (const [a, b2, c2] of THREE.ShapeUtils.triangulateShape(P.map(([a, b2]) => new THREE.Vector2(a, b2)), [])) tri(P[a], P[b2], P[c2], 3); put(b, Q, U, Co, I); };
+  for (let P of cuts) { if (!ccw(P)) P = P.slice().reverse(); const n = P.length, wide = P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], e = [p[0] - a[0], p[1] - a[1]], f = [b[0] - p[0], b[1] - p[1]], le = Math.hypot(...e), lf = Math.hypot(...f), m = [e[1] / le + f[1] / lf, -e[0] / le - f[0] / lf], d = 2.1 * 2 / Math.max(0.9, m[0] * m[0] + m[1] * m[1]); return [p[0] + m[0] * d, p[1] + m[1] * d]; });
+    lay(wide, 0.003, () => [0.42, 0.2, 0.05], skinB); lay(P, 0.0062, ([a, b]) => { const h = Math.exp(-(a * a + (b + 20) * (b + 20)) / 900), up = clamp((b + 45) / 90, 0, 1); return [lerp(0.95, 1.25, h), lerp(0.36, 0.78, h) * (1 - 0.15 * up), lerp(0.05, 0.24, h)]; }, glowB); }
+}
 function pumpkinGeo(far = false) {   // ten fat ribs pinched at the grooves, a sunken crown, a ridged stem bent over; the front rib carries the carved face
   const lo = far || P().tex < 1024, per = far ? 1 : lo ? 3 : 4, A = 10 * per, N = far ? 5 : lo ? 9 : 14, pos = [], uv = [], col = [], idx = [], skin = C(0xdc7420), deep = C(0x9c420e), pale = C(0xb08a34), c = new THREE.Color();
   for (let j = 0; j <= N; j++) for (let i = 0; i <= A; i++) {

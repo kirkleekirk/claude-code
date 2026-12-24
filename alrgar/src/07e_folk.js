@@ -11,7 +11,7 @@ async function loadFolk() {
   if (QS.get('folk') === '0') return; const b = packBytes('people/bodies'); if (!b || typeof DecompressionStream === 'undefined') return;
   try {
     const raw = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new DataView(raw).getUint32(0, true);
-    const bm = await packImage('people/atlas', { width: P().tex < 1024 ? 1920 : 0 }); if (!bm) return;
+    const bm = await packImage('people/atlas', { width: P().tex < 1024 ? 2880 : 0 }); if (!bm) return;
     FOLK.head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))); FOLK.raw = raw; FOLK.base = 4 + n; FOLK.map = bitmapTex(bm, { repeat: false }); FOLK.map.wrapS = FOLK.map.wrapT = THREE.ClampToEdgeWrapping; FOLK.on = true;
   } catch (e) { console.warn('townsfolk pack', e.message); }
 }
