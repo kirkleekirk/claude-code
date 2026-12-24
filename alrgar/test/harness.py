@@ -2,7 +2,7 @@ import asyncio, sys, os, json, re
 from pathlib import Path
 from playwright.async_api import async_playwright
 ROOT = str(Path(__file__).resolve().parent.parent).replace(os.sep, '/')   # the repo root, wherever it lives
-GAME = Path(ROOT, 'dist', 'alrgar.html').as_uri()                         # the built game (run build.sh / build.py first)
+GAME = Path(os.environ.get('ALRGAR_HTML') or Path(ROOT, 'dist', 'alrgar.html')).resolve().as_uri()                         # the built game (run build.sh / build.py first)
 for _d in ('shots', 'survey'): os.makedirs(os.path.join(ROOT, _d), exist_ok=True)
 def local_for(url):
     m = re.match(r'https://cdn\.jsdelivr\.net/npm/(@[^/]+/[^@/]+|[^@/]+)@[^/]+/(.*)', url)

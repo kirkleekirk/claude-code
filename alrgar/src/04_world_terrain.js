@@ -82,8 +82,8 @@ function shoreX(z) {
 }
 const CORE = { x: 46, z0: -222, z1: 222 }; // flat downtown
 function coreMask(x, z) {
-  const dx = Math.max(Math.abs(x) - CORE.x, 0), dz = Math.max(CORE.z0 - z, 0, z - CORE.z1);
-  return 1 - smooth(0, 34, Math.hypot(dx, dz));
+  const dx = Math.max(Math.abs(x) - CORE.x, 0), dz = Math.max(CORE.z0 - z, 0, z - CORE.z1); if (dx >= 34 || dz >= 34) return 0; if (dx === 0 && dz === 0) return 1;
+  return 1 - smooth(0, 34, Math.sqrt(dx * dx + dz * dz));
 }
 function baseHeight(x, z) {
   // west: neighbourhood climbs gently toward the hills; beyond that the Hollow Pine ridges
@@ -210,7 +210,7 @@ function nearestRoad(x, z) {
   for (let k = 0; k < list.length; k += 2) {
     const r = ROADS[list[k]], i = list[k + 1], a = r.S[i], b = r.S[i + 1];
     const vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
-    const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0, 1), px = a.x + vx * t, pz = a.z + vz * t, d = Math.hypot(x - px, z - pz);
+    const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0, 1), px = a.x + vx * t, pz = a.z + vz * t, d = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
     let half = r.spec.half; if (r.spec.bulb && i >= r.S.length - 2 && t > 0.5) { const e = r.S[r.S.length - 1]; const db = Math.hypot(x - e.x, z - e.z); if (db < r.spec.bulb + 9) { const dd = db; if (!best || dd - r.spec.bulb < best.d - best.half) best = { d: dd, y: bulbAt(r, x, z).y, half: r.spec.bulb, style: r.spec.style, road: r, i, t }; continue; } }
     if (!best || d - half < best.d - best.half) best = { d, y: lerp(a.y, b.y, t), half, style: r.spec.style, road: r, i, t };
   }
@@ -236,14 +236,15 @@ function terrainHeight(x, z) {
     h = lerp(h, n.y - 0.12, w);
     if (n.style !== 'main' && coreMask(x, z) < 0.5) { const dd = n.d - n.half; h -= 0.45 * smooth(1.4, 2.4, dd) * (1 - smooth(2.8, 4.0, dd)) * (1 - coreMask(x, z)) * (1 - flatW(x, z)); }
   }
-  for (const f of FLATS) { const d = flatD(f, x, z); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
+  for (const f of FLATS) { if (flatFar(f, x, z)) continue; const d = flatD(f, x, z); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
   return h;
 }
 // graded building sites: the land is levelled under and around a lot, then eases back into the slope
 const FLATS = [];   // graded pads { cx, cz, w, d, m, y }, turned by an optional ry
-function flatD(f, x, z) { let u = x - f.cx, v = z - f.cz; if (f.ry) { const c = f.c ?? (f.c = Math.cos(f.ry)), s = f.s ?? (f.s = Math.sin(f.ry)), a = u; u = a * c - v * s; v = a * s + v * c; } return Math.hypot(Math.max(0, Math.abs(u) - f.w / 2), Math.max(0, Math.abs(v) - f.d / 2)); }
+function flatD(f, x, z) { let u = x - f.cx, v = z - f.cz; if (f.ry) { const c = f.c ?? (f.c = Math.cos(f.ry)), s = f.s ?? (f.s = Math.sin(f.ry)), a = u; u = a * c - v * s; v = a * s + v * c; } u = Math.max(0, Math.abs(u) - f.w / 2); v = Math.max(0, Math.abs(v) - f.d / 2); return Math.sqrt(u * u + v * v); }
+const flatFar = (f, x, z) => { const u = x - f.cx, v = z - f.cz, R = f.R ?? (f.R = (f.w + f.d) / 2 + f.m + 1); return u > R || u < -R || v > R || v < -R; };   // too far off for this pad to matter
 function addFlat(cx, cz, w, d, m = 10) { let s = 0, n = 0; for (let u = -w / 2; u <= w / 2; u += 2) for (let t = -d / 2; t <= d / 2; t += 2) { s += terrainHeight(cx + u, cz + t); n++; } const f = { cx, cz, w, d, m, y: s / n }; FLATS.push(f); return f.y; }
-function flatW(x, z) { let w = 0; for (const f of FLATS) w = Math.max(w, 1 - smooth(0, f.m, flatD(f, x, z))); return w; }
+function flatW(x, z) { let w = 0; for (const f of FLATS) if (!flatFar(f, x, z)) w = Math.max(w, 1 - smooth(0, f.m, flatD(f, x, z))); return w; }
 // platforms the walker can stand on (sidewalks, porches, decks): {x0,x1,z0,z1,y}
 const PLATFORMS = [];
 // oriented boxes: a collider or platform may carry {cx, cz, hx, hz, ry} (the box turned by ry like a Frame) next to its x0..z1 bounds, so buildings that follow a road at an angle can be solid
@@ -252,14 +253,20 @@ const SURFACES = [];  // yards and lots for the sound of footsteps: {k, cx, cz, 
 function surface(k, cx, cz, hx, hz, ry = 0) { SURFACES.push({ k, cx, cz, hx, hz, ry }); }
 const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,hx,hz,ry an oriented box whose bounds are x0..z1), optionally {on: () => bool} and {above: (x) => y}: only for eyes higher than that
 const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(x, z) -> y} (bridge deck, ferry apron)
+const NOTHING = [];
+function atPlace(list, x, z) {   // the floors or ramps whose bounds reach into this 8 m square; new ones are sorted in as the list grows. Whoever shortens a list clears list.grid
+  let G = list.grid; if (!G) G = list.grid = { n: 0, m: new Map() };
+  while (G.n < list.length) { const p = list[G.n++]; for (let i = Math.floor(p.x0 / 8); i <= Math.floor(p.x1 / 8); i++) for (let j = Math.floor(p.z0 / 8); j <= Math.floor(p.z1 / 8); j++) { const k = i * 4096 + j, L = G.m.get(k); if (L) L.push(p); else G.m.set(k, [p]); } }
+  return G.m.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) || NOTHING;
+}
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
   let h = drawnHeight(x, z);
   const n = nearestRoad(x, z); if (n && n.d < n.half) h = Math.max(h, n.y + 0.05);
-  else if (n && n.style !== 'gravel' && n.d < n.half + 1.55) { const e = n.d - n.half, g = drawnHeight(x, z) + 0.035, a = Math.min(n.y + 0.015, Math.max(g, n.y - 0.07)), b = Math.min(n.y + 0.015, Math.max(g, n.y - 0.75)); h = Math.max(h, e < 0.15 ? lerp(n.y + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
+  else if (n && n.style !== 'gravel' && n.d < n.half + 1.55) { const e = n.d - n.half, g = h + 0.035, a = Math.min(n.y + 0.015, Math.max(g, n.y - 0.07)), b = Math.min(n.y + 0.015, Math.max(g, n.y - 0.75)); h = Math.max(h, e < 0.15 ? lerp(n.y + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
   if (n && n.road.spec.bulb) { const r = n.road, e = r.S[r.S.length - 1], R = r.spec.bulb, d = Math.hypot(x - e.x, z - e.z); if (d < R + 1.5) { const b = bulbAt(r, x, z); h = Math.max(h, d < R ? b.y + 0.05 : b.y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, d)); } }   // all of a turning circle, also the side where the road comes in
   { const az = Math.abs(z), ax = Math.abs(x); if (az < 216.6 && ax < 6.6) { const ms = WORLD.mainStreet, t = clamp((az - 204.5) / 12, 0, 1); if (ax < lerp(ms.roadHalf + 0.6, 3.55, t * t * (3 - 2 * t))) h = Math.max(h, 0.02); } }   // Main Street is laid flat, a little above the pressed ground
-  for (const p of PLATFORMS) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
-  for (const p of RAMPS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
+  for (const p of atPlace(PLATFORMS, x, z)) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
+  for (const p of atPlace(RAMPS, x, z)) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
   return Math.max(h, WORLD.waterLevel - 0.3);
 }
 // kept for the forest and lighting code
@@ -342,9 +349,13 @@ function lawnPatch(cx, y, cz, w, d, ry = 0, worn = 0.3) { const g = new THREE.Pl
 function edgeStrip(g, half) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = half - Math.abs(p.getX(i)); g.setAttribute('aEdge', new THREE.BufferAttribute(a, 1)); return g; }   // a strip along local z, for frayed materials
 const TERRA = { mix: null, grid: null, land: null, south: null, base: { x0: -2100, z0: -1920, cs: 12.5, n: 288, p: null } };
 // the ground as it is drawn: the height on the detailed terrain mesh (its cells are 3 m, 4.5 m on phones), which is what verges, plants and litter have to lie on
+function gridNode(G, i, j) {   // before the mesh exists its corners are worked out one by one and remembered, until another pad is graded
+  if (!G.memo || G.pads !== FLATS.length) { G.memo ||= new Float64Array((G.n + 1) * (G.n + 1)); G.memo.fill(NaN); G.pads = FLATS.length; }
+  const k = j * (G.n + 1) + i, h = G.memo[k]; return h === h ? h : (G.memo[k] = terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs));
+}
 function gridHeight(G, x, z) {   // the height of one ground mesh at a point, exactly as its triangles run; null outside it
   const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return null;
-  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : gridNode(G, i, j)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
 }
 function southPatch() { const cs = P().tex >= 1024 ? 3 : 4.5; return { x0: -750 + cs * Math.round(528 / cs), z0: 560, cs, n: 324 / cs, p: null }; }   // the last of Highway 9, south of the town grid and flush with its edge
 function drawnHeight(x, z) {   // the town grid, then the mainland patch, then the coarse grid around both; where two overlap, the one on top

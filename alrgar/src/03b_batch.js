@@ -20,7 +20,34 @@ function piece(geo, mat, sphere, { shadow = false, receive = true, layer = 0, na
   geo.boundingSphere = sphere; const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = receive; m.matrixAutoUpdate = false; if (layer) m.layers.set(layer); scene.add(m);
   CHUNKS.push({ m, x: sphere.center.x, y: sphere.center.y, z: sphere.center.z, r: sphere.radius, far, cls, shadow }); return m;
 }
-const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
+// Puts triangle soup into as little memory as it needs: corners shared within a face are kept once, directions take 4 bytes (not 12), colours and light 8.
+// The town is millions of corners, and a phone closes a page that asks for too much. The list of geometries is emptied on the way.
+const HALF_ATTR = { color: 1, aLit: 1 };
+function packStatic(geos) {
+  const keys = Object.keys(geos[0].attributes), K = keys.length, W = 6; let n = 0; for (const g of geos) n += g.attributes.position.count;
+  let ix = new Uint32Array(n), at = 0, m = 0; const last = new Int32Array(W);
+  for (const g of geos) {   // first pass: which corners are new. A corner is looked for among the last few of the same part
+    const A = keys.map((k) => g.attributes[k].array), Z = keys.map((k) => g.attributes[k].itemSize), c = g.attributes.position.count, p = A[keys.indexOf('position')], m0 = m;
+    for (let i = 0; i < c; i++) { let f = -1; for (let q = m - 1, e = Math.max(m0, m - W); q >= e; q--) { const j = last[q % W]; if (p[j * 3] !== p[i * 3] || p[j * 3 + 1] !== p[i * 3 + 1] || p[j * 3 + 2] !== p[i * 3 + 2]) continue; let same = true; for (let k = 0; k < K && same; k++) { const a = A[k], z = Z[k]; for (let t = 0; t < z; t++) if (a[i * z + t] !== a[j * z + t]) { same = false; break; } } if (same) { f = q; break; } }
+      if (f < 0) { f = m; last[m % W] = i; m++; } ix[at + i] = f; } at += c; }
+  const out = {}, H = THREE.DataUtils.toHalfFloat; for (const k of keys) { const a = geos[0].attributes[k], z = a.itemSize; out[k] = k === 'normal' ? new Int8Array(m * 4) : HALF_ATTR[k] ? new Uint16Array(m * 4) : new a.array.constructor(m * z); }
+  let next = 0; at = 0; const meta = keys.map((k) => ({ k, z: geos[0].attributes[k].itemSize, norm: geos[0].attributes[k].normalized, o: out[k], kind: k === 'normal' ? 1 : HALF_ATTR[k] ? 2 : 0 }));
+  for (let gi = 0; gi < geos.length; gi++) { const g = geos[gi], c = g.attributes.position.count, start = next; geos[gi] = null;
+    for (const { k, z, o, kind } of meta) { const a = g.attributes[k].array; let w = start, r0 = NaN, r1 = 0, r2 = 0, r3 = 0, h0 = 0, h1 = 0, h2 = 0, h3 = 0;
+      for (let i = 0; i < c; i++) { if (ix[at + i] !== w) continue; const s = i * z, d = w * (kind ? 4 : z); w++;
+        if (kind === 0) for (let t = 0; t < z; t++) o[d + t] = a[s + t];
+        else if (kind === 1) { o[d] = Math.round(a[s] * 127); o[d + 1] = Math.round(a[s + 1] * 127); o[d + 2] = Math.round(a[s + 2] * 127); }
+        else { const v3 = z > 3 ? a[s + 3] : 0; if (a[s] !== r0 || a[s + 1] !== r1 || a[s + 2] !== r2 || v3 !== r3) { r0 = a[s]; r1 = a[s + 1]; r2 = a[s + 2]; r3 = v3; h0 = H(r0); h1 = H(r1); h2 = H(r2); h3 = H(r3); } o[d] = h0; o[d + 1] = h1; o[d + 2] = h2; o[d + 3] = h3; } }
+      if (k === 'position') next = w; } at += c; }
+  if (m < 65536) ix = new Uint16Array(ix); const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(ix, 1));
+  for (const { k, z, norm, o, kind } of meta) { if (!kind) { g.setAttribute(k, new THREE.BufferAttribute(o, z, norm)); continue; } const b = new THREE.InterleavedBuffer(o, 4); if (kind === 2) b.isFloat16BufferAttribute = true; g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, z, 0, kind === 1)); }
+  return g;
+}
+const letGo = function () { this.array = null; };
+function onlyOnChip(g) {   // once the graphics chip has these corners the page forgets its own copy (test pages keep it: the audits read it). A lost picture then needs a fresh start, see 08d_lost.js
+  if (TEST_MODE) return g; for (const a of [g.index, ...Object.values(g.attributes)]) if (a) (a.data || a).onUpload(letGo); return g;
+}
+const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); if (g.index) s.setIndex(g.index); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
 // roughness, metalness, wood grain, how much the rain darkens it
 const SOLID = { trim: [0.62, 0, 0.3, 0.25], metal: [0.45, 0.85, 0, 0.6], paintedMetal: [0.5, 0.2, 0, 0.6], dark: [0.8, 0, 0, 0.5], awning: [0.85, 0, 0, 0.9], gloss: [0.09, 0, 0, 0], mirror: [0.05, 0.62, 0, 0] };   // gloss: wet or moulded things; mirror: panes with nothing behind them
 function solidBucket(B) {
@@ -33,8 +60,8 @@ function buildBucket(bucket, material, { shadow = true, receive = true, layer = 
   const cls = [[], [], [], []]; for (const g of bucket.geos) {
     const a = g.attributes.position.array; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 3) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1]; if (a[i + 2] < z0) z0 = a[i + 2]; if (a[i + 2] > z1) z1 = a[i + 2]; }
     const e = [x1 - x0, y1 - y0, z1 - z0].sort((p, q) => p - q); cls[layer ? 3 : g.userData.cls ?? sizeClass(e[1])].push({ g, n: a.length / 9, x: (x0 + x1) / 2, z: (z0 + z1) / 2 }); }
-  const parts = cls.flatMap((L, k) => splitByPlace(L, chunk, k ? span : 40, SPAN_OF[k]).map((q) => [q, k])), g = BGU.mergeGeometries(parts.flatMap(([L]) => L.map((q) => q.g)), false), p = g.attributes.position.array; let at = 0; bucket.geos = [];
-  for (const [L, k] of parts) { const n = L.reduce((s, q) => s + q.n * 3, 0), s = shareGeo(g); s.setDrawRange(at, n); piece(s, material, rangeSphere(p, at, at + n), { shadow: shadow && k > 0, receive, layer: layer || (k < 2 ? LAYER_FINE : 0), far: far || FAR_OF[k], cls: far ? -1 : k, name: bucket.name }); at += n; }
+  const parts = cls.flatMap((L, k) => splitByPlace(L, chunk, k ? span : 40, SPAN_OF[k]).map((q) => [q, k])), g = packStatic(parts.flatMap(([L]) => L.map((q) => { const u = q.g; q.g = null; return u; }))), p = g.attributes.position.array, ix = g.index.array; let at = 0; bucket.geos = [];
+  for (const [L, k] of parts) { const n = L.reduce((s, q) => s + q.n * 3, 0), s = shareGeo(g); s.setDrawRange(at, n); piece(s, material, rangeSphere(p, at, at + n, ix), { shadow: shadow && k > 0, receive, layer: layer || (k < 2 ? LAYER_FINE : 0), far: far || FAR_OF[k], cls: far ? -1 : k, name: bucket.name }); at += n; } onlyOnChip(g);
 }
 function chunkIndexed(g, mat, cell, opt = {}) {   // an indexed surface (terrain, roads, windows) cut along a square grid; opt.skip(x, z): drop triangles that lie wholly where this is true
   const p = g.attributes.position.array, ix = g.index.array, T = ix.length / 3, key = new Int32Array(T), cells = new Map(), sk = opt.skip;

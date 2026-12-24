@@ -269,10 +269,11 @@ function wetMat(o = {}) {
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : film ? 'F' : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
+  m.defines.RIPPLE_LAYERS = ripples; if (wear) m.defines.ROAD_WEAR = 1;   // set here, not in onBeforeCompile: a define that appears while a program is built makes three.js build it a second time
+  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : film ? 'F' : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? (o.fray >= 0.5 ? 'F' : 'f') + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u, { uNightW: U.night });
-    sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
+    if (o.fray) sh.uniforms.uFray = { value: +o.fray }; sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
     if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1; if (oxide) sh.uniforms.tRust = { value: SCAN.rust.map };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -307,7 +308,7 @@ function wetMat(o = {}) {
     else sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n#include <color_fragment_wet>');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWP; ${o.mixed ? 'varying vec4 vPbr;' : ''}${o.fray ? 'varying float vEdge;' : ''}
+        varying vec3 vWP; ${o.mixed ? 'varying vec4 vPbr;' : ''}${o.fray ? 'varying float vEdge; uniform float uFray;' : ''}
         ${wear ? 'uniform sampler2D uWear; float tarMask = 0.0;' : ''}${oxide ? 'uniform sampler2D tRust; float oxR = 0.0;' : ''}${flake ? 'float flakeP = 1.0;' : ''}
         ${splat ? 'varying vec4 vMix; uniform sampler2D tDuff, tDuffN, tGrav, tGravN, tSand, tSandN, tRock, tRockN;' : ''}
         uniform float uTime; uniform float uWet; uniform float uRain; uniform float uPudTh; uniform float uWetDark;
@@ -317,7 +318,7 @@ function wetMat(o = {}) {
         ${pud > 0 ? RIPPLE_GLSL : ''}${glint ? 'uniform float uNightW;' + WETGLOW_GLSL : ''}`)
       .replace('#include <color_fragment_wet>', `float wetF = uWet * ${o.mixed ? 'vPbr.w' : 'uWetP.z'};
         ${o.fray ? `{ // a loose edge: the ground thins out stone by stone instead of ending on a ruled line
-          float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = ${(+o.fray).toFixed(2)};
+          float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = uFray;
           float fl = dot( diffuseColor.rgb, vec3( 0.333 ) ) / max( dot( diffuse, vec3( 0.333 ) ), 1e-3 ) * ${gain ? (1 / (0.2126 * SCAN_CAL[o.tex.scan][0] + 0.7152 * SCAN_CAL[o.tex.scan][1] + 0.0722 * SCAN_CAL[o.tex.scan][2])).toFixed(3) : '1.0'};
           diffuseColor.a = clamp( ( vEdge - W * ( 0.1 + 0.95 * smoothstep( 0.3, 0.7, fn ) ) ) / ( W * 0.3 ) + 0.5 + ( fl - 1.0 ) * 0.9 * step( vEdge, W * 1.3 ), 0.0, 1.0 ); }` : ''}
         float paintMask = 0.0, crackF = 0.0;
@@ -346,7 +347,7 @@ function wetMat(o = {}) {
         ${pud > 0 ? `
         float pn = texture2D( uNoise, vWP.xz * 0.052 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.19 ).b * 0.3 + texture2D( uNoise, vWP.xz * 0.011 ).r * 0.15;
         ${o.tex && o.tex === TEX.gravel ? 'pn -= clamp( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) - 0.13, - 0.1, 0.2 ) * 0.7;   // water lies between the stones, their tops stay out of it\n' : ''}
-        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet )${o.fray >= 0.5 ? ` * smoothstep( ${(o.fray * 0.5).toFixed(2)}, ${(o.fray * 1.15).toFixed(2)}, vEdge )` : ''};   /* puddles above 1: ground that holds more water. Loose gravel holds none where it thins out */
+        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet )${o.fray >= 0.5 ? ` * smoothstep( uFray * 0.5, uFray * 1.15, vEdge )` : ''};   /* puddles above 1: ground that holds more water. Loose gravel holds none where it thins out */
         ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         float filmR = 0.0;

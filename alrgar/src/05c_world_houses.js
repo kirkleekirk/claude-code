@@ -124,17 +124,31 @@ function placeHousesAlong(road, side, opts = {}) {
 }
 const WALKS = []; const HDBG = { skip: 0, occ: 0, low: 0, slope: 0, ok: 0 };
 // ---------- poles and wires along residential streets ----------
+function poleCan(F, q) {   // a pole transformer: tank with a clamped lid, porcelain on top with its lead to the crossarm, a fuse, three service lugs, hangers, a ground wire
+  const paint = C([0x8b8f8a, 0x7d827f, 0x6f7a70][q() * 3 | 0]), X = 0.46, y0 = 7.92, iron = C(0x55585a), clay = C(0x4a2c1e), wire = C(0x1c1d1e);
+  const can = F.add('paintedMetal', lathe([[0, 0], [0.2, 0], [0.225, 0.02], [0.235, 0.05], [0.235, 0.14], [0.235, 0.34], [0.235, 0.56], [0.235, 0.68], [0.235, 0.74], [0.25, 0.75], [0.25, 0.79], [0.235, 0.8], [0.2, 0.845], [0.1, 0.875], [0, 0.88]], 18), X, y0, 0, paint), col = can.attributes.color, cp = can.attributes.position, w0 = F.P(X, y0, 0), old = 0.35 + q() * 0.65;
+  for (let i = 0; i < col.count; i++) { const h = cp.getY(i) - w0.y, n = fbm(cp.getX(i) * 7 + h * 1.5, cp.getZ(i) * 7 + h * 2.2, 3, 41), k = clamp((smooth(0.16, 0, h) * 0.8 + smooth(0.1, 0.02, Math.abs(h - 0.77)) * 0.9 + smooth(0.62, 0.3, h) * 0.15) * smooth(0.36, 0.62, n) * 1.5 * old, 0, 0.85), g = 1 - smooth(0.7, 0.1, h) * 0.16; col.setXYZ(i, lerp(col.getX(i) * g, 0.13, k), lerp(col.getY(i) * g, 0.052, k), lerp(col.getZ(i) * g, 0.022, k)); }   // rust starts at the seam and under the lid band
+  for (const y of [0.16, 0.62]) { F.box('metal', 0.19, y0 + y, 0, 0.1, 0.09, 0.13, iron, 1); F.box('metal', 0.145, y0 + y, 0, 0.012, 0.26, 0.16, iron, 1); }   // hangers bolted to the pole
+  F.add('gloss', lathe([[0, 0], [0.05, 0], [0.05, 0.03], [0.032, 0.05], [0.055, 0.075], [0.032, 0.1], [0.052, 0.125], [0.03, 0.15], [0.045, 0.175], [0.02, 0.2], [0.012, 0.25], [0, 0.25]], 10), X + 0.04, y0 + 0.855, 0, clay);
+  const M = new MeshBits(), top = [X + 0.04, y0 + 1.1, 0], cut = [0.62, 9.6, 0.09], run = (a, b, sag, w = 0.012) => { let p = a; for (let i = 1; i <= 5; i++) { const t = i / 5, n = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t) + Math.sin(t * Math.PI) * sag * 0.6]; M.strut(p, n, w, w); p = n; } };
+  run(top, cut, 0.07); run([0.62, 9.72, 0.1], [0.95, 10.0, 0], 0.04);
+  for (let i = -1; i < 2; i++) { const a = i * 0.55 + Math.PI / 2, sx = X + Math.sin(a) * 0.235, sz = Math.cos(a) * 0.235; F.add('gloss', cylGeo(0.022, 0.03, 0.09, 7), X + Math.sin(a) * 0.27, y0 + 0.6, sz * 1.15, clay, 0, 0, -Math.PI / 2 * Math.sin(a)); run([sx + Math.sin(a) * 0.08, y0 + 0.6, sz * 1.35], [0.13, 9.0, 0.03 * i], -0.1, 0.014); }
+  F.add('dark', M.geo(), 0, 0, 0, wire);
+  F.box('metal', 0.62, 9.72, 0.075, 0.035, 0.1, 0.05, C(0x8a8d90), 1); F.add('gloss', lathe([[0, 0], [0.022, 0], [0.034, 0.05], [0.02, 0.09], [0.034, 0.13], [0.02, 0.17], [0.034, 0.21], [0.018, 0.25], [0, 0.25]], 8), 0.62, 9.47, 0.13, C(0x9a948a), 0, 0.22);   // the fuse under the crossarm
+  { const G = new MeshBits(); G.strut([-0.02, 0.1, 0.176], [-0.02, 7.9, 0.142], 0.012, 0.012); F.add('dark', G.geo(), 0, 0, 0, C(0x4d5a4a)); }   // bare copper down to the ground rod, gone green
+}
 function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang }); perch('crow', 'pole', { x, y: y + h, z });
   F.add('wood', poleGeo(0.12, 0.175, h + 0.6, 8, 1.2), 0, h / 2 - 0.3, 0, pc);
   F.box('wood', 0, 9.8, 0, 2.3, 0.11, 0.11, pc, 1);
-  for (const dx of [-0.95, 0.95]) F.add('paintedMetal', cylGeo(0.05, 0.06, 0.2, 6), dx, 9.96, 0, C(0x6a8a7a));
+  for (const dx of [-0.95, 0.95]) { F.add('metal', cylGeo(0.012, 0.012, 0.13, 5), dx, 9.91, 0, C(0x4a4c4e)); F.add('gloss', lathe([[0.03, 0], [0.062, 0], [0.064, 0.02], [0.044, 0.045], [0.05, 0.06], [0.036, 0.085], [0.028, 0.1], [0.036, 0.115], [0.03, 0.135], [0, 0.14]], 9), dx, 9.935, 0, C(0x3f6f64)); }   // glass bells on steel pins
+  { const B = new MeshBits(); for (const s of [-1, 1]) B.strut([s * 0.62, 9.76, 0.063], [s * 0.05, 9.2, 0.163], 0.035, 0.006); F.add('metal', B.geo(), 0, 0, 0, C(0x6a6d6e)); F.add('metal', cylGeo(0.03, 0.03, 0.03, 6), 0, 9.8, 0.07, C(0x5a5c5e), 0, Math.PI / 2); }   // flat braces and the bolt through the pole
   if (lamp) {
     F.add('metal', cylGeo(0.035, 0.035, 2.3, 6), dirSign * 1.1, 8.0, 0, C(0x7a7d80), 0, 0, Math.PI / 2 - dirSign * 0.08);
     { const p = F.P(dirSign * 2.35, 7.92, 0), d = F.D(dirSign, 0, 0); cobraHead(p.x, p.y, p.z, d.x, d.z, 0.95); }
     addAnchor({ pos: F.P(dirSign * 2.37, 7.76, 0), dir: F.D(dirSign * 0.2, -1, 0).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 460, angle: 1.0, penumbra: 0.55, distance: 38, glow: 0.5, kind: 'sodium', group: 'street' });
   }
-  if (Math.random() < 0.3) F.add('paintedMetal', cylGeo(0.26, 0.26, 0.9, 10), 0.32, 8.4, 0, C(0x7a7c78)); // transformer can
+  { const q = mulberry32((Math.round(x * 8) * 73856093 ^ Math.round(z * 8) * 19349663) >>> 0); if (q() < 0.3) poleCan(F, q); }   // its own dice: the same poles in every town
   COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
   return { top: [F.P(-0.95, 10.05, 0), F.P(0.95, 10.05, 0)], phone: F.P(0.15, 7.2, 0), drop: F.P(0, 9.0, 0) };
 }

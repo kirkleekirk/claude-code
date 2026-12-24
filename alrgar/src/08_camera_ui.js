@@ -11,8 +11,8 @@ function setFlash(on) { flashOn = on; flashlight.intensity = on ? 260 : 0; const
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
 function collide(p, r = 0.35) {
   for (const c of COLLIDERS) {
-    if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
+      if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
         const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
         let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;

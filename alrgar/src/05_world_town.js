@@ -115,7 +115,7 @@ class Frame {
   D(x, y, z) { return new THREE.Vector3(x, y, z).applyAxisAngle(UP, this.ry); }
   add(bucket, geo, x, y, z, color, ry = 0, rx = 0, rz = 0) {
     const local = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), ONE);
-    TOWN.b[bucket].addMatrix(geo, this.m.clone().multiply(local), color);
+    return TOWN.b[bucket].addMatrix(geo, this.m.clone().multiply(local), color);
   }
   box(bucket, x, y, z, sx, sy, sz, color, tile = 1, ry = 0, rx = 0, rz = 0) { this.add(bucket, boxGeo(sx, sy, sz, tile), x, y, z, color, ry, rx, rz); }
   win(x, y, z, w, h, depth, variant, lit) { TOWN.glass.add(this.P(x, y, z), this.n, w, h, depth, variant, lit); }

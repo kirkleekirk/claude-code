@@ -1,4 +1,5 @@
 # phone.py : opens the built page like an Android phone would, under a hosted page's strict security rules, taps Enter, saves shots/phone.png, prints every message
+# phone.py lost : also takes the graphics chip away from the page, as a phone does when it is short of memory, and checks that the player comes back to the same place (shots/lost1.png, lost2.png)
 import os, sys, asyncio, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
@@ -18,12 +19,18 @@ async def main():
         page.on('console', lambda m: logs.append(f'[{m.type}] {m.text}')); page.on('pageerror', lambda e: logs.append(f'[pageerror] {e}'))
         await page.route('https://cdn.jsdelivr.net/**', route_handler)
         await page.goto(f'http://127.0.0.1:{SRV.server_port}/index.html')
-        for k in range(40):
-            await asyncio.sleep(1)
-            if await page.evaluate("(()=>{const e=document.getElementById('enter');return !!e&&!e.classList.contains('hidden')})()"): break
-        print('waited', k+1, 's', await page.evaluate("(document.getElementById('loadStatus')||{}).textContent"))
+        async def ready():
+            for k in range(60):
+                await asyncio.sleep(1)
+                if await page.evaluate("(()=>{const e=document.getElementById('enter');return !!e&&!e.classList.contains('hidden')})()"): break
+            print('waited', k+1, 's', await page.evaluate("(document.getElementById('loadStatus')||{}).textContent"))
+        await ready()
         await page.tap('#enter'); await asyncio.sleep(14)
         await page.screenshot(path=ROOT+'/shots/phone.png', timeout=60000)
+        if 'lost' in sys.argv:
+            await page.evaluate("ALRGAR.pose(-40, 6, 60, 0.6, -0.1); document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); await asyncio.sleep(3)
+            print('kept:', await page.evaluate("localStorage.getItem('alrgar.back')")); await page.screenshot(path=ROOT+'/shots/lost1.png', timeout=60000)
+            await page.tap('#enter'); await asyncio.sleep(4); await ready(); print('left over:', await page.evaluate("localStorage.getItem('alrgar.back')")); await page.tap('#enter'); await asyncio.sleep(14); await page.screenshot(path=ROOT+'/shots/lost2.png', timeout=60000)
         print('\n'.join([l for l in logs if 'GPU stall' not in l and 'KHR_parallel' not in l][:15]) or 'no messages')
         await b.close()
 asyncio.run(main())

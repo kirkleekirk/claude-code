@@ -25,13 +25,15 @@ async function boot() {
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
     setLoad(0.82, 'Compiling shaders'); await nextFrame();
-    try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); }
+    // Prepared for the picture they are drawn into (sceneRT), not for the screen: a program depends on its target, and the wrong one is thrown away and built again in the first frame
+    try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
+    if (!TEST_MODE) { setLoad(0.95, 'Lighting the lamps'); await nextFrame(); renderFrame(0.016); }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
-    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(() => { const b = TITLE.on && TITLE.back; return b ? { p: b.p, yaw: b.yaw, pitch: b.pitch, hour: b.state.hour, rain: b.state.rain, fog: b.state.fogExtra } : { p: [camera.position.x, camera.position.y, camera.position.z], yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra }; }); hot.ready?.((d) => { if (d && Array.isArray(d.p) && TITLE.on) { const b = TITLE.back; b.p = d.p; b.yaw = d.yaw || 0; b.pitch = d.pitch || 0; Object.assign(b.state, { hour: d.hour ?? b.state.hour, rain: d.rain ?? b.state.rain, fogExtra: d.fog ?? b.state.fogExtra }); } else if (d && Array.isArray(d.p)) { camera.position.set(d.p[0], d.p[1], d.p[2]); CAM.yaw = d.yaw || 0; CAM.pitch = d.pitch || 0; Object.assign(STATE, { hour: d.hour ?? STATE.hour, rain: d.rain ?? STATE.rain, fogExtra: d.fog ?? STATE.fogExtra }); } }); } } catch (e) { }
+    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.(placeTo); } } catch (e) { }
     if (TEST_MODE) { $('loading').classList.add('hidden'); $('grainOverlay').classList.add('hidden'); document.body.classList.add('photo'); window.__ready = true; return; }
     const btn = $('enter'); btn.classList.remove('hidden');
-    btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); titleLeave(); }; titleStart();
+    btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); titleLeave(); }; titleStart(); placeBack();
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e); $('loadStatus').textContent = 'Something broke while loading: ' + (e && e.message ? e.message : e);
@@ -60,6 +62,7 @@ function renderFrame(dt) {
   composer.render(dt);
 }
 function loop(now) {
+  if (GONE.on) return;
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); lastT = now; updateDres(ms, now);
   step(dt); renderFrame(dt); updateHUD(dt);
   requestAnimationFrame(loop);

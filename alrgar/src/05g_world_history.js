@@ -78,7 +78,7 @@ function finishGhosts() {
 function markerTex() {
   const c = mkCanvas(1024, 640), g = c.getContext('2d');
   g.fillStyle = '#4a2e1a'; g.fillRect(0, 0, 1024, 640);
-  for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${30 + Math.random() * 30},${18 + Math.random() * 14},10,0.35)`; g.fillRect(0, Math.random() * 640, 1024, 1 + Math.random() * 3); }
+  const q = mulberry32(1889); for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${30 + q() * 30},${18 + q() * 14},10,0.35)`; g.fillRect(0, q() * 640, 1024, 1 + q() * 3); }
   g.strokeStyle = '#d8b25a'; g.lineWidth = 6; g.strokeRect(18, 18, 988, 604);
   g.fillStyle = '#e2bd62'; g.textAlign = 'center'; g.font = `400 86px ${FONT_WEST}`; g.fillText('ALRGAR', 512, 112);
   g.font = `400 30px ${FONT_BLOCK}`; g.fillText('OREGON HISTORICAL MARKER', 512, 152);

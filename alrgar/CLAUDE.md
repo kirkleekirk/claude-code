@@ -67,7 +67,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/feet.js` | With `run_js.py`: does everybody stand on the ground as drawn? Lists each spot that is off by more than 2 cm. |
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py` | The same for heads only: front, side, back, three-quarter. |
-| `test/phone.py` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. |
+| `test/phone.py [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `lost` also takes the picture away and checks the way back. |
+| `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. |
 
 **Audit baseline** (keep it here or better): every count is 0 except this one:
 
@@ -87,7 +88,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `02_textures.js` | Procedural canvas textures (`TEX.*`, noise sets `NZ.*`) and `toTex` |
 | `02a_assets.js` | Unpacks the scans (`SCAN.*`), people and rooms. `SCAN_CAL` and `scanGain` set how bright a surface really is |
 | `03_render.js` | Renderer, AgX tone map, height fog (`FOGU`), sky shader (`SKYU`, includes fog), `wetMat()` wet-surface material (puddles, ripples, planar reflection), light anchor pool (`LIGHTS`), `FogLightPass` volumetric glow, bloom and grade |
-| `03b_batch.js` | Draw-call batching: size classes, chunks, `solidBucket`, `addStatic` (receives shadows, casts none), `instanced` |
+| `03b_batch.js` | Draw-call batching: size classes, chunks, `solidBucket`, `addStatic` (receives shadows, casts none), `instanced`. `packStatic` stores the town in half the memory (shared corners, 4-byte normals, half-float colours) |
 | `03c_farlights.js` | **Every lamp that is not one of the few real lights** (street lamps, porches, pumps, headlights): a half-size pass after the scene works out their light from the depth picture (`farLights`), matched to the real lights by the known sky light (`hemi`), and gives them their glow (`farHalos`). A lamp's share fades as a real light takes it over (`a.real`). Costs nothing by day; `?far=0` or `FARL.on` turns it off |
 | `04_world_terrain.js` | `ROAD_SPECS` (all roads as spline control points), road sampling, `syncJunctions`, terrain (`baseHeight`, `terrainHeight`, `groundHeight`, `shoreX`, `mainlandX`), graded lots (`addFlat`), occupancy grid `OCC`, `COLLIDERS`, `PLATFORMS`, `RAMPS`, `Bucket` (merged static geometry) |
 | `04b_kettle.js` | **Mount Kettle.** It fades into the exact piece of sky behind it (the sky shader, stopped before it writes), so it is always visible over the ridge. `KETTLE.glow` is how awake it is (0.6 now, 1 after the prologue), the crater beats like a heart after dark, a lamp burns in the fire lookout from 1:36 to 3:24. For tests: `KETTLE.force` (beat), `KETTLE.lampOn` |
@@ -137,6 +138,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08_camera_ui.js` | Walk and fly camera, collisions, `SHOTS`, HUD (zone names), the panel, keys, touch |
 | `08b_title.js` | The title screen: slow live shots of the town behind the name (`TITLE.shots`), cut through black; `titleEnd` puts the player where they belong |
 | `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
+| `08d_lost.js` | What happens when a phone takes the graphics chip away: "The lights went out", then a fresh start at the same place (`placeNow`, `placeTo`) |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09b_audit.js` | `runAudit()` and `surveyViews()` |
 | `10_main.js` | Boot order, `step()` and `renderFrame()`, `TEST_API` (`window.ALRGAR` when `?test=1`) |
@@ -331,6 +333,11 @@ These are learned the hard way. Follow them.
 - **Bare maple twigs** (`bare()` in `tools/make_foliage.py`) are sparse and nearly black, in opposite pairs. The sky must show through a whole crown.
 - **Unmown lots:** `roughAt(x, z)` (0 lawn, 1 tall autumn grass) on open lots and on the bank above the beach bleaches the ground, lets the turf grow and plants `hay`. `MOWN` lists greens that are kept short.
 - **Chimney smoke** is one ribbon per chimney, bent and torn in its shader (`smAt` in `07b_life.js`), not a row of puffs.
+- **Memory on phones:** `packStatic` and `onlyOnChip` (`03b_batch.js`) keep the town's corners packed, and outside test mode the page drops its own copy once the chip has it. So never read `geometry.attributes…array` of town pieces at run time. In tests, read packed colours with `THREE.DataUtils.fromHalfFloat`.
+- **Shader programs:** compile with `renderer.setRenderTarget(sceneRT)` set, or every program is built twice. Set `defines` when a material is made, not in `onBeforeCompile`. Numbers that differ between similar materials belong in uniforms, not in the shader text or its cache key. No program may be built while walking (164 on low).
+- **Ground lookups are remembered:** `gridNode` keeps terrain corners until `FLATS` grows; `atPlace(list, x, z)` indexes `PLATFORMS` and `RAMPS` in 8 m squares. After shortening one of these lists set `list.grid = null`.
+- **No dice while building:** two loads must give exactly the same town. `Math.random()` is only for things that happen during play.
+- Power poles: `buildPoleAt` (glass insulators, braces), `poleCan` (transformer, on about a third of them, decided by place).
 - Night colour is `uDim` in `GradeShader`. Car headlights are split into two lamps by `CAR_DECAY`.
 
 ## Status

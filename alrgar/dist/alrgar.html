@@ -959,10 +959,11 @@ function wetMat(o = {}) {
   const roadP = { value: new THREE.Vector4(o.roadHalf ?? 3.6, o.centerLine === 2 ? 2 : o.centerLine ? 1 : 0, o.edgeLines ? 1 : 0, o.parkLines ? 1 : o.ragged ? 2 : 0) };
   const wetDark = { value: o.wetDark ?? 0.62 };
   const ripples = P().ripples;
-  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : film ? 'F' : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? 'f' + o.fray + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
+  m.defines.RIPPLE_LAYERS = ripples; if (wear) m.defines.ROAD_WEAR = 1;   // set here, not in onBeforeCompile: a define that appears while a program is built makes three.js build it a second time
+  m.customProgramCacheKey = () => `wet${glint ? 'G' : ''}${o.tex && o.tex === TEX.gravel ? 'v' : ''}${pud > 0 ? 1 : 0}${refl ? 1 : 0}${mark ? 1 : film ? 'F' : 0}${ripples}${o.grime ? 'g' : ''}${pkN ? 'n' : ''}${paint ? 'p' : ''}${wear ? 'w' : ''}${splat ? 's' : ''}${o.fray ? (o.fray >= 0.5 ? 'F' : 'f') + (o.tex && o.tex.scan || '') : ''}${o.mixed ? 'm' : ''}${o.moss ? 'o' : ''}${oxide ? 'x' : ''}${flake ? 'k' + flake : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: U.time, uWet: U.wet, uRain: U.rain, uPudTh: U.pudTh, uNoise: U.noise, uWetP: wetP, uWetDark: wetDark, uRoadP: roadP, uReflTex: U.reflTex, uReflMat: U.reflMat, uReflOn: U.reflOn, uReflY: U.reflY }); if (glint) Object.assign(sh.uniforms, WETGLOW.u, { uNightW: U.night });
-    sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
+    if (o.fray) sh.uniforms.uFray = { value: +o.fray }; sh.defines = sh.defines || {}; sh.defines.RIPPLE_LAYERS = ripples; if (wear) { sh.uniforms.uWear = { value: SCAN.wear }; sh.defines.ROAD_WEAR = 1; }
     if (splat) for (const [u, k] of [['tDuff', 'duff'], ['tGrav', 'gravel'], ['tSand', 'sand'], ['tRock', 'rock']]) { sh.uniforms[u] = { value: SCAN[k].map }; sh.uniforms[u + 'N'] = { value: SCAN[k].normalMap }; } if (o.grime) sh.defines.WALL_GRIME = 1; if (oxide) sh.uniforms.tRust = { value: SCAN.rust.map };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -997,7 +998,7 @@ function wetMat(o = {}) {
     else sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n#include <color_fragment_wet>');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vWP; ${o.mixed ? 'varying vec4 vPbr;' : ''}${o.fray ? 'varying float vEdge;' : ''}
+        varying vec3 vWP; ${o.mixed ? 'varying vec4 vPbr;' : ''}${o.fray ? 'varying float vEdge; uniform float uFray;' : ''}
         ${wear ? 'uniform sampler2D uWear; float tarMask = 0.0;' : ''}${oxide ? 'uniform sampler2D tRust; float oxR = 0.0;' : ''}${flake ? 'float flakeP = 1.0;' : ''}
         ${splat ? 'varying vec4 vMix; uniform sampler2D tDuff, tDuffN, tGrav, tGravN, tSand, tSandN, tRock, tRockN;' : ''}
         uniform float uTime; uniform float uWet; uniform float uRain; uniform float uPudTh; uniform float uWetDark;
@@ -1007,7 +1008,7 @@ function wetMat(o = {}) {
         ${pud > 0 ? RIPPLE_GLSL : ''}${glint ? 'uniform float uNightW;' + WETGLOW_GLSL : ''}`)
       .replace('#include <color_fragment_wet>', `float wetF = uWet * ${o.mixed ? 'vPbr.w' : 'uWetP.z'};
         ${o.fray ? `{ // a loose edge: the ground thins out stone by stone instead of ending on a ruled line
-          float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = ${(+o.fray).toFixed(2)};
+          float fn = texture2D( uNoise, vWP.xz * 0.17 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.83 ).b * 0.45, W = uFray;
           float fl = dot( diffuseColor.rgb, vec3( 0.333 ) ) / max( dot( diffuse, vec3( 0.333 ) ), 1e-3 ) * ${gain ? (1 / (0.2126 * SCAN_CAL[o.tex.scan][0] + 0.7152 * SCAN_CAL[o.tex.scan][1] + 0.0722 * SCAN_CAL[o.tex.scan][2])).toFixed(3) : '1.0'};
           diffuseColor.a = clamp( ( vEdge - W * ( 0.1 + 0.95 * smoothstep( 0.3, 0.7, fn ) ) ) / ( W * 0.3 ) + 0.5 + ( fl - 1.0 ) * 0.9 * step( vEdge, W * 1.3 ), 0.0, 1.0 ); }` : ''}
         float paintMask = 0.0, crackF = 0.0;
@@ -1036,7 +1037,7 @@ function wetMat(o = {}) {
         ${pud > 0 ? `
         float pn = texture2D( uNoise, vWP.xz * 0.052 ).g * 0.55 + texture2D( uNoise, vWP.xz * 0.19 ).b * 0.3 + texture2D( uNoise, vWP.xz * 0.011 ).r * 0.15;
         ${o.tex && o.tex === TEX.gravel ? 'pn -= clamp( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) - 0.13, - 0.1, 0.2 ) * 0.7;   // water lies between the stones, their tops stay out of it\n' : ''}
-        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet )${o.fray >= 0.5 ? ` * smoothstep( ${(o.fray * 0.5).toFixed(2)}, ${(o.fray * 1.15).toFixed(2)}, vEdge )` : ''};   /* puddles above 1: ground that holds more water. Loose gravel holds none where it thins out */
+        puddle = smoothstep( uPudTh, uPudTh + 0.09, pn + 0.12 * max( 0.0, uWetP.w - 1.0 ) ) * min( 1.0, uWetP.w ) * smoothstep( 0.15, 0.6, uWet )${o.fray >= 0.5 ? ` * smoothstep( uFray * 0.5, uFray * 1.15, vEdge )` : ''};   /* puddles above 1: ground that holds more water. Loose gravel holds none where it thins out */
         ${splat ? 'puddle *= smoothstep( 0.93, 0.985, inverseTransformDirection( normalize( vNormal ), viewMatrix ).y );   /* and none lies on a slope */' : ''}` : ''}
         ${mark ? MARKINGS_GLSL : ''}
         float filmR = 0.0;
@@ -1521,7 +1522,34 @@ function piece(geo, mat, sphere, { shadow = false, receive = true, layer = 0, na
   geo.boundingSphere = sphere; const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = shadow; m.receiveShadow = receive; m.matrixAutoUpdate = false; if (layer) m.layers.set(layer); scene.add(m);
   CHUNKS.push({ m, x: sphere.center.x, y: sphere.center.y, z: sphere.center.z, r: sphere.radius, far, cls, shadow }); return m;
 }
-const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
+// Puts triangle soup into as little memory as it needs: corners shared within a face are kept once, directions take 4 bytes (not 12), colours and light 8.
+// The town is millions of corners, and a phone closes a page that asks for too much. The list of geometries is emptied on the way.
+const HALF_ATTR = { color: 1, aLit: 1 };
+function packStatic(geos) {
+  const keys = Object.keys(geos[0].attributes), K = keys.length, W = 6; let n = 0; for (const g of geos) n += g.attributes.position.count;
+  let ix = new Uint32Array(n), at = 0, m = 0; const last = new Int32Array(W);
+  for (const g of geos) {   // first pass: which corners are new. A corner is looked for among the last few of the same part
+    const A = keys.map((k) => g.attributes[k].array), Z = keys.map((k) => g.attributes[k].itemSize), c = g.attributes.position.count, p = A[keys.indexOf('position')], m0 = m;
+    for (let i = 0; i < c; i++) { let f = -1; for (let q = m - 1, e = Math.max(m0, m - W); q >= e; q--) { const j = last[q % W]; if (p[j * 3] !== p[i * 3] || p[j * 3 + 1] !== p[i * 3 + 1] || p[j * 3 + 2] !== p[i * 3 + 2]) continue; let same = true; for (let k = 0; k < K && same; k++) { const a = A[k], z = Z[k]; for (let t = 0; t < z; t++) if (a[i * z + t] !== a[j * z + t]) { same = false; break; } } if (same) { f = q; break; } }
+      if (f < 0) { f = m; last[m % W] = i; m++; } ix[at + i] = f; } at += c; }
+  const out = {}, H = THREE.DataUtils.toHalfFloat; for (const k of keys) { const a = geos[0].attributes[k], z = a.itemSize; out[k] = k === 'normal' ? new Int8Array(m * 4) : HALF_ATTR[k] ? new Uint16Array(m * 4) : new a.array.constructor(m * z); }
+  let next = 0; at = 0; const meta = keys.map((k) => ({ k, z: geos[0].attributes[k].itemSize, norm: geos[0].attributes[k].normalized, o: out[k], kind: k === 'normal' ? 1 : HALF_ATTR[k] ? 2 : 0 }));
+  for (let gi = 0; gi < geos.length; gi++) { const g = geos[gi], c = g.attributes.position.count, start = next; geos[gi] = null;
+    for (const { k, z, o, kind } of meta) { const a = g.attributes[k].array; let w = start, r0 = NaN, r1 = 0, r2 = 0, r3 = 0, h0 = 0, h1 = 0, h2 = 0, h3 = 0;
+      for (let i = 0; i < c; i++) { if (ix[at + i] !== w) continue; const s = i * z, d = w * (kind ? 4 : z); w++;
+        if (kind === 0) for (let t = 0; t < z; t++) o[d + t] = a[s + t];
+        else if (kind === 1) { o[d] = Math.round(a[s] * 127); o[d + 1] = Math.round(a[s + 1] * 127); o[d + 2] = Math.round(a[s + 2] * 127); }
+        else { const v3 = z > 3 ? a[s + 3] : 0; if (a[s] !== r0 || a[s + 1] !== r1 || a[s + 2] !== r2 || v3 !== r3) { r0 = a[s]; r1 = a[s + 1]; r2 = a[s + 2]; r3 = v3; h0 = H(r0); h1 = H(r1); h2 = H(r2); h3 = H(r3); } o[d] = h0; o[d + 1] = h1; o[d + 2] = h2; o[d + 3] = h3; } }
+      if (k === 'position') next = w; } at += c; }
+  if (m < 65536) ix = new Uint16Array(ix); const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(ix, 1));
+  for (const { k, z, norm, o, kind } of meta) { if (!kind) { g.setAttribute(k, new THREE.BufferAttribute(o, z, norm)); continue; } const b = new THREE.InterleavedBuffer(o, 4); if (kind === 2) b.isFloat16BufferAttribute = true; g.setAttribute(k, new THREE.InterleavedBufferAttribute(b, z, 0, kind === 1)); }
+  return g;
+}
+const letGo = function () { this.array = null; };
+function onlyOnChip(g) {   // once the graphics chip has these corners the page forgets its own copy (test pages keep it: the audits read it). A lost picture then needs a fresh start, see 08d_lost.js
+  if (TEST_MODE) return g; for (const a of [g.index, ...Object.values(g.attributes)]) if (a) (a.data || a).onUpload(letGo); return g;
+}
+const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); if (g.index) s.setIndex(g.index); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
 // roughness, metalness, wood grain, how much the rain darkens it
 const SOLID = { trim: [0.62, 0, 0.3, 0.25], metal: [0.45, 0.85, 0, 0.6], paintedMetal: [0.5, 0.2, 0, 0.6], dark: [0.8, 0, 0, 0.5], awning: [0.85, 0, 0, 0.9], gloss: [0.09, 0, 0, 0], mirror: [0.05, 0.62, 0, 0] };   // gloss: wet or moulded things; mirror: panes with nothing behind them
 function solidBucket(B) {
@@ -1534,8 +1562,8 @@ function buildBucket(bucket, material, { shadow = true, receive = true, layer = 
   const cls = [[], [], [], []]; for (const g of bucket.geos) {
     const a = g.attributes.position.array; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < a.length; i += 3) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1]; if (a[i + 2] < z0) z0 = a[i + 2]; if (a[i + 2] > z1) z1 = a[i + 2]; }
     const e = [x1 - x0, y1 - y0, z1 - z0].sort((p, q) => p - q); cls[layer ? 3 : g.userData.cls ?? sizeClass(e[1])].push({ g, n: a.length / 9, x: (x0 + x1) / 2, z: (z0 + z1) / 2 }); }
-  const parts = cls.flatMap((L, k) => splitByPlace(L, chunk, k ? span : 40, SPAN_OF[k]).map((q) => [q, k])), g = BGU.mergeGeometries(parts.flatMap(([L]) => L.map((q) => q.g)), false), p = g.attributes.position.array; let at = 0; bucket.geos = [];
-  for (const [L, k] of parts) { const n = L.reduce((s, q) => s + q.n * 3, 0), s = shareGeo(g); s.setDrawRange(at, n); piece(s, material, rangeSphere(p, at, at + n), { shadow: shadow && k > 0, receive, layer: layer || (k < 2 ? LAYER_FINE : 0), far: far || FAR_OF[k], cls: far ? -1 : k, name: bucket.name }); at += n; }
+  const parts = cls.flatMap((L, k) => splitByPlace(L, chunk, k ? span : 40, SPAN_OF[k]).map((q) => [q, k])), g = packStatic(parts.flatMap(([L]) => L.map((q) => { const u = q.g; q.g = null; return u; }))), p = g.attributes.position.array, ix = g.index.array; let at = 0; bucket.geos = [];
+  for (const [L, k] of parts) { const n = L.reduce((s, q) => s + q.n * 3, 0), s = shareGeo(g); s.setDrawRange(at, n); piece(s, material, rangeSphere(p, at, at + n, ix), { shadow: shadow && k > 0, receive, layer: layer || (k < 2 ? LAYER_FINE : 0), far: far || FAR_OF[k], cls: far ? -1 : k, name: bucket.name }); at += n; } onlyOnChip(g);
 }
 function chunkIndexed(g, mat, cell, opt = {}) {   // an indexed surface (terrain, roads, windows) cut along a square grid; opt.skip(x, z): drop triangles that lie wholly where this is true
   const p = g.attributes.position.array, ix = g.index.array, T = ix.length / 3, key = new Int32Array(T), cells = new Map(), sk = opt.skip;
@@ -1773,8 +1801,8 @@ function shoreX(z) {
 }
 const CORE = { x: 46, z0: -222, z1: 222 }; // flat downtown
 function coreMask(x, z) {
-  const dx = Math.max(Math.abs(x) - CORE.x, 0), dz = Math.max(CORE.z0 - z, 0, z - CORE.z1);
-  return 1 - smooth(0, 34, Math.hypot(dx, dz));
+  const dx = Math.max(Math.abs(x) - CORE.x, 0), dz = Math.max(CORE.z0 - z, 0, z - CORE.z1); if (dx >= 34 || dz >= 34) return 0; if (dx === 0 && dz === 0) return 1;
+  return 1 - smooth(0, 34, Math.sqrt(dx * dx + dz * dz));
 }
 function baseHeight(x, z) {
   // west: neighbourhood climbs gently toward the hills; beyond that the Hollow Pine ridges
@@ -1901,7 +1929,7 @@ function nearestRoad(x, z) {
   for (let k = 0; k < list.length; k += 2) {
     const r = ROADS[list[k]], i = list[k + 1], a = r.S[i], b = r.S[i + 1];
     const vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
-    const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0, 1), px = a.x + vx * t, pz = a.z + vz * t, d = Math.hypot(x - px, z - pz);
+    const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0, 1), px = a.x + vx * t, pz = a.z + vz * t, d = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
     let half = r.spec.half; if (r.spec.bulb && i >= r.S.length - 2 && t > 0.5) { const e = r.S[r.S.length - 1]; const db = Math.hypot(x - e.x, z - e.z); if (db < r.spec.bulb + 9) { const dd = db; if (!best || dd - r.spec.bulb < best.d - best.half) best = { d: dd, y: bulbAt(r, x, z).y, half: r.spec.bulb, style: r.spec.style, road: r, i, t }; continue; } }
     if (!best || d - half < best.d - best.half) best = { d, y: lerp(a.y, b.y, t), half, style: r.spec.style, road: r, i, t };
   }
@@ -1927,14 +1955,15 @@ function terrainHeight(x, z) {
     h = lerp(h, n.y - 0.12, w);
     if (n.style !== 'main' && coreMask(x, z) < 0.5) { const dd = n.d - n.half; h -= 0.45 * smooth(1.4, 2.4, dd) * (1 - smooth(2.8, 4.0, dd)) * (1 - coreMask(x, z)) * (1 - flatW(x, z)); }
   }
-  for (const f of FLATS) { const d = flatD(f, x, z); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
+  for (const f of FLATS) { if (flatFar(f, x, z)) continue; const d = flatD(f, x, z); if (d < f.m) h = lerp(f.y, h, Math.max(smooth(0, f.m, d), roadW)); }
   return h;
 }
 // graded building sites: the land is levelled under and around a lot, then eases back into the slope
 const FLATS = [];   // graded pads { cx, cz, w, d, m, y }, turned by an optional ry
-function flatD(f, x, z) { let u = x - f.cx, v = z - f.cz; if (f.ry) { const c = f.c ?? (f.c = Math.cos(f.ry)), s = f.s ?? (f.s = Math.sin(f.ry)), a = u; u = a * c - v * s; v = a * s + v * c; } return Math.hypot(Math.max(0, Math.abs(u) - f.w / 2), Math.max(0, Math.abs(v) - f.d / 2)); }
+function flatD(f, x, z) { let u = x - f.cx, v = z - f.cz; if (f.ry) { const c = f.c ?? (f.c = Math.cos(f.ry)), s = f.s ?? (f.s = Math.sin(f.ry)), a = u; u = a * c - v * s; v = a * s + v * c; } u = Math.max(0, Math.abs(u) - f.w / 2); v = Math.max(0, Math.abs(v) - f.d / 2); return Math.sqrt(u * u + v * v); }
+const flatFar = (f, x, z) => { const u = x - f.cx, v = z - f.cz, R = f.R ?? (f.R = (f.w + f.d) / 2 + f.m + 1); return u > R || u < -R || v > R || v < -R; };   // too far off for this pad to matter
 function addFlat(cx, cz, w, d, m = 10) { let s = 0, n = 0; for (let u = -w / 2; u <= w / 2; u += 2) for (let t = -d / 2; t <= d / 2; t += 2) { s += terrainHeight(cx + u, cz + t); n++; } const f = { cx, cz, w, d, m, y: s / n }; FLATS.push(f); return f.y; }
-function flatW(x, z) { let w = 0; for (const f of FLATS) w = Math.max(w, 1 - smooth(0, f.m, flatD(f, x, z))); return w; }
+function flatW(x, z) { let w = 0; for (const f of FLATS) if (!flatFar(f, x, z)) w = Math.max(w, 1 - smooth(0, f.m, flatD(f, x, z))); return w; }
 // platforms the walker can stand on (sidewalks, porches, decks): {x0,x1,z0,z1,y}
 const PLATFORMS = [];
 // oriented boxes: a collider or platform may carry {cx, cz, hx, hz, ry} (the box turned by ry like a Frame) next to its x0..z1 bounds, so buildings that follow a road at an angle can be solid
@@ -1943,14 +1972,20 @@ const SURFACES = [];  // yards and lots for the sound of footsteps: {k, cx, cz, 
 function surface(k, cx, cz, hx, hz, ry = 0) { SURFACES.push({ k, cx, cz, hx, hz, ry }); }
 const COLLIDERS = []; // footprints {x0,x1,z0,z1} (axis-aligned, or with cx,cz,hx,hz,ry an oriented box whose bounds are x0..z1), optionally {on: () => bool} and {above: (x) => y}: only for eyes higher than that
 const RAMPS = [];     // walkable surfaces whose height varies: {x0,x1,z0,z1, f(x, z) -> y} (bridge deck, ferry apron)
+const NOTHING = [];
+function atPlace(list, x, z) {   // the floors or ramps whose bounds reach into this 8 m square; new ones are sorted in as the list grows. Whoever shortens a list clears list.grid
+  let G = list.grid; if (!G) G = list.grid = { n: 0, m: new Map() };
+  while (G.n < list.length) { const p = list[G.n++]; for (let i = Math.floor(p.x0 / 8); i <= Math.floor(p.x1 / 8); i++) for (let j = Math.floor(p.z0 / 8); j <= Math.floor(p.z1 / 8); j++) { const k = i * 4096 + j, L = G.m.get(k); if (L) L.push(p); else G.m.set(k, [p]); } }
+  return G.m.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) || NOTHING;
+}
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
   let h = drawnHeight(x, z);
   const n = nearestRoad(x, z); if (n && n.d < n.half) h = Math.max(h, n.y + 0.05);
-  else if (n && n.style !== 'gravel' && n.d < n.half + 1.55) { const e = n.d - n.half, g = drawnHeight(x, z) + 0.035, a = Math.min(n.y + 0.015, Math.max(g, n.y - 0.07)), b = Math.min(n.y + 0.015, Math.max(g, n.y - 0.75)); h = Math.max(h, e < 0.15 ? lerp(n.y + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
+  else if (n && n.style !== 'gravel' && n.d < n.half + 1.55) { const e = n.d - n.half, g = h + 0.035, a = Math.min(n.y + 0.015, Math.max(g, n.y - 0.07)), b = Math.min(n.y + 0.015, Math.max(g, n.y - 0.75)); h = Math.max(h, e < 0.15 ? lerp(n.y + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
   if (n && n.road.spec.bulb) { const r = n.road, e = r.S[r.S.length - 1], R = r.spec.bulb, d = Math.hypot(x - e.x, z - e.z); if (d < R + 1.5) { const b = bulbAt(r, x, z); h = Math.max(h, d < R ? b.y + 0.05 : b.y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, d)); } }   // all of a turning circle, also the side where the road comes in
   { const az = Math.abs(z), ax = Math.abs(x); if (az < 216.6 && ax < 6.6) { const ms = WORLD.mainStreet, t = clamp((az - 204.5) / 12, 0, 1); if (ax < lerp(ms.roadHalf + 0.6, 3.55, t * t * (3 - 2 * t))) h = Math.max(h, 0.02); } }   // Main Street is laid flat, a little above the pressed ground
-  for (const p of PLATFORMS) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
-  for (const p of RAMPS) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
+  for (const p of atPlace(PLATFORMS, x, z)) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
+  for (const p of atPlace(RAMPS, x, z)) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
   return Math.max(h, WORLD.waterLevel - 0.3);
 }
 // kept for the forest and lighting code
@@ -2033,9 +2068,13 @@ function lawnPatch(cx, y, cz, w, d, ry = 0, worn = 0.3) { const g = new THREE.Pl
 function edgeStrip(g, half) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = half - Math.abs(p.getX(i)); g.setAttribute('aEdge', new THREE.BufferAttribute(a, 1)); return g; }   // a strip along local z, for frayed materials
 const TERRA = { mix: null, grid: null, land: null, south: null, base: { x0: -2100, z0: -1920, cs: 12.5, n: 288, p: null } };
 // the ground as it is drawn: the height on the detailed terrain mesh (its cells are 3 m, 4.5 m on phones), which is what verges, plants and litter have to lie on
+function gridNode(G, i, j) {   // before the mesh exists its corners are worked out one by one and remembered, until another pad is graded
+  if (!G.memo || G.pads !== FLATS.length) { G.memo ||= new Float64Array((G.n + 1) * (G.n + 1)); G.memo.fill(NaN); G.pads = FLATS.length; }
+  const k = j * (G.n + 1) + i, h = G.memo[k]; return h === h ? h : (G.memo[k] = terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs));
+}
 function gridHeight(G, x, z) {   // the height of one ground mesh at a point, exactly as its triangles run; null outside it
   const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return null;
-  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : gridNode(G, i, j)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
 }
 function southPatch() { const cs = P().tex >= 1024 ? 3 : 4.5; return { x0: -750 + cs * Math.round(528 / cs), z0: 560, cs, n: 324 / cs, p: null }; }   // the last of Highway 9, south of the town grid and flush with its edge
 function drawnHeight(x, z) {   // the town grid, then the mainland patch, then the coarse grid around both; where two overlap, the one on top
@@ -2462,7 +2501,7 @@ function streetTexture() {   // what stands on each side of Main Street: colour 
 function glassMat() {
   GLASSU.street.value = streetTexture(); GLASSU.decal.value = DECA.c ? toTex(DECA.c, { srgb: true, repeat: false }) : TEX.noise; if (DECA.c) { GLASSU.decal.value.premultiplyAlpha = true; GLASSU.decal.value.needsUpdate = true; }
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.0, envMapIntensity: 1.0 });
-  m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
+  m.defines.ROOM_STEPS = P().tex < 1024 ? 56 : 88; m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uRoom: GLASSU.pic, uRoomZ: GLASSU.z, uStreet: GLASSU.street, uDecal: GLASSU.decal, uNoiseG: U.noise, uWindows: U.windows, uBright: GLASSU.bright, uGroups: GLASSU.groups, uBed: GLASSU.bed, uTV: GLASSU.tv, uTimeW: U.time, uPixA: GLASSU.pix, uWetW: U.wet, uNightW: U.night });
     sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 56 : 88;
@@ -2692,7 +2731,7 @@ class Frame {
   D(x, y, z) { return new THREE.Vector3(x, y, z).applyAxisAngle(UP, this.ry); }
   add(bucket, geo, x, y, z, color, ry = 0, rx = 0, rz = 0) {
     const local = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), ONE);
-    TOWN.b[bucket].addMatrix(geo, this.m.clone().multiply(local), color);
+    return TOWN.b[bucket].addMatrix(geo, this.m.clone().multiply(local), color);
   }
   box(bucket, x, y, z, sx, sy, sz, color, tile = 1, ry = 0, rx = 0, rz = 0) { this.add(bucket, boxGeo(sx, sy, sz, tile), x, y, z, color, ry, rx, rz); }
   win(x, y, z, w, h, depth, variant, lit) { TOWN.glass.add(this.P(x, y, z), this.n, w, h, depth, variant, lit); }
@@ -3908,17 +3947,31 @@ function placeHousesAlong(road, side, opts = {}) {
 }
 const WALKS = []; const HDBG = { skip: 0, occ: 0, low: 0, slope: 0, ok: 0 };
 // ---------- poles and wires along residential streets ----------
+function poleCan(F, q) {   // a pole transformer: tank with a clamped lid, porcelain on top with its lead to the crossarm, a fuse, three service lugs, hangers, a ground wire
+  const paint = C([0x8b8f8a, 0x7d827f, 0x6f7a70][q() * 3 | 0]), X = 0.46, y0 = 7.92, iron = C(0x55585a), clay = C(0x4a2c1e), wire = C(0x1c1d1e);
+  const can = F.add('paintedMetal', lathe([[0, 0], [0.2, 0], [0.225, 0.02], [0.235, 0.05], [0.235, 0.14], [0.235, 0.34], [0.235, 0.56], [0.235, 0.68], [0.235, 0.74], [0.25, 0.75], [0.25, 0.79], [0.235, 0.8], [0.2, 0.845], [0.1, 0.875], [0, 0.88]], 18), X, y0, 0, paint), col = can.attributes.color, cp = can.attributes.position, w0 = F.P(X, y0, 0), old = 0.35 + q() * 0.65;
+  for (let i = 0; i < col.count; i++) { const h = cp.getY(i) - w0.y, n = fbm(cp.getX(i) * 7 + h * 1.5, cp.getZ(i) * 7 + h * 2.2, 3, 41), k = clamp((smooth(0.16, 0, h) * 0.8 + smooth(0.1, 0.02, Math.abs(h - 0.77)) * 0.9 + smooth(0.62, 0.3, h) * 0.15) * smooth(0.36, 0.62, n) * 1.5 * old, 0, 0.85), g = 1 - smooth(0.7, 0.1, h) * 0.16; col.setXYZ(i, lerp(col.getX(i) * g, 0.13, k), lerp(col.getY(i) * g, 0.052, k), lerp(col.getZ(i) * g, 0.022, k)); }   // rust starts at the seam and under the lid band
+  for (const y of [0.16, 0.62]) { F.box('metal', 0.19, y0 + y, 0, 0.1, 0.09, 0.13, iron, 1); F.box('metal', 0.145, y0 + y, 0, 0.012, 0.26, 0.16, iron, 1); }   // hangers bolted to the pole
+  F.add('gloss', lathe([[0, 0], [0.05, 0], [0.05, 0.03], [0.032, 0.05], [0.055, 0.075], [0.032, 0.1], [0.052, 0.125], [0.03, 0.15], [0.045, 0.175], [0.02, 0.2], [0.012, 0.25], [0, 0.25]], 10), X + 0.04, y0 + 0.855, 0, clay);
+  const M = new MeshBits(), top = [X + 0.04, y0 + 1.1, 0], cut = [0.62, 9.6, 0.09], run = (a, b, sag, w = 0.012) => { let p = a; for (let i = 1; i <= 5; i++) { const t = i / 5, n = [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t) + Math.sin(t * Math.PI) * sag * 0.6]; M.strut(p, n, w, w); p = n; } };
+  run(top, cut, 0.07); run([0.62, 9.72, 0.1], [0.95, 10.0, 0], 0.04);
+  for (let i = -1; i < 2; i++) { const a = i * 0.55 + Math.PI / 2, sx = X + Math.sin(a) * 0.235, sz = Math.cos(a) * 0.235; F.add('gloss', cylGeo(0.022, 0.03, 0.09, 7), X + Math.sin(a) * 0.27, y0 + 0.6, sz * 1.15, clay, 0, 0, -Math.PI / 2 * Math.sin(a)); run([sx + Math.sin(a) * 0.08, y0 + 0.6, sz * 1.35], [0.13, 9.0, 0.03 * i], -0.1, 0.014); }
+  F.add('dark', M.geo(), 0, 0, 0, wire);
+  F.box('metal', 0.62, 9.72, 0.075, 0.035, 0.1, 0.05, C(0x8a8d90), 1); F.add('gloss', lathe([[0, 0], [0.022, 0], [0.034, 0.05], [0.02, 0.09], [0.034, 0.13], [0.02, 0.17], [0.034, 0.21], [0.018, 0.25], [0, 0.25]], 8), 0.62, 9.47, 0.13, C(0x9a948a), 0, 0.22);   // the fuse under the crossarm
+  { const G = new MeshBits(); G.strut([-0.02, 0.1, 0.176], [-0.02, 7.9, 0.142], 0.012, 0.012); F.add('dark', G.geo(), 0, 0, 0, C(0x4d5a4a)); }   // bare copper down to the ground rod, gone green
+}
 function buildPoleAt(x, y, z, ang, lamp, dirSign) {
   const F = new Frame(x, y, z, ang), pc = C(0x6a5a4a), h = 10.6; POLES.push({ x, z, y, ang }); perch('crow', 'pole', { x, y: y + h, z });
   F.add('wood', poleGeo(0.12, 0.175, h + 0.6, 8, 1.2), 0, h / 2 - 0.3, 0, pc);
   F.box('wood', 0, 9.8, 0, 2.3, 0.11, 0.11, pc, 1);
-  for (const dx of [-0.95, 0.95]) F.add('paintedMetal', cylGeo(0.05, 0.06, 0.2, 6), dx, 9.96, 0, C(0x6a8a7a));
+  for (const dx of [-0.95, 0.95]) { F.add('metal', cylGeo(0.012, 0.012, 0.13, 5), dx, 9.91, 0, C(0x4a4c4e)); F.add('gloss', lathe([[0.03, 0], [0.062, 0], [0.064, 0.02], [0.044, 0.045], [0.05, 0.06], [0.036, 0.085], [0.028, 0.1], [0.036, 0.115], [0.03, 0.135], [0, 0.14]], 9), dx, 9.935, 0, C(0x3f6f64)); }   // glass bells on steel pins
+  { const B = new MeshBits(); for (const s of [-1, 1]) B.strut([s * 0.62, 9.76, 0.063], [s * 0.05, 9.2, 0.163], 0.035, 0.006); F.add('metal', B.geo(), 0, 0, 0, C(0x6a6d6e)); F.add('metal', cylGeo(0.03, 0.03, 0.03, 6), 0, 9.8, 0.07, C(0x5a5c5e), 0, Math.PI / 2); }   // flat braces and the bolt through the pole
   if (lamp) {
     F.add('metal', cylGeo(0.035, 0.035, 2.3, 6), dirSign * 1.1, 8.0, 0, C(0x7a7d80), 0, 0, Math.PI / 2 - dirSign * 0.08);
     { const p = F.P(dirSign * 2.35, 7.92, 0), d = F.D(dirSign, 0, 0); cobraHead(p.x, p.y, p.z, d.x, d.z, 0.95); }
     addAnchor({ pos: F.P(dirSign * 2.37, 7.76, 0), dir: F.D(dirSign * 0.2, -1, 0).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 460, angle: 1.0, penumbra: 0.55, distance: 38, glow: 0.5, kind: 'sodium', group: 'street' });
   }
-  if (Math.random() < 0.3) F.add('paintedMetal', cylGeo(0.26, 0.26, 0.9, 10), 0.32, 8.4, 0, C(0x7a7c78)); // transformer can
+  { const q = mulberry32((Math.round(x * 8) * 73856093 ^ Math.round(z * 8) * 19349663) >>> 0); if (q() < 0.3) poleCan(F, q); }   // its own dice: the same poles in every town
   COLLIDERS.push({ x0: x - 0.2, x1: x + 0.2, z0: z - 0.2, z1: z + 0.2 });
   return { top: [F.P(-0.95, 10.05, 0), F.P(0.95, 10.05, 0)], phone: F.P(0.15, 7.2, 0), drop: F.P(0, 9.0, 0) };
 }
@@ -4158,8 +4211,8 @@ function gablePanel(F, bucket, cx, W, H, rise, z, holes, color, tile, flat = nul
 function rampO(F, lx0, lx1, lz0, lz1, f) { const o = obbOf(F, lx0, lx1, lz0, lz1), c = Math.cos(F.ry), s = Math.sin(F.ry), ox = F.m.elements[12], oz = F.m.elements[14]; o.f = (x, z) => inObb(o, x, z) ? f((x - ox) * s + (z - oz) * c) : -1e9; RAMPS.push(o); }   // a walkable slope: f(local z) gives its height
 // steps from topY down to the ground, marching out from z0. Real treads and risers, a rail when there are enough of them, and you can walk up
 function agedStoop(M, F, color, x, W) {   // concrete that has stood in wet grass for decades: moss and splashed earth at the foot, dirt in the corners of the treads, a paler path worn up the middle
-  const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); };
-  const g = shadeBits(M, (px, py, pz) => { const p = F.P(px, py, pz), n = h2(Math.round(p.x * 3), Math.round((p.y + p.z) * 3)), up = p.y - drawnHeight(p.x, p.z), foot = 1 - smooth(-0.05, 0.3 + n * 0.45, up), side = smooth(0.3, 1, Math.abs(px - x) / (W / 2)), t = (0.86 - 0.24 * side - 0.12 * n) * (0.95 + 0.1 * h2(Math.round(pz * 4), 7));
+  const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); }, G = new Map(), gy = (pz) => { const k = Math.round(pz * 2); let g = G.get(k); if (g === undefined) { const p = F.P(x, 0, k / 2); G.set(k, g = drawnHeight(p.x, p.z) - p.y); } return g; };
+  const g = shadeBits(M, (px, py, pz) => { const p = F.P(px, py, pz), n = h2(Math.round(p.x * 3), Math.round((p.y + p.z) * 3)), up = py - gy(pz), foot = 1 - smooth(-0.05, 0.3 + n * 0.45, up), side = smooth(0.3, 1, Math.abs(px - x) / (W / 2)), t = (0.86 - 0.24 * side - 0.12 * n) * (0.95 + 0.1 * h2(Math.round(pz * 4), 7));
     return [color.r * t * lerp(1, 0.36, foot), color.g * t * lerp(1, 0.42, foot), color.b * t * lerp(1, 0.29, foot)]; }, 0.42); TOWN.b.concreteV.addMatrix(g, F.m, null, true);
 }
 function houseSteps(F, x, z0, topY, floorY, W, o) {
@@ -6182,7 +6235,7 @@ class Room {
     for (const [k, f] of Object.entries(FINISH)) for (const g of B[k].geos) { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = f[0] * 255; a[i * 4 + 1] = f[1] * 255; a[i * 4 + 2] = k.startsWith('rWood') ? 120 : 0; } g.setAttribute('aPbr', new THREE.BufferAttribute(a, 4, true)); g.userData.f = f; this.tally[k] = (this.tally[k] || 0) + n / 3; if (!k.startsWith('rWood') && !k.startsWith('rPrint') && k !== 'rScreen') { const uv = g.attributes.uv; for (let i = 0; i < n; i++) uv.setXY(i, w ? (w[0] + w[2]) / 2 : 0, w ? (w[1] + w[3]) / 2 : 0); } sets[k.startsWith('rWood') ? 'wood' : 'solid'].push(g); }
     for (const k of Object.keys(FINISH)) { if (this.keep[k]) B[k] = this.keep[k]; else delete B[k]; }
     this.prepare(); let nv = 0; this.cap.background = new THREE.Color(...(this.o.beyond || [0, 0, 0]));
-    const make = (geos, mat, L, tag) => { if (!geos.length) return; const g = roomMerge(geos, L); this.bake(g, tag === 'shell'); nv += g.attributes.position.count; g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = false; m.receiveShadow = true; m.name = 'room ' + this.name + ' ' + tag; if (tag !== 'shell') m.layers.set(LAYER_FINE); scene.add(m); CHUNKS.push({ m, x: g.boundingSphere.center.x, y: g.boundingSphere.center.y, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, far: tag === 'shell' ? 260 : P().tex < 1024 ? 80 : 120 }); this.capture(g, mat); };
+    const make = (geos, mat, L, tag) => { if (!geos.length) return; const g0 = roomMerge(geos, L); this.bake(g0, tag === 'shell'); nv += g0.attributes.position.count; g0.computeBoundingSphere(); const ball = g0.boundingSphere, g = packStatic([g0]); g.boundingSphere = ball; onlyOnChip(g); const m = new THREE.Mesh(g, mat); m.castShadow = false; m.receiveShadow = true; m.name = 'room ' + this.name + ' ' + tag; if (tag !== 'shell') m.layers.set(LAYER_FINE); scene.add(m); CHUNKS.push({ m, x: g.boundingSphere.center.x, y: g.boundingSphere.center.y, z: g.boundingSphere.center.z, r: g.boundingSphere.radius, far: tag === 'shell' ? 260 : P().tex < 1024 ? 80 : 120 }); this.capture(g, mat); };
     make(sets.solid, this.mat({ mixed: true, tex: w ? { map: st.mat.map } : null }), 0.55, 'things'); make(sets.wood, this.mat({ mixed: true, tex: TEX.wood, neutral: 0.45 }), 0.55, 'wood');
     for (const e of this.extra) make([e.geo], this.mat(e.o), 0.4, 'shell');
     for (const v of this.wins) { const n = { x0: [1, 0], x1: [-1, 0], z0: [0, 1], z1: [0, -1] }[v.face], b = this.box, at = b[{ x0: 0, x1: 1, z0: 4, z1: 5 }[v.face]], m = (v.a0 + v.a1) / 2, g = quadGeo(v.a1 - v.a0, v.y1 - v.y0); g.applyMatrix4(this.F.m.clone().multiply(new THREE.Matrix4().makeRotationY(Math.atan2(n[0], n[1])).setPosition(n[0] ? at + n[0] * 0.03 : m, (v.y0 + v.y1) / 2, n[1] ? at + n[1] * 0.03 : m))); this.cap.add(new THREE.Mesh(g, this.skyMat ||= new THREE.MeshBasicMaterial({ fog: false, color: 0 }))); }
@@ -7116,7 +7169,7 @@ function placeHousesAroundBulb(road, seed) {
     const plan = planHouse(r), lzc = (2.6 - plan.d) / 2, c = new THREE.Vector3(hx - dir.x * lzc, 0, hz - dir.z * lzc); if (occRectMax(c.x, c.z, plan.w + 2.4, plan.d + 4.8, ang) > 0) continue;
     const h = buildHouse(hx, hz, ang, r, plan); if (!h) continue; occRect(c.x, c.z, h.w + 2.4, h.d + 4.8, ang, 2);
     const F = h.F, a0 = F.P(0, 0, setback - R + 0.35), a1 = F.P(h.w / 2 + 2.0, 0, -1); const nR = RAMPS.length, DS = layDrive(a0, a1, true);
-    if (DS.slice(0, -2).some((d) => occGet(d.x, d.z) === 2)) { RAMPS.length = nR; HOUSES[HOUSES.length - 1].road = road; continue; }
+    if (DS.slice(0, -2).some((d) => occGet(d.x, d.z) === 2)) { RAMPS.length = nR; RAMPS.grid = null; HOUSES[HOUSES.length - 1].road = road; continue; }
     for (const d of DS) occDisk(d.x, d.z, 2, 4);
     DRIVEWAYS.push(DS); if (r() < 0.6) { const cp = F.P(h.w / 2 + 2.0, 0, 1.5); placeCar(r() < 0.4 ? 'truck' : 'sedan', cp.x, cp.z, ang + Math.PI * 0.85, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0], { slope: true }); }
     const mp = F.P(-1.8, 0, setback - R - 1.0); mailbox(mp.x, mp.z, ang);
@@ -7204,7 +7257,7 @@ function finishGhosts() {
 function markerTex() {
   const c = mkCanvas(1024, 640), g = c.getContext('2d');
   g.fillStyle = '#4a2e1a'; g.fillRect(0, 0, 1024, 640);
-  for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${30 + Math.random() * 30},${18 + Math.random() * 14},10,0.35)`; g.fillRect(0, Math.random() * 640, 1024, 1 + Math.random() * 3); }
+  const q = mulberry32(1889); for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${30 + q() * 30},${18 + q() * 14},10,0.35)`; g.fillRect(0, q() * 640, 1024, 1 + q() * 3); }
   g.strokeStyle = '#d8b25a'; g.lineWidth = 6; g.strokeRect(18, 18, 988, 604);
   g.fillStyle = '#e2bd62'; g.textAlign = 'center'; g.font = `400 86px ${FONT_WEST}`; g.fillText('ALRGAR', 512, 112);
   g.font = `400 30px ${FONT_BLOCK}`; g.fillText('OREGON HISTORICAL MARKER', 512, 152);
@@ -8965,8 +9018,8 @@ function windify(mat, amount = 1) {
   const prevKeyStr = prevKey();
   mat.onBeforeCompile = (sh, r) => {
     prev(sh, r);
-    sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uWind = U.wind;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWindS; uniform vec2 uWind;')
+    sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uWind = U.wind; sh.uniforms.uSwayK = { value: amount };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWindS, uSwayK; uniform vec2 uWind;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec2 ip = vec2( instanceMatrix[3][0], instanceMatrix[3][2] );
@@ -8975,10 +9028,10 @@ function windify(mat, amount = 1) {
         #endif
         float hh = max( position.y - 4.0, 0.0 ) / 30.0;
         float ph = dot( ip, vec2( 0.071, 0.113 ) );
-        float sway = ( sin( uTime * 0.9 + ph ) * 0.6 + sin( uTime * 2.3 + ph * 1.7 ) * 0.25 + sin( uTime * 5.1 + position.x * 0.8 + ph ) * 0.08 ) * uWindS * ${amount.toFixed(2)};
+        float sway = ( sin( uTime * 0.9 + ph ) * 0.6 + sin( uTime * 2.3 + ph * 1.7 ) * 0.25 + sin( uTime * 5.1 + position.x * 0.8 + ph ) * 0.08 ) * uWindS * uSwayK;
         transformed.xz += normalize( uWind + 1e-4 ) * sway * hh * hh * 1.6;`);
   };
-  mat.customProgramCacheKey = () => prevKeyStr + '|wind' + amount;
+  mat.customProgramCacheKey = () => prevKeyStr + '|wind';
   return mat;
 }
 // Four trees, all built from the same scanned Douglas fir twigs (assets/tex/fir: top half = a bough from above, bottom half = the bough from the side with its hanging twigs).
@@ -9307,12 +9360,12 @@ function stumpGeo(low) {
 }
 function nearGround(m, R, flutter, from = 0) { // shrink to nothing at the edge of the drawn ring instead of popping; a little movement in the wind
   const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey();
-  m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength;
-    if (!sh.vertexShader.includes('uniform float uTime')) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWindS;');
+  m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uNear = { value: new THREE.Vector4(R, flutter || 0, from, 0) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uNear;' + (sh.vertexShader.includes('uniform float uTime') ? '' : ' uniform float uTime, uWindS;'));
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { vec3 gi = instanceMatrix[ 3 ].xyz; transformed *= 1.0 - smoothstep( ${(R * 0.7).toFixed(1)}, ${(R * 0.97).toFixed(1)}, distance( gi.xz, cameraPosition.xz ) );${from ? ` transformed *= smoothstep( ${(from * 0.7).toFixed(1)}, ${(from * 1.25).toFixed(1)}, distance( gi.xz, cameraPosition.xz ) );` : ''}
-      ${flutter ? `float gp = gi.x * 0.7 + gi.z * 0.5; transformed.xz += vec2( sin( uTime * 1.7 + gp + position.x * 2.0 ), cos( uTime * 1.3 + gp * 1.3 ) ) * position.y * position.y * ${flutter.toFixed(3)} * ( 0.4 + uWindS );` : ''} }`); };
-  m.customProgramCacheKey = () => key + '|ng' + R + '|' + flutter + '|' + from; return m;
+      { vec3 gi = instanceMatrix[ 3 ].xyz; transformed *= 1.0 - smoothstep( uNear.x * 0.7, uNear.x * 0.97, distance( gi.xz, cameraPosition.xz ) );${from ? ` transformed *= smoothstep( uNear.z * 0.7, uNear.z * 1.25, distance( gi.xz, cameraPosition.xz ) );` : ''}
+      ${flutter ? `float gp = gi.x * 0.7 + gi.z * 0.5; transformed.xz += vec2( sin( uTime * 1.7 + gp + position.x * 2.0 ), cos( uTime * 1.3 + gp * 1.3 ) ) * position.y * position.y * uNear.y * ( 0.4 + uWindS );` : ''} }`); };
+  m.customProgramCacheKey = () => key + '|ng' + (flutter ? 1 : 0) + (from ? 1 : 0); return m;
 }
 // Land nobody mows: open lots behind the shops and at the ends of Main Street, more than a garden's depth from any house. 0 = lawn, 1 = tall autumn grass
 const ROUGH = { cs: 4, x0: -300, z0: -440, nx: 140, nz: 220, a: null }, MOWN = [[25, 118, 27, 27], [19, -151, 27, 24], [125, 78, 52, 78]];   // [x, z, half width, half depth]: the memorial, the bandstand green, the school and ball field
@@ -10887,8 +10940,8 @@ function setFlash(on) { flashOn = on; flashlight.intensity = on ? 260 : 0; const
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
 function collide(p, r = 0.35) {
   for (const c of COLLIDERS) {
-    if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
+      if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
         const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
         let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
@@ -11199,6 +11252,25 @@ function edgeReturn() {
 function edgeFog() {   // called at the end of the fog setup, so it covers sky and ground alike
   const e = EDGE.k, b = EDGE.blind || 0; if (!e) return; const F = FOGU.uHFog.value; const up = Math.exp(F.y * Math.max(camera.position.y, 0)); F.x = lerp(F.x, 0.2 * up, Math.pow(e, 2.3)) + b * 2.6 * up;   /* the fog thins with height, and the woods are high up */ F.w = lerp(1.5, 0, Math.max(b, e * 0.6)); FOGU.uHFog2.value.x = 0.55 * (1 - b * 0.9); SKYU.uHF.value.x = F.x; SKYU.uCloud.value *= 1 - e;
 }
+// =====================================================================================
+// LOST PICTURE — a phone can take the graphics chip away from a page (short of memory, long in the background).
+// The town's corners live only on the chip (onlyOnChip), so it has to be built again: say so, remember the place, start over there.
+// =====================================================================================
+const GONE = { on: false, key: 'alrgar.back', keep: 30 * 60e3 };
+function placeNow() {   // where the player is, or will be once the title is gone
+  const b = TITLE.on && TITLE.back; return b ? { p: b.p, yaw: b.yaw, pitch: b.pitch, hour: b.state.hour, rain: b.state.rain, fog: b.state.fogExtra } : { p: camera.position.toArray(), yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra };
+}
+function placeTo(d) {
+  if (!d || !Array.isArray(d.p) || d.p.length !== 3 || !d.p.every(Number.isFinite)) return; const T = TITLE.on, b = T ? TITLE.back : CAM, s = T ? b.state : STATE; if (T) b.p = d.p; else camera.position.fromArray(d.p);
+  b.yaw = d.yaw || 0; b.pitch = d.pitch || 0; Object.assign(s, { hour: d.hour ?? s.hour, rain: d.rain ?? s.rain, fogExtra: d.fog ?? s.fogExtra });
+}
+function placeBack() { try { const d = JSON.parse(localStorage.getItem(GONE.key) || 'null'); localStorage.removeItem(GONE.key); if (d && Date.now() - d.t < GONE.keep) placeTo(d); } catch (e) { } }
+function pictureLost() {
+  if (GONE.on || TEST_MODE) return; GONE.on = true; try { localStorage.setItem(GONE.key, JSON.stringify({ ...placeNow(), t: Date.now() })); } catch (e) { }
+  try { AUDIO.ctx?.suspend?.(); } catch (e) { } document.exitPointerLock?.(); document.body.classList.add('title');
+  $('loading').className = 'live'; $('shade').classList.add('off'); setLoad(1, 'The lights went out'); const b = $('enter'); b.classList.remove('hidden'); b.textContent = 'Light them again'; b.onclick = () => { b.onclick = null; $('loading').classList.remove('live'); b.classList.add('hidden'); setLoad(0, 'Starting over'); setTimeout(() => location.reload(), 60); };
+}
+canvasEl.addEventListener('webglcontextlost', pictureLost);
 // =====================================================================================
 // AUDIO — recorded rain, wind, thunder, water, gutters, birds, crickets, the diner's murmur and a crow (assets/snd, credits in assets/CREDITS.md),
 // mixed by weather, hour and place; footsteps, passing cars, dogs, owl, gulls, bells and neon are made here. Without the pack (?pack=0) everything is synthesised.
@@ -11534,13 +11606,15 @@ async function boot() {
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
     setLoad(0.82, 'Compiling shaders'); await nextFrame();
-    try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { console.warn(e); }
+    // Prepared for the picture they are drawn into (sceneRT), not for the screen: a program depends on its target, and the wrong one is thrown away and built again in the first frame
+    try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
+    if (!TEST_MODE) { setLoad(0.95, 'Lighting the lamps'); await nextFrame(); renderFrame(0.016); }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
-    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(() => { const b = TITLE.on && TITLE.back; return b ? { p: b.p, yaw: b.yaw, pitch: b.pitch, hour: b.state.hour, rain: b.state.rain, fog: b.state.fogExtra } : { p: [camera.position.x, camera.position.y, camera.position.z], yaw: CAM.yaw, pitch: CAM.pitch, hour: STATE.hour, rain: STATE.rain, fog: STATE.fogExtra }; }); hot.ready?.((d) => { if (d && Array.isArray(d.p) && TITLE.on) { const b = TITLE.back; b.p = d.p; b.yaw = d.yaw || 0; b.pitch = d.pitch || 0; Object.assign(b.state, { hour: d.hour ?? b.state.hour, rain: d.rain ?? b.state.rain, fogExtra: d.fog ?? b.state.fogExtra }); } else if (d && Array.isArray(d.p)) { camera.position.set(d.p[0], d.p[1], d.p[2]); CAM.yaw = d.yaw || 0; CAM.pitch = d.pitch || 0; Object.assign(STATE, { hour: d.hour ?? STATE.hour, rain: d.rain ?? STATE.rain, fogExtra: d.fog ?? STATE.fogExtra }); } }); } } catch (e) { }
+    try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.(placeTo); } } catch (e) { }
     if (TEST_MODE) { $('loading').classList.add('hidden'); $('grainOverlay').classList.add('hidden'); document.body.classList.add('photo'); window.__ready = true; return; }
     const btn = $('enter'); btn.classList.remove('hidden');
-    btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); titleLeave(); }; titleStart();
+    btn.onclick = () => { startAudio(); $('grainOverlay').classList.add('hidden'); titleLeave(); }; titleStart(); placeBack();
     requestAnimationFrame(loop);
   } catch (e) {
     console.error(e); $('loadStatus').textContent = 'Something broke while loading: ' + (e && e.message ? e.message : e);
@@ -11569,6 +11643,7 @@ function renderFrame(dt) {
   composer.render(dt);
 }
 function loop(now) {
+  if (GONE.on) return;
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); lastT = now; updateDres(ms, now);
   step(dt); renderFrame(dt); updateHUD(dt);
   requestAnimationFrame(loop);

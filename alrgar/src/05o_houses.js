@@ -128,8 +128,8 @@ function gablePanel(F, bucket, cx, W, H, rise, z, holes, color, tile, flat = nul
 function rampO(F, lx0, lx1, lz0, lz1, f) { const o = obbOf(F, lx0, lx1, lz0, lz1), c = Math.cos(F.ry), s = Math.sin(F.ry), ox = F.m.elements[12], oz = F.m.elements[14]; o.f = (x, z) => inObb(o, x, z) ? f((x - ox) * s + (z - oz) * c) : -1e9; RAMPS.push(o); }   // a walkable slope: f(local z) gives its height
 // steps from topY down to the ground, marching out from z0. Real treads and risers, a rail when there are enough of them, and you can walk up
 function agedStoop(M, F, color, x, W) {   // concrete that has stood in wet grass for decades: moss and splashed earth at the foot, dirt in the corners of the treads, a paler path worn up the middle
-  const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); };
-  const g = shadeBits(M, (px, py, pz) => { const p = F.P(px, py, pz), n = h2(Math.round(p.x * 3), Math.round((p.y + p.z) * 3)), up = p.y - drawnHeight(p.x, p.z), foot = 1 - smooth(-0.05, 0.3 + n * 0.45, up), side = smooth(0.3, 1, Math.abs(px - x) / (W / 2)), t = (0.86 - 0.24 * side - 0.12 * n) * (0.95 + 0.1 * h2(Math.round(pz * 4), 7));
+  const h2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); }, G = new Map(), gy = (pz) => { const k = Math.round(pz * 2); let g = G.get(k); if (g === undefined) { const p = F.P(x, 0, k / 2); G.set(k, g = drawnHeight(p.x, p.z) - p.y); } return g; };
+  const g = shadeBits(M, (px, py, pz) => { const p = F.P(px, py, pz), n = h2(Math.round(p.x * 3), Math.round((p.y + p.z) * 3)), up = py - gy(pz), foot = 1 - smooth(-0.05, 0.3 + n * 0.45, up), side = smooth(0.3, 1, Math.abs(px - x) / (W / 2)), t = (0.86 - 0.24 * side - 0.12 * n) * (0.95 + 0.1 * h2(Math.round(pz * 4), 7));
     return [color.r * t * lerp(1, 0.36, foot), color.g * t * lerp(1, 0.42, foot), color.b * t * lerp(1, 0.29, foot)]; }, 0.42); TOWN.b.concreteV.addMatrix(g, F.m, null, true);
 }
 function houseSteps(F, x, z0, topY, floorY, W, o) {

@@ -18,7 +18,7 @@ function placeHousesAroundBulb(road, seed) {
     const plan = planHouse(r), lzc = (2.6 - plan.d) / 2, c = new THREE.Vector3(hx - dir.x * lzc, 0, hz - dir.z * lzc); if (occRectMax(c.x, c.z, plan.w + 2.4, plan.d + 4.8, ang) > 0) continue;
     const h = buildHouse(hx, hz, ang, r, plan); if (!h) continue; occRect(c.x, c.z, h.w + 2.4, h.d + 4.8, ang, 2);
     const F = h.F, a0 = F.P(0, 0, setback - R + 0.35), a1 = F.P(h.w / 2 + 2.0, 0, -1); const nR = RAMPS.length, DS = layDrive(a0, a1, true);
-    if (DS.slice(0, -2).some((d) => occGet(d.x, d.z) === 2)) { RAMPS.length = nR; HOUSES[HOUSES.length - 1].road = road; continue; }
+    if (DS.slice(0, -2).some((d) => occGet(d.x, d.z) === 2)) { RAMPS.length = nR; RAMPS.grid = null; HOUSES[HOUSES.length - 1].road = road; continue; }
     for (const d of DS) occDisk(d.x, d.z, 2, 4);
     DRIVEWAYS.push(DS); if (r() < 0.6) { const cp = F.P(h.w / 2 + 2.0, 0, 1.5); placeCar(r() < 0.4 ? 'truck' : 'sedan', cp.x, cp.z, ang + Math.PI * 0.85, CAR_PAINTS[(r() * CAR_PAINTS.length) | 0], { slope: true }); }
     const mp = F.P(-1.8, 0, setback - R - 1.0); mailbox(mp.x, mp.z, ang);

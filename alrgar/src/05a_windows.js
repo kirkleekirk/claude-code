@@ -84,7 +84,7 @@ function streetTexture() {   // what stands on each side of Main Street: colour 
 function glassMat() {
   GLASSU.street.value = streetTexture(); GLASSU.decal.value = DECA.c ? toTex(DECA.c, { srgb: true, repeat: false }) : TEX.noise; if (DECA.c) { GLASSU.decal.value.premultiplyAlpha = true; GLASSU.decal.value.needsUpdate = true; }
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0.0, envMapIntensity: 1.0 });
-  m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
+  m.defines.ROOM_STEPS = P().tex < 1024 ? 56 : 88; m.customProgramCacheKey = () => 'glassRooms' + (P().tex < 1024 ? 'L' : 'H');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uRoom: GLASSU.pic, uRoomZ: GLASSU.z, uStreet: GLASSU.street, uDecal: GLASSU.decal, uNoiseG: U.noise, uWindows: U.windows, uBright: GLASSU.bright, uGroups: GLASSU.groups, uBed: GLASSU.bed, uTV: GLASSU.tv, uTimeW: U.time, uPixA: GLASSU.pix, uWetW: U.wet, uNightW: U.night });
     sh.defines = sh.defines || {}; sh.defines.ROOM_STEPS = P().tex < 1024 ? 56 : 88;

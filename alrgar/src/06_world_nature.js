@@ -9,8 +9,8 @@ function windify(mat, amount = 1) {
   const prevKeyStr = prevKey();
   mat.onBeforeCompile = (sh, r) => {
     prev(sh, r);
-    sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uWind = U.wind;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWindS; uniform vec2 uWind;')
+    sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uWind = U.wind; sh.uniforms.uSwayK = { value: amount };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWindS, uSwayK; uniform vec2 uWind;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec2 ip = vec2( instanceMatrix[3][0], instanceMatrix[3][2] );
@@ -19,10 +19,10 @@ function windify(mat, amount = 1) {
         #endif
         float hh = max( position.y - 4.0, 0.0 ) / 30.0;
         float ph = dot( ip, vec2( 0.071, 0.113 ) );
-        float sway = ( sin( uTime * 0.9 + ph ) * 0.6 + sin( uTime * 2.3 + ph * 1.7 ) * 0.25 + sin( uTime * 5.1 + position.x * 0.8 + ph ) * 0.08 ) * uWindS * ${amount.toFixed(2)};
+        float sway = ( sin( uTime * 0.9 + ph ) * 0.6 + sin( uTime * 2.3 + ph * 1.7 ) * 0.25 + sin( uTime * 5.1 + position.x * 0.8 + ph ) * 0.08 ) * uWindS * uSwayK;
         transformed.xz += normalize( uWind + 1e-4 ) * sway * hh * hh * 1.6;`);
   };
-  mat.customProgramCacheKey = () => prevKeyStr + '|wind' + amount;
+  mat.customProgramCacheKey = () => prevKeyStr + '|wind';
   return mat;
 }
 // Four trees, all built from the same scanned Douglas fir twigs (assets/tex/fir: top half = a bough from above, bottom half = the bough from the side with its hanging twigs).
