@@ -10117,7 +10117,8 @@ function updateTraffic(dt) {
     c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
     if (c.sheriff) { const tt = U.time.value, flash = (LOOK.night ?? 0) > 0.4 && Math.floor(tt / 75) % 3 === 0, ph = Math.sin(tt * 11) > 0;
       c.barR.material.emissiveIntensity = flash && ph ? 8 : 0.0; c.barB.material.emissiveIntensity = flash && !ph ? 8 : 0.0;
-      c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); c.red.level = flash && ph ? 1 : 0; c.blue.level = flash && !ph ? 1 : 0; }
+      c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); const near = lerp(0.3, 1, smooth(2.5, 10, Math.hypot(ME.x - x, ME.z - z)));   // passing close by it must not dye a person red from head to foot
+      c.red.level = flash && ph ? near : 0; c.blue.level = flash && !ph ? near : 0; }
   });
 }
 // ---------- chimney smoke and steam: one ribbon per chimney that rises, bends with the wind, tears and thins out ----------
