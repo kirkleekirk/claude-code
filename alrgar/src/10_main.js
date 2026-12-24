@@ -28,7 +28,7 @@ async function boot() {
     // Prepared for the picture they are drawn into (sceneRT), not for the screen: a program depends on its target, and the wrong one is thrown away and built again in the first frame
     try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
     if (!TEST_MODE || QS.get('drop') === '1') try { await hangPictures((k) => setLoad(0.88 + 0.07 * k, 'Hanging the signs')); } catch (e) { console.warn('hangPictures', e); }
-    if (!TEST_MODE) { setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
+    if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
     try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.(placeTo); } } catch (e) { }

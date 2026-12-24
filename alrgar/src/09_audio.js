@@ -39,7 +39,7 @@ const glide = (param, v, tc = 0.4) => param.setTargetAtTime(v, AUDIO.ctx.current
 function startAudio(given = null) {
   if (AUDIO.started || (TEST_MODE && !AUDIO.forceTest)) return; AUDIO.started = true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
-  const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null;
+  const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null;
   AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; chain(AUDIO.master, lim, ctx.destination);
   AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); chain(AUDIO.out, AUDIO.wall, AUDIO.master);
   { // the echo: hills and house fronts, dark and long
@@ -77,11 +77,11 @@ function updateAudio(dt) {
   const r = STATE.rain, h = STATE.hour % 24, c = camera.position, I = MILL.inside, shed = !!I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, room = !!STATE.indoor, D = DINER, diner = room && !!D.inside && c.x > D.inside.x0 && c.x < D.inside.x1 && c.z > D.inside.z0 && c.z < D.inside.z1;
   const t = U.time.value, core = coreMask(c.x, c.z), wild = 1 - core, right = _aR.set(1, 0, 0).applyQuaternion(camera.quaternion), night = LOOK.night ?? 0;
   const door = diner && D.doorAng < -0.25 ? clamp(1 - c.distanceTo(D.doorPos) / 5, 0, 1) : 0;
-  glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : 1 - 0.8 * EDGE.k, 0.18);
+  const seat = DRIVE.inside; glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : seat ? 1500 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : seat ? 0.6 : 1 - 0.8 * EDGE.k, 0.18);
   const dead = smooth(2.96, 3.02, h) * (1 - smooth(3.9, 4.05, h));   // three in the morning: the town's own sounds drop out, and what is left is the hum
   // rain: a drizzle is thin and high, a downpour has a body; under a roof you hear it drum overhead
   const w = Math.pow(r, 0.62); vol('rain', w * 0.62 * lerp(1, 0.5, dead), 1); { const L = AUDIO.L.rain; if (L) { glide(L.fx[0].frequency, lerp(1100, 70, Math.min(1, r * 1.5))); glide(L.fx[1].gain, lerp(-1, 3, r)); } }
-  vol('roof', w * (shed ? 0.95 : room ? 0.6 : 0.1)); if (AUDIO.L.roof) glide(AUDIO.L.roof.fx[0].frequency, shed ? 2600 : 520);
+  vol('roof', w * (shed ? 0.95 : room ? 0.6 : seat ? 0.66 : DRIVE.on ? 0.2 : 0.1)); if (AUDIO.L.roof) glide(AUDIO.L.roof.fx[0].frequency, shed ? 2600 : seat ? 1500 : 520);   // on the Deacon's roof it drums
   if ((AUDIO.eaveT = (AUDIO.eaveT || 0) - ddt) < 0) { AUDIO.eaveT = 0.4; let d = Math.max(0, Math.abs(Math.abs(c.x) - 9.5) - 1.5) + (core < 1 ? 40 : 0); for (const q of HOUSES) { const e = Math.hypot(q.x - c.x, q.z - c.z) - 7; if (e < d) d = e; } AUDIO.eave = clamp(1 - d / 13, 0, 1); }
   vol('gutter', (r > 0.04 ? 0.05 + 0.2 * w : STATE.wet > 0.5 ? 0.03 : 0) * AUDIO.eave * (shed ? 0.4 : 1), 0.8);
   // wind in long breaths; the firs answer a moment later
@@ -99,7 +99,7 @@ function updateAudio(dt) {
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);
-  carSounds(ddt);
+  carSounds(ddt); deaconSound(ddt);
 }
 const _aR = new THREE.Vector3(), _aV = new THREE.Vector3();
 
@@ -155,9 +155,11 @@ function carSounds(dt) {
   if (!AUDIO.cars) return; const c = camera.position, L = []; for (const q of TRAFFIC.cars) if (q.act && q.mesh.visible) { const d = q.mesh.position.distanceTo(c); if (d < 120) L.push([d, q]); } L.sort((a, b) => a[0] - b[0]); L.length = Math.min(3, L.length);
   for (const v of AUDIO.cars) if (v.car && !L.some((e) => e[1] === v.car)) v.car = null;
   for (const [, q] of L) if (!AUDIO.cars.some((v) => v.car === q)) { const v = AUDIO.cars.find((e) => !e.car); if (v) { v.car = q; v.d0 = -1; } }
-  for (const v of AUDIO.cars) { const q = v.car; if (!q) { glide(v.roadG.gain, 0, 0.3); glide(v.sprayG.gain, 0, 0.3); glide(v.engG.gain, 0, 0.3); continue; }
+  for (const v of AUDIO.cars) { const q = v.car; if (!q) { glide(v.roadG.gain, 0, 0.3); glide(v.sprayG.gain, 0, 0.3); glide(v.engG.gain, 0, 0.3); if (v.six) glide(v.sixG.gain, 0, 0.3); v.u0 = undefined; continue; }
     const d = q.mesh.position.distanceTo(c), vr = v.d0 < 0 ? 0 : (d - v.d0) / Math.max(dt, 0.02); v.d0 = d; const dop = clamp(343 / (343 + vr), 0.9, 1.1), near = Math.max(0, 1 / (1 + Math.pow(d / 7, 1.7)) - 1 / (1 + Math.pow(120 / 7, 1.7))), sp = Math.pow(Math.max(0, q.v) / 13, 1.5);
-    glide(v.s.playbackRate, dop, 0.1); glide(v.road.frequency, 560 + q.v * 22, 0.2); glide(v.roadG.gain, near * sp * 1.1, 0.1); glide(v.sprayG.gain, near * sp * STATE.wet * 0.85, 0.1); const f = (56 + (q.v * 4.1) % 30 + q.rt * 4) * dop; glide(v.o.frequency, f, 0.15); glide(v.o2.frequency, f * 1.5, 0.15); glide(v.engG.gain, near * (0.06 + 0.07 * sp), 0.15); if (v.p.pan) glide(v.p.pan, clamp(tsPan(q.mesh.position) * Math.min(1, d / 5), -0.9, 0.9), 0.08); }
+    glide(v.s.playbackRate, dop, 0.1); glide(v.road.frequency, 560 + q.v * 22, 0.2); glide(v.roadG.gain, near * sp * 1.1, 0.1); glide(v.sprayG.gain, near * sp * STATE.wet * 0.85, 0.1); const f = (56 + (q.v * 4.1) % 30 + q.rt * 4) * dop; glide(v.o.frequency, f, 0.15); glide(v.o2.frequency, f * 1.5, 0.15); glide(v.engG.gain, v.six ? 0 : near * (0.06 + 0.07 * sp), 0.15);
+    if (!v.six && DSND.six) { const s = AUDIO.ctx.createBufferSource(); s.buffer = DSND.six; s.loop = true; v.sixF = bq('lowpass', 900, 0.6); v.sixG = gn(0); chain(s, v.sixF, v.sixG, v.p); s.start(0, v.car.rt * 0.13); v.six = s; }
+    if (v.six) { const u = q.v, rpm = u < 0.6 ? 760 : u < 4.5 ? 1000 + u * 260 : u < 9 ? 1250 + (u - 4.5) * 190 : 1350 + (u - 9) * 62, up = clamp((u - (v.u0 ?? u)) / Math.max(dt, 0.02) / 1.6, 0, 1); v.u0 = u; v.pull = lerp(v.pull || 0, up, 0.2); glide(v.six.playbackRate, rpm / 1500 * dop * (0.92 + 0.04 * ((q.rt * 3 + (q.dir > 0 ? 1 : 0)) % 5)), 0.12); glide(v.sixG.gain, near * (0.13 + 0.09 * sp + 0.2 * v.pull), 0.12); glide(v.sixF.frequency, (520 + 60 * u + 1500 * v.pull) * lerp(0.5, 1, Math.min(1, near * 2)), 0.15); } if (v.p.pan) glide(v.p.pan, clamp(tsPan(q.mesh.position) * Math.min(1, d / 5), -0.9, 0.9), 0.08); }
 }
 
 // ---------------------------------------------------------------- voices. vol is what the caller hears; the distance only dulls it and gives it an echo

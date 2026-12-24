@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass and tyre spray are in. Engine sound, doors, the radio, then combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** B ("Player and car"). Phase A ("World Look") is built and praised. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray and sounds are in. Doors, dents, the radio, then combat and missions come next, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -45,8 +45,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | `[` and `]` | Hour back and forward |
   | Tab | Panel (shots, time, weather) |
   | P | Photo mode (hides the UI) |
-  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), V camera (behind, further back, at the wheel), E get out |
-  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, down the wipers |
+  | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), H horn, V camera (behind, further back, at the wheel), E get out |
+  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers |
   | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right, a button for the wipers |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
@@ -155,6 +155,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08c_edge.js` | The edge of the map on foot: 58 m behind the last road or building the fog rises, the sounds die, and the walker comes out facing town again. `EDGE.k` is how thick it is, `edgeDist(x, z)` the distance it goes by. `test/run_js.py test/edge.js` draws the line and walks into it. Not active when flying |
 | `08d_lost.js` | What happens when a phone takes the graphics chip away: "The lights went out", then a fresh start at the same place (`placeNow`, `placeTo`) |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
+| `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
 | `09b_audit.js` | `runAudit()` and `surveyViews()` |
 | `10_main.js` | Boot order, `step()` and `renderFrame()`, `TEST_API` (`window.ALRGAR` when `?test=1`) |
 | `99_tail.html` | Closes the module and the HTML |
@@ -430,7 +431,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- The Deacon's engine sound, doors and dents (it drives; it is parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
+- The Deacon's doors and dents (it drives and sounds; it is parked at (4.7, 96)), its radio, combat, missions P0 to P5, the Ledger journal, menus, saves, the debug menu (backtick key).
 - Music and voice files (see the request list in `docs/MASTER_PROMPT.md`).
 
 ## Left to do in the big redo
@@ -447,7 +448,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done, the Deacon drives, and its cabin and rain are in; next its sound, doors and dents, the radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done, the Deacon drives, its cabin, rain and sounds are in; next its doors and dents, the radio, then phase C (Ledger, Nerve, inventory, combat, Second Sight, saves, debug menu) and phase D (missions P0 to P5).
 
 ## Known issues
 

@@ -12059,7 +12059,7 @@ function driveStep(dt, f, s) {
 }
 function driveEnter(now = false) {
   const D = DRIVE, H = HERO; if (D.on || !D.obj) return; if (!H.body) heroAt(ME.x, ME.y, ME.z, D.yaw); D.on = true; D.out = false; D.awake = true; D.run = now ? 1 : 0.01; D.lit = (LOOK.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4; if (flashOn) setFlash(false); H.aimOn = false; H.aim = 0; if (!D.man) D.man = { ...H.body, pose: drivePose, scale: 0.94, drive: true, mode: 'sit', pos: new THREE.Vector3() };
-  if (!now) camFrom(1.15); const y = CAM.yaw; H.snap = true; H.quiet = 9; H.cam.copy(camera.position); if (H.view !== 2) CAM.yaw = y; H.bodyYaw = 0; CAM.run = false; document.body.classList.add('drive'); $('tRun').classList.remove('lit'); if (!D.told) { D.told = true; $('hint').style.transition = 'none'; $('hint').style.opacity = 1; $('hint').textContent = IS_TOUCH ? 'Left thumb steers · pedals on the right' : 'W gas · S brake · A D steer · Space handbrake · F lights · C wipers · E get out'; setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 7000); }
+  if (!now) camFrom(1.15); const y = CAM.yaw; H.snap = true; H.quiet = 9; H.cam.copy(camera.position); if (H.view !== 2) CAM.yaw = y; H.bodyYaw = 0; CAM.run = false; document.body.classList.add('drive'); $('tRun').classList.remove('lit'); if (!D.told) { D.told = true; $('hint').style.transition = 'none'; $('hint').style.opacity = 1; $('hint').textContent = IS_TOUCH ? 'Left thumb steers · pedals on the right' : 'W gas · S brake · A D steer · Space handbrake · F lights · C wipers · H horn · E get out'; setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 7000); }
   USE.a = null; findUse(); $('tFlash').classList.toggle('lit', D.lit); D.start?.(now);
 }
 function freeSpot(x, z, y) { _dB.set(x, y + CAM.eye, z); collide(_dB, 0.36); if (Math.hypot(_dB.x - x, _dB.z - z) > 0.06 || Math.abs(groundHeight(x, z, y + 0.3) - y) > 0.55) return false; let ok = true; trunksNear(x, z, 0.35, () => { ok = false; }); return ok; }
@@ -12363,7 +12363,7 @@ const glide = (param, v, tc = 0.4) => param.setTargetAtTime(v, AUDIO.ctx.current
 function startAudio(given = null) {
   if (AUDIO.started || (TEST_MODE && !AUDIO.forceTest)) return; AUDIO.started = true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
-  const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null;
+  const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null;
   AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; chain(AUDIO.master, lim, ctx.destination);
   AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); chain(AUDIO.out, AUDIO.wall, AUDIO.master);
   { // the echo: hills and house fronts, dark and long
@@ -12401,11 +12401,11 @@ function updateAudio(dt) {
   const r = STATE.rain, h = STATE.hour % 24, c = camera.position, I = MILL.inside, shed = !!I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, room = !!STATE.indoor, D = DINER, diner = room && !!D.inside && c.x > D.inside.x0 && c.x < D.inside.x1 && c.z > D.inside.z0 && c.z < D.inside.z1;
   const t = U.time.value, core = coreMask(c.x, c.z), wild = 1 - core, right = _aR.set(1, 0, 0).applyQuaternion(camera.quaternion), night = LOOK.night ?? 0;
   const door = diner && D.doorAng < -0.25 ? clamp(1 - c.distanceTo(D.doorPos) / 5, 0, 1) : 0;
-  glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : 1 - 0.8 * EDGE.k, 0.18);
+  const seat = DRIVE.inside; glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : seat ? 1500 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : seat ? 0.6 : 1 - 0.8 * EDGE.k, 0.18);
   const dead = smooth(2.96, 3.02, h) * (1 - smooth(3.9, 4.05, h));   // three in the morning: the town's own sounds drop out, and what is left is the hum
   // rain: a drizzle is thin and high, a downpour has a body; under a roof you hear it drum overhead
   const w = Math.pow(r, 0.62); vol('rain', w * 0.62 * lerp(1, 0.5, dead), 1); { const L = AUDIO.L.rain; if (L) { glide(L.fx[0].frequency, lerp(1100, 70, Math.min(1, r * 1.5))); glide(L.fx[1].gain, lerp(-1, 3, r)); } }
-  vol('roof', w * (shed ? 0.95 : room ? 0.6 : 0.1)); if (AUDIO.L.roof) glide(AUDIO.L.roof.fx[0].frequency, shed ? 2600 : 520);
+  vol('roof', w * (shed ? 0.95 : room ? 0.6 : seat ? 0.66 : DRIVE.on ? 0.2 : 0.1)); if (AUDIO.L.roof) glide(AUDIO.L.roof.fx[0].frequency, shed ? 2600 : seat ? 1500 : 520);   // on the Deacon's roof it drums
   if ((AUDIO.eaveT = (AUDIO.eaveT || 0) - ddt) < 0) { AUDIO.eaveT = 0.4; let d = Math.max(0, Math.abs(Math.abs(c.x) - 9.5) - 1.5) + (core < 1 ? 40 : 0); for (const q of HOUSES) { const e = Math.hypot(q.x - c.x, q.z - c.z) - 7; if (e < d) d = e; } AUDIO.eave = clamp(1 - d / 13, 0, 1); }
   vol('gutter', (r > 0.04 ? 0.05 + 0.2 * w : STATE.wet > 0.5 ? 0.03 : 0) * AUDIO.eave * (shed ? 0.4 : 1), 0.8);
   // wind in long breaths; the firs answer a moment later
@@ -12423,7 +12423,7 @@ function updateAudio(dt) {
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);
-  carSounds(ddt);
+  carSounds(ddt); deaconSound(ddt);
 }
 const _aR = new THREE.Vector3(), _aV = new THREE.Vector3();
 
@@ -12479,9 +12479,11 @@ function carSounds(dt) {
   if (!AUDIO.cars) return; const c = camera.position, L = []; for (const q of TRAFFIC.cars) if (q.act && q.mesh.visible) { const d = q.mesh.position.distanceTo(c); if (d < 120) L.push([d, q]); } L.sort((a, b) => a[0] - b[0]); L.length = Math.min(3, L.length);
   for (const v of AUDIO.cars) if (v.car && !L.some((e) => e[1] === v.car)) v.car = null;
   for (const [, q] of L) if (!AUDIO.cars.some((v) => v.car === q)) { const v = AUDIO.cars.find((e) => !e.car); if (v) { v.car = q; v.d0 = -1; } }
-  for (const v of AUDIO.cars) { const q = v.car; if (!q) { glide(v.roadG.gain, 0, 0.3); glide(v.sprayG.gain, 0, 0.3); glide(v.engG.gain, 0, 0.3); continue; }
+  for (const v of AUDIO.cars) { const q = v.car; if (!q) { glide(v.roadG.gain, 0, 0.3); glide(v.sprayG.gain, 0, 0.3); glide(v.engG.gain, 0, 0.3); if (v.six) glide(v.sixG.gain, 0, 0.3); v.u0 = undefined; continue; }
     const d = q.mesh.position.distanceTo(c), vr = v.d0 < 0 ? 0 : (d - v.d0) / Math.max(dt, 0.02); v.d0 = d; const dop = clamp(343 / (343 + vr), 0.9, 1.1), near = Math.max(0, 1 / (1 + Math.pow(d / 7, 1.7)) - 1 / (1 + Math.pow(120 / 7, 1.7))), sp = Math.pow(Math.max(0, q.v) / 13, 1.5);
-    glide(v.s.playbackRate, dop, 0.1); glide(v.road.frequency, 560 + q.v * 22, 0.2); glide(v.roadG.gain, near * sp * 1.1, 0.1); glide(v.sprayG.gain, near * sp * STATE.wet * 0.85, 0.1); const f = (56 + (q.v * 4.1) % 30 + q.rt * 4) * dop; glide(v.o.frequency, f, 0.15); glide(v.o2.frequency, f * 1.5, 0.15); glide(v.engG.gain, near * (0.06 + 0.07 * sp), 0.15); if (v.p.pan) glide(v.p.pan, clamp(tsPan(q.mesh.position) * Math.min(1, d / 5), -0.9, 0.9), 0.08); }
+    glide(v.s.playbackRate, dop, 0.1); glide(v.road.frequency, 560 + q.v * 22, 0.2); glide(v.roadG.gain, near * sp * 1.1, 0.1); glide(v.sprayG.gain, near * sp * STATE.wet * 0.85, 0.1); const f = (56 + (q.v * 4.1) % 30 + q.rt * 4) * dop; glide(v.o.frequency, f, 0.15); glide(v.o2.frequency, f * 1.5, 0.15); glide(v.engG.gain, v.six ? 0 : near * (0.06 + 0.07 * sp), 0.15);
+    if (!v.six && DSND.six) { const s = AUDIO.ctx.createBufferSource(); s.buffer = DSND.six; s.loop = true; v.sixF = bq('lowpass', 900, 0.6); v.sixG = gn(0); chain(s, v.sixF, v.sixG, v.p); s.start(0, v.car.rt * 0.13); v.six = s; }
+    if (v.six) { const u = q.v, rpm = u < 0.6 ? 760 : u < 4.5 ? 1000 + u * 260 : u < 9 ? 1250 + (u - 4.5) * 190 : 1350 + (u - 9) * 62, up = clamp((u - (v.u0 ?? u)) / Math.max(dt, 0.02) / 1.6, 0, 1); v.u0 = u; v.pull = lerp(v.pull || 0, up, 0.2); glide(v.six.playbackRate, rpm / 1500 * dop * (0.92 + 0.04 * ((q.rt * 3 + (q.dir > 0 ? 1 : 0)) % 5)), 0.12); glide(v.sixG.gain, near * (0.13 + 0.09 * sp + 0.2 * v.pull), 0.12); glide(v.sixF.frequency, (520 + 60 * u + 1500 * v.pull) * lerp(0.5, 1, Math.min(1, near * 2)), 0.15); } if (v.p.pan) glide(v.p.pan, clamp(tsPan(q.mesh.position) * Math.min(1, d / 5), -0.9, 0.9), 0.08); }
 }
 
 // ---------------------------------------------------------------- voices. vol is what the caller hears; the distance only dulls it and gives it an echo
@@ -12551,6 +12553,103 @@ function harborSounds(dt) {   // the horn blows when the point cannot be seen; t
   harborAudio(); const c = camera.position, d = Math.max(0, shoreX(c.z) - c.x), thick = STATE.fogExtra > 0.12 || STATE.rain > 0.45 || (LOOK.night ?? 0) > 0.6; glide(AUDIO.hornG.gain, 0.34 * Math.max(0.1, Math.exp(-d / 170)), 1); glide(AUDIO.hornF.frequency, 260 + 1500 * Math.exp(-d / 140), 1); glide(AUDIO.bellG.gain, 0.5 * Math.exp(-d / 75), 1);
   if ((AUDIO.nextHorn -= dt) <= 0) { AUDIO.nextHorn = 34 + Math.random() * 8; if (thick) AUDIO.horn(); } if ((AUDIO.nextBell -= dt) <= 0) { AUDIO.nextBell = 2.5 + Math.random() * 7; if (d < 260) AUDIO.bell(); }
 }
+// =====================================================================================
+// WHAT THE DEACON SOUNDS LIKE — a 1967 V8 made from its own explosions, no recording.
+//   engineLoop  one steady stretch of an engine at one speed. The V8 fires 1-8-4-3-6-5-7-2: uneven within each bank of four, and each bank has its own
+//               pipe, so the two throb against each other: that is the burble. Every pulse runs down a pipe that echoes, through a muffler, with the hiss
+//               of the gas. Loops hold whole working cycles, so any two of them can lie over each other in step.
+//   deaconSound the loops for six speeds blended by rpm, opened by the gas, dulled by closed windows; tyres, wind, skids, rain on the roof, wipers, horn, starter.
+//   Traffic uses a straight six from the same machine.
+// =====================================================================================
+const V8 = { deg: [0, 90, 180, 270, 360, 450, 540, 630], bank: [0, 1, 1, 0, 1, 0, 0, 1], pipe: [0.0113, 0.0149], box: [0.0047, 0.0061] };
+const SIX = { deg: [0, 120, 240, 360, 480, 600], bank: [0, 0, 0, 1, 1, 1], pipe: [0.0089, 0.0093], box: [0.0036, 0.0041] };
+const REVS = [560, 900, 1450, 2250, 3300, 4600];
+function engineLoop(K, sr, rpm, turns, seed) {   // -> [left pipe, right pipe], each exactly `turns` working cycles (two turns of the crank) long
+  const r = mulberry32(seed), n = Math.round(120 / rpm * sr * turns), c = n / turns, N = K.deg.length, out = [new Float32Array(n), new Float32Array(n)], load = [new Float32Array(n), new Float32Array(n)], tick = new Float32Array(n);
+  const slow = 1 - smooth(500, 2600, rpm), rough = 0.06 + 0.24 * slow, tau = sr * lerp(0.0014, 0.0040, slow), rise = Math.max(2, Math.round(sr * lerp(0.00016, 0.0005, slow))), own = Array.from({ length: N }, () => 0.78 + 0.44 * r());
+  for (let k = 0; k < turns; k++) { const lope = 1 - rough * 0.8 * r(); for (let i = 0; i < N; i++) { const at = (k + K.deg[i] / 720) * c + (r() - 0.5) * rough * c * 0.014, a = own[i] * lope * (1 - rough * r()), b = K.bank[i], i0 = Math.round(at), len = Math.round(tau * 6);
+    for (let j = 0; j < len; j++) load[b][((i0 + j) % n + n) % n] += a * ((j < rise ? j / rise : Math.exp(-(j - rise) / tau)) - 0.36 * Math.exp(-j / (tau * 2)) * Math.sin(Math.min(1, j / (tau * 3)) * 3.1416));
+    for (const q of [0.31, 0.62]) { const t0 = Math.round(at + q * c / N); for (let j = 0, m = Math.round(sr * 0.0022); j < m; j++) tick[((t0 + j) % n + n) % n] += (r() * 2 - 1) * Math.exp(-j / (m * 0.3)) * (0.6 + 0.4 * own[i]); } } }   // the tappets
+  const lpk = (f) => 1 - Math.exp(-6.2832 * f / sr);
+  for (let b = 0; b < 2; b++) {   // the pipe: a wave runs down it, turns over at the open end and comes back duller
+    const src = load[b], o = out[b], L = Math.round(sr * K.pipe[b]), M = Math.round(sr * K.box[b]), pipe = new Float32Array(L), box = new Float32Array(M), kl = lpk(2100), km = lpk(1500), k1 = lpk(1700), k2 = lpk(3400), kd = lpk(26), kb = lpk(240), hiss = new Float32Array(n), rn = mulberry32(seed * 7 + b); for (let i = 0; i < n; i++) hiss[i] = rn() * 2 - 1;
+    let ip = 0, im = 0, lp = 0, lm = 0, dc = 0, m1 = 0, m2 = 0, nz = 0, th = 0, lo = 0;
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) { const p = src[i]; nz += (hiss[i] - nz) * 0.7; const x = p + nz * Math.max(0, p) * lerp(0.42, 0.22, slow);   // twice round: the second time the pipe is already ringing, so the loop closes
+      lp += (pipe[ip] - lp) * kl; const v = x - 0.5 * lp; pipe[ip] = v; ip = (ip + 1) % L; lm += (box[im] - lm) * km; const u = v * 0.6 + 0.42 * lm; box[im] = u; im = (im + 1) % M; m1 += (u - m1) * k1; m2 += (u - m1 - m2) * k2; const y = m1 + 0.75 * m2; dc += (y - dc) * kd; th += (tick[i] - th) * 0.35; lo += (y - dc - lo) * kb; if (pass) o[i] = y - dc - lo * lerp(0.62, 0.15, slow) + (tick[i] - th) * 0.012 * (0.4 + slow); } }
+  for (let i = 0; i < n; i++) { const a = out[0][i], b = out[1][i]; out[0][i] = a + 0.3 * b; out[1][i] = 0.68 * a + 0.5 * b; }   // you always stand nearer to one pipe than to the other; heard evenly, the two cancel to a hum
+  let e = 0; for (const o of out) for (let i = 0; i < n; i++) e += o[i] * o[i]; const k = 0.27 / Math.sqrt(e / (2 * n) + 1e-12); for (const o of out) for (let i = 0; i < n; i++) { const x = o[i] * k * 1.25; o[i] = x > 0 ? Math.tanh(x) : Math.tanh(x * 0.8) / 0.86; } return out;
+}
+// ==== GAME
+const DSND = { n: 0, raw: [], loops: [], six: null, x: {}, rpm: 0, gear: 1, side: 0, load: 0, honkT: 0 };   // the finished loops outlive a sound context; the nodes are in AUDIO.deacon
+function loopBuffer(chs, sr) { const b = AUDIO.ctx.createBuffer(chs.length, chs[0].length, sr); chs.forEach((c, i) => b.copyToChannel(c, i)); return b; }
+function crankLoop(sr) {   // the starter: a small motor with a gear, and an engine that has to be pushed over eight compressions
+  const n = Math.round(sr * 0.5), o = new Float32Array(n), r = mulberry32(5), t = 6.28318; let g = 0; for (let i = 0; i < n; i++) { const x = i / n, up = 0.5 - 0.5 * Math.cos(t * 8 * x), w = t * (150 * x) + 0.9 * Math.sin(t * 8 * x), z = (r() * 2 - 1); g += (z - g) * 0.35; o[i] = (0.34 * Math.sin(w) + 0.26 * Math.sin(w * 2 + 0.4) + 0.2 * Math.sin(w * 5) + 0.1 * Math.sin(w * 11) + 0.3 * g) * (0.45 + 0.55 * up) + 0.5 * Math.sin(t * 40 * x) * Math.pow(1 - up, 3); } return o; }
+function squealLoop(sr) {   // rubber that grips and lets go a thousand times a second
+  const n = sr, o = new Float32Array(n), r = mulberry32(9), t = 6.28318; let j = 0, k = 0; for (let i = 0; i < n; i++) { const x = i / n, m = 9 * Math.sin(t * 3 * x) + 5 * Math.sin(t * 7 * x + 1), e = 0.65 + 0.2 * Math.sin(t * 5 * x) + 0.15 * Math.sin(t * 13 * x + 2); j += ((r() * 2 - 1) - j) * 0.02; k += ((r() * 2 - 1) - k) * 0.5; const w = t * 830 * x + m * 0.5 + j * 5 * Math.sin(3.14159 * x) ** 0.5, v = t * 1090 * x - m * 0.35; o[i] = e * (0.42 * Math.sin(w) + 0.2 * Math.sin(2 * w) + 0.12 * Math.sin(3 * w)) + 0.24 * (1.2 - e) * Math.sin(v) + 0.16 * k; } return o; }
+function gravelLoop(sr) {   // stones, thrown and crushed
+  const n = Math.round(sr * 1.6), o = new Float32Array(n), r = mulberry32(17); for (let g = 0; g < 1500; g++) { const i0 = Math.floor(r() * n), a = Math.pow(r(), 5) * 1.3 + 0.08, m = Math.round(sr * (0.0006 + 0.004 * r())), f = 900 + 5200 * r(), q = r() * 6; for (let j = 0; j < m * 4; j++) o[(i0 + j) % n] += a * Math.exp(-j / m) * Math.sin(6.28318 * f * j / sr + q) * (0.6 + 0.8 * r()); } let lp = 0; for (let p = 0; p < 2; p++) for (let i = 0; i < n; i++) { lp += ((r() * 2 - 1) - lp) * 0.06; if (p) o[i] = Math.tanh(o[i] * 0.7 + lp * 0.9); } return o; }
+function deaconBake(all) {   // the loops as plain numbers: all of them behind the loading screen, or one per call
+  const A = DSND, sr = 24000; do { const k = A.n, r = A.raw; if (k > 9) return true; if (k < REVS.length) r[k] = engineLoop(V8, sr, REVS[k], Math.max(6, Math.round(1.3 * REVS[k] / 120)), 11 + REVS[k]); else r[k] = k === 6 ? engineLoop(SIX, sr, 1500, 14, 4) : [[crankLoop, squealLoop, gravelLoop][k - 7](sr)]; A.n++; } while (all); return A.n > 9;
+}
+function deaconBufs() { const A = DSND; if (A.six) return; const b = A.raw.map((r) => loopBuffer(r, 24000)); A.raw = null; A.loops = b.slice(0, REVS.length); A.six = b[6]; A.x = { crank: b[7], squeal: b[8], gravel: b[9] }; }
+function deaconNodes() {
+  const ctx = AUDIO.ctx, N = { s: [], g: [] }, at = ctx.currentTime + 0.02, src = (buf, rate = 1, off = 0) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(at, off); N.s.push(s); return s; };
+  N.out = gn(0); N.cab = gn(0); N.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : gn(1); chain(N.pan, N.out, AUDIO.out); const echo = gn(0.1); N.out.connect(echo); echo.connect(AUDIO.send);
+  N.box = bq('lowpass', 1500, 0.6); N.boom = bq('peaking', 105, 1.1, 6); chain(N.box, N.boom, N.cab, AUDIO.master);   // in the cabin: dull, with a boom from the floor
+  const both = (n) => { n.connect(N.pan); n.connect(N.box); return n; };
+  N.eng = gn(0); N.lp = bq('lowpass', 1200, 0.6); N.body = bq('peaking', 420, 0.8, 0); DSND.loops.forEach((b, i) => { const g = gn(0); chain(src(b, 0.2), g, N.lp); N.g.push(g); }); both(chain(N.lp, N.body, N.eng)); N.rate = N.s.slice();
+  N.suck = gn(0); N.suckF = bq('bandpass', 500, 1.3); both(chain(src(AUDIO.buf.pink, 1, 2.2), N.suckF, N.suck));   // the four-barrel carburettor, drinking
+  const pink = src(AUDIO.buf.pink, 1, 0.7); N.roadF = bq('bandpass', 420, 0.5); N.road = gn(0); both(chain(pink, N.roadF, N.road)); N.wet = gn(0); both(chain(pink, bq('highpass', 2100, 0.5), N.wet)); N.windF = bq('bandpass', 620, 0.6); N.wind = gn(0); chain(pink, N.windF, N.wind); N.wind.connect(N.cab); N.wind.connect(N.pan);
+  N.stones = gn(0); both(chain(src(DSND.x.gravel), N.stones)); N.sq = src(DSND.x.squeal); N.skid = gn(0); both(chain(N.sq, N.skid)); N.crank = gn(0); N.crankS = src(DSND.x.crank, 0.96); both(chain(N.crankS, N.crank));
+  N.wipe = gn(0); N.wipeF = bq('bandpass', 1200, 1.4); chain(src(AUDIO.buf.pink, 0.9, 3.1), N.wipeF, N.wipe); N.wipe.connect(N.cab); N.motor = gn(0); const mo = ctx.createOscillator(); mo.type = 'triangle'; mo.frequency.value = 87; mo.start(at); N.s.push(mo); N.mo = mo; chain(mo, N.motor, N.cab);
+  N.horn = gn(0); const hp = bq('peaking', 1900, 1.1, 9), hl = bq('lowpass', 4200, 0.7), hh = bq('highpass', 260, 0.7), mix = gn(0.3); for (const f of [348, 438]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.start(at); N.s.push(o); o.connect(mix); } both(chain(mix, hh, hp, hl, N.horn)); const he = gn(0.5); N.horn.connect(he); he.connect(AUDIO.send);
+  return N;
+}
+function deaconSilence() { const N = AUDIO.deacon; if (!N) return; for (const s of N.s) { try { s.stop(); s.disconnect(); } catch (e) { /* already gone */ } } N.pan.disconnect(); N.out.disconnect(); N.cab.disconnect(); AUDIO.deacon = null; }
+function deaconSound(dt) {   // from updateAudio, about fifteen times a second
+  const D = DRIVE, A = DSND, c = camera.position; if (!D.obj || !AUDIO.buf.pink) return; const d = c.distanceTo(D.p);
+  if (A.n < 10 && (D.on || AUDIO.bounce)) deaconBake(AUDIO.bounce); if (A.n > 9) deaconBufs();
+  A.rpm = D.on && D.run > 0 ? D.rpm : A.rpm * Math.exp(-dt * 5); const live = A.rpm > 40 || D.on || D.horning || Math.abs(D.u) > 0.4; if (live) A.idle = 0; else A.idle = (A.idle || 0) + dt; let N = AUDIO.deacon;
+  if (!N) { if (!live || A.n < 10 || d > 90) return; A.gear = D.gear; A.half = 0; A.honk = false; N = AUDIO.deacon = deaconNodes(); } else if (A.idle > 1.5) { deaconSilence(); return; }
+  const v = Math.abs(D.u), inn = D.inside ? 1 : 0, near = inn ? 1 : Math.min(1, 1.35 / (1 + Math.pow(d / 8, 1.6))), wet = STATE.wet, tc = 0.045;
+  glide(N.out.gain, inn ? 0 : near, 0.08); glide(N.cab.gain, inn ? 1 : 0, 0.08); if (N.pan.pan) glide(N.pan.pan, inn ? 0 : clamp(tsPan(D.p) * Math.min(1, d / 9), -0.85, 0.85), 0.1);
+  // the engine
+  const rpm = Math.max(30, A.rpm), load = A.load = lerp(A.load, D.on ? clamp(D.gas, 0, 1) * (D.shift > 0 ? 0.35 : 1) : 0, 1 - Math.exp(-dt * 12)), rev = smooth(700, 4400, rpm); let i = 0; while (i < REVS.length - 2 && rpm > REVS[i + 1]) i++; const x = clamp(Math.log(rpm / REVS[i]) / Math.log(REVS[i + 1] / REVS[i]), 0, 1);
+  REVS.forEach((q, k) => { glide(N.rate[k].playbackRate, rpm / q, tc); glide(N.g[k].gain, k === i ? Math.pow(1 - x, 0.7) : k === i + 1 ? Math.pow(x, 0.7) : 0, tc); });
+  glide(N.eng.gain, smooth(60, 420, rpm) * (0.12 + 0.17 * load + 0.1 * rev) * (inn ? 0.5 : 1), 0.06); glide(N.lp.frequency, lerp(780, 1900, rev) + 5200 * load * (0.4 + 0.6 * rev), 0.06); glide(N.body.gain, 7 * load, 0.1); glide(N.box.frequency, lerp(700, 1700, load), 0.1);
+  glide(N.suck.gain, load * load * (0.03 + 0.15 * rev), 0.07); glide(N.suckF.frequency, 260 + rpm * 0.16, 0.07);
+  const cranking = D.on && D.run > 0 && D.run < 1; glide(N.crank.gain, cranking ? 0.17 : 0, 0.012); if (cranking) glide(N.crankS.playbackRate, 0.9 + 0.2 * D.run, 0.05);
+  if (A.was > 0.55 && load < 0.12 && rpm > 2300 && Math.random() < 0.6) { A.pops = 1 + Math.floor(Math.random() * 4); A.popT = 0.05; } A.was = lerp(A.was || 0, load, 1 - Math.exp(-dt * 5)); if (A.pops > 0 && (A.popT -= dt) < 0) { A.pops--; A.popT = 0.05 + Math.random() * 0.16; dsThump(0.1 + 0.16 * Math.random(), 190, 0.05, 900); }   // unburnt gas goes off in the pipes
+  if (D.gear !== A.gear && D.on) { if (v > 2) dsThump(0.05 + 0.1 * load, 74, 0.07, 340); A.gear = D.gear; }
+  // the road, the wind
+  const g = D.kind, stone = g === 'gravel' || g === 'sand', soft = g === 'grass' || g === 'leaves', hard = !stone && !soft, s1 = Math.pow(v / 24, 1.35);
+  glide(N.roadF.frequency, (soft ? 210 : 330) + v * 13, 0.12); glide(N.road.gain, Math.min(0.9, s1 * (soft ? 0.95 : hard ? 0.62 : 0.5)) * (inn ? 0.6 : 0.62), 0.12); glide(N.wet.gain, hard ? Math.min(0.4, s1 * 0.4 * smooth(0.25, 0.9, wet)) : 0, 0.12); glide(N.stones.gain, stone ? Math.min(0.5, 0.05 * Math.min(1, v) + 0.4 * Math.pow(v / 14, 1.1)) : soft ? Math.min(0.06, v * 0.006) : 0, 0.1); glide(N.windF.frequency, 380 + v * 15, 0.3); glide(N.wind.gain, 0.22 * Math.pow(v / 27, 2.2), 0.3);
+  const lock = D.hand > 0.5 && v > 2 ? 1 : 0, slide = clamp((Math.abs(D.slip) - 0.9) / 3.2, 0, 1) + 0.7 * lock * smooth(2, 7, v) + 0.55 * D.spin; glide(N.skid.gain, hard ? Math.min(0.2, 0.19 * slide) * lerp(1, 0.16, smooth(0.2, 0.7, wet)) : 0, slide > 0.05 ? 0.05 : 0.09); glide(N.sq.playbackRate, 0.86 + 0.22 * smooth(2, 16, v + 6 * D.spin) + 0.03 * Math.sin(U.time.value * 5), 0.07);
+  // the wipers: rubber over wet glass, a tired motor, a knock at each end
+  const W = WIPES, moving = W.lvl > 0 && D.run > 0 && W.rest <= 0 || W.ph > 0, sp = moving ? Math.abs(Math.sin(6.28318 * W.ph)) : 0; glide(N.wipe.gain, inn * sp * (0.035 + 0.05 * (1 - W.wet * 0.7)) * W.lvl, 0.05); glide(N.wipeF.frequency, W.ph < 0.5 ? 1250 : 940, 0.04); glide(N.motor.gain, moving ? inn * 0.03 : 0, 0.05); glide(N.mo.frequency, (80 + 10 * W.lvl - 5 * sp) * W.k, 0.05); const half = W.ph < 0.5 ? 0 : 1; if (moving && half !== A.half) { if (inn) dsThump(0.05, 128, 0.03, 700); A.half = half; }
+  const honk = D.on && (D.horn || CAM.keys.KeyH || D.touch.horn); if (honk !== A.honk) { A.honk = honk; N.horn.gain.setTargetAtTime(honk ? 0.26 : 0, AUDIO.ctx.currentTime, honk ? 0.006 : 0.02); }
+}
+function dsOut(v) { const D = DRIVE; return D.inside ? tsOut(v, 0, 0, true) : voiceAt(D.p, v); }
+function dsThump(v, f, len, cut) {   // a dull knock: a falling tone and a breath of noise
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.004, out = dsOut(v * 2), o = ctx.createOscillator(), g = gn(0), z = tsNoise(ctx, len * 4), zg = gn(0); o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + len * 2); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 0.003); g.gain.exponentialRampToValueAtTime(0.001, t + len * 4); zg.gain.setValueAtTime(0.7, t); zg.gain.exponentialRampToValueAtTime(0.001, t + len * 2); chain(o, g, out); chain(z, bq('lowpass', cut, 0.7), zg, out); o.start(t); o.stop(t + len * 4.2); z.start(t);
+}
+function dsClick(v = 0.07, f = 2600) { if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.003, out = dsOut(v * 3); for (const [at, k] of [[0, 1], [0.021, 0.5]]) { const z = tsNoise(ctx, 0.02), g = gn(0); g.gain.setValueAtTime(k, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + 0.014); chain(z, bq('bandpass', f, 1.6), g, out); z.start(t + at); } }
+function dsCrash(v) {   // sheet metal: a blow, the panel ringing after it, and glass when it was hard
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.003, k = clamp(v / 14, 0.05, 1), out = dsOut(0.32 + 0.75 * k), z = tsNoise(ctx, 0.9), g = gn(0), o = ctx.createOscillator(), og = gn(0), len = 0.09 + 0.34 * k;
+  g.gain.setValueAtTime(0.9 * Math.sqrt(k), t); g.gain.exponentialRampToValueAtTime(0.18 * k, t + len * 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + len * 2); chain(z, bq('lowpass', 500 + 6500 * k, 0.6), g, out); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16); og.gain.setValueAtTime(0.9 * Math.sqrt(k), t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.28); chain(o, og, out); o.start(t); o.stop(t + 0.3);
+  for (let i = 0; i < 6; i++) { const f = 210 * Math.pow(1.52 + Math.random() * 0.16, i) * (0.9 + 0.2 * Math.random()), b = bq('bandpass', f, 26), e = gn(0); e.gain.setValueAtTime(5 * k / (1 + i * 0.3), t); e.gain.exponentialRampToValueAtTime(0.001, t + 0.2 + 0.5 * k * Math.random()); chain(z, b, e, out); } z.start(t);
+  if (v > 8) for (let i = 0; i < 5 + 14 * k; i++) { const p = ctx.createOscillator(), e = gn(0), at = t + 0.03 + Math.pow(Math.random(), 1.6) * 0.8; p.frequency.value = 2600 + Math.random() * 5200; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(0.06 * Math.random() * k, at + 0.001); e.gain.exponentialRampToValueAtTime(0.0001, at + 0.03 + Math.random() * 0.09); chain(p, e, out); p.start(at); p.stop(at + 0.14); }
+}
+function dsDoor(shut, at = 0) {   // a heavy door: the button, the hinge, and the latch falling in
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.004 + at, out = dsOut(1), z = tsNoise(ctx, 0.5), puff = (t0, f, q, a, len, type = 'bandpass') => { const s = tsNoise(ctx, len * 3), g = gn(0); g.gain.setValueAtTime(a, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + len); chain(s, bq(type, f, q), g, out); s.start(t0); }; void z;
+  if (!shut) { puff(t, 2300, 2, 0.35, 0.02); puff(t + 0.05, 900, 1.5, 0.3, 0.05); puff(t + 0.06, 260, 0.8, 0.3, 0.09); const o = ctx.createOscillator(), g = gn(0), b = bq('bandpass', 760, 5); o.type = 'sawtooth'; o.frequency.setValueAtTime(96, t + 0.15); o.frequency.linearRampToValueAtTime(148, t + 0.42); o.frequency.linearRampToValueAtTime(118, t + 0.62); g.gain.setValueAtTime(0, t + 0.14); g.gain.linearRampToValueAtTime(0.09, t + 0.26); g.gain.linearRampToValueAtTime(0, t + 0.64); chain(o, b, g, out); o.start(t + 0.13); o.stop(t + 0.66); return; }
+  const o = ctx.createOscillator(), g = gn(0); o.frequency.setValueAtTime(104, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.13); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.85, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); chain(o, g, out); o.start(t); o.stop(t + 0.26); puff(t, 420, 0.6, 0.9, 0.11, 'lowpass'); puff(t + 0.006, 1700, 1.2, 0.35, 0.035); puff(t + 0.034, 2500, 2.4, 0.3, 0.02); puff(t + 0.02, 190, 3, 0.5, 0.2);
+}
+function dsHonk(c) {   // somebody stuck behind the Deacon: one tap, or two and a long one when they have had enough
+  if (!audioOn() || !c?.mesh) return; const ctx = AUDIO.ctx, p = c.mesh.position, d = p.distanceTo(camera.position); if (d > 90) return; const t = ctx.currentTime + 0.01, out = voiceAt(p, 0.34 / (1 + Math.pow(d / 12, 1.5))), k = (c.rt * 5 + (c.dir > 0 ? 2 : 0)) % 4, f = [392, 415, 349, 466][k], two = [1.25, 1.19, 1.26, 1][k], g = gn(0), m = gn(0.4), angry = (c.held || 0) > 9, seq = angry ? [[0, 0.16], [0.26, 0.16], [0.55, 0.9]] : [[0, 0.14 + 0.2 * Math.random()]];
+  for (const [a, l] of seq) { g.gain.setTargetAtTime(1, t + a, 0.006); g.gain.setTargetAtTime(0, t + a + l, 0.02); } const end = t + seq.at(-1)[0] + seq.at(-1)[1] + 0.2; for (const q of two > 1 ? [f, f * two] : [f]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = q; o.connect(m); o.start(t); o.stop(end); } chain(m, bq('highpass', 300, 0.7), bq('peaking', 1700 + 300 * k, 1.2, 10), bq('lowpass', 3600, 0.7), g, out);
+}
+Object.assign(DRIVE, { beep: dsHonk, crash: dsCrash, click: () => dsClick(), start: (now) => { if (!now) { dsDoor(false); dsDoor(true, 0.62); dsClick(0.05, 1900); } }, stopSound: () => { if (!audioOn()) return; dsThump(0.12, 60, 0.09, 260); dsDoor(false, 0.1); dsDoor(true, 0.8); } });
 
 // =====================================================================================
 // AUDIT — geometric sanity checks over the whole town (test mode only)
@@ -12661,7 +12760,7 @@ async function boot() {
     // Prepared for the picture they are drawn into (sceneRT), not for the screen: a program depends on its target, and the wrong one is thrown away and built again in the first frame
     try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
     if (!TEST_MODE || QS.get('drop') === '1') try { await hangPictures((k) => setLoad(0.88 + 0.07 * k, 'Hanging the signs')); } catch (e) { console.warn('hangPictures', e); }
-    if (!TEST_MODE) { setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
+    if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
     try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.(placeTo); } } catch (e) { }
