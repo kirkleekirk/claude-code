@@ -7,6 +7,6 @@ async def main():
         b, page, logs = await open_page(pw, 320, 180)
         await page.goto(f'{GAME}?test=1&preset={sys.argv[2] if len(sys.argv) > 2 else "low"}' + os.environ.get('ALRGAR_Q', '')); await page.wait_for_function('window.__ready === true', timeout=600000)
         for f in sys.argv[1].split(','):
-            print(await page.evaluate('(s) => { const r = window.ALRGAR.ev(s); return typeof r === "string" ? r : JSON.stringify(r) }', open(f).read()))
+            print(await page.evaluate('async (s) => { const r = await window.ALRGAR.ev(s); return typeof r === "string" ? r : JSON.stringify(r) }', open(f).read()))
         print('\n'.join([l for l in logs if 'error' in l.lower()][:12])); await b.close()
 asyncio.run(main())

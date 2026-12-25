@@ -701,10 +701,10 @@ const VOL = { density: 1 };
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
     uSat: { value: 0.85 }, uContrast: { value: 1.05 }, uShadowTint: { value: new THREE.Vector3(1, 1, 1) }, uHighTint: { value: new THREE.Vector3(1, 1, 1) },
-    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) }, uFear: { value: 0 }, uPulse: { value: 0 } },   // tDrops, uDrops, uBreathC: rain on the Deacon's windshield (08ea_deacon_rain.js); uFear, uPulse: his nerve and his heart (08g_nerve.js)
+    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) }, uFear: { value: 0 }, uPulse: { value: 0 }, uSight: { value: 0 }, tSight: { value: null } },   // tDrops, uDrops, uBreathC: rain on the Deacon's windshield (08ea_deacon_rain.js); uFear, uPulse: his nerve and his heart (08g_nerve.js); uSight: Second Sight, tSight: who shows in it (08j_sight.js)
   vertexShader: FS_VERT,
   fragmentShader: `
-    uniform sampler2D tDrops; uniform float uDrops, uFear, uPulse; uniform vec3 uBreathC;
+    uniform sampler2D tDrops, tSight; uniform float uDrops, uFear, uPulse, uSight; uniform vec3 uBreathC;
     uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uShadowTint, uHighTint; uniform float uSat, uContrast, uVignette, uGrain, uTime, uAspect, uCA, uLetterbox, uDim; uniform vec2 uRes;
     varying vec2 vUv;
     float h12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
@@ -727,6 +727,9 @@ const GradeShader = {
       { vec3 k = clamp( c, 0.0, 1.0 ), lo = 0.44 * pow( k / 0.44, vec3( uContrast ) ), hi = 1.0 - 0.56 * pow( ( 1.0 - k ) / 0.56, vec3( uContrast ) ); c = mix( lo, hi, step( 0.44, k ) ); }   // an S-curve: shadows get deeper without ever clipping to black
       c *= mix( uShadowTint, uHighTint, smoothstep( 0.05, 0.75, l ) );
       float v = length( dc * vec2( uAspect, 1.0 ) );
+      if ( uSight > 0.002 ) { float red = smoothstep( 0.1, 0.34, c.r - max( c.g, c.b * 0.9 ) * 1.3 ), y = pow( clamp( l, 0.0, 1.0 ), 0.72 ); y = mix( y, y * y * ( 3.0 - 2.0 * y ), 0.45 ); vec3 ash = y * mix( vec3( 0.8, 0.97, 1.1 ), vec3( 1.04, 1.02, 0.98 ), y );
+        c = mix( c, mix( ash, vec3( c.r * 1.12, c.g * 0.62, c.b * 0.55 ), red ), uSight ); c *= 1.0 - uSight * 0.6 * smoothstep( 0.4, 1.02, v + 0.02 * sin( atan( dc.y, dc.x ) * 5.0 + uTime * 1.7 ) );
+        vec4 gh = texture2D( tSight, uvG ); c *= 1.0 - gh.a; c += gh.rgb * ( 1.0 - 0.8 * c ); }   /* Second Sight: ash, and whatever is red, and the dead laid over it */
       c *= 1.0 - uVignette * smoothstep( 0.35, 1.05, v );
       if ( uFear > 0.002 ) c *= 1.0 - min( 1.0, uFear * 1.05 ) * smoothstep( 1.08 - 0.6 * uFear - 0.05 * uPulse, 1.62 - 0.5 * uFear, fe );
       float g = h12( vUv * uRes + fract( uTime * 7.13 ) * 931.0 ) - 0.5;

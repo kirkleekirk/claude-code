@@ -142,6 +142,7 @@
   #tFlash { right:82px; bottom:calc(26px + env(safe-area-inset-bottom)); }
   #tSmoke { right:18px; bottom:calc(154px + env(safe-area-inset-bottom)); opacity:0; pointer-events:none; transition:opacity .5s; } #tSmoke.on { opacity:1; pointer-events:auto; } body.fly #tSmoke, body.drive #tSmoke { display:none; }
   #tView { right:18px; bottom:calc(90px + env(safe-area-inset-bottom)); }
+  #tSight { right:82px; bottom:calc(90px + env(safe-area-inset-bottom)); } body.armed #tSight { right:178px; bottom:calc(98px + env(safe-area-inset-bottom)); } body.fly #tSight, body.drive #tSight { display:none; } #tSight.lit { background:rgba(78,20,14,.66); border-color:#c8452e; }
   body:not(.fly) #tUp, body:not(.fly) #tDown, body.fly #tView, body.fly #tRun, body:not(.drive) .pedal, body:not(.drive) #tHand, body:not(.drive) #tWipe, body:not(.drive) #tRadio, body.drive #tRun { display:none; }
   #tGas { right:18px; bottom:calc(26px + env(safe-area-inset-bottom)); width:66px; height:92px; border-radius:16px; } #tBrake { right:98px; bottom:calc(26px + env(safe-area-inset-bottom)); width:78px; height:66px; border-radius:16px; }
   #tHand { right:111px; bottom:calc(106px + env(safe-area-inset-bottom)); } .pedal svg { width:34px; height:34px; } .pedal.lit { transform:scale(.95); background:rgba(40,34,22,.6); }
@@ -219,6 +220,7 @@
   <div class="tbtn" id="tGun"><svg viewBox="0 0 32 32"><path d="M3.400 24.600 5 27.800l5.200-3.200 3-4.300 3-1.500L29 9.200l-1.300-2.200-12.600 7.700-1.700 2.700-4.100 1.800zM12.900 20.600l2.200 2.400 2.200-1.300-.7-2.900"/></svg></div>
   <div class="tbtn" id="tAim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.800"/><path d="M12 2.400v5M12 16.600v5M2.400 12h5M16.600 12h5"/></svg></div>
   <div class="tbtn" id="tFire"><svg viewBox="0 0 24 24"><path d="M12 3.200 13.700 9l5.400-2.600-2.600 5.400 5.300 1.700-5.500 1.700 2.200 5-5.200-2.200L12 21.400 10.700 18l-5.200 2.200 2.200-5-5.500-1.700 5.300-1.700-2.600-5.400L10.300 9z"/></svg></div>
+  <div class="tbtn" id="tSight"><svg viewBox="0 0 24 24"><path d="M2.6 12.2C5 8.300 8.300 6.300 12 6.300s7 2 9.400 5.900C19 16.100 15.700 18.100 12 18.100s-7-2-9.400-5.900z"/><circle cx="12" cy="12.200" r="2.900"/><path d="M12 2v1.800M6.600 3.400l.9 1.600M17.400 3.400l-.9 1.600"/></svg></div>
   <div class="tbtn" id="tView"><svg viewBox="0 0 24 24"><path d="M3 8h4l1.6-2.4h6.8L17 8h4v11H3z"/><circle cx="12" cy="13.2" r="3.4"/></svg></div>
 </div>
 <div id="use"><b><span>E</span><svg viewBox="0 0 24 24"><path d="M8.2 12.6V6.1a1.4 1.4 0 0 1 2.8 0v4.7M11 10.6V4.9a1.4 1.4 0 0 1 2.8 0v5.7M13.8 10.8V6.2a1.4 1.4 0 0 1 2.8 0v6M16.6 11.4V9a1.4 1.4 0 0 1 2.7 0v5.6c0 3.6-2.4 6.1-5.8 6.1-2.9 0-4.4-1.3-5.7-3.6L4.9 13c-.8-1.5 1-2.6 2.1-1.4l1.2 1.4"/></svg></b><span id="useText"></span></div>
@@ -1582,10 +1584,10 @@ const VOL = { density: 1 };
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uLift: { value: new THREE.Vector3(0, 0, 0) }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
     uSat: { value: 0.85 }, uContrast: { value: 1.05 }, uShadowTint: { value: new THREE.Vector3(1, 1, 1) }, uHighTint: { value: new THREE.Vector3(1, 1, 1) },
-    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) }, uFear: { value: 0 }, uPulse: { value: 0 } },   // tDrops, uDrops, uBreathC: rain on the Deacon's windshield (08ea_deacon_rain.js); uFear, uPulse: his nerve and his heart (08g_nerve.js)
+    uVignette: { value: 0.35 }, uGrain: { value: 0.035 }, uTime: { value: 0 }, uAspect: { value: 1.6 }, uCA: { value: 0.0012 }, uLetterbox: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uDim: { value: 0 }, tDrops: { value: null }, uDrops: { value: 0 }, uBreathC: { value: new THREE.Color(0, 0, 0) }, uFear: { value: 0 }, uPulse: { value: 0 }, uSight: { value: 0 }, tSight: { value: null } },   // tDrops, uDrops, uBreathC: rain on the Deacon's windshield (08ea_deacon_rain.js); uFear, uPulse: his nerve and his heart (08g_nerve.js); uSight: Second Sight, tSight: who shows in it (08j_sight.js)
   vertexShader: FS_VERT,
   fragmentShader: `
-    uniform sampler2D tDrops; uniform float uDrops, uFear, uPulse; uniform vec3 uBreathC;
+    uniform sampler2D tDrops, tSight; uniform float uDrops, uFear, uPulse, uSight; uniform vec3 uBreathC;
     uniform sampler2D tDiffuse; uniform vec3 uLift, uGamma, uGain, uShadowTint, uHighTint; uniform float uSat, uContrast, uVignette, uGrain, uTime, uAspect, uCA, uLetterbox, uDim; uniform vec2 uRes;
     varying vec2 vUv;
     float h12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
@@ -1608,6 +1610,9 @@ const GradeShader = {
       { vec3 k = clamp( c, 0.0, 1.0 ), lo = 0.44 * pow( k / 0.44, vec3( uContrast ) ), hi = 1.0 - 0.56 * pow( ( 1.0 - k ) / 0.56, vec3( uContrast ) ); c = mix( lo, hi, step( 0.44, k ) ); }   // an S-curve: shadows get deeper without ever clipping to black
       c *= mix( uShadowTint, uHighTint, smoothstep( 0.05, 0.75, l ) );
       float v = length( dc * vec2( uAspect, 1.0 ) );
+      if ( uSight > 0.002 ) { float red = smoothstep( 0.1, 0.34, c.r - max( c.g, c.b * 0.9 ) * 1.3 ), y = pow( clamp( l, 0.0, 1.0 ), 0.72 ); y = mix( y, y * y * ( 3.0 - 2.0 * y ), 0.45 ); vec3 ash = y * mix( vec3( 0.8, 0.97, 1.1 ), vec3( 1.04, 1.02, 0.98 ), y );
+        c = mix( c, mix( ash, vec3( c.r * 1.12, c.g * 0.62, c.b * 0.55 ), red ), uSight ); c *= 1.0 - uSight * 0.6 * smoothstep( 0.4, 1.02, v + 0.02 * sin( atan( dc.y, dc.x ) * 5.0 + uTime * 1.7 ) );
+        vec4 gh = texture2D( tSight, uvG ); c *= 1.0 - gh.a; c += gh.rgb * ( 1.0 - 0.8 * c ); }   /* Second Sight: ash, and whatever is red, and the dead laid over it */
       c *= 1.0 - uVignette * smoothstep( 0.35, 1.05, v );
       if ( uFear > 0.002 ) c *= 1.0 - min( 1.0, uFear * 1.05 ) * smoothstep( 1.08 - 0.6 * uFear - 0.05 * uPulse, 1.62 - 0.5 * uFear, fe );
       float g = h12( vUv * uRes + fract( uTime * 7.13 ) * 931.0 ) - 0.5;
@@ -10770,7 +10775,7 @@ function updatePeople(dt) {
   }
   drownDraw(t); updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  drawHero(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
+  drawHero(t); sightDraw(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
 }
 // ---------- manners: walkers step round you, and give you a look as they pass ----------
@@ -10889,7 +10894,7 @@ function folkPatch(m, depth) {
       { int row = int( aRow + 0.5 ); fkA = vec4( 0.0 ); fkB = vec4( 0.0 ); fkC = vec4( 0.0 ); float ws = 0.0;
         for ( int i = 0; i < 4; i ++ ) { float w = aWgt[ i ]; if ( w > 0.0 ) { ws += w; int k = int( aBone[ i ] + 0.5 ) * 3; fkA += w * texelFetch( uBones, ivec2( k, row ), 0 ); fkB += w * texelFetch( uBones, ivec2( k + 1, row ), 0 ); fkC += w * texelFetch( uBones, ivec2( k + 2, row ), 0 ); } }
         fkA /= ws; fkB /= ws; fkC /= ws;
-        int rg = int( aNr.w * 127.0 + 0.5 ); vec4 tn = texelFetch( uBones, ivec2( 50 + max( rg, 1 ), row ), 0 ); ${depth ? '' : 'vec4 dw = texelFetch( uBones, ivec2( 55, row ), 0 ); vDq = position - vec3( 0.0, dw.z, dw.w ); vDr = vec4( dw.xy, rg == 0 && vDq.z > - 0.03 && vDq.y > - 0.12 && abs( vDq.x ) < 0.055 ? 1.0 : 0.0, float( row ) * 0.137 ); vTint = vec4( rg == 0 || rg == 4 ? vec3( 1.0 ) : tn.rgb, rg == 4 ? 0.56 : rg == 3 ? 0.6 : rg == 0 ? 0.72 : rg == 1 ? texelFetch( uBones, ivec2( 54, row ), 0 ).r : 0.94 );'} fkPos = position; if ( aGrip.x != 0.0 || aGrip.y != 0.0 || aGrip.z != 0.0 ) { vec4 gp = texelFetch( uBones, ivec2( 54, row ), 0 ); float gh = position.x > 0.0 ? gp.g : gp.b; fkPos += aGrip.xyz * 0.08 * min( gh, 1.0 ) + aFist.xyz * 0.08 * max( gh - 1.0, 0.0 ); }   /* fingers close round what they hold */
+        int rg = int( aNr.w * 127.0 + 0.5 ); vec4 tn = texelFetch( uBones, ivec2( 50 + max( rg, 1 ), row ), 0 ); ${depth ? '' : 'vec4 dw = texelFetch( uBones, ivec2( 55, row ), 0 ); vDq = position - vec3( 0.0, dw.z, dw.w ); vDr = vec4( dw.xy, rg == 0 && vDq.z > - 0.03 && vDq.y > - 0.12 && abs( vDq.x ) < 0.055 ? 1.0 : 0.0, dw.x > 0.0 ? texelFetch( uBones, ivec2( 54, row ), 0 ).a : 0.0 ); vTint = vec4( rg == 0 || rg == 4 ? vec3( 1.0 ) : tn.rgb, rg == 4 ? 0.56 : rg == 3 ? 0.6 : rg == 0 ? 0.72 : rg == 1 ? texelFetch( uBones, ivec2( 54, row ), 0 ).r : 0.94 );'} fkPos = position; if ( aGrip.x != 0.0 || aGrip.y != 0.0 || aGrip.z != 0.0 ) { vec4 gp = texelFetch( uBones, ivec2( 54, row ), 0 ); float gh = position.x > 0.0 ? gp.g : gp.b; fkPos += aGrip.xyz * 0.08 * min( gh, 1.0 ) + aFist.xyz * 0.08 * max( gh - 1.0, 0.0 ); }   /* fingers close round what they hold */
         if ( rg == 3 && tn.a > 0.1 ) { vec2 hz = vec2( 0.0, texelFetch( uBones, ivec2( 51, row ), 0 ).a ); float hu = smoothstep( tn.a - 0.03, tn.a + 0.01, position.y ); fkPos.xz = hz + ( position.xz - hz ) * mix( 1.0, 0.84, hu ); fkPos.y = min( position.y, tn.a + texelFetch( uBones, ivec2( 52, row ), 0 ).a ); } }`)
       .replace('#include <beginnormal_vertex>', depth ? '#include <beginnormal_vertex>' : 'vec3 objectNormal = vec3( dot( fkA.xyz, aNr.xyz ), dot( fkB.xyz, aNr.xyz ), dot( fkC.xyz, aNr.xyz ) );')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3( dot( fkA, vec4( fkPos, 1.0 ) ), dot( fkB, vec4( fkPos, 1.0 ) ), dot( fkC, vec4( fkPos, 1.0 ) ) );' + SKIRT + CREASE);
@@ -10901,7 +10906,7 @@ function folkPatch(m, depth) {
   m.customProgramCacheKey = () => 'folk' + (depth ? 'D' : ''); return m;
 }
 function buildFolk() {
-  buildShades(); if (!FOLK.on) return; const N = PEOPLE.N + 12; FOLK.rows = N; FOLK.data = new Float32Array(FOLK.W * N * 4);
+  buildShades(); if (!FOLK.on) return; const N = PEOPLE.N + 12 + 20; FOLK.rows = N; FOLK.data = new Float32Array(FOLK.W * N * 4);
   FOLK.tex = new THREE.DataTexture(FOLK.data, FOLK.W, N, THREE.RGBAFormat, THREE.FloatType); FOLK.tex.minFilter = FOLK.tex.magFilter = THREE.NearestFilter; FOLK.tex.generateMipmaps = false; FOLK.tex.needsUpdate = true;
   const mat = roomFill(folkPatch(new THREE.MeshStandardMaterial({ map: FOLK.map, roughness: 0.82, alphaTest: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.9 }))), dm = folkPatch(new THREE.MeshDepthMaterial({ map: FOLK.map, alphaTest: 0.45, side: THREE.DoubleSide }), true);
   for (const p of FOLK.head.people) {
@@ -11011,17 +11016,17 @@ function drawFolk(p, t, d2) {
   const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0; G[1] = p.drive ? 1 : 0; (p.pose || townPose)(p, K, t);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z); folkLegs(D, K, o0, s);
-  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; { const q = o0 + 55 * 4; D[q] = p.wet || 0; D[q + 1] = p.melt || 0; D[q + 2] = K.ends[3][1]; D[q + 3] = K.ends[3][2]; } D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; }
-  const near = P().tex >= 1024 ? 24 : 13, lod = d2 < near * near ? 0 : d2 < near * near * 11 ? 1 : 2, m = K.meshes[lod]; m.geometry.attributes.aRow.array[K.n[lod]++] = row;
+  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; { const q = o0 + 55 * 4; D[q] = p.wet || 0; D[q + 1] = p.melt || 0; D[q + 2] = K.ends[3][1]; D[q + 3] = K.ends[3][2]; } D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; D[o + 15] = p.seedA || 0; }
+  const near = P().tex >= 1024 ? 24 : 13, lod = d2 < near * near ? 0 : d2 < near * near * 11 ? 1 : 2, m = K.meshes[lod]; p.lod = lod; if (p.ghost) deadRow(K, lod, row); else m.geometry.attributes.aRow.array[K.n[lod]++] = row;
   const at = (b, x, y, z, out) => { const o = o0 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }, bm = (b) => { const o = o0 + b * 12; return _M.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); };
-  if (p.hatKind) { const H = FOLK.hats[p.hatKind][lod ? 1 : 0], e = K.head, i = H.count; if (i < H.instanceMatrix.count) { bm(4); _M.multiply(_P.makeTranslation(0, e.brow, e.cz)).multiply(_P.makeScale(e.hw * (p.hatK ?? 1), e.up * (p.hatK ?? 1), e.hd * (p.hatK ?? 1))); H.setMatrixAt(i, _M); H.setColorAt(i, _C.setHex(p.hat ?? 0x2a2a2a).multiplyScalar(1.15)); H.count++; } }
+  if (p.hatKind) { const H = (p.ghost ? DEAD : FOLK).hats[p.hatKind][lod ? 1 : 0], e = K.head, i = H.count; if (i < H.instanceMatrix.count) { bm(4); _M.multiply(_P.makeTranslation(0, e.brow, e.cz)).multiply(_P.makeScale(e.hw * (p.hatK ?? 1), e.up * (p.hatK ?? 1), e.hd * (p.hatK ?? 1))); H.setMatrixAt(i, _M); H.setColorAt(i, _C.setHex(p.hat ?? 0x2a2a2a).multiplyScalar(1.15)); H.count++; } }
   if (p.mode === 'smoke') { cigInHand(K, -1, bm(10)); FOLK.prop('cig', _M); _V.set(0, 0, 0.076).applyMatrix4(_M); const r = clamp(0.4 + Math.sqrt(d2) * 0.03, 0.42, 1.1); _P.makeScale(r, r, r).setPosition(_V); put('ember', _P); }   // up close as thin as the cigarette, far off just big enough to be seen
   if (p.mode === 'flash') drawTorch(tubeIn(K, -1, bm(10), 0.095), p.lamp ? p.lamp.level : 0);
   if (p.mode === 'fish') FOLK.prop('rod', tubeIn(K, -1, bm(10), 0.07));
-  if (d2 < 1600 && p.mode !== 'sit' && !p.drive) { const f = 1 - smooth(900, 1600, d2), y = p.pos.y; shadeSlope(p.pos.x, p.pos.z, y); layShade(p.pos.x, y, p.pos.z, p.yaw, 1.05 * s, 0.9 * s, 0.6 * f); if (d2 < 400) for (const b of [13, 16]) { at(b, J[b * 3], J[b * 3 + 1], J[b * 3 + 2] + 0.05, _V); const up = Math.max(0, _V.y - y - K.ankle * s - 0.01); layShade(_V.x, y - (_shN.x * (_V.x - p.pos.x) + _shN.z * (_V.z - p.pos.z)) / _shN.y, _V.z, p.yaw, 0.24 * s, 0.46 * s, 0.82 * f * clamp(1 - up * 7, 0, 1)); } }
+  if (d2 < 1600 && p.mode !== 'sit' && !p.drive && !p.ghost) { const f = 1 - smooth(900, 1600, d2), y = p.pos.y; shadeSlope(p.pos.x, p.pos.z, y); layShade(p.pos.x, y, p.pos.z, p.yaw, 1.05 * s, 0.9 * s, 0.6 * f); if (d2 < 400) for (const b of [13, 16]) { at(b, J[b * 3], J[b * 3 + 1], J[b * 3 + 2] + 0.05, _V); const up = Math.max(0, _V.y - y - K.ankle * s - 0.01); layShade(_V.x, y - (_shN.x * (_V.x - p.pos.x) + _shN.z * (_V.z - p.pos.z)) / _shN.y, _V.z, p.yaw, 0.24 * s, 0.46 * s, 0.82 * f * clamp(1 - up * 7, 0, 1)); } }
   if (p.dogRef) at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], p.hand || (p.hand = new THREE.Vector3()));
 }
-function folkBegin() { FOLK.used = 0; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) FOLK.kinds[k].n = [0, 0, 0]; for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
+function folkBegin() { FOLK.used = 0; FOLK.now = U.time.value; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) FOLK.kinds[k].n = [0, 0, 0]; for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
 function folkEnd() {
   FOLK.tex.needsUpdate = true; for (const k in FOLK.kinds) { const K = FOLK.kinds[k]; K.meshes.forEach((m, i) => { m.visible = K.n[i] > 0; m.geometry.instanceCount = K.n[i]; if (K.n[i]) m.geometry.attributes.aRow.needsUpdate = true; }); }
   for (const H of [...Object.values(FOLK.hats).flat(), ...Object.values(FOLK.props)]) { H.visible = H.count > 0; H.instanceMatrix.needsUpdate = true; if (H.instanceColor) H.instanceColor.needsUpdate = true; }
@@ -11072,14 +11077,14 @@ function hatSurf(b, f, nu, nv, cell, shade, wrap = true, vs = null, flip = false
 }
 function hatGeo(kind, fine) {
   const b = meshBuf(), seg = fine ? 48 : 16, ang = (u) => (u - 0.5) * Math.PI * 2, back = (a) => 0.5 - 0.5 * Math.cos(a), zr = (r) => 1 + (r - 1) * 0.75;   // u = 0.5 is the front
-  const crown = (yb, r0, T, pf, pb, cell, rows, extra) => hatSurf(b, (u, v) => { const a = ang(u), th = v * Math.PI / 2, p = 2 / lerp(pf, pb, back(a)), c = Math.pow(Math.max(0, Math.cos(th)), p), s = Math.pow(Math.sin(th), p), e = extra ? extra(a, v) : 1, y0 = yb(a); return [Math.sin(a) * r0 * c * e, y0 + (T - y0) * s, Math.cos(a) * zr(r0) * c * e - 0.03 * v]; }, seg, rows, cell, (u, v) => 0.8 + 0.2 * smooth(0, 0.2, v));
+  const crown = (yb, r0, T, pf, pb, cell, rows, extra, slump) => hatSurf(b, (u, v) => { const a = ang(u), th = v * Math.PI / 2, p = 2 / lerp(pf, pb, back(a)), c = Math.pow(Math.max(0, Math.cos(th)), p), s = Math.pow(Math.sin(th), p), e = extra ? extra(a, v) : 1, y0 = yb(a), o = slump ? slump(a, v) : [0, 0, 0]; const P = [Math.sin(a) * r0 * c * e + o[0], y0 + (T - y0) * s + o[1], Math.cos(a) * zr(r0) * c * e - 0.03 * v + o[2]]; if (slump) { const l = Math.hypot(P[0], Math.max(0, P[1]), P[2]) / 1.12; if (l < 1) { P[0] /= l; P[1] = P[1] > 0 ? P[1] / l : P[1]; P[2] /= l; } } return P; /* never into the skull */ }, seg, rows, cell, (u, v) => 0.8 + 0.2 * smooth(0, 0.2, v));
   if (kind === 'beanie') {
     const cell = [0, 0, 512, 256], yb = (a) => -0.1 - 0.42 * back(a), prof = fine ? [[1.05, 0.02], [1.1, -0.05], [1.16, -0.02], [1.19, 0.1], [1.2, 0.36], [1.185, 0.58], [1.15, 0.67], [1.09, 0.66], [1.06, 0.56]] : [[1.08, -0.04], [1.19, 0.06], [1.19, 0.6], [1.07, 0.66]];
     hatSurf(b, (u, v, i) => { const a = ang(u), [r, y] = prof[i], w = 1 + 0.012 * Math.sin(a * 5 + 1) + 0.008 * Math.sin(a * 11); return [Math.sin(a) * r * w, yb(a) + y, Math.cos(a) * zr(r) * w, u, i / (prof.length - 1) * 0.4]; }, seg, prof.length - 1, cell, (u, v, i) => (i === 0 ? 0.6 : i === prof.length - 1 ? 0.45 : i >= prof.length - 2 && fine ? 0.7 : 1));
     hatSurf(b, (u, v) => { const a = ang(u), y0 = yb(a) + 0.54, th = v * Math.PI / 2, c = Math.pow(Math.cos(th), 0.84), s = Math.pow(Math.sin(th), 0.92), w = 1 + v * (1 - v) * 4 * (0.022 * Math.sin(a * 3 + 0.7) + 0.016 * Math.sin(a * 7 + 2)); return [Math.sin(a) * 1.115 * c * w, y0 + (1.36 - y0) * s, Math.cos(a) * 1.07 * c * w - 0.07 * v * v, u, 0.35 + v * 0.65]; }, seg, fine ? 10 : 5, cell, (u, v) => 0.62 + 0.38 * smooth(0, 0.16, v));
   } else if (kind === 'sog') {   // the same after seventy years on the bottom: sunk in, the brim hanging
-    const cell = [768, 256, 256, 256], yb = (a) => 0.07 - 0.36 * back(a) + 0.035 * Math.sin(a * 3 + 1.1), dent = (a, v) => 1 + 0.045 * Math.sin(a * 3 + 0.6 + v * 2) + 0.05 * v * Math.sin(a * 5 + 2.2) - 0.06 * Math.exp(-Math.pow((a - 0.9) / 0.5, 2) - Math.pow((v - 0.6) / 0.3, 2)); crown(yb, 1.12, 1.14, 2.7, 2.3, cell, fine ? 11 : 5, dent);
-    hatSurf(b, (u, v) => { const a = ang(u), bk = back(a), L = lerp(0.3, 0.92, Math.pow(bk, 1.6)) + 0.05 * Math.sin(a * 2 + 0.7) + 0.04 * Math.sin(a * 5 + 2), dr = lerp(0.2, 1.42, Math.pow(bk, 1.05)) + 0.2 * Math.pow(Math.sin(a), 2) + 0.1 * Math.sin(a * 4 + 1.3) * v; return [Math.sin(a) * (1.12 * dent(a, 0) + L * 0.8 * v), yb(a) + 0.015 - dr * Math.pow(v, 1.5) + 0.05 * v * v * Math.sin(a * 7 + 1), Math.cos(a) * (zr(1.12) * dent(a, 0) + L * v), u, 0.4 * v]; }, seg, fine ? 7 : 3, cell, (u, v) => (0.5 + 0.35 * v) * (0.8 + 0.2 * Math.sin(u * 43) * Math.sin(u * 17 + v * 5)));
+    const cell = [768, 256, 256, 256], yb = (a) => 0.07 - 0.36 * back(a) + 0.035 * Math.sin(a * 3 + 1.1), dent = (a, v) => 1 + 0.045 * Math.sin(a * 3 + 0.6 + v * 2) + 0.05 * v * Math.sin(a * 5 + 2.2) - 0.06 * Math.exp(-Math.pow((a - 0.9) / 0.5, 2) - Math.pow((v - 0.6) / 0.3, 2)); crown(yb, 1.12, 1.46, 2.0, 1.85, cell, fine ? 14 : 6, dent, (a, v) => { const q = v * v * (3 - 2 * v), f = 4 * v * (1 - v); return [-0.2 * q + 0.03 * f * Math.sin(a * 4), -0.2 * f * Math.exp(-Math.pow((a - 0.5) / 0.75, 2)) - 0.12 * f * Math.exp(-Math.pow((Math.abs(a) - 2.4) / 0.6, 2)) - 0.1 * q + 0.035 * f * Math.sin(a * 6 + 1), -0.16 * q]; });   // the crown has given way: pushed in over one eye, fallen to the other side
+    hatSurf(b, (u, v) => { const a = ang(u), bk = back(a), sd = Math.pow(Math.sin(a), 2), L = lerp(0.4, 1.02, Math.pow(bk, 2.6)) - 0.06 * sd + 0.04 * Math.sin(a * 2 + 0.7) + 0.03 * Math.sin(a * 5 + 2), dr = lerp(-0.12, 1.24, Math.pow(bk, 1.15)) + 0.12 * Math.sin(a + 0.35) * (1 - bk * 0.6) + 0.1 * Math.sin(a * 4 + 1.3) * v; return [Math.sin(a) * (1.12 * dent(a, 0) + L * v), yb(a) + 0.015 - dr * Math.pow(v, lerp(1.7, 1.1, bk)) - 0.13 * Math.sin(Math.PI * v) * (1 - bk) + 0.05 * v * v * Math.sin(a * 7 + 1), Math.cos(a) * (zr(1.12) * dent(a, 0) + L * v), u, 0.4 * v]; }, seg, fine ? 7 : 3, cell, (u, v) => (0.5 + 0.35 * v) * (0.8 + 0.2 * Math.sin(u * 43) * Math.sin(u * 17 + v * 5)));
   } else if (kind === 'sou') {
     const cell = [768, 256, 256, 256], yb = (a) => 0.06 - 0.34 * back(a), nv = fine ? 7 : 3; crown(yb, 1.09, 1.3, 2.5, 2.3, cell, fine ? 9 : 5, (a) => 1 - 0.02 * Math.exp(-Math.pow(Math.sin(a * 2) / 0.12, 2)));
     hatSurf(b, (u, v) => { const a = ang(u), bk = back(a), L = lerp(0.24, 0.94, bk * bk) + 0.06 * Math.pow(Math.sin(a), 2), dr = lerp(0.12, 1.3, Math.pow(bk, 1.05)), r = 1.09 + L * v; return [Math.sin(a) * (1.09 + (L * 0.9 + 0.1) * v), yb(a) + 0.015 - dr * Math.pow(v, 1.25) + 0.05 * v * (1 - bk) * Math.cos(a) + 0.02 * v * Math.sin(a * 5), Math.cos(a) * (zr(1.09) + L * v), u, 0.4 * v]; }, seg, nv, cell, (u, v) => (v > 0.9 ? 0.82 : 0.75 + 0.25 * v));
@@ -11971,6 +11976,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
   if (e.code === 'Backquote' && !e.repeat) togglePanel();   // M is the map
   if (e.code === 'KeyV' && !e.repeat) nextView();
+  if (e.code === 'KeyQ' && !e.repeat) sightKey();
   if (e.code === 'KeyC' && !e.repeat) { if (DRIVE.on) wiperKey(); else smokeKey(); }
   if (e.code === 'KeyR' && !e.repeat) { if (DRIVE.on) radioKey(); else gunReload(); }
   if (e.code === 'KeyE' && !e.repeat) useIt();
@@ -12009,7 +12015,7 @@ addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = f
   hold('tUp', 1); hold('tDown', -1);
   for (const [id, key, v] of [['tGas', 'gas', 1], ['tBrake', 'brk', 1], ['tHand', 'hand', true]]) { const b = document.getElementById(id), set = (on) => { DRIVE.touch[key] = on ? v : typeof v === 'number' ? 0 : false; b.classList.toggle('lit', on); }; b.addEventListener('touchstart', (e) => { set(true); e.preventDefault(); e.stopPropagation(); }, { passive: false }); for (const q of ['touchend', 'touchcancel']) b.addEventListener(q, () => set(false)); }
   const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
-  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt); gunTouch(tap);
+  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tSight', sightKey); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt); gunTouch(tap);
 })();
 
 // =====================================================================================
@@ -12249,7 +12255,7 @@ function readPad(dt) {
   if (mx || my) CAM.soft = true;
   if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(13)) wiperKey(); if (hit(15)) radioKey(1); if (hit(14)) radioKey(-1); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
   if (HP.by) { if (g.buttons.some((q, i) => hit(i))) heldPull(); PAD.was = g.buttons.map((q) => q.value > 0.4); return; }
-  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt(); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
+  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt(); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(10)) sightKey(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
@@ -13010,6 +13016,7 @@ const PAGES = {   // place: the headline · text: what he writes · marks: words
   start: { place: 'Highway 9, the bridge', text: "Gus left a message on my machine. Twelve past three in the morning, a pay phone, rain. He says this island is paying on something old. Four times, every thirty-seven years, and this is the year.|He said don’t come. Then he said bring salt.|So I brought salt." },
   lost: { place: 'The ferry dock', text: "Came to standing up. End of the old ferry dock, toes over the edge, shoes full of water. First gray light.|Last thing I had hold of was the dark, and something in it saying my name. Then nothing. Hours of nothing.|I’ve lost nights before. But I remember paying for those." },
   met: { place: 'Down by the water', text: "They came up out of the Sound, walking. Oilskins, boots, the hats still tied on. Nobody said a word.|They aren’t fast. They don’t have to be. They only have to still be there when I’m tired.|One of them had a wedding ring on. I could have done without that." },
+  sight: { place: 'Behind the eyes', text: "Everybody in this line of work has one trick. Gus can smell weather. I can let go.|Breathe out, stop holding the world up, and it slows down and goes to ash. Whatever is left standing in color is not alive.|It takes something out of me every time. Danny used to say it takes the same thing sleep puts in." },
   towel: { place: 'Driftwood, room 9', text: "Woke up on the motel step with the Sound in my lungs and a towel over me. Lorraine says nobody brought me. She says I walked.|Ten dollars, for the towel.|It’s a good towel." },
   salt: { place: 'Driftwood, room 9', text: "Salt at the door, salt at the window, no gaps. He taught me that before he taught me to drive.|The door is fine. The window line is broken, and it was broken from the outside.|So he was in here when it tried.", marks: [['broken here', 168, 66, -0.05, 226, 76, 300, 196]] },
   cork: { place: 'Driftwood, room 9', text: "1885, settlers lost in a storm. 1922, four fishermen off Hesper Point. 1959, a girl, nine years old, off the bridge. String from every one of them to the same mountain.|1885 and 37. 1922 and 37. 1959 and 37.|I did it three times. It keeps coming out to now." },
@@ -13692,8 +13699,8 @@ function gunFire() {
   camera.getWorldDirection(_gnD); const o = S.muz.clone(), aimAt = S.at.clone(); { const near = Math.max(0.3, H.boom + 0.35); _gnO.copy(camera.position).addScaledVector(_gnD, near); const h = gunRay(_gnO, _gnD, 90); aimAt.copy(_gnO).addScaledVector(_gnD, h.t); } const d = aimAt.sub(o).normalize(), n = long ? (what === 'salt' ? 8 : 7) : 1, wide = what === 'salt' ? 0.055 : what === 'rev' ? 0.004 : long ? 0.028 : 0.002; const share = new Map(); let seen = 0;
   { const r = blockedMuzzle(o); if (r) o.copy(r); }
   for (let i = 0; i < n; i++) { const a = Math.random() * 6.2832, r = i === 0 ? 0 : wide * Math.sqrt(Math.random()); _gnA.set(d.z, 0, -d.x).normalize(); _gnB.crossVectors(d, _gnA); const q = d.clone().addScaledVector(_gnA, Math.cos(a) * r).addScaledVector(_gnB, Math.sin(a) * r).normalize(), h = gunRay(o, q, what === 'salt' ? 26 : 90); let best = null, bt = h.t;
-    for (const F of FOES) { if (F.gone) continue; const t = foeRay(F, o, q); if (t !== null && t < bt) { bt = t; best = F; } } if (best) { const s = share.get(best) || { n: 0, t: bt, y: 0 }; s.n++; s.y += o.y + q.y * bt - best.pos.y; share.set(best, s); } else if (h.kind !== 'air' && seen < 6) { seen++; gunDust(o, q, h, what); } }
-  for (const [F, s] of share) F.struck(what, s.n / n, s.t, s.y / s.n);
+    for (const F of FOES) { if (F.gone) continue; const t = foeRay(F, o, q); if (t !== null && t < bt) { bt = t; best = F; } } if (best) { const s = share.get(best) || { n: 0, t: bt, y: 0, w: 0 }; s.n++; if (best.foe && weakHit(best, o, q)) s.w += i ? 1 : 2; s.y += o.y + q.y * bt - best.pos.y; share.set(best, s); } else if (h.kind !== 'air' && seen < 6) { seen++; gunDust(o, q, h, what); } }
+  for (const [F, s] of share) F.struck(what, s.n / n, s.t, s.y / s.n, s.w >= 2);
   S.kv += long ? 34 : id === 'rev' ? 22 : 16; S.flash = 0.055; S.spin = Math.random() * 6.28; CAM.pitch = clamp(CAM.pitch + (long ? 0.034 : 0.018), -1.15, 1.15); CAM.yaw += (Math.random() - 0.5) * (long ? 0.016 : 0.01); H.quiet = 0; gunSound('shot', id, what); if (id === 'flare') flareGo(o, d);
   for (let i = 0; i < (long ? 7 : 3); i++) { const k = 0.05 + i * 0.13, v = (long ? 5.5 : 3) * (1 - i * 0.11); airPuff(o.x + d.x * k, o.y + d.y * k, o.z + d.z * k, d.x * v + (Math.random() - 0.5) * 0.8, d.y * v + 0.25 + Math.random() * 0.4, d.z * v + (Math.random() - 0.5) * 0.8, long ? 0.14 + 0.05 * i : 0.08, 1.1 + Math.random() * 0.9, 0.34); }
   peopleScare(H.p.x, H.p.z, 62);
@@ -13891,11 +13898,11 @@ function drownCall(n, x = HERO.p.x, z = HERO.p.z, opt = {}) {
 function drownClear() { for (const p of DROWN.list) p.gone = true; DROWN.list.length = 0; DROWN.held = null; for (let i = FOES.length - 1; i >= 0; i--) if (FOES[i].foe) FOES.splice(i, 1); }
 
 // ---------------------------------------------------------------- what a hit does
-function drownStruck(what, share, dist, y) {
+function drownStruck(what, share, dist, y, weak = false) {   // weak: it went through the one place that counts (08j_sight.js)
   const p = this; if (p.gone || p.st === 'fall') return; const dx = p.pos.x - HERO.p.x, dz = p.pos.z - HERO.p.z, d = Math.hypot(dx, dz) || 1, push = (v) => { p.px += dx / d * v; p.pz += dz / d * v; }, held = p.st === 'grab'; if (held) heldEnd();
   const h = p.pos.y + clamp(y || 1.2, 0.3, 1.6), spill = (n, v) => { for (let i = 0; i < n; i++) sprayPuff(p.pos.x + dx / d * 0.15, h + (Math.random() - 0.5) * 0.3, p.pos.z + dz / d * 0.15, dx / d * v * (0.5 + Math.random()) + (Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 1.5, dz / d * v * (0.5 + Math.random()) + (Math.random() - 0.5) * 1.6, 0.07 + Math.random() * 0.06, 0.45 + Math.random() * 0.35, 0.5, 0); };
-  if (what === 'salt') { p.salt += share; push(0.7 + 2.3 * share); p.rv += 5 + 9 * share; if (p.st !== 'climb') drownGo(p, p.salt > 1.45 ? 'kneel' : 'reel', p.salt > 1.45 ? 4.6 : 1.2 + 1.7 * share); if (p.st === 'kneel') p.salt = 0; else if (p.st === 'climb') p.slip = true; spill(3, 1.5); steamOff(p, h, 4 + 6 * share); drownSound('salt', p.pos, share); }
-  else if (what === 'iron') { p.life -= share * 1.15; push(0.8 + 1.8 * share); p.rv += 6 + 8 * share; spill(6, 3); drownSound('iron', p.pos, share); if (p.life <= 0.13 || p.st === 'climb') drownDown(p); else drownGo(p, 'reel', 1.1); }
+  if (what === 'salt') { p.salt += share; push(0.7 + 2.3 * share); p.rv += 5 + 9 * share; if (p.st !== 'climb') drownGo(p, weak || p.salt > 1.45 ? 'kneel' : 'reel', weak ? 6.5 : p.salt > 1.45 ? 4.6 : 1.2 + 1.7 * share); if (p.st === 'kneel') p.salt = 0; else if (p.st === 'climb') p.slip = true; spill(3, 1.5); steamOff(p, h, 4 + 6 * share); drownSound('salt', p.pos, share); }
+  else if (what === 'iron') { p.life -= share * 1.15; push(0.8 + 1.8 * share); p.rv += 6 + 8 * share; spill(6, 3); drownSound('iron', p.pos, share); if (weak || p.life <= 0.13 || p.st === 'climb') drownDown(p); else drownGo(p, 'reel', 1.1); }
   else if (what === 'flare') { push(1.4); p.rv += 9; steamOff(p, h, 12); drownSound('salt', p.pos, 1); drownGo(p, 'kneel', 3.4); }
   else if (what === 'blade') { push(1.5); p.rv += 6; spill(5, 2.5); drownSound('pass', p.pos, 1); if (p.st !== 'climb') drownGo(p, 'reel', 0.75); }
   else { spill(what === 'rev' ? 3 : 7, 4.5); p.rv += what === 'rev' ? 1 : 2; drownSound('pass', p.pos, 1); if (held) drownGo(p, 'reel', 0.6); tip('through', 'It went right through', 'Lead does nothing to them. Salt staggers them, iron puts them down.'); }
@@ -13986,7 +13993,7 @@ function climbLegs(p, K, u, C) {   // they hang, one knee comes up over the edge
 }
 function drownDraw(t) {   // from updatePeople
   const D = DROWN, now = U.time.value; for (const q of D.pools) { shadeSlope(q.x, q.z, q.y); const r = 0.35 + 1.15 * smooth(0, 2.2, q.t), k = 0.72 * (1 - smooth(18, 46, q.t)); layShade(q.x, q.y, q.z, q.yaw, r, r * 1.35, k); layShade(q.x + 0.2, q.y, q.z - 0.15, q.yaw + 1, r * 0.8, r, k * 0.7); }
-  for (const p of D.list) { if (p.late > 0) continue; const d2 = p.pos.distanceToSquared(ME); for (const f of p.prints) { const k = 0.5 * (1 - smooth(9, 26, now - f[4])); if (k > 0.02 && d2 < 900) { _shN.set(0, 1, 0); layShade(f[0], f[1], f[2], f[3], 0.2, 0.42, k); } } if (p.pos.y + 1.95 < WORLD.waterLevel) continue; if (!inSight(p.pos.x, p.pos.y + 1, p.pos.z, 1.7) && d2 > 150) { if (p.g) p.g.now = -9; continue; } const row = FOLK.used; drawFolk(p, t, d2); if (d2 < 1200 && p.hatK > 0.1) weedOn(p, row, t); }
+  for (const p of D.list) { if (p.late > 0) continue; const d2 = p.pos.distanceToSquared(ME); for (const f of p.prints) { const k = 0.5 * (1 - smooth(9, 26, now - f[4])); if (k > 0.02 && d2 < 900) { _shN.set(0, 1, 0); layShade(f[0], f[1], f[2], f[3], 0.2, 0.42, k); } } if (p.pos.y + 1.95 < WORLD.waterLevel && SECOND.k < 0.02) continue; if (!inSight(p.pos.x, p.pos.y + 1, p.pos.z, 1.7) && d2 > 150) { if (p.g) p.g.now = -9; continue; } const row = p.row = FOLK.used; p.rowT = t; drawFolk(p, t, d2); if (d2 < 1200 && p.hatK > 0.1) weedOn(p, row, t); }
 }
 // ---------------------------------------------------------------- what the Sound hung on them: strands of kelp, always straight down
 function drownProps(mk) {
@@ -14049,6 +14056,120 @@ function heldPose(K, u) {
   for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, tx = x0 + 0.14 * s, ty = y0 + (s > 0 ? 0.02 : -0.1) + sh, tz = z0 - 0.15; fIK(J, a, lerp(_fP[h * 3], tx, k), lerp(_fP[h * 3 + 1], ty, k), lerp(_fP[h * 3 + 2], tz, k), 0.7 * s, -0.6, -0.3); fFollow(h, -0.85 * k, -0.3 * s * k, 0); }
 }
 // =====================================================================================
+// SECOND SECOND — Q, the eye on a phone, the left stick pressed in. The world slows to a third and loses its colour; only red stays. Whatever is dead shows, through walls and water.
+// It costs Nerve all the while, and lets go of him by itself when there is none left to pay with.
+//   SECOND.k      0 to 1, how far he is in; SECOND.slow what is left of the world's time (stepReal), SECOND.hand how much quicker than the world he is himself
+//   SPIRITS      who shows: { at: () => place of the feet or null, kind, who, h, k, r, shy, yaw }. kind 0 a figure (who: which body), 2 an ember, 3 a glint on something worth a look
+//                r: seen from how far; shy: goes out when he comes nearer than this. Missions add their own (sightAdd)
+//   WEAK         the one place on each of the Drowned where a good shot counts: salt there drops it to its knees, iron there ends it at any distance. FOE.weak is where it is in the world
+// =====================================================================================
+const SECOND = { on: false, k: 0, slow: 1, rate: 1, hand: 1, t: 0, seen: 0, near: 0, mesh: null, N: 48, real: 0, shown: false, u: null, lit: '', beat: 0 };
+const SPIRITS = [];
+const WEAK = [[3, 0, -0.205, -0.055], [2, 0.072, -0.375, -0.02], [1, -0.03, -0.6, -0.01]];   // bone, and where it lies measured from between the eyes: the throat, the heart, under the ribs. The same in the people's shader
+const weakOf = (p) => WEAK[Math.min(2, Math.floor((p.seedA ?? 0) * 3))];
+const DEAD = { men: ['coat', 'oldman', 'slicker', 'coat', 'overall'], women: ['granny'], n: 20, M: [], hats: {}, mask: [], scene: null, rt: null };
+function sightAdd(o) { const s = { kind: 0, h: 1.75, k: 1, r: 60, shy: 0, seed: SPIRITS.length * 0.618 % 1, yaw: 0, who: 'coat', a: 0, ...o }; SPIRITS.push(s); return s; }
+
+function buildSight() {
+  const r = mulberry32(3737), late = () => LOOK.night > 0.75, of = (l) => l[Math.floor(r() * l.length)], face = (x, z, p) => Math.atan2(p.x - x, p.z - z), put = (p, to, o = {}) => { const q = p.clone(); q.y = o.y ?? groundHeight(q.x, q.z, q.y + 0.6); const w = r() < 0.4, h = (w ? 1.5 : 1.62) + 0.16 * r(); return sightAdd({ at: () => (late() ? q : null), h, who: of(w ? DEAD.women : DEAD.men), k: 0.8 + 0.3 * r(), r: 70, yaw: face(q.x, q.z, to) + (r() - 0.5) * 0.7, ...o }); };
+  // the dead of the cemetery stand by their stones; those of the three October years stand closest to the path
+  { const S = CEMETERY.stones, G = CEMETERY.inside, tithe = S.filter((s) => /1885|1922|1959/.test(s[0])), rest = S.filter((s) => !tithe.includes(s)); for (let i = 0; i < 7 && rest.length; i++) { const s = rest.splice(Math.floor(r() * rest.length), 1)[0]; put(CEMETERY.F.P(s[1] + (r() - 0.5) * 0.5, 0, s[2] + 0.55), G, { shy: 2.6 }); } for (const s of tithe.slice(0, 5)) put(CEMETERY.F.P(s[1] + 0.35, 0, s[2] + 0.75), G, { k: 1.15 }); }
+  // the thirty-one of the Constance, still waiting for the ferry; the Sound is up to their chests, and they all look at the dock
+  { const W = WORLD.waterLevel, e = FERRY.end; for (let i = 0; i < 13; i++) { const x = e.x + 9 + r() * 22, z = e.z + (r() - 0.5) * 34; put(new THREE.Vector3(x, 0, z), e, { y: W - 0.75 - 0.45 * r(), k: 0.6 + 0.35 * r(), r: 90, sea: 1, ...(i === 4 || i === 9 ? { who: 'kid', h: 1.3, y: W - 0.7 } : {}) }); } }
+  put(FERRY.end.clone().add(new THREE.Vector3(-0.2, 0, 1.3)), { x: 400, z: -534 }, { who: 'kid', h: 1.27, k: 1.2, r: 80, shy: 9 });   // somebody small, at the very end of the dock, looking out
+  for (const [x, y, z] of [[-3.1, 0, -2.4], [1.2, 0, -3.6], [4.3, 0, -1.4]]) put(RUIN.F.P(x, y, z), RUIN.F.P(0, 0, 0.6), { r: 60 });   // the hotel that burned
+  [[-3.4, 'coat', 1.74], [0, 'slicker', 1.7], [3.4, 'kid', 1.27]].forEach(([x, who, h]) => put(PARK.F.P(x, 0, -8.7), PARK.F.P(x, 0, 0), { who, h, r: 45, shy: 3 }));   // one behind each of the three names in the park. Behind the fourth stone, nobody. Not yet
+  sightAdd({ at: () => (MYST.ring > 0 ? DINER.phone : null), h: 1.7, r: 40 });
+  for (const id of Object.keys(CLUES)) { const c = CLUES[id]; if (c.auto) continue; sightAdd({ kind: 3, r: 26, k: 0.9, h: 0.5, at: () => (GAME.seen[id] || (c.on && !c.on()) ? null : typeof c.at === 'function' ? c.at() : c.at) }); }
+  // ---------------------------------------------------------------- A picture of its own (DEAD.rt), with its own depth, laid over the finished one by the grade: nothing in the world is in its way, and nothing in the world is changed by it.
+  //   In it: the dead and the Drowned, the same bodies as everybody, made of the light at their edges, with nothing where the eyes should be, and less and less of them toward the ground; Wade and what he holds, black, so that he covers them; embers and glints
+  const X = DEAD.scene = new THREE.Scene(), u = SECOND.u = { uT: { value: 0 }, uK: { value: 0 }, uSea: { value: WORLD.waterLevel }, map: { value: FOLK.map } }; X.matrixWorldAutoUpdate = false; DEAD.rt = new THREE.WebGLRenderTarget(sceneRT ? sceneRT.width : 8, sceneRT ? sceneRT.height : 8, { samples: Math.min(4, Math.max(2, P().msaa || 0)) }); DEAD.rt.texture.name = 'dead';
+  const N = SECOND.N, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const a = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3), b = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aAt', a); g.setAttribute('aHow', b); g.instanceCount = 1;
+  const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec3 aAt, aHow; varying vec2 vP; varying vec3 vH;
+      void main() { vec3 rt = vec3( viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0] ), up = vec3( viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1] ), to = cameraPosition - aAt; float far = length( to ), s = ( aHow.x < 2.5 ? 0.16 : 0.34 ) * max( 1.0, far * 0.085 );
+        vP = position.xy; vH = aHow; gl_Position = projectionMatrix * viewMatrix * vec4( aAt + rt * position.x * s + up * position.y * s + to / max( far, 0.1 ) * min( 0.34, far * 0.4 ), 1.0 ); }   /* a step nearer, so the body it burns in does not cover it */`,
+    fragmentShader: `uniform float uT, uK; varying vec2 vP; varying vec3 vH;
+      void main() { vec3 c; float r = length( vP ), e = max( 0.0, 1.0 - r ), hide = 0.0;
+        if ( vH.x < 2.5 ) { float p = 0.86 + 0.14 * sin( uT * 7.0 + vH.z * 40.0 ), core = exp( - r * r * 36.0 ), halo = exp( - r * 4.2 ) * e; hide = min( 1.0, core * 1.4 + halo * 0.9 ); c = ( vec3( 0.82, 0.07, 0.035 ) * min( 1.0, core * 1.3 + halo * 0.75 ) + vec3( 0.18, 0.3, 0.16 ) * core * core * core ) * p; }
+        else { float p = 0.6 + 0.4 * sin( uT * 2.6 + vH.z * 40.0 ); c = vec3( 0.86, 0.9, 0.86 ) * ( exp( - r * r * 60.0 ) + 0.8 * exp( - abs( vP.x ) * 34.0 - abs( vP.y ) * 4.0 ) + 0.5 * exp( - abs( vP.y ) * 34.0 - abs( vP.x ) * 6.0 ) ) * e * p; }
+        gl_FragColor = vec4( c, hide ) * vH.y * uK; }` });
+  const o = SECOND.mesh = new THREE.Mesh(g, m); o.name = 'sight'; o.frustumCulled = false; o.renderOrder = 9; X.add(o); if (!FOLK.on) return;
+  const VERT = `varying vec3 vNw, vWp; varying vec4 vG; varying vec2 vUvG;
+      void sightAt( vec3 w ) { vWp = w; gl_Position = projectionMatrix * viewMatrix * vec4( w, 1.0 ); }`,
+    FRAG = `uniform sampler2D map; uniform float uT, uK, uSea, uWet, uBlack; varying vec3 vNw, vWp; varying vec4 vG; varying vec2 vUvG;
+      vec4 sightLight( float lum, float wet ) { if ( uBlack > 0.5 ) return vec4( 0.0 ); vec3 n = normalize( vNw ), v = normalize( cameraPosition - vWp ); float f = 1.0 - abs( dot( n, v ) ), s = vG.z * 30.0, w = 0.5 + 0.5 * sin( vWp.x * 5.0 + 2.0 * sin( vWp.y * 3.1 - uT * 0.8 + s ) ) * sin( vWp.y * 6.0 - uT * 1.4 + 2.0 * sin( vWp.z * 4.3 + s ) );
+        float a = wet > 0.5 ? 0.05 + 0.1 * w + 0.75 * f * f * f : ( 0.06 + 0.78 * pow( lum, 0.7 ) * ( 0.6 + 0.4 * n.y ) + 0.55 * f * f ) * ( 0.62 + 0.45 * w ) * smoothstep( 0.02, 0.72, vG.w + 0.16 * ( w - 0.5 ) ); if ( vG.y > 0.5 ) a *= smoothstep( uSea, uSea + 0.32, vWp.y + 0.14 * ( w - 0.5 ) );
+        return vec4( vec3( 0.88, 0.95, 1.0 ) * min( max( a, 0.0 ) * vG.x, 0.95 ) * uK, 0.0 ); }`;
+  const mats = [0, 1, 2].map((i) => [0, 1].map((black) => { const q = new THREE.ShaderMaterial({ uniforms: { ...u, uBlack: { value: black }, uWet: { value: i > 1 ? 1 : 0 } }, blending: THREE.NoBlending, side: i ? THREE.DoubleSide : THREE.FrontSide,
+    vertexShader: i ? VERT + `
+      void main() { vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 ); vNw = mat3( instanceMatrix ) * normal; vUvG = uv; vG = vec4( 1.0, 0.0, 0.4, 1.0 ); sightAt( w.xyz ); }` : '#include <common>\n' + VERT + `
+      void main() {
+        #include <uv_vertex>
+        #include <beginnormal_vertex>
+        #include <begin_vertex>
+        { int row = int( aRow + 0.5 ); vec4 q = texelFetch( uBones, ivec2( 51, row ), 0 ), e = texelFetch( uBones, ivec2( 55, row ), 0 ); vG = vec4( e.x > 0.0 ? vec3( 1.0, 0.0, texelFetch( uBones, ivec2( 54, row ), 0 ).a ) : q.rgb, position.y / max( e.b, 0.5 ) ); }
+        vNw = objectNormal; vUvG = uv; sightAt( transformed ); }`,
+    fragmentShader: FRAG + (i ? `
+      void main() { gl_FragColor = sightLight( 0.3, uWet ); }` : `
+      varying vec4 vTint, vDr;
+      void main() { if ( vDr.z > 0.5 && uBlack < 0.5 ) { gl_FragColor = vec4( 0.0 ); return; } vec4 tx = texture2D( map, vUvG ); bool hair = abs( vTint.a - 0.6 ) < 0.01; if ( hair && tx.a < 0.45 ) discard; gl_FragColor = sightLight( dot( tx.rgb, vec3( 0.3, 0.6, 0.1 ) ) * ( hair ? 0.4 : 1.0 ), step( 0.001, vDr.x ) ); }`) }); if (!i) folkPatch(q); q.customProgramCacheKey = () => 'dead' + Math.min(i, 1); return q; }));
+  const add = (geo, mat, inst) => { const e = inst ? new THREE.InstancedMesh(geo, mat, inst.count) : new THREE.Mesh(geo, mat); if (inst) { e.instanceMatrix = inst; e.count = 0; } e.name = 'dead'; e.frustumCulled = false; e.visible = false; X.add(e); return e; };
+  for (const id of new Set([...DEAD.men, ...DEAD.women, 'kid'])) { const K = FOLK.kinds[id]; if (!K) continue; K.dead = K.meshes.map((M) => { const q = new THREE.InstancedBufferGeometry(), row = new THREE.InstancedBufferAttribute(new Float32Array(DEAD.n), 1); for (const k in M.geometry.attributes) if (k !== 'aRow') q.setAttribute(k, M.geometry.attributes[k]); q.setIndex(M.geometry.index); row.setUsage(THREE.DynamicDrawUsage); q.setAttribute('aRow', row); q.instanceCount = 0; DEAD.M.push({ g: q, row, m: add(q, mats[0][0]) }); return q; }); }
+  for (const k of ['sou', 'beanie', 'sog']) DEAD.hats[k] = FOLK.hats[k].map((H) => { const wet = k === 'sog', inst = wet ? H.instanceMatrix : new THREE.InstancedBufferAttribute(new Float32Array(DEAD.n * 16), 16).setUsage(THREE.DynamicDrawUsage); return { of: wet ? H : null, count: 0, instanceMatrix: inst, setMatrixAt(i, m) { m.toArray(inst.array, i * 16); }, setColorAt() { }, m: add(H.geometry, mats[wet ? 2 : 1][0], inst) }; });
+  if (FOLK.kinds.wade) for (const [M, lod] of [...FOLK.kinds.wade.meshes.map((M, i) => [M, i]), [FOLK.sling]]) if (M) DEAD.mask.push({ of: M, lod, m: add(M.geometry, mats[0][1]) });
+  for (const k in FOLK.props) if (!/weed|flame|coal|fire|lens|cig/.test(k)) { const M = FOLK.props[k]; DEAD.mask.push({ of: M, inst: 1, m: add(M.geometry, mats[1][1], M.instanceMatrix) }); }
+}
+const _sgC = new THREE.Color();
+function sightPicture(warm) {   // from renderFrame, before the finished picture is put together
+  const D = DEAD, S = SECOND, R = renderer; if (!D.rt) return; const on = S.k >= 0.01, w = on ? sceneRT.width : 8, h = on ? sceneRT.height : 8; if (D.rt.width !== w || D.rt.height !== h) D.rt.setSize(w, h); if (!on && !warm) return;   // closed, it takes up no room
+  const was = R.getRenderTarget(), ca = R.getClearAlpha(), ac = R.autoClear; R.getClearColor(_sgC); R.setClearColor(0x000000, 0); R.autoClear = true; R.setRenderTarget(D.rt); R.render(D.scene, camera); R.setRenderTarget(was); R.setClearColor(_sgC, ca); R.autoClear = ac; if (gradePass) gradePass.uniforms.tSight.value = D.rt.texture;
+}
+function deadRow(K, lod, row) { const g = K.dead && K.dead[lod]; if (g && g.instanceCount < DEAD.n) g.attributes.aRow.array[g.instanceCount++] = row; }
+function deadPose(p, K, t) {   // upright, arms at the sides, the chin on the chest; the head comes up and round after whoever is near
+  folkPose(p, K, t); const k = p.look2, s = p.seedA; fRot(4, lerp(0.34, 0.04, Math.min(1, Math.abs(k) * 6 + p.up)), k, (s - 0.5) * 0.3 * (1 - p.up)); for (let i = 36; i < 45; i++) _fR[i] = _fL[i];
+}
+function sightDraw(t) {   // from updatePeople, once everybody has been posed
+  const S = SECOND, o = S.mesh; if (!o) return; const was = S.shown; S.shown = o.visible = S.k > 0.01; if (!o.visible) { if (was) for (const L of [...DEAD.M, ...Object.values(DEAD.hats).flat(), ...DEAD.mask]) L.m.visible = false; return; }
+  for (const L of DEAD.M) L.g.instanceCount = 0; for (const k in DEAD.hats) for (const H of DEAD.hats[k]) H.count = 0;
+  const A = o.geometry.attributes.aAt, B = o.geometry.attributes.aHow, C = camera.position, real = S.real; let n = 0, fig = 0; const put = (q, kind, a, seed) => { if (n >= S.N || a < 0.01) return; const i = n++ * 3; A.array[i] = q.x; A.array[i + 1] = q.y; A.array[i + 2] = q.z; B.array[i] = kind; B.array[i + 1] = a; B.array[i + 2] = seed; };
+  for (const s of SPIRITS) { const at = s.p; if (!at || s.a < 0.01) continue; if (s.kind > 1) { put(at, s.kind, s.a, s.seed); continue; } const K = FOLK.kinds[s.who]; if (!FOLK.on || !K || fig >= DEAD.n || !inSight(at.x, at.y + 1, at.z, 1.4)) continue; fig++;
+    const b = s.body ||= { pos: new THREE.Vector3(), kind: s.who, mode: 'watch', ghost: true, pose: deadPose, scale: s.h / K.h, phase: s.seed * 6, seedA: s.seed, yaw: s.yaw, look2: 0, up: 0, look: 0, hatKind: s.who === 'slicker' ? 'sou' : /overall|oldman/.test(s.who) && s.seed < 0.6 ? 'beanie' : null, hatK: 1, tint: [[0, s.sea || 0, s.seed], [0, 0, 0], [0, 0, 0]] }; b.pos.copy(at); b.tint[0][0] = s.a;
+    const dx = ME.x - at.x, dz = ME.z - at.z, d = Math.hypot(dx, dz); let w = Math.atan2(dx, dz) - b.yaw; w = Math.atan2(Math.sin(w), Math.cos(w)); const near = smooth(20, 11, d) * (Math.abs(w) < 1.9 ? 1 : 0), e = 1 - Math.exp(-real * 0.9); b.look2 += (clamp(w, -1.15, 1.15) * near - b.look2) * e; b.up += (near - b.up) * e; drawFolk(b, t, Math.max(d * d, P().tex >= 1024 ? 600 : 180)); }
+  if (FOLK.on) for (const p of DROWN.list) { if (p.gone || p.late > 0 || p.st === 'fall') continue; if (p.rowT === t) deadRow(FOLK.kinds[p.kind], p.lod, p.row); weakAt(p, _sgA); put(_sgA, 2, 1 - smooth(60, 80, Math.hypot(p.pos.x - C.x, p.pos.z - C.z)), p.seedA); }
+  o.geometry.instanceCount = Math.max(1, n); if (!n) o.visible = false; A.needsUpdate = B.needsUpdate = true; for (const L of DEAD.M) { const on = L.g.instanceCount > 0; L.m.visible = on; if (on) { L.row.needsUpdate = true; } }
+  for (const k in DEAD.hats) for (const H of DEAD.hats[k]) { const c = H.of ? H.of.count : H.count; H.m.count = c; H.m.visible = c > 0; if (c && !H.of) H.instanceMatrix.needsUpdate = true; }
+  for (const M of DEAD.mask) { const c = M.inst ? M.of.count : M.lod === undefined ? +M.of.visible : FOLK.kinds.wade.n[M.lod]; M.m.visible = c > 0; if (M.inst) M.m.count = c; }
+}
+
+// ---------------------------------------------------------------- in and out
+const sightFree = () => CAM.mode === 'walk' && !TITLE.on && !HERO.locked && !LOOKC.on && !LEDG.on && !HP.out && !DRIVE.on && !DRIVE.act;
+function sightKey() {
+  const S = SECOND; if (S.on) { sightEnd(); return; } if (!sightFree() || WHEEL.on) return; if (GAME.nerve < 14 && !HP.god) { sightSound('no'); NERVE.show = 5; NERVE.jolt = Math.min(1, NERVE.jolt + 0.25); tip('sightno', 'Not enough Nerve', 'Second Sight is paid for with Nerve. Light, coffee or a smoke bring it back.'); return; }
+  S.on = true; S.t = 0; sightSound('in'); try { if (IS_TOUCH) navigator.vibrate?.(18); } catch (e) { }
+}
+function sightEnd() { const S = SECOND; if (!S.on) return; S.on = false; sightSound('out'); }
+function stepReal(dt) { const k = SECOND.rate = Math.min(TIMEK, SECOND.slow); step(dt * k); }   // the loop: real seconds in, the world's seconds out
+const _sgA = new THREE.Vector3();
+function sightStep(dt) {   // from step(), with the world's seconds
+  const S = SECOND, real = Math.min(0.1, dt / S.rate); if (S.on) { S.t += real; if (!HP.god) GAME.nerve = Math.max(0, GAME.nerve - 6 * real); NERVE.show = Math.max(NERVE.show, 1.5); if (!sightFree() || GAME.nerve < 5) { const spent = GAME.nerve < 5; sightEnd(); if (spent) NERVE.jolt = 1; } }
+  S.k += ((S.on ? 1 : 0) - S.k) * (1 - Math.exp(-real * (S.on ? 5 : 3.4))); if (!S.on && S.k < 0.004) S.k = 0; S.slow = lerp(1, 0.3, S.k); S.hand = 1 + 0.9 * S.k; sightLit(); const k = S.k;
+  if (gradePass) gradePass.uniforms.uSight.value = k; if (!S.mesh) return; S.near = 0; S.real = real;
+  if (!S.on && k === 0 && !GAME.tips.sight && NERVE.eerie > 0.22 && GAME.nerve > 40 && sightFree()) tip('sight', 'Something is here', IS_TOUCH ? 'The eye opens your Second Sight. It shows what hides and slows the world, and it costs Nerve.' : 'Q opens your Second Sight. It shows what hides and slows the world, and it costs Nerve.'); if (k < 0.01) return;
+  S.u.uT.value = U.time.value; S.u.uK.value = k; const C = camera.position; let met = 0;
+  for (const s of SPIRITS) { const p = s.at(); let want = 0; if (p) { const d = Math.hypot(p.x - C.x, p.z - C.z), me = Math.hypot(p.x - ME.x, p.z - ME.z); want = s.k * smooth(s.r, s.r * 0.55, d) * (s.shy ? smooth(s.shy, s.shy * 1.5, me) : smooth(0.4, 1.3, me)); if (want > 0.05 && s.kind < 2) { S.near = Math.max(S.near, 1 - d / 45); if (S.on && d < 40) met = 1; } s.p = p; } s.a += (want - s.a) * (1 - Math.exp(-real * 2.6)); }
+  for (const p of DROWN.list) { if (p.gone || p.late > 0 || p.st === 'fall') continue; const d = Math.hypot(p.pos.x - C.x, p.pos.z - C.z); S.near = Math.max(S.near, 1 - d / 40); if (S.on && d < 40) met = 1; }
+  if (met && S.k > 0.7 && (S.seen += real) > 0.8) { S.seen = 0; if (!GAME.seen.sight) { writePage('sight'); ledgerHint(); } }
+}
+function sightLit() { const s = SECOND.on ? '1' : ''; if (s !== SECOND.lit) { SECOND.lit = s; $('tSight').classList.toggle('lit', SECOND.on); document.body.classList.toggle('sight', SECOND.on); } }
+// ---------------------------------------------------------------- the weak place
+function weakAt(p, out) {   // where it is now: from the bones as they were drawn, or guessed for one that was not
+  const K = FOLK.kinds[p.kind], w = weakOf(p), E = K.ends[3]; if (p.row !== undefined && p.rowT === FOLK.now) return rowBone(p.row, w[0], w[1], E[1] + w[2], E[2] + w[3], out); const s = p.scale || 1, c = Math.cos(p.yaw), n = Math.sin(p.yaw), x = w[1] * s, z = (E[2] + w[3]) * s; return out.set(p.pos.x + x * c + z * n, p.pos.y + (E[1] + w[2]) * s - 0.08, p.pos.z - x * n + z * c);
+}
+function weakHit(p, o, d) {   // does a shot from o along d pass through it?
+  if (!p.foe) return false; weakAt(p, _sgA); const x = _sgA.x - o.x, y = _sgA.y - o.y, z = _sgA.z - o.z, t = x * d.x + y * d.y + z * d.z; return t > 0 && Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < 0.095;
+}
+// =====================================================================================
 // AUDIO — recorded rain, wind, thunder, water, gutters, birds, crickets, the diner's murmur and a crow (assets/snd, credits in assets/CREDITS.md),
 // mixed by weather, hour and place; footsteps, passing cars, dogs, owl, gulls, bells and neon are made here. Without the pack (?pack=0) everything is synthesised.
 //
@@ -14091,7 +14212,7 @@ function startAudio(given = null) {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
   const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null; AUDIO.radio = null;
   AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; AUDIO.lim = lim; chain(AUDIO.master, lim, ctx.destination);
-  AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); chain(AUDIO.out, AUDIO.wall, AUDIO.master);
+  AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); AUDIO.sight = bq('lowpass', AUDIO.open, 0.7); chain(AUDIO.out, AUDIO.wall, AUDIO.sight, AUDIO.master);
   { // the echo: hills and house fronts, dark and long
     const sr = ctx.sampleRate, T = SETTINGS.preset === 'low' ? 1.4 : 2.6, n = Math.floor(sr * T), b = ctx.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n, k = 0.32 * Math.exp(-t * 2.6) + 0.02; lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.exp(-t * 5.2) * (i < sr * 0.035 ? 0 : 1); } for (const [q, a] of [[0.047 + c * 0.009, 0.5], [0.093 + c * 0.013, 0.36], [0.171 - c * 0.011, 0.26], [0.29 + c * 0.02, 0.16]]) for (let i = 0; i < 90; i++) d[Math.floor(q * sr) + i] += a * (Math.random() * 2 - 1) * (1 - i / 90) * 0.5; }
@@ -14123,7 +14244,7 @@ async function loadSounds() {   // the most important first, so a slow phone hea
 
 // ---------------------------------------------------------------- the mix, about fifteen times a second
 function updateAudio(dt) {
-  if (!audioOn()) return; footsteps(dt); if ((AUDIO.acc += dt) < 0.066) return; const ddt = AUDIO.acc; AUDIO.acc = 0;
+  if (!audioOn()) return; footsteps(dt); if ((AUDIO.acc += dt) < 0.066) return; sightHum(); const ddt = AUDIO.acc; AUDIO.acc = 0;
   const r = STATE.rain, h = STATE.hour % 24, c = camera.position, I = MILL.inside, shed = !!I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, room = !!STATE.indoor, D = DINER, diner = room && !!D.inside && c.x > D.inside.x0 && c.x < D.inside.x1 && c.z > D.inside.z0 && c.z < D.inside.z1;
   const t = U.time.value, core = coreMask(c.x, c.z), wild = 1 - core, right = _aR.set(1, 0, 0).applyQuaternion(camera.quaternion), night = LOOK.night ?? 0;
   const door = diner && D.doorAng < -0.25 ? clamp(1 - c.distanceTo(D.doorPos) / 5, 0, 1) : 0;
@@ -14833,10 +14954,10 @@ function shellSound() { if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.c
 // THE DROWNED AND THE HURT, TO HEAR — all made here. They have no voice; what one hears is water: wading, dripping steps, cloth, the hiss of salt, and a bathtub emptied at once when iron finds them.
 // Every sound has a part above 300 Hz (phones have no bass; test/sound.py).
 // =====================================================================================
-function _wash(out, t, len, f0, f1, q, v, att = 0.02) { const ctx = AUDIO.ctx, n = tsNoise(ctx, len + 0.06), f = bq('bandpass', f0, q), g = gn(0); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + len); chain(n, f, g, out); n.start(t); n.stop(t + len + 0.03); }
+function _wash(out, t, len, f0, f1, q, v, att = 0.02) { const ctx = AUDIO.ctx, end = len * 1.45, n = tsNoise(ctx, end + 0.06), f = bq('bandpass', f0, q), g = gn(0); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.setTargetAtTime(0, t + att, (len - att) / 3.4); chain(n, f, g, out); n.start(t); n.stop(t + end + 0.03); }   // swells up in att, dies away over the rest
 function _drop(out, t, f, v) { const ctx = AUDIO.ctx, o = ctx.createOscillator(), g = gn(0); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.1, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075); chain(o, g, out); o.start(t); o.stop(t + 0.09); }   // a bubble bursting rings upward
 function drownSound(what, pos, k = 1) {
-  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime, R = (a, b) => a + Math.random() * (b - a), out = voiceAt(pos, { wade: 0.9, step: 0.7, salt: 1.5, iron: 1.7, pass: 1.1, gone: 1.9, lunge: 1.4, grab: 1.7, climb: 1.2 }[what] * (0.5 + 0.5 * k));
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime, R = (a, b) => a + Math.random() * (b - a), out = voiceAt(pos, { wade: 0.9, step: 0.7, salt: 1.1, iron: 1.35, pass: 1.1, gone: 1.1, lunge: 1.3, grab: 1.7, climb: 1.2 }[what] * (0.5 + 0.5 * k));
   if (what === 'wade') { _wash(out, t, 0.5, R(500, 700), R(900, 1300), 0.8, 0.5, 0.14); _wash(out, t + 0.1, 0.4, 2200, 1400, 0.9, 0.16, 0.1); for (let i = 0; i < 3; i++) _drop(out, t + R(0.15, 0.6), R(420, 900), 0.2); }
   else if (what === 'step') { _wash(out, t, 0.09, 420, 300, 0.9, 0.8, 0.004); _wash(out, t + 0.03, 0.2, 1500, 2600, 1.1, 0.4, 0.05); for (let i = 0; i < 2; i++) _drop(out, t + R(0.15, 0.5), R(700, 1500), 0.14); }   // a full shoe
   else if (what === 'salt') { _wash(out, t, 1.3 + 0.7 * k, 5200, 3100, 0.7, 0.55, 0.012); _wash(out, t, 0.22, 900, 380, 0.8, 1.0, 0.004); for (let i = 0; i < 9; i++) _wash(out, t + R(0.05, 1.1), 0.05, R(3800, 7000), 3000, 3, 0.3, 0.003); }
@@ -14848,9 +14969,26 @@ function drownSound(what, pos, k = 1) {
   else if (what === 'grab') { _wash(out, t, 0.16, 520, 340, 0.8, 1.5, 0.004); _wash(out, t + 0.05, 0.7, 1200, 700, 0.6, 0.6, 0.05); for (let i = 0; i < 6; i++) _drop(out, t + R(0.1, 1.2), R(300, 640), 0.3); }
 }
 // a man's breath through a tight throat: out hard when he is hit, in and out when he has run too far
-function _breath(out, t, len, v, f, rise) { for (const [m, q, w] of [[1, 4, 1], [2.6, 5, 0.6], [4.4, 3, 0.35]]) _wash(out, t, len, f * m, f * m * rise, q, v * w, len * 0.35); }
-function hurtSound(n) { if (!audioOn()) return; const t = AUDIO.ctx.currentTime, o = nearOut(0.75); _wash(o, t, 0.12, 460, 320, 0.8, 0.9, 0.003); _breath(o, t + 0.03, 0.3 + 0.012 * n, 1.1, 620, 0.72); }
-function pantSound(k) { if (!audioOn()) return; const t = AUDIO.ctx.currentTime, o = nearOut(0.2 + 0.3 * k); _breath(o, t, 0.36, 0.7, 760, 1.18); _breath(o, t + 0.5, 0.45, 0.9, 640, 0.8); }
+function _breath(out, t, len, v, f, rise) { for (const [m, q, w] of [[1, 4, 1], [2.6, 5, 0.6], [4.4, 3, 0.35]]) _wash(out, t, len, f * m, f * m * rise, q, v * w, len * 0.42); }
+function hurtSound(n) { if (!audioOn()) return; const t = AUDIO.ctx.currentTime, o = nearOut(1); _wash(o, t, 0.12, 460, 320, 0.8, 0.9, 0.003); _breath(o, t + 0.03, 0.3 + 0.012 * n, 1.1, 620, 0.72); }
+function pantSound(k) { if (!audioOn()) return; const t = AUDIO.ctx.currentTime, o = nearOut(0.3 + 0.42 * k); _breath(o, t, 0.36, 0.7, 760, 1.18); _breath(o, t + 0.5, 0.45, 0.9, 640, 0.8); }
+// =====================================================================================
+// SECOND SECOND, TO HEAR — the town goes behind a wall, something is drawn in backwards, and a finger goes round the rim of a glass. The nearer somebody dead, the more glasses. All made here.
+// =====================================================================================
+const SGS = { g: null, o: [], w: null, was: -1 };
+function sightSound(what) {
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime, o = nearOut(0.8), n = (len, f0, f1, q, v, up) => { const s = tsNoise(ctx, len + 0.1), f = bq('bandpass', f0, q), g = gn(0); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0, t); if (up) { g.gain.linearRampToValueAtTime(v * 0.25, t + len * 0.6); g.gain.linearRampToValueAtTime(v, t + len * 0.96); g.gain.linearRampToValueAtTime(0, t + len); } else { g.gain.linearRampToValueAtTime(v, t + 0.015); g.gain.setTargetAtTime(0, t + 0.015, len / 4); } chain(s, f, g, o); s.start(t); s.stop(t + len + 0.08); };
+  const ring = (f, v, len) => { const s = ctx.createOscillator(), g = gn(0); s.frequency.setValueAtTime(f, t); s.frequency.linearRampToValueAtTime(f * 0.985, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.03); g.gain.setTargetAtTime(0, t + 0.03, len / 4); chain(s, g, o); s.start(t); s.stop(t + len); };
+  if (what === 'in') { n(0.55, 500, 3200, 0.9, 0.8, true); n(0.5, 180, 420, 1.2, 0.95, true); for (const [f, v] of [[622, 0.12], [933, 0.07], [1560, 0.035]]) ring(f, v, 2.4); }
+  else if (what === 'out') { n(0.7, 2600, 380, 0.8, 0.7); ring(466, 0.1, 0.9); }
+  else { ring(233, 0.16, 0.5); ring(247, 0.16, 0.5); n(0.3, 700, 300, 1, 0.4); }
+}
+function sightHum() {   // from updateAudio, every picture
+  const k = SECOND.k; if (!audioOn() || (k < 0.01 && SGS.was <= 0)) return; const ctx = AUDIO.ctx;
+  if (!SGS.g || SGS.ctx !== ctx) { SGS.ctx = ctx; SGS.was = -1; SGS.g = gn(0); SGS.o = [[415.3, 0.5], [418.1, 0.42], [622.2, 0.3], [932.3, 0.16], [1245, 0.08]].map(([f, v], i) => { const s = ctx.createOscillator(), g = gn(0); s.type = 'sine'; s.frequency.value = f; chain(s, g, SGS.g); s.start(); return { s, g, v, i }; }); const w = tsNoise(ctx, 4); w.loop = true; SGS.wf = bq('bandpass', 2400, 5); SGS.w = gn(0); chain(w, SGS.wf, SGS.w, SGS.g); w.start(); chain(SGS.g, AUDIO.master); }
+  const q = Math.round(k * 50) / 50, near = clamp(SECOND.near, 0, 1), t = U.time.value; if (q !== SGS.was) { SGS.was = q; glide(SGS.g.gain, 0.16 * q, 0.06); glide(AUDIO.sight.frequency, AUDIO.open * Math.pow(780 / AUDIO.open, q), 0.05); }
+  for (const o of SGS.o) glide(o.g.gain, o.v * (o.i < 2 ? 0.7 : near) * (0.75 + 0.25 * Math.sin(t * (2.1 + o.i * 0.73) + o.i)), 0.1); glide(SGS.w.gain, 0.5 * near * (0.6 + 0.4 * Math.sin(t * 5.3)), 0.1); glide(SGS.wf.frequency, 2100 + 700 * Math.sin(t * 1.9), 0.1);
+}
 
 // =====================================================================================
 // AUDIT — geometric sanity checks over the whole town (test mode only)
@@ -14953,15 +15091,15 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildShops(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildSight(); buildShops(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
     holdStill(); setLoad(0.82, 'Compiling shaders'); await nextFrame();
     // Prepared for the picture they are drawn into (sceneRT), not for the screen: a program depends on its target, and the wrong one is thrown away and built again in the first frame
-    try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
+    try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); if (DEAD.scene) { renderer.setRenderTarget(DEAD.rt); ready = Promise.all([ready, renderer.compileAsync(DEAD.scene, camera)]); } } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
     if (!TEST_MODE || QS.get('drop') === '1') try { await hangPictures((k) => setLoad(0.88 + 0.07 * k, 'Hanging the signs')); } catch (e) { console.warn('hangPictures', e); }
-    if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
+    if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); sightPicture(true); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
     try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.((d) => { if (d) SAVE.placed = true; placeTo(d); }); } } catch (e) { }
@@ -14976,7 +15114,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  if (TITLE.on) titleStep(); else { lookBack(); updateCamera(dt); lookOver(dt); gunStep(dt); emptiesStep(dt); flareStep(dt); } drownStep(dt); healthStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
+  if (TITLE.on) titleStep(); else { lookBack(); const me = dt * SECOND.hand; updateCamera(me); lookOver(dt); gunStep(me); emptiesStep(dt); flareStep(dt); } drownStep(dt); healthStep(dt); sightStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);
@@ -14992,14 +15130,14 @@ function step(dt) {
   updateAudio(dt); clueStep(dt); nerveStep(dt); gameStep(dt);
 }
 function renderFrame(dt) {
-  renderReflection();
+  renderReflection(); sightPicture();
   composer.render(dt);
 }
 function loop(now) {
   if (GONE.on) return; if (LEDG.on) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; ledgerFrame(dt); requestAnimationFrame(loop); return; }
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); if (ms < 10 && P().stillShadow) { requestAnimationFrame(loop); return; }   // a 120 Hz phone screen gets 60 pictures: the rest would only make it hot, and a hot phone slows down
   lastT = now; updateDres(ms, now);
-  step(dt * TIMEK); renderFrame(dt); updateHUD(dt);
+  stepReal(dt); renderFrame(dt); updateHUD(dt);
   requestAnimationFrame(loop);
 }
 addEventListener('resize', () => onResize());

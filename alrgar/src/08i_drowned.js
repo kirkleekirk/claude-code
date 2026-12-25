@@ -34,11 +34,11 @@ function drownCall(n, x = HERO.p.x, z = HERO.p.z, opt = {}) {
 function drownClear() { for (const p of DROWN.list) p.gone = true; DROWN.list.length = 0; DROWN.held = null; for (let i = FOES.length - 1; i >= 0; i--) if (FOES[i].foe) FOES.splice(i, 1); }
 
 // ---------------------------------------------------------------- what a hit does
-function drownStruck(what, share, dist, y) {
+function drownStruck(what, share, dist, y, weak = false) {   // weak: it went through the one place that counts (08j_sight.js)
   const p = this; if (p.gone || p.st === 'fall') return; const dx = p.pos.x - HERO.p.x, dz = p.pos.z - HERO.p.z, d = Math.hypot(dx, dz) || 1, push = (v) => { p.px += dx / d * v; p.pz += dz / d * v; }, held = p.st === 'grab'; if (held) heldEnd();
   const h = p.pos.y + clamp(y || 1.2, 0.3, 1.6), spill = (n, v) => { for (let i = 0; i < n; i++) sprayPuff(p.pos.x + dx / d * 0.15, h + (Math.random() - 0.5) * 0.3, p.pos.z + dz / d * 0.15, dx / d * v * (0.5 + Math.random()) + (Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 1.5, dz / d * v * (0.5 + Math.random()) + (Math.random() - 0.5) * 1.6, 0.07 + Math.random() * 0.06, 0.45 + Math.random() * 0.35, 0.5, 0); };
-  if (what === 'salt') { p.salt += share; push(0.7 + 2.3 * share); p.rv += 5 + 9 * share; if (p.st !== 'climb') drownGo(p, p.salt > 1.45 ? 'kneel' : 'reel', p.salt > 1.45 ? 4.6 : 1.2 + 1.7 * share); if (p.st === 'kneel') p.salt = 0; else if (p.st === 'climb') p.slip = true; spill(3, 1.5); steamOff(p, h, 4 + 6 * share); drownSound('salt', p.pos, share); }
-  else if (what === 'iron') { p.life -= share * 1.15; push(0.8 + 1.8 * share); p.rv += 6 + 8 * share; spill(6, 3); drownSound('iron', p.pos, share); if (p.life <= 0.13 || p.st === 'climb') drownDown(p); else drownGo(p, 'reel', 1.1); }
+  if (what === 'salt') { p.salt += share; push(0.7 + 2.3 * share); p.rv += 5 + 9 * share; if (p.st !== 'climb') drownGo(p, weak || p.salt > 1.45 ? 'kneel' : 'reel', weak ? 6.5 : p.salt > 1.45 ? 4.6 : 1.2 + 1.7 * share); if (p.st === 'kneel') p.salt = 0; else if (p.st === 'climb') p.slip = true; spill(3, 1.5); steamOff(p, h, 4 + 6 * share); drownSound('salt', p.pos, share); }
+  else if (what === 'iron') { p.life -= share * 1.15; push(0.8 + 1.8 * share); p.rv += 6 + 8 * share; spill(6, 3); drownSound('iron', p.pos, share); if (weak || p.life <= 0.13 || p.st === 'climb') drownDown(p); else drownGo(p, 'reel', 1.1); }
   else if (what === 'flare') { push(1.4); p.rv += 9; steamOff(p, h, 12); drownSound('salt', p.pos, 1); drownGo(p, 'kneel', 3.4); }
   else if (what === 'blade') { push(1.5); p.rv += 6; spill(5, 2.5); drownSound('pass', p.pos, 1); if (p.st !== 'climb') drownGo(p, 'reel', 0.75); }
   else { spill(what === 'rev' ? 3 : 7, 4.5); p.rv += what === 'rev' ? 1 : 2; drownSound('pass', p.pos, 1); if (held) drownGo(p, 'reel', 0.6); tip('through', 'It went right through', 'Lead does nothing to them. Salt staggers them, iron puts them down.'); }
@@ -129,7 +129,7 @@ function climbLegs(p, K, u, C) {   // they hang, one knee comes up over the edge
 }
 function drownDraw(t) {   // from updatePeople
   const D = DROWN, now = U.time.value; for (const q of D.pools) { shadeSlope(q.x, q.z, q.y); const r = 0.35 + 1.15 * smooth(0, 2.2, q.t), k = 0.72 * (1 - smooth(18, 46, q.t)); layShade(q.x, q.y, q.z, q.yaw, r, r * 1.35, k); layShade(q.x + 0.2, q.y, q.z - 0.15, q.yaw + 1, r * 0.8, r, k * 0.7); }
-  for (const p of D.list) { if (p.late > 0) continue; const d2 = p.pos.distanceToSquared(ME); for (const f of p.prints) { const k = 0.5 * (1 - smooth(9, 26, now - f[4])); if (k > 0.02 && d2 < 900) { _shN.set(0, 1, 0); layShade(f[0], f[1], f[2], f[3], 0.2, 0.42, k); } } if (p.pos.y + 1.95 < WORLD.waterLevel) continue; if (!inSight(p.pos.x, p.pos.y + 1, p.pos.z, 1.7) && d2 > 150) { if (p.g) p.g.now = -9; continue; } const row = FOLK.used; drawFolk(p, t, d2); if (d2 < 1200 && p.hatK > 0.1) weedOn(p, row, t); }
+  for (const p of D.list) { if (p.late > 0) continue; const d2 = p.pos.distanceToSquared(ME); for (const f of p.prints) { const k = 0.5 * (1 - smooth(9, 26, now - f[4])); if (k > 0.02 && d2 < 900) { _shN.set(0, 1, 0); layShade(f[0], f[1], f[2], f[3], 0.2, 0.42, k); } } if (p.pos.y + 1.95 < WORLD.waterLevel && SECOND.k < 0.02) continue; if (!inSight(p.pos.x, p.pos.y + 1, p.pos.z, 1.7) && d2 > 150) { if (p.g) p.g.now = -9; continue; } const row = p.row = FOLK.used; p.rowT = t; drawFolk(p, t, d2); if (d2 < 1200 && p.hatK > 0.1) weedOn(p, row, t); }
 }
 // ---------------------------------------------------------------- what the Sound hung on them: strands of kelp, always straight down
 function drownProps(mk) {

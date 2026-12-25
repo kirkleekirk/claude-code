@@ -20,15 +20,15 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildShops(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildSight(); buildShops(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
     holdStill(); setLoad(0.82, 'Compiling shaders'); await nextFrame();
     // Prepared for the picture they are drawn into (sceneRT), not for the screen: a program depends on its target, and the wrong one is thrown away and built again in the first frame
-    try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
+    try { if (renderer.compileAsync) { renderer.setRenderTarget(sceneRT); let ready; try { ready = renderer.compileAsync(scene, camera); if (DEAD.scene) { renderer.setRenderTarget(DEAD.rt); ready = Promise.all([ready, renderer.compileAsync(DEAD.scene, camera)]); } } finally { renderer.setRenderTarget(null); } await ready; } } catch (e) { console.warn(e); }
     if (!TEST_MODE || QS.get('drop') === '1') try { await hangPictures((k) => setLoad(0.88 + 0.07 * k, 'Hanging the signs')); } catch (e) { console.warn('hangPictures', e); }
-    if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
+    if (!TEST_MODE) { setLoad(0.94, 'Warming up the Deacon'); await nextFrame(); deaconBake(true); setLoad(0.95, 'Lighting the lamps'); await nextFrame(); sightPicture(true); for (let i = 0; i < 3; i++) { step(0.016); renderFrame(0.016); } }   // shadows and the picture's finish are prepared here, still behind the loading screen
     setLoad(1, 'Alrgar is waiting');
     window.ALRGAR = TEST_API;
     try { const hot = window.claude?.hot; if (hot) { hot.snapshot?.(placeNow); hot.ready?.((d) => { if (d) SAVE.placed = true; placeTo(d); }); } } catch (e) { }
@@ -43,7 +43,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  if (TITLE.on) titleStep(); else { lookBack(); updateCamera(dt); lookOver(dt); gunStep(dt); emptiesStep(dt); flareStep(dt); } drownStep(dt); healthStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
+  if (TITLE.on) titleStep(); else { lookBack(); const me = dt * SECOND.hand; updateCamera(me); lookOver(dt); gunStep(me); emptiesStep(dt); flareStep(dt); } drownStep(dt); healthStep(dt); sightStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);
@@ -59,14 +59,14 @@ function step(dt) {
   updateAudio(dt); clueStep(dt); nerveStep(dt); gameStep(dt);
 }
 function renderFrame(dt) {
-  renderReflection();
+  renderReflection(); sightPicture();
   composer.render(dt);
 }
 function loop(now) {
   if (GONE.on) return; if (LEDG.on) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; ledgerFrame(dt); requestAnimationFrame(loop); return; }
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); if (ms < 10 && P().stillShadow) { requestAnimationFrame(loop); return; }   // a 120 Hz phone screen gets 60 pictures: the rest would only make it hot, and a hot phone slows down
   lastT = now; updateDres(ms, now);
-  step(dt * TIMEK); renderFrame(dt); updateHUD(dt);
+  stepReal(dt); renderFrame(dt); updateHUD(dt);
   requestAnimationFrame(loop);
 }
 addEventListener('resize', () => onResize());

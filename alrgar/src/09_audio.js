@@ -41,7 +41,7 @@ function startAudio(given = null) {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
   const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null; AUDIO.radio = null;
   AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; AUDIO.lim = lim; chain(AUDIO.master, lim, ctx.destination);
-  AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); chain(AUDIO.out, AUDIO.wall, AUDIO.master);
+  AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); AUDIO.sight = bq('lowpass', AUDIO.open, 0.7); chain(AUDIO.out, AUDIO.wall, AUDIO.sight, AUDIO.master);
   { // the echo: hills and house fronts, dark and long
     const sr = ctx.sampleRate, T = SETTINGS.preset === 'low' ? 1.4 : 2.6, n = Math.floor(sr * T), b = ctx.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n, k = 0.32 * Math.exp(-t * 2.6) + 0.02; lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.exp(-t * 5.2) * (i < sr * 0.035 ? 0 : 1); } for (const [q, a] of [[0.047 + c * 0.009, 0.5], [0.093 + c * 0.013, 0.36], [0.171 - c * 0.011, 0.26], [0.29 + c * 0.02, 0.16]]) for (let i = 0; i < 90; i++) d[Math.floor(q * sr) + i] += a * (Math.random() * 2 - 1) * (1 - i / 90) * 0.5; }
@@ -73,7 +73,7 @@ async function loadSounds() {   // the most important first, so a slow phone hea
 
 // ---------------------------------------------------------------- the mix, about fifteen times a second
 function updateAudio(dt) {
-  if (!audioOn()) return; footsteps(dt); if ((AUDIO.acc += dt) < 0.066) return; const ddt = AUDIO.acc; AUDIO.acc = 0;
+  if (!audioOn()) return; footsteps(dt); if ((AUDIO.acc += dt) < 0.066) return; sightHum(); const ddt = AUDIO.acc; AUDIO.acc = 0;
   const r = STATE.rain, h = STATE.hour % 24, c = camera.position, I = MILL.inside, shed = !!I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, room = !!STATE.indoor, D = DINER, diner = room && !!D.inside && c.x > D.inside.x0 && c.x < D.inside.x1 && c.z > D.inside.z0 && c.z < D.inside.z1;
   const t = U.time.value, core = coreMask(c.x, c.z), wild = 1 - core, right = _aR.set(1, 0, 0).applyQuaternion(camera.quaternion), night = LOOK.night ?? 0;
   const door = diner && D.doorAng < -0.25 ? clamp(1 - c.distanceTo(D.doorPos) / 5, 0, 1) : 0;
