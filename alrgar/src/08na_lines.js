@@ -188,5 +188,18 @@ const LINES = /*JSON*/{
 "P2_JUNE_05": ["june", "Driftwood, room nine. Lorraine owes me. He never checked out. His truck's still parked behind the motel.", "Driftwood, room nine. Lorraine owes me. | He never checked out. [0.3] His truck's still parked behind the motel.", "near"],
 "P2_WADE_09": ["wade", "Why are you helping me?"],
 "P2_JUNE_06": ["june", "Because he tipped thirty percent and he was nice to me. Nobody's nice to me. Go.", "Because he tipped thirty percent, and he was nice to me. | Nobody's nice to me. [0.5] Go.", "near"],
-"L_TAL_01B": ["tallman", "Evening, friend."]
+"L_TAL_01B": ["tallman", "Evening, friend."],
+"P3_LOR_01": ["lorraine", "June called. You're the nephew. Sure you are. Room nine's paid through Sunday, cash. If you find my good scissors in there, I want 'em back.", "June called. [0.5] You're the nephew. | [0.6] Sure you are. | [0.4] Room nine's paid through Sunday, cash. | If you find my good scissors in there, I want 'em back.", "glass"],
+"P3_WADE_04": ["wade", "What did he want with your scissors?"],
+"P3_LOR_04": ["lorraine", "Newspapers. That man never met a newspaper he could leave alone.", "Newspapers. [0.5] That man never met a newspaper he could leave alone.", "glass"],
+"P3_WADE_01": ["wade", "Forty percent less Sasquatch. Than what?", "Forty percent less Sasquatch. [0.7] Than what?"],
+"P3_WADE_02": ["wade", "Well. It's after dark.", "Well. [0.5] It's after dark."],
+"P3_HUM_01": ["mollytape", "(a child, humming)", "~0.6 4/1.5 6/.5 7/1 11/1 9/.5 7/.5 6/.5 7/.5 4/1.7 -/.5 2/1.5 4/.5 6/1 9/1 7/.5 6/.5 4/2.4"],
+"P3_TAPE_01": ["mollyhush", "He's hungry again.", "He's hungry again."],
+"P3_WADE_07": ["wade", "Thanks, Gus.", "Thanks, Gus."],
+"P3_LOR_02": ["lorraine", "You running the shower with the door wide open? Hot water ain't free, honey.", "You running the shower with the door wide open? | Hot water ain't free, honey.", "near"],
+"P3_WADE_03": ["wade", "Wasn't me."],
+"P3_LOR_03": ["lorraine", "It never is. Room nine does that.", "It never is. [0.5] Room nine does that.", "near"],
+"P3_WADE_05": ["wade", "Found your scissors."],
+"P3_LOR_05": ["lorraine", "Well, I'll be. I take back about half of what I was thinking.", "Well, I'll be. [0.4] I take back about half of what I was thinking.", "near"]
 }/*JSON*/;

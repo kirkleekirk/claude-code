@@ -76,7 +76,7 @@ function buildCast() {
   if (DINER.F) { const D = DINER, fy = D.floorY, b2 = D.seats.booths[1], b4 = D.seats.booths[3];
     st(D.F.P(-3.2, 0, -10.2), Math.PI / 2, [6, 22], 'idle', { kind: 'june', stance: 3, top: 0x7aa8a0, pants: 0x2a2a2a, hair: 0x6a3a1a, hat: null, scale: 0.98 });                       // June, behind the counter
     if (MOTEL.pos.lorraine) { const M = MOTEL;                                                                                          // Lorraine, behind the glass, with the fishing show on
-      st(M.pos.lorraine, M.ry - Math.PI / 2, [7, 23], 'sit', { kind: 'granny', seatH: 0.5, top: 0x6a3a4c, pants: 0x2a2a3a, hair: 0xc8c0b0, hat: null, scale: 1 });
+      st(M.pos.lorraine, M.ry - Math.PI / 2, [7, 23], 'sit', { kind: 'lorraine', seatH: 0.5, top: 0x5a83b4, pants: 0x4a3a34, hair: 0xb58c5e, hat: null, scale: 1 });
       st(M.F.P(-9.6, 0.0, -24.8).setY(groundHeight(M.F.P(-9.6, 0, -24.8).x, M.F.P(-9.6, 0, -24.8).z) + 0.05), M.ry + Math.PI * 0.8, [18.2, 23.4], 'smoke', { kind: 'logger', hatKind: 'cap', top: 0x4a5a3a, pants: 0x2a2a2a, hat: 0x2f4a36 }); }          // a logger by his truck, smoking in the rain
     st(b2.a, Math.PI, [6.5, 21.5], 'sit', { kind: 'logger', hatKind: 'cap', desk: 0.77, seatH: 0.52, top: 0x7a2620, hat: 0x2f4a36 }); st(b2.b, 0, [6.5, 21.5], 'sit', { kind: 'elder', desk: 0.77, seatH: 0.52, top: 0x3a4a3a, hat: 0x5e4a30, hatKind: 'beanie' }); // two loggers
     st(b4.a, Math.PI, [7, 19.5], 'sit', { kind: 'oldman', desk: 0.77, seatH: 0.52, top: 0x5a5a62, hair: 0xb0a890, hat: null }); st(b4.b, 0, [7, 19.5], 'sit', { kind: 'granny', desk: 0.77, seatH: 0.52, top: 0x7a5a5a, hair: 0xc8c0b0, hat: null }); // the old couple who never speak
