@@ -20,6 +20,7 @@
 05l_cars.js
 05la_deacon_inside.js
 05lb_deacon_door.js
+05lc_deacon_trunk.js
 05c_world_houses.js
 05o_houses.js
 05p_civic.js
@@ -87,6 +88,8 @@
 08j_sight.js
 08k_menu.js
 08ka_debug.js
+08l_trunk.js
+08m_rook.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js
@@ -96,6 +99,7 @@
 09ae_gun_sound.js
 09af_drowned_sound.js
 09ag_sight_sound.js
+09ah_trunk_sound.js
 09b_audit.js
 10_main.js
 99_tail.html

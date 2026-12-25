@@ -226,7 +226,7 @@ function initUI() {
   $('photoBtn').onclick = () => { document.body.classList.add('photo'); togglePanel(false); showToast('Press P or tap twice to show the interface'); };
   canvasEl.addEventListener('dblclick', () => document.body.classList.remove('photo'));
   $('flashTog').onchange = (e) => setFlash(e.target.checked);
-  initMenu(); initDebug(); $('panelClose').onclick = () => togglePanel(false);
+  initMenu(); initDebug(); initBoot(); $('panelClose').onclick = () => togglePanel(false);
   $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · Esc menu';
   setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
   syncUI();

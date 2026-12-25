@@ -117,7 +117,7 @@ function buildShops() {
   add(MOTEL.pos.coffee, 1.5, 'Coffee, free', () => MOTEL.open && free(), () => drinkIt('cup', 20, true, MOTEL.pos.coffee)); add(MOTEL.pos.soda, 1.5, 'Cascade Cola, 60¢', () => free() && GAME.cash >= 0.6, () => { if (pay(0.6)) drinkIt('can', 9, false, MOTEL.pos.soda); });
   const D = DINER.F; add(D.P(-3.62, 1.1, -8.9), 1.6, 'Coffee, 75¢', () => DINER.open && free() && GAME.cash >= 0.75, () => { if (pay(0.75)) drinkIt('mug', 30, true, D.P(-3.62, 1.085, -8.72)); }); add(D.P(-8.0, 1.1, -8.9), 1.6, 'Cherry pie and coffee, $2.50', () => DINER.open && free() && GAME.cash >= 2.5, () => inTheDark(() => { if (pay(2.5)) { passTime(0.4); GAME.nerve = Math.min(100, GAME.nerve + 60); healed(45); NERVE.show = 6; syncUI(); } }, 700));
   // ---- batteries and cigarettes
-  const S = SHOPS.find((q) => q.s.room === 'hardware'); if (S) add(S.F.P(S.s.doorX ?? 0, 1.2, 0.45), 1.7, 'Batteries, $3.50', () => isOnHours(STATE.hour, [8, 21]) && room() && GAME.cash >= 3.5, () => cells(3.5));
+  const S = SHOPS.find((q) => q.s.room === 'hardware'); if (S) add(S.F.P(S.s.doorX ?? 0, 1.2, 0.45), 1.7, 'Go in to Rook’s', () => rookOpen() && free(), rookEnter);
   if (CIVIC.gas) { const at = CIVIC.gas.P(-6.255, 1.2, 0.95), want = () => !(GAME.have.cells > 0) && GAME.cash >= 4.25 ? 1 : (GAME.have.smokes || 0) < 12 ? 2 : room() ? 1 : (GAME.have.smokes || 0) < 40 ? 2 : 0; add(at, 1.7, () => (want() === 1 ? 'Batteries, $4.25' : 'Cigarettes, $1.95'), () => CIVIC.open && want() > 0 && GAME.cash >= (want() === 1 ? 4.25 : 1.95), () => (want() === 1 ? cells(4.25) : shop(() => { if (pay(1.95)) { GAME.have.smokes = (GAME.have.smokes || 0) + 20; NERVE.show = 5; } }))); }
 }
 

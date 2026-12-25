@@ -53,7 +53,7 @@ const MKEYS = {   // a button of the touch screen shows its own picture
     ['RT LT', 'In the car: gas, brake and backwards'], ['A', 'Handbrake'], ['X', 'Get out'], ['Y', 'Headlights'], ['Down on the cross', 'Wipers'], ['Left, right', 'Radio and tape'], ['LB', 'Horn']],
 };
 function subSize() { document.documentElement.style.setProperty('--subs', SUB_SIZES[SETTINGS.subSize]?.[1] ?? 1); }
-const menuList = () => MPAGES.filter((p) => !p[3] || p[3]());
+const menuList = () => (ROOK.on ? ROOKPAGES : MPAGES).filter((p) => !p[3] || p[3]());
 const mEl = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 
 // ---------------------------------------------------------------- open and shut
@@ -64,7 +64,7 @@ function menuOpen(page = '') {
   if (page) { M.at = menuList().findIndex((p) => p[0] === page); M.in = true; } menuBuild(); void el.offsetWidth; el.classList.add('on'); menuLoud(); menuTick(1500); return true;
 }
 function menuClose() {
-  const M = MENU; if (!M.on) return; M.on = false; if (M.dirty) { M.dirty = false; saveSettings(); } const el = $('pause'); el.classList.remove('on'); document.body.classList.remove('paused'); setTimeout(() => { if (!M.on) el.classList.add('hidden'); }, 220); menuTick(1100); if (AUDIO.master) glide(AUDIO.master.gain, loudNow(), 0.15);
+  const M = MENU; if (!M.on) return; M.on = false; rookLeave(); if (M.dirty) { M.dirty = false; saveSettings(); } const el = $('pause'); el.classList.remove('on'); document.body.classList.remove('paused'); setTimeout(() => { if (!M.on) el.classList.add('hidden'); }, 220); menuTick(1100); if (AUDIO.master) glide(AUDIO.master.gain, loudNow(), 0.15);
   if (M.lock) { M.lock = false; try { canvasEl.requestPointerLock?.()?.catch?.(() => { }); } catch (e) { /* the browser wants a click first */ } }
 }
 function menuKey(page) { if (MENU.on) menuClose(); else menuOpen(page); }
@@ -78,7 +78,7 @@ function reloadHere() {   // the page starts again, he stands where he stood
 function menuBuild() {
   const M = MENU, L = menuList(), list = $('pList'), page = $('pRows'); M.at = clamp(M.at, 0, L.length - 1); const [id, name, rows] = L[M.at], same = M.page === id, top = page.scrollTop; M.page = id; list.textContent = '';
   L.forEach(([key, label], i) => { const b = mEl('button', 'pi' + (i === M.at ? ' on' : ''), label()); b.dataset.id = key; b.onclick = () => { M.at = i; M.row = -1; menuGo(); }; b.onpointerenter = (e) => { if (e.pointerType === 'mouse' && M.at !== i && !M.in && !M.drag) { M.at = i; M.row = -1; menuBuild(); } }; list.append(b); });
-  const el = $('pause').classList; el.toggle('in', M.in && !!rows); el.toggle('pic', id === 'picture' && !TITLE.on); page.textContent = ''; $('pName').textContent = rows ? name() : ''; M.rows = [];
+  const el = $('pause').classList; el.toggle('in', M.in && !!rows); el.toggle('pic', (id === 'picture' && !TITLE.on) || ROOK.on); el.toggle('shop', ROOK.on); page.textContent = ''; $('pName').textContent = rows ? name() : ''; M.rows = [];
   for (const r of rows ? rows() : []) {
     if (r.k === 'html') { page.append(mEl('div', 'pt', r.html)); continue; }
     if (r.k === 'list') { const t = mEl('div', 'pk'); for (const [a, b] of r.of()) { const c = mEl('span', 'pc'); if (a[0] === '#') { const s = document.querySelector(a + ' svg'); c.append(s.cloneNode(true)); c.classList.add('pic'); } else c.textContent = a; t.append(c, mEl('span', '', b)); } page.append(t); continue; }
@@ -94,7 +94,7 @@ function menuShow(r) {
   if (r.k === 'slide') { const v = SETTINGS[r.key], f = (v - r.lo) / (r.hi - r.lo) * 100; r.v.textContent = r.show(v); r.bar.style.setProperty('--f', f); r.bar.style.setProperty('--m', r.lo < 0 ? 50 : 0); }
   else if (r.k === 'flip') { r.v.textContent = SETTINGS[r.key] ? 'On' : 'Off'; r.v.classList.toggle('off', !SETTINGS[r.key]); }
   else if (r.k === 'pick') r.v.textContent = r.list.find(([k]) => k === r.get())?.[1] ?? '';
-  else r.v.textContent = '\u203a';
+  else { r.v.textContent = r.right ? r.right() : '\u203a'; r.el.classList.toggle('dim', !!r.off?.()); }
 }
 function menuRow(i, see = true) {   // this line is meant
   const M = MENU; M.row = i; M.rows.forEach((r, j) => r.el.classList.toggle('on', i === j)); const r = M.rows[i]; $('pHint').textContent = r?.hint ?? ''; if (i >= 0) M.in = true; if (r && see && !M.drag) r.el.scrollIntoView({ block: 'nearest' });
@@ -111,7 +111,7 @@ function menuGo() {   // the line on the left was pressed
   const M = MENU, [id, , rows] = menuList()[M.at]; menuTick(1500); if (rows) { M.in = true; M.row = 0; menuBuild(); if (IS_TOUCH) menuRow(-1); return; }
   if (id === 'go') menuClose(); else if (id === 'debug') { M.lock = false; menuClose(); togglePanel(true); } else if (!M.sure) { M.sure = 1; M.in = false; menuBuild(); saveGame(); setTimeout(() => { M.sure = 0; if (M.on && !M.in) menuBuild(); }, 5000); } else { saveSettings(); saveGame(); GONE.on = true; location.reload(); }
 }
-function menuBack() { const M = MENU; if (M.in && M.page !== 'go') { M.in = false; M.row = -1; menuBuild(); menuTick(1100); } else menuClose(); }
+function menuBack() { const M = MENU; if (M.in && M.page !== 'go' && !ROOK.on) { M.in = false; M.row = -1; menuBuild(); menuTick(1100); } else menuClose(); }
 function menuMove(dir) {   // up, down, left, right, ok, back
   const M = MENU, L = menuList(); if (dir === 'back') return menuBack(); const r = M.rows[M.row], y = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;
   if (!M.in) { if (y) { M.at = (M.at + y + L.length) % L.length; menuBuild(); menuTick(1300); } else if (dir === 'ok' || (dir === 'right' && L[M.at][2])) menuGo(); return; }

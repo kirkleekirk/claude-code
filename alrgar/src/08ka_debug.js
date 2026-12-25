@@ -26,7 +26,7 @@ function deaconHere() {   // his car, on the nearest piece of road, pointing alo
   showToast('No road near'); return false;
 }
 function debugStep() { if (HP.god) { GAME.health = Math.max(GAME.health, 100); GAME.nerve = Math.max(GAME.nerve, 90); } if (DBG.full) { const n = GAME.arms.n; for (const k of Object.keys(n)) n[k] = Math.max(n[k], 12); GAME.cell = Math.max(GAME.cell, 0.9); } }   // from gameStep
-function debugArm() { const A = GAME.arms; for (const id of Object.keys(GUNS)) A.has[id] = 1; if (!A.on) A.on = 'gun'; for (const [k, n] of [['salt', 16], ['iron', 12], ['buck', 12], ['rev', 24], ['flare', 6]]) A.n[k] = Math.max(A.n[k], n); A.in = A.in.map((s) => s || 'salt'); A.drum = A.drum || 6; A.tube = A.tube || 1; GAME.took.gun = 1; takenAway(); ledgerStale(); showToast('Everything Gus owned'); }
+function debugArm() { const A = GAME.arms; for (const id of Object.keys(GUNS)) { A.has[id] = 1; GAME.trunk[id] = 0; } if (!A.on) A.on = 'gun'; for (const [k, n] of [['salt', 16], ['iron', 12], ['buck', 12], ['rev', 24], ['flare', 6]]) A.n[k] = Math.max(A.n[k], n); A.in = A.in.map((s) => s || 'salt'); A.drum = A.drum || 6; A.tube = A.tube || 1; GAME.took.gun = 1; takenAway(); ledgerStale(); showToast('Everything Gus owned'); }
 function initDebug() {
   const put = (id, name, run) => { const b = document.createElement('button'); b.className = 'sbtn'; b.textContent = name; b.onclick = () => { run(); if (IS_TOUCH || CAM.lockWant) togglePanel(false); }; $(id).append(b); return b; };
   if (JUMPS.length) { $('dJumps').classList.remove('hidden'); for (const j of JUMPS) put('jumpList', j.name, j.run); } for (const s of SPOTS) put('spotList', s[0], () => jumpTo(s[0]));

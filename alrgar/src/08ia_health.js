@@ -12,7 +12,7 @@ function hurt(n) {
 }
 function healed(n) { GAME.health = Math.min(100, GAME.health + n); HP.show = 6; }
 // ---------------------------------------------------------------- somebody has him
-function heldStart(p) { HP.by = p; HP.t = 0; HP.pull = 0; HP.bite = 0.45; DROWN.held = p; HERO.aimOn = false; GUN.held = false; if (WHEEL.on) wheelClose(false); handyEnd(); nerveShock(12); hurt(8); drownSound('grab', p.pos, 1); tip('held', 'It has hold of you', IS_TOUCH ? 'Tap and pull at the screen to tear loose.' : 'Hammer E or any key to tear loose.'); }
+function heldStart(p) { if (LOOKC.on) lookStop(); HP.by = p; HP.t = 0; HP.pull = 0; HP.bite = 0.45; DROWN.held = p; HERO.aimOn = false; GUN.held = false; if (WHEEL.on) wheelClose(false); handyEnd(); nerveShock(12); hurt(8); drownSound('grab', p.pos, 1); tip('held', 'It has hold of you', IS_TOUCH ? 'Tap and pull at the screen to tear loose.' : 'Hammer E or any key to tear loose.'); }
 function heldEnd() { const p = HP.by; HP.by = null; DROWN.held = null; DROWN.free = 1.9; if (!p || p.gone) return; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); if (p.st === 'grab') { drownGo(p, 'reel', 1.5); p.px -= s * 2.6; p.pz -= c * 2.6; p.rv += 8; p.cool = 1.6; } HERO.speed = 0; drownSound('pass', p.pos, 0.8); }
 function heldPull() { if (!HP.by) return false; HP.pull += 0.17; NERVE.jolt = Math.min(1, NERVE.jolt + 0.06); return true; }   // from every key, tap and button
 function heldStep(dt) {

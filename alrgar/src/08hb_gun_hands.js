@@ -86,6 +86,7 @@ function slingMesh(K, mat, dm) {
 const _gnBody = new THREE.Matrix4(), GUNPARTS = { gun: 'gunBack', rev: 'rev', flare: 'flareGun', blade: 'blade' };
 function gunDraw(K) {   // from drawHero, once his bones are known
   const S = GUN, H = HERO; _gnBody.makeRotationY(H.yaw).setPosition(H.p); S.drawn = false; if (FOLK.sling && GAME.arms.has.gun) { const m = FOLK.sling, a = m.geometry.attributes.aRow; m.visible = true; a.array[0] = H.row; a.needsUpdate = true; }
+  if (GAME.arms.has.blade) { holdBasis(_gnN, GUNHOLD.back.blade(gunCtx(K))); FOLK.prop('sheath', _gnW.multiplyMatrices(_gnBody, _gnN)); }
   for (const id of Object.keys(GAME.arms.has)) { if (id === S.id || !(id === 'gun' || id === 'blade')) continue; const h = GUNHOLD.back[id](gunCtx(K)); holdBasis(_gnN, h); gunParts(id, _gnW.multiplyMatrices(_gnBody, _gnN), 0); }
   if (S.id && S.on) { _gnW.multiplyMatrices(_gnBody, S.M); if (S.id === 'gun' || S.id === 'blade' || S.k > 0.36) gunParts(S.id, _gnW, S.open); const m = GUNS[S.id].muzzle; S.muz.set(m[0], m[1], m[2]).applyMatrix4(_gnW); S.drawn = true;
     if (S.flash > 0 && S.id !== 'blade') { _gnM.makeRotationZ(S.spin || 0); const s = (S.id === 'gun' ? 1 : 0.55) * (S.flash > 0.03 ? 1 : 0.6); _gnN.makeScale(s, s, s).premultiply(_gnM).setPosition(m[0], m[1], m[2]); FOLK.prop('fire', _gnQn(_gnN)); }

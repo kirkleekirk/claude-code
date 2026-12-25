@@ -2,6 +2,8 @@
 # phone.py play : also walks, runs, turns and taps every button with made-up fingers (shots/play_*.png)
 # phone.py drive : gets into the Deacon on Main Street, works the radio, drives off with thumbs on the pedals, steers, brakes, looks from the driver's seat and gets out (shots/drive_*.png)
 # phone.py save : reads a note and takes a key in Room 9 with a finger, opens the Ledger and turns pages, sleeps, reloads the page, goes on where it was, survives a broken save and starts over (shots/save_*.png). Every line must end in "ok"
+# phone.py trunk : the trunk of the Deacon and Rook's counter by finger (shots/trunk_*.png). Every line must begin with "ok"
+# phone.py menu : the menu and the debug menu by finger, Second Sight and the Drowned for the first time (no shader may be built then), out to the title and back (shots/menu_*.png). Every line must end in "ok"
 # phone.py lost : also takes the graphics chip away from the page, as a phone does when it is short of memory, and checks that the player comes back to the same place (shots/lost1.png, lost2.png)
 import os, sys, asyncio, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -95,6 +97,52 @@ async def main():
             await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, '{\"v\":1,\"game\":{\"seen\":'); return 1; })()"); t = await again(); is_('a broken save falls back on the one before', t.startswith('Continue'), t)
             await page.tap('#again'); await asyncio.sleep(1); sure = await page.evaluate("document.getElementById('again').textContent"); await shot('sure'); await page.tap('#again'); await until("!TITLE.on", 40); await asyncio.sleep(3); await shot('over'); is_('starting over', await ev("GAME.n === 0 && !GAME.took.key && GAME.day === 0"), sure + ' ' + await ev("JSON.stringify(GAME)"))
             await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, 'rubbish'); localStorage.setItem(SAVE.key + '.before', '{\"v\":99}'); return 1; })()"); t = await again(); is_('nothing but rubbish', not t.startswith('Continue') and 'hidden' in t, t); await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(3); is_('and it still starts', await ev("GAME.n === 0"))
+        if 'trunk' in sys.argv:   # the Deacon's trunk and Rook's counter by finger; shots/trunk_*.png
+            ev = lambda q: page.evaluate("async (s) => ALRGAR.ev(s)", q); shot = lambda n: page.screenshot(path=ROOT+f'/shots/trunk_{n}.png', timeout=60000); okay = lambda n, v: print(('ok  ' if v else 'BAD ') + n)
+            async def until(q, n=60):
+                for k in range(n):
+                    if await ev(q): return True
+                    await asyncio.sleep(0.5)
+                return False
+            await ev("DROWN.wild = false; { const p = carP(0, 0, -3.4, new THREE.Vector3()); heroAt(p.x, groundHeight(p.x, p.z) + 1.62, p.z, DRIVE.yaw); CAM.yaw = DRIVE.yaw + Math.PI; } 1"); await asyncio.sleep(5); okay('the word for it: ' + await page.evaluate("document.getElementById('useText').textContent"), await ev("USE.label === 'Open the trunk'")); p0 = await ev("renderer.info.programs.length"); await shot('before')
+            await page.tap('#use'); okay('it opens', await until("BOOT.shown && LID.a > 1.1 && LOOKC.k > 0.99")); await asyncio.sleep(2); await shot('open'); okay(f'nothing had to be built for it ({p0} -> {await ev("renderer.info.programs.length")})', p0 == await ev("renderer.info.programs.length"))
+            for i in ('flare', 'salt', 'blade', 'rev'):
+                await asyncio.sleep(1.5); at = await ev(f"(() => {{ const p = carP(...bootAt('{i}'), new THREE.Vector3()).project(camera); return [(p.x * 0.5 + 0.5) * innerWidth, (0.5 - p.y * 0.5) * innerHeight]; }})()")
+                if not (6 < at[0] < 406): await page.tap('#boot_next'); continue
+                await page.touchscreen.tap(*at); await asyncio.sleep(1.2); okay('a finger on ' + i, await ev(f"BOOT.sel === '{i}'"))
+            await ev("bootPick('rev'); 1"); await asyncio.sleep(1); await page.tap('#boot_take'); await ev("bootPick('cart'); 1"); await asyncio.sleep(1); await page.tap('#boot_take'); await asyncio.sleep(1.5); await shot('taken'); okay('revolver and six rounds', await ev("!!GAME.arms.has.rev && !GAME.trunk.rev && GAME.arms.n.rev === 6"))
+            await page.set_viewport_size({'width': 800, 'height': 380}); await asyncio.sleep(5); await shot('wide'); await page.set_viewport_size({'width': 412, 'height': 800}); await asyncio.sleep(3)
+            await page.tap('#boot_shut'); okay('it shuts', await until("LID.a === 0 && LOOKC.k === 0 && !HERO.locked")); await asyncio.sleep(1.5); await shot('shut'); okay('it is in the save', await ev("(() => { const d = readSave(SAVE.key); return !!d && !!d.game.arms.has.rev && !d.game.trunk.rev; })()"))
+            await ev("STATE.hour = 18.2; { const S = SHOPS.find((q) => q.s.room === 'hardware'), b = S.F.P(S.s.doorX ?? 0, 1.62, 1.4), c = S.F.P(S.s.doorX ?? 0, 1.2, -3); const w = lookAtYP(b, c); heroAt(b.x, b.y, b.z, w.yaw + Math.PI); CAM.yaw = w.yaw; } 1"); await asyncio.sleep(6); okay('the word for it: ' + await page.evaluate("document.getElementById('useText').textContent"), await ev("USE.a && USE.a.run === rookEnter")); await page.tap('#use'); okay('the counter', await until("MENU.on && ROOK.on")); await asyncio.sleep(3); await shot('rook')
+            await page.locator('.pr', has_text='Iron').tap(); await asyncio.sleep(1); okay('five iron for nine dollars', await ev("GAME.arms.n.iron === 5 && GAME.cash === 34")); await page.locator('.pr', has_text='Batteries').tap(); await asyncio.sleep(1); await shot('bought'); okay('batteries', await ev("GAME.cash === 30.5")); await page.tap('#pBack'); await asyncio.sleep(3); okay('out of the door', await ev("!MENU.on && !ROOK.on && !HERO.locked && camera.position.distanceTo(HERO.p) < 6")); await shot('out')
+        if 'menu' in sys.argv:   # the menu by finger, the debug menu, Second Sight and the Drowned for the first time (no shader may be built then), out to the title and back
+            cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/menu_{n}.png', timeout=60000); ev = lambda x: page.evaluate('(x) => ALRGAR.ev(x)', x); is_ = lambda name, ok, note='': print(f'{name}: {note} ' + ('ok' if ok else 'WRONG'))
+            async def until(x, sec=60):
+                for k in range(sec * 2):
+                    if await ev(x): return True
+                    await asyncio.sleep(0.5)
+                return False
+            async def press(sel): await page.tap(sel); await asyncio.sleep(0.7)
+            progs = lambda: ev("renderer.info.programs.map((p) => p.name + ':' + p.id)")
+            await press('#menuBtn'); t0 = await ev("U.time.value"); await asyncio.sleep(1.5); await shot('open'); is_('the world stands', await ev("MENU.on && U.time.value") == t0)
+            await press('.pi[data-id=sound]'); r = await ev("(() => { const b = MENU.rows[1].bar.getBoundingClientRect(); return [b.left, b.top + b.height / 2, b.width]; })()")
+            for kind, k in (('touchStart', 0.95), ('touchMove', 0.8), ('touchMove', 0.62), ('touchMove', 0.5)): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': r[0] + 8 + (r[2] - 16) * k, 'y': r[1], 'id': 1}]}); await asyncio.sleep(0.1)
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await asyncio.sleep(0.5); await shot('sound'); is_('a finger on the slider', await ev("SETTINGS.vWorld") == 0.5, str(await ev("SETTINGS.vWorld")))
+            await press('#pBack'); await press('.pi[data-id=picture]'); await ev("(menuSet(MENU.rows.find((r) => r.key === 'bright'), 0.5), menuKeep(), 1)"); await asyncio.sleep(1); await shot('picture'); await press('#pBack'); await press('.pi[data-id=controls]'); y0 = await ev("$('pRows').scrollTop")
+            for kind, y in (('touchStart', 700), ('touchMove', 640), ('touchMove', 560), ('touchMove', 460), ('touchMove', 380)): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': 200, 'y': y, 'id': 1}]}); await asyncio.sleep(0.05)
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await asyncio.sleep(1); await shot('controls'); is_('a page can be pulled up', await ev("$('pRows').scrollTop") > y0 + 60, str(await ev("$('pRows').scrollTop")))
+            await press('#pBack'); await press('.pi[data-id=debug]'); await asyncio.sleep(1); await shot('debug'); is_('the debug menu', await ev("!MENU.on && $('panel').classList.contains('open')"))
+            for el in await page.query_selector_all('#spotList button'):
+                if 'Ferry dock' in await el.text_content(): await el.tap(); break
+            await until("!HERO.locked && Math.abs(HERO.p.z + 534) < 3", 30); await asyncio.sleep(14); is_('at the ferry dock', await ev("Math.abs(HERO.p.z + 534) < 3 && STATE.hour > 1 && STATE.hour < 2")); await ev("(DROWN.wild = false, 1)"); p0 = await progs(); await shot('dock')
+            await press('#tSight'); await asyncio.sleep(5); await shot('sight'); p1 = await progs(); is_('Second Sight opens', await ev("SECOND.k") > 0.9); is_('nothing built for it', len(p1) == len(p0), str([q for q in p1 if q not in p0])); await press('#tSight'); await asyncio.sleep(3)
+            await ev("(HP.god = true, drownCall(3))"); await until("DROWN.near < 12", 60); await ev("(() => { const D = DROWN.list[0], q = D.pos || D.p; CAM.yaw = Math.atan2(HERO.p.x - q.x, HERO.p.z - q.z); return 1; })()"); await asyncio.sleep(4); await shot('drowned'); p2 = await progs(); is_('three of them', await ev("DROWN.list.length") == 3, str(await ev("DROWN.near"))); is_('nothing built for them', len(p2) == len(p1), str([q for q in p2 if q not in p1])); await ev("(drownClear(), HP.god = false, 1)")
+            was = await ev("JSON.stringify([+HERO.p.x.toFixed(1), +HERO.p.z.toFixed(1)])"); await press('#menuBtn'); await press('.pi[data-id=quit]'); await shot('quit'); is_('it asks once more', 'Sure' in await page.evaluate("document.querySelector('.pi[data-id=quit]').textContent"))
+            async with page.expect_navigation(timeout=60000): await page.tap('.pi[data-id=quit]')
+            await ready(); await asyncio.sleep(2); await shot('title'); is_('the title offers to go on', await page.evaluate("document.getElementById('enter').textContent") == 'Continue'); await press('#titleSet'); await asyncio.sleep(1); await shot('title_menu'); is_('settings on the title', await ev("MENU.on && TITLE.on && SETTINGS.vWorld === 0.5 && SETTINGS.bright === 0.5")); await press('.pi[data-id=go]')
+            await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(4); now = await ev("JSON.stringify([+HERO.p.x.toFixed(1), +HERO.p.z.toFixed(1)])"); is_('where he was', now == was, was + ' ' + now)
+            async with page.expect_navigation(timeout=60000): await ev("(setTimeout(reloadHere, 50), 1)")
+            await ready(); await asyncio.sleep(1); await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(4); now = await ev("JSON.stringify([+HERO.p.x.toFixed(1), +HERO.p.z.toFixed(1)])"); is_('and again after another quality', now == was and await ev("localStorage.getItem(GONE.key) === null"), now)
         if 'lost' in sys.argv:
             await page.evaluate("ALRGAR.pose(-40, 6, 60, 0.6, -0.1); document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); await asyncio.sleep(3)
             print('kept:', await page.evaluate("localStorage.getItem('alrgar.back')")); await page.screenshot(path=ROOT+'/shots/lost1.png', timeout=60000)
