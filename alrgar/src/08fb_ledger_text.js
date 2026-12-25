@@ -39,7 +39,7 @@ const BEASTS = {
   watcher: { title: '', sub: '', need: ['eyes', 'mark', 'crow'], of: 3, torn: true, text: "No page. He cut it out clean, down to the thread.|So this is mine: eight feet, two eyes, stands where the trees start. Everything else we ever hunted wanted something. This one keeps count.", red: ['I took this one out. Don’t go looking for it, kid.   G.', 64, 760, -0.03] },
 };
 const THINGS = {   // what he carries: name, a remark
-  torch: ['Flashlight', 'Gus’s, once. Heavy as a wrench.'], lighter: ['Lighter', 'Danny’s. Works when it wants to.'], smokes: ['Cigarettes', (n) => `${n} left. Quitting in November.`], keys: ['Keys, the Deacon', ''], cells: ['Batteries', (n) => (n > 1 ? `${n} sets. D cells. They always die at night.` : 'One set. D cells. They always die at night.')],
+  torch: ['Flashlight', 'Gus’s, once. Heavy as a wrench.'], lighter: ['Lighter', 'Danny’s. Works when it wants to.'], smokes: ['Cigarettes', (n) => `${n} left. Quitting in November.`], keys: ['Keys, the Deacon', ''], cells: ['Batteries', (n) => (n > 1 ? `${n} sets. They always die at night.` : 'One set. They always die at night.')],
   gun: ['Old Testament', () => { const n = GAME.arms.n, i = GAME.arms.in, q = (k) => n[k] + i.filter((s) => s === k).length; return `Gus’s. ${q('salt')} salt, ${q('iron')} iron${q('buck') ? `, ${q('buck')} buckshot` : ''}.`; }],
   key: ['Key, LOOP RD SPUR 4', 'Gus’s cabin'], tape: ['Tape', 'DON’T PLAY AFTER DARK. It’s dark a lot here.'],
 };
