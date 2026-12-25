@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel), the Drowned with health and breath, Second Sight, the menu with its settings, the debug menu, the Deacon's trunk with everything he can take against the dead, Rook's counter where he buys more, and Suspicion (deputy Haskett in the cruiser, Sheriff Tallman at three stars, talking with answers to choose, breaking into Rook's at night). Next: Trust, strangers, chance meetings, salt lines, then the missions in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** D ("Prologue"). Phase C ("Systems") is built. Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel), the Drowned with health and breath, Second Sight, the menu with its settings, the debug menu, the Deacon's trunk with everything he can take against the dead, Rook's counter where he buys more, Suspicion (deputy Haskett in the cruiser, Sheriff Tallman at three stars, talking with answers to choose, breaking into Rook's at night), Trust with three strangers' cases, chance meetings, sightings, and salt lines. Next: phase D, the missions P0 to P5 in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -45,7 +45,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | At the open trunk | Arrows or WASD choose, E takes (or puts a weapon back), Q puts back, Escape shuts it. Mouse: point, left button takes, right button puts back. Touch: tap a thing, then Take or Put back. Gamepad: cross or stick, A takes, Y puts back, B shuts it |
   | Any key, any tap | While one of the Drowned holds him: tear loose (hammer it) |
   | F / E | Flashlight (with an empty battery: put fresh ones in) / use what the prompt names (look at a clue, open a door, go to bed, drink something) |
-  | E, held | Work: force Rook's lock after nine (a ring round the letter fills). Gamepad X, touch: hold the button |
+  | E, held | Work: pour a line of salt (cabin door and windows, Room 9's sill, or across his own way while one of the Drowned is near), force Rook's lock after nine, dig, help with an engine (a ring round the letter fills). Gamepad X, touch: hold the button. Through his eyes the picture goes behind him while he works, and back |
+| E beside somebody | Say good evening; with Trust there are tips in the answers. A "?" over a head is somebody who needs help |
   | 1, 2, 3 | An answer, while somebody waits for one. Gamepad: X, Y, B. Touch: tap it |
   | C | On foot: a cigarette, if he has one. Gamepad: right on the cross. Touch: the cigarette button, which only shows when it would help |
   | J / M | The Ledger / its map. In the book: arrows or A and D turn pages, 1 to 4 jump to a part, J or Escape closes. Touch: the book button, pull a page over or tap its side, tap beside the book to close |
@@ -100,11 +101,15 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/eyes.js` | With `run_js.py`: **the same things in first person**: car, trunk, gun, clue, Rook, cigarette, debug places, lost nerve, the Drowned, fainting. Whoever is put somewhere through his eyes must arrive there with the camera (`heroAt` moves both). Must end with "0 faults". Run it whenever something new moves or holds Wade. |
 | `test/law.js` | With `run_js.py`: Suspicion. What counts as a crime and who hears it, the deputy's search, the talk and its answers, running, hiding, the siren, the sheriff, what he takes, Rook's lock, saves. Must end with "0 faults". Run it after changes to `08n*`, the traffic or people. |
 | `test/sight.js` | With `run_js.py`: Second Sight. How slow the world gets, the price in Nerve, when it stays shut and when it lets go, who shows where and when, the weak places, nothing left behind. Must end with "0 faults". Run it after changes to `08j`, `07e`, the grade or the main loop. |
+| `test/folk.js` | With `run_js.py`: Trust, prices, saying hello, the marks and the three strangers' cases with every way they can go wrong. Only one part: `sed 's/__ONLY__/lyle/' test/folk.js > x.js` (trust, arne, lois, lyle, save). Must end with "0 faults". Run it after changes to `08o*`, people or talking. |
+| `test/meet.js` | With `run_js.py`: chance meetings and sightings, the same way (places, curtis, lottie, brenda, dog, ferry, dance, self, save). Fades there use the real clock, so the test waits for `HERO.locked`. |
+| `test/salt.js` | With `run_js.py`: every place that takes a line, the width of a line on the pier, the Drowned at it and round it, rain, saves, Rook. |
 | `test/names.sh` | Reads the whole game for names used before they exist and names nobody knows. Such a slip only shows when that very line runs (the gun shook with low Nerve and the picture stopped). Must say "0 faults". Run it after every build. |
 | `test/arms.js` | With `run_js.py`: which share of the forearms disappears in the coat while Wade stands, walks and runs. Up to about 40 % is a sleeve lying against the coat; more looks like an arm growing out of a pocket. |
 | `test/broken.js` | With `run_js.py`, on `low` **and** `medium`: looks for numbers that are none (0/0) in the lists of lamps from 3,759 places and in finished pictures. Every count must be 0. |
 | `test/ledger.py out w h preset what…` | **Pictures of the Ledger and of the closer looks**: page ids, `turn:0.4`, `few`, `new`, `all`, `look:<clue>:<seconds>`, `hour:<h>`, `run:<js>`. Look at a changed clue by day and at 21:00, upright and wide. |
 | `test/ledger.js` | With `run_js.py`: draws every page and lists words that overlap or leave the paper, and names on the map that touch. Must end with "0 faults". |
+| `tools/make_page.py OUT.html [esbuild]` | Makes the copy for the hosted page: no `viewport-fit`, the code squeezed and packed (about 2 MB smaller than `dist/alrgar.html`). Run `test/phone.py` on it with `ALRGAR_HTML` before it goes up |
 | `tools/pack92.py` | Packs `assets/` into the page; both builders call it. Without Python `build.sh` falls back to base64, a megabyte longer (too long for the page limit by now) |
 | `tools/make_sketches.py shoot DIR [ids]`, then `draw DIR [ids]` | Makes the pencil sketches (`assets/ink/*.webp`): photographs the clue through its own `look`, then draws it. Run both for a clue whenever its look or the thing itself changes. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. `ALRGAR_TOUCH=1` opens it like a phone, with the thumb buttons; `ALRGAR_Q='&hide=0'` adds to the address. |
@@ -166,7 +171,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `05ia_span_ends.js` | The ends of the Widow's Span: abutments and bridge seats, arched parapets, the 1931 end posts with their lanterns, sidewalk ramps, joints, the pipe railing. `agedCast(geo, colour, foot, seed)` colours old cast concrete with streaks and moss. `roadsideDress(…, bridge)` bolts the guardrail to the posts |
 | `05j_world_motel.js` | **Checkpoint 5:** the Driftwood Motor Lodge: site and frame `MOTEL.F`, oriented colliders and floors (`obbOf`, `colO`, `platO`), the motel's own sheet atlas (`mcell`), the 12-room L (`roomFront`), the shell of Lorraine's office (walk-in, real glass, hinged door and bell; its inside is in 05x), the pole sign with the dead "A", the lot, the back lot and Gus's truck under its tarp |
 | `05k_world_motel_rooms.js` | Room 9's shell, door, salt lines, curtain, fogged mirror, the shower that runs by itself, the dying porch bulb (its furniture is in 05x), `updateMotel()` (sign stutter, office hours and door, shower, buzz, `STATE.indoor`) |
-| `05y_cabin.js` | **Checkpoint 8:** Hollow Pine Woods. `CABIN`: the site at the end of Logging Spur 4, Gus's A-frame from outside (roof, boarded glass with the painted mark, deck, steps, door), the yard (wood, radio mast, outhouse), `spurDress` (gate, SPUR 4 board, log deck, fallen fir), and the night events in `updateCabin`: knocks, the door that opens by itself, small wet footprints, the soaked page, eyes at the tree line. For tests: `CABIN.open`, `CABIN.haunt`, `CABIN.gaze`, `CABIN.quiet` |
+| `05y_cabin.js` | **Checkpoint 8:** Hollow Pine Woods. `CABIN`: the site at the end of Logging Spur 4, Gus's A-frame from outside (roof, boarded glass with the painted mark, deck, steps, door), the yard (wood, radio mast, outhouse), `spurDress` (gate, SPUR 4 board, log deck, fallen fir), and the night events in `updateCabin`: knocks, the door that opens by itself, small wet footprints, the soaked page, eyes at the tree line. The kerosene lamp on its chain: `GAME.lamp`, `CABIN.lampK`, `CABIN.dead = true` keeps it out for the story; it burns till morning. `CABIN.keep` holds the door shut after he has salted it. For tests: `CABIN.open`, `CABIN.haunt`, `CABIN.gaze`, `CABIN.quiet` |
 | `05ya_cabin_inside.js` | Inside the cabin (the sixth and last `Room`): loft, stove, footlocker with Old Testament, the spirit box on the map table, rotary phone, every picture frame turned to the wall, salt lines. Clue positions are in `CABIN.clues`. Daylight inside comes up when you step in (`CABIN.room.o.sky`) |
 | `06_world_nature.js` | The fir forest (instanced near trees plus impostors), scattered with `OCC` and the openness field |
 | `06b_undergrowth.js` | Ferns, salal, litter, grass blades near the camera |
@@ -214,7 +219,15 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08n_talk.js` | **Talking and holding.** `talk(steps, { at, end, wait })` plays a scene: line IDs, pauses (numbers), functions (may return more steps), `{ ask: [[label, steps, on]…], sec, none }` for answers, `{ till, sec }` to wait. `at` says where each speaker stands (`{ eli: () => pos }`); Wade turns to them and `talkFrame` puts them beside his shoulder. `talkStop()` ends it. An `ACTIONS` entry with `hold: seconds` must be held (`HOLD`), with `work` his hands do it, with `stand` he walks there first |
 | `08na_lines.js` | `LINES`: every spoken line outside the radio, by ID: `[who, subtitle, how to say it, filter]`. `tools/make_voices.py` reads it; a line without a recording shows its subtitle |
 | `08nb_law.js` | **Suspicion.** `suspect(n, x, z)` adds at once, `lawCall(n, x, z)` when somebody has phoned, `gunHeard` for shots. `GAME.law.heat` 0 to 3.3, its whole part the stars. One and two stars: Haskett comes in the cruiser (`c.law` takes traffic car 0 over), searches with the spotlight, talks from the car. Three: Tallman stands beside it and waits. `LAW.hush = true` keeps everybody away (missions). `openLine(a, b)`: can somebody see him |
-| `08nc_work.js` | **Work for his hands** (`WORK.kind`: `pry`, `pour`), `walkTo({ x, z, yaw, then })`, and Rook's door at night (`rookBreak`, the card behind the glass next morning) |
+| `08nc_work.js` | **Work for his hands** (`WORK.kind`: `pry`, `pour`, `dig`, `engine`), `walkTo({ x, z, yaw, then })`, and Rook's door at night (`rookBreak`, the card behind the glass next morning). `WORK.eyes`: he played through his eyes and gets that view back afterwards (`viewTo(v)`) |
+| `08ib_rise.js` | The Drowned out of deep water: they rise beside the floats of the marina and pull themselves over the edge (`drownEdges`, `riseAt`) |
+| `08o_town.js` | **Trust** (`GAME.trust`, `trust(n)`, `trustLevel()`, `priceOf(c)`) and what people say when he says hello (`HELLO`) |
+| `08oa_marks.js` | **Letters in the world and on the map**: `MARKS.list.push({ id, sign, at, on, far, goal, up })`. "?" for strangers, A, J and G for the story; `goal: true` keeps it at the edge of the picture |
+| `08ob_strangers.js`, `08oc_lois.js`, `08od_lyle.js` | **The three strangers**: Arne at the marina, Lois at the pay phone (the grave that can be dug up), Lyle who walks in his sleep. `GAME.folk[id]` 0 to 4 |
+| `08oe_meetings.js` | **Chance meetings** on the highway (`MEET`), and `RIDE`: whoever sits beside him. `RIDE.seat(kind)` puts somebody there for a mission |
+| `08of_sightings.js` | **Sightings**: the ferry at 3:12, the dancers in the bandstand, his own double. No marks, no page |
+| `08og_salt.js` | **Salt lines.** `SALT.L` are the lines there are, `SALTAT` doors and sills (`GAME.salted[id]`), `saltAll()`: the cabin is shut. `saltBar(…)` is the line somebody would step over, `saltWay(…)` the way round it. `SALT.want = true` offers a line anywhere (missions). `GAME.have.sack` counts lines |
+| `09aj_folk_sound.js`, `09ak_salt_sound.js` | The spade, a coffin lid, a starter; grains, the sack, the hiss when something wet comes too close |
 | `09ai_law_sound.js` | Siren, loudspeaker click, spotlight, the lock |
 | `09ah_trunk_sound.js` | `bootSound('open' \| 'shut' \| 'metal' \| 'blade' \| 'shells' \| 'tick')` |
 | `08ka_debug.js` | **The debug menu** (`#panel`). `SPOTS`: places to stand, with hour and weather (`jumpTo(name)`). Missions add `{ name, run }` to `JUMPS` and appear above them. `deaconHere()`, `debugArm()`, `DBG.full` |
@@ -388,7 +401,7 @@ These are learned the hard way. Follow them.
 - Dents only exist in the shader and in `DENT`; the mesh is never touched, so no new program is built and mending is one call. A new `THREE.Vector4()` starts with w = 1, not 0.
 - Someone gets into the car by moving hips, head and feet along measured lines; the head goes *down* before it goes in. After changes to seat, roof or door run `test/inout.js` and film it with `cside:`.
 - **Voices:** `tools/make_voices.py [ID,ID…]` speaks `RADIO_LINES` with the open speech model Kokoro (Apache 2.0, free, runs offline; its header says how to get it) and writes `assets/voice/*.ogg` and the sentence times. `tools/make_jingle.py` sings the station jingle. A line without a recording still shows its subtitle for the right time. After changing a line run the tool for that ID.
-- **Page size:** the built file must stay under 16 MiB to be shown as a page; it is at 15.7 million of 16.78 million bytes (recorded sounds are Opus now, 0.44 MB smaller than the MP3s; `tools/make_sounds.py`). The assets lie in it as 13 bits to two signs (`tools/pack92.py`), which is about as dense as plain text gets; what comes next has to be paid for by making something else smaller.
+- **Page size:** the built file must stay under 16 MiB to be shown as a page; `dist/alrgar.html` itself is at 17.0 million and too long for the page, so `tools/make_page.py` packs the code too: 15.0 of 16.78 million bytes. The assets lie in it as 13 bits to two signs (`tools/pack92.py`), which is about as dense as plain text gets; what comes next has to be paid for by making something else smaller.
 - **Volumes:** four sliders. `AUDIO.fx` (the town), `AUDIO.music`, `AUDIO.voice` run into `AUDIO.master`; `volSet()` puts them where the menu says. Mission music goes to `AUDIO.music`, spoken lines to `AUDIO.voice` or `nearOut(v, 'vVoice')`, everything else to `AUDIO.out` (outdoors, goes dull behind walls), `AUDIO.fx` or `nearOut(v)`. Never read `LOUD` alone: `loudNow()`.
 
 ### The Ledger and the rooms (phase C)
@@ -410,6 +423,16 @@ These are learned the hard way. Follow them.
 - **0/0 in a list of lamps** blacks out every reflection on that strip of street: the numbers go into a texture and spread. Guard each division where a weight can be 0, and run `test/broken.js`.
 - `shopFloors()` gives the entrances and door slabs of the Main Street shops walking floors. A new shopfront with a raised entrance needs one too, or feet sink into it.
 - An apostrophe in a comment inside a single-quoted shader string ends the string.
+
+### People, work and traffic (end of phase C)
+
+- **People:** `p.stance` picks how somebody stands (0 arms hang, 1 hands in the pockets, 2 arms folded, 3 one hand in a pocket). `p.boards` keeps the car from turning them round. `folkLegs(A, K, o0, scale)` must come after the **last** change of somebody's bones: called before the driver was turned into the car, it drew long beams through the roof.
+- `inTheDark(then, ms)` fades with the real clock; `ms` may be a function that says when it is over. Tests have to wait for `!HERO.locked`.
+- **Traffic has no route on the far ends of Highway 9** (`hwyS` beyond (−4, 306), `hwyN` beyond (22, −440)). A car that shall drive off must stand where `routeNear(TRAFFIC.routes[0], x, z).d < 5.5`, or it jumps hundreds of metres.
+- `sightAdd({ …, turn, pose })` lets the dead dance and turn. The Drowned walk on the sea bed; over water deeper than a man they rise at an edge (`afloat`).
+- An `ACTIONS` entry with `hold` may bring its own progress (`prog: () => 0..1`) and a way he walks meanwhile (`SALT.way`, `saltStride`): that is how he walks along a line while he pours it.
+- A lamp in a `Room` is `R.lamp(…)`; people in it need an ordinary anchor beside it (kind `lamp`, group `blink`) or they stay black while the walls glow.
+- Test places: the long pier of the marina is free from (238, 118) to (276, 118), 2.6 m wide, floor −3.85. Its end float is full of nets.
 
 ### Learned in the big redo (after checkpoint 5)
 
@@ -532,7 +555,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Missions P0 to P5. Of the systems: Trust, strangers with a question mark, chance meetings, pouring salt lines.
+- Missions P0 to P5.
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
@@ -549,7 +572,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. The guns, the Drowned, health, Second Sight, the menus, the Deacon's trunk and Rook's counter are in too. So is Suspicion. Next the rest of phase C (Trust, strangers, chance meetings, salt lines) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. The guns, the Drowned, health, Second Sight, the menus, the Deacon's trunk and Rook's counter are in too. So are Suspicion, Trust, the strangers, chance meetings, sightings and salt lines. Next: phase D (missions P0 to P5).
 
 ## Known issues
 
