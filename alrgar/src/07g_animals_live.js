@@ -153,6 +153,7 @@ function updateDogs(dt) {
       if (o.moving) { d.idle = 0; d.go = { x: _dto.x + fx * 0.6, z: _dto.z + fz * 0.6 }; const ahead = (d.pos.x - _dto.x) * fx + (d.pos.z - _dto.z) * fz; { const sp = Math.max(0.5, o.v ?? o.speed); d.want = clamp(sp * (1 - ahead * 0.9), 0.35, sp * 1.9); } d.near = 0.05; poseTo(d, 'walk', dt, 6); if (!d.sniff && Math.random() < dt / 38) { d.sniff = 3.2; o.wait = Math.max(o.wait, 3.0); } wag = 0.35; }
       else { d.idle += dt; d.go = far > 0.9 ? { x: _dto.x, z: _dto.z } : null; d.want = 0.7; if (d.sniff > 0) poseTo(d, 'sniff', dt, 5); else if (d.idle > 1.4 && d.sp < 0.1) poseTo(d, 'sit', dt, 4); else poseTo(d, 'stand', dt, 5); face = d.idle > 1.4 && !(d.sniff > 0) && dc > 6 ? _bmp.set(o.pos.x, o.pos.y + 1.6, o.pos.z).clone() : null; }
       if (d.sniff > 0) { d.sniff -= dt; if (d.sniff <= 0) d.sniff = 0; amount = 0.25; } else if (dc < 5.5) { face = cam; wag = 1; } else if (o.moving) amount = 0.45;
+    } else if (d.mood === 'meet') { if (!d.on) continue; [face, wag] = meetDog(d, dt); stepDog(d, dt);
     } else if (d.mood === 'porch') {
       if (d.hours && !isOnHours(h, d.hours)) continue; const night = isOnHours(h, [21.5, 30]); if (dc > 260) continue; const doze = night || Math.sin(d.t * 0.045 + d.size * 60) > 0.1; d.go = null; stepDog(d, dt);
       if (dc < 4.2) { poseTo(d, 'sit', dt, 3.5); face = cam; wag = 1; } else if (dc < 14 || !doze) { poseTo(d, 'lie', dt, 3.5); face = dc < 14 ? cam : null; wag = dc < 9 ? 0.5 : 0; } else { poseTo(d, 'doze', dt, 1.6); amount = 0; }

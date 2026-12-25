@@ -169,7 +169,7 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
   const J = K.J, g = K.girth, u = K.h / 1.75, ph = p.phase / 6.2832, k = p.seedA ?? (p.seedA = Math.abs(Math.sin(p.pos.x * 12.9898 + p.pos.z * 78.233 + p.yaw * 37.7 + p.scale * 991) * 43758.5) % 1), mode = p.mode, breathe = Math.sin(t * 1.25 + k * 20) * 0.012, look = p.look || 0; let hx = 0, hy = J[1], hz = J[2], lift = 0;
   const arms = (s, ux, uy, uz, f, fy = 0, hd = 0) => { const L = s > 0; fRot(L ? 5 : 8, ux, uy * s, uz * s, true); fRot(L ? 6 : 9, f, fy * s, 0, true); fRot(L ? 7 : 10, hd, 0, 0, true); }, legs = (s, th, kn, an, tw = 0, sp = 0) => { const L = s > 0; fRot(L ? 11 : 14, th, tw * s, sp * s, true); fRot(L ? 12 : 15, kn, 0, 0, true); fRot(L ? 13 : 16, an, 0, 0, true); };
   const hand = (s, on, x, y, z, ex, ey, ez, rx = 0, ry = 0, rz = 0) => { const q = fOn(J, on, x * s, y, z), a = s > 0 ? 5 : 8; fIK(J, a, q[0], q[1], q[2], ex * s, ey, ez); fFollow(a + 2, rx, ry * s, rz * s); };
-  const pocket = (s) => hand(s, 0, g.hipX * 0.93, J[1] + 0.035 * u, g.hipZ * 0.42, 0.75, 0, -1, 0.1, -0.2);
+  const pocket = (s) => hand(s, 0, g.hipX * 0.74, J[1] + 0.02 * u, g.hipZ * 0.3, 0.35, 0, -1, 0.45, -0.2, -0.3);   // the wrist at the opening, the hand inside the cloth: laid beside it, the arms stand out like a gunslinger's
   const foot = (s, x, z, y = 0, turn = 0.05) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x * s, K.ankle + y, z, 0.12 * s, 0.1, 1); fRot(h, 0, turn * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; };
   if (mode === 'sit') {
     const sh = p.seatH ?? 0.45, low = sh < 0.2, desk = p.desk; hy = sh + 0.085 * u; hz = J[2]; const lean = p.drive ? -0.2 : desk ? 0.16 : 0.04 + 0.05 * Math.sin(t * 0.13 + k * 6);
@@ -183,18 +183,18 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
   const w = Math.sin(t * 0.11 + k * 30) > (k - 0.5) ? 1 : -1; p.shift = lerp(p.shift ?? w, w, 1 - Math.exp(-(FOLK.dt || 0.016) * 1.3)); const still = mode === 'watch', q = still ? 0 : p.shift, st = p.stance ?? (p.stance = p.pocket ? 1 : Math.floor(k * 3.99)), up = mode === 'smoke' ? (() => { const c = (t * 0.13 + k) % 1; return smooth(0.0, 0.1, c) * (1 - smooth(0.3, 0.42, c)); })() : 0; hx = 0.04 * q; hy = J[1] - 0.012;
   fRot(0, 0, 0.05 * q, 0.05 * q); fRot(1, 0.02, 0, -0.045 * q); fRot(2, 0.03 + breathe, 0, -0.025 * q); fRot(3, 0.02, 0, 0); fRot(4, still ? 0.08 : -0.02 + 0.06 * Math.sin(t * 0.21 + k * 12) - 0.12 * up, still ? 0 : look * 0.8 + Math.sin(t * 0.29 + k * 7) * 0.5 * (1 - up), still ? 0.24 : 0.02 * q);
   for (const s of [1, -1]) { legs(s, 0, 0, 0); arms(s, 0.03, 0, still ? -0.07 : -0.02, still ? 0.12 : -0.1 - 0.08 * k, -0.1); } fSolve(J, hx, hy, hz);
-  for (const s of [1, -1]) { const free = clamp(-q * s, 0, 1); foot(s, Math.abs(J[13 * 3]) + 0.012 + 0.03 * free, J[13 * 3 + 2] + 0.05 * free, 0, 0.06 + 0.16 * free); }
+  for (const s of [1, -1]) { const free = clamp(-q * s, 0, 1); foot(s, Math.abs(J[13 * 3]) * 0.74 + 0.012 + 0.03 * free, J[13 * 3 + 2] + 0.05 * free, 0, 0.06 + 0.16 * free); }
   if (mode === 'smoke') { pocket(1); gripTo(J, -1, cigLow(K, -1), cigAtLips(K, -1), up, 1, -0.8, -0.85, -0.25); }   // the cigarette sits between his fingers and meets his lips: 08gc_handy.js
   else if (mode === 'fish') { const r = [0.1, 0.6, 0.79], b = fOn(J, 2, -0.07 * u, g.waistY + 0.05 * u, g.bellyZ + 0.11 * u).slice(), at = (q) => b.map((v, i) => v + r[i] * q), R = tubeAt(K, -1, at(0.07), r, [0.1, -0.75, 0.6]), L = tubeAt(K, 1, at(0.225), r, [-0.25, -0.7, 0.62]); gripTo(J, -1, R, R, 1, 1, -0.7, -0.4, -0.7); gripTo(J, 1, L, L, 1, 1, 0.75, -0.7, -0.3); }
   else if (mode === 'flash') { torchHold(K, J, 1, _fP[24] - 0.03 * u, _fP[25] - 0.4 * u, _fP[26] + 0.3 * u, [0.05, -0.3, 0.95]); pocket(1); }
   else if (still) { /* arms hang */ }
   else if (st === 1) { pocket(1); pocket(-1); }
-  else if (st === 2) { const y = lerp(g.waistY, g.chestY, 0.42), z = Math.max(g.bellyZ, g.chestZ) + 0.035; hand(1, 2, -0.06 * u, y + 0.03, z + 0.035, 0.8, -0.7, -0.1, 0, -0.3); hand(-1, 2, -0.055 * u, y - 0.012, z + 0.005, 0.8, -0.7, -0.1, 0.05, -0.3); }
+  else if (st === 2) { /* arms folded: one hand on the other arm, one tucked under */ const y = lerp(g.waistY, g.chestY, 0.42), z = Math.max(g.bellyZ, g.chestZ) + 0.035; hand(1, 2, -0.09 * u, y + 0.03, z + 0.02, 0.6, -0.8, -0.1, -0.5, 0.45); hand(-1, 2, -0.07 * u, y - 0.012, z - 0.09, 0.6, -0.8, -0.1); }
   else if (st === 3) { pocket(q > 0 ? 1 : -1); }
 }
 const _fc = new THREE.Color();
 const WEAR = {
-  white: [0xc4c2b8], fifties: [0x6a2f30], rubber: [0xb08a22, 0xa07a1c, 0x5a6038], sweater: [0x8ea2ae, 0x74746f, 0x3a4152, 0x5a2a2c, 0x4a5444], khaki: [0x8a8270, 0x6a6250, 0x4c463a], plaid: [0x7a2620, 0x2c4632, 0x26334c, 0x5e4a30, 0x505052, 0x6e3524], puffer: [0x2c3a30, 0x242c3c, 0x4e2426, 0x403a32, 0x645030, 0x2a2a2a], wool: [0x26262a, 0x33302d, 0x4c4032, 0x2c3138, 0x40443c], canvas: [0x5a4c38, 0x444636, 0x4c443a],
+  white: [0xc4c2b8], fifties: [0x8c8474, 0x868376, 0x7a7e7c], full: [0x4c1c26, 0x1f3338, 0x3a2340], rubber: [0xb08a22, 0xa07a1c, 0x5a6038], sweater: [0x8ea2ae, 0x74746f, 0x3a4152, 0x5a2a2c, 0x4a5444], khaki: [0x8a8270, 0x6a6250, 0x4c463a], plaid: [0x7a2620, 0x2c4632, 0x26334c, 0x5e4a30, 0x505052, 0x6e3524], puffer: [0x2c3a30, 0x242c3c, 0x4e2426, 0x403a32, 0x645030, 0x2a2a2a], wool: [0x26262a, 0x33302d, 0x4c4032, 0x2c3138, 0x40443c], canvas: [0x5a4c38, 0x444636, 0x4c443a],
   thermal: [0x7a786f, 0x55606a, 0x5c5c54], blouse: [0x6e665c, 0x4c323a, 0x38424c, 0x84807a], lady: [0x4c2a2c, 0x303136, 0x5c4e40, 0x3a4650], jersey: [0x74746f, 0x3a4152, 0x5a2a2c],
   twill: [0x32302e, 0x403a32, 0x4c463a, 0x2a2d32], skirt: [0x323134, 0x40383a, 0x343840], bib: [0x3a4658, 0x34404e, 0x54442f], track: [0x2a2b30, 0x33363c], denim: [[1, 1, 1], [.7, .73, .8], [.5, .52, .58], [.82, .8, .78], [.36, .36, .37]],
 };
@@ -203,7 +203,7 @@ const RUBBER = { slicker: 1, arne: 1, molly: 1 };
 function folkTint(p, K) { // colours for the regions: 1 shirt or jacket, 2 trousers or skirt, 3 loose hair
   const c = (h, m) => { _fc.setHex(h); const v = RUBBER[K.id] ? 0.95 : 0.62, l = (_fc.r * 0.3 + _fc.g * 0.59 + _fc.b * 0.11) * (1 - v) + 0.004, q = m * 1.12; return [(_fc.r * v + l) * q, (_fc.g * v + l) * q, (_fc.b * v + l) * q]; }, k = p.seedA ?? Math.abs(Math.sin(p.scale * 971 + p.phase * 3)), of = (a, q) => a[Math.floor((k * q) % 1 * a.length)], h = 0.8 + 0.45 * ((k * 5.3) % 1), w = 1 + 0.12 * (((k * 9.1) % 1) - 0.5);
   if (p.mode === 'watch') return [[.03, .03, .035], [.03, .03, .035], [.05, .05, .055]];
-  const top = p.own && p.own.top ? p.top : of(WEAR[WORN[K.id]] || WEAR.plaid, 3.7), low = { coat: 'twill', oldman: 'twill', lady: 'twill', granny: 'skirt', overall: 'bib', runner: 'track', slicker: 'twill', arne: 'twill', molly: 'twill', lottie: 'twill', clear: 'khaki' }[K.id];
+  const top = p.own && p.own.top ? p.top : of(WEAR[WORN[K.id]] || WEAR.plaid, 3.7), low = { coat: 'twill', oldman: 'twill', lady: 'twill', granny: 'skirt', overall: 'bib', runner: 'track', slicker: 'twill', arne: 'twill', molly: 'twill', lottie: 'full', clear: 'khaki' }[K.id];
   if (K.id === 'tallman') return [[1, 1, 1], c(p.pants, 1.8), [1.02, 1, 0.97]]; return [c(top, 1.8), low ? c(of(WEAR[low], 7.3), 1.8) : of(WEAR.denim, 7.3), [h * w, h, h / w]];
 }
 function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so the browser turns it into fast code

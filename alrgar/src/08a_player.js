@@ -6,6 +6,7 @@
 //   Move the camera from outside (a shot, a save, the title) while CAM.mode is 'walk', and he stands there.
 // =====================================================================================
 const ME = new THREE.Vector3();
+const WADETINT = [[0.150, 0.118, 0.078], [0.60, 0.64, 0.72], [1, 1, 1]];   // jacket, jeans, hair
 const HERO = { p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, turn: 0, speed: 0, anim: 0, go: 0, ph: 0, acc: 0, bank: 0, dir: 0, view: TEST_MODE ? 2 : 0, cam: new THREE.Vector3(1e9, 0, 0), piv: new THREE.Vector3(), boom: 2.4, side: 0.4, aim: 0, aimOn: false, lens: 55, quiet: 9, look: 0, nod: 0, torch: 0, idle: 0, wind: 0, dt: 0.016, body: null, show: false, row: -1, hand: new THREE.Vector3(), beam: new THREE.Vector3(0, 0, 1), locked: false };
 const wrapA = (a) => { a = (a + Math.PI) % 6.283185307; return (a < 0 ? a + 6.283185307 : a) - Math.PI; };
 
@@ -43,7 +44,7 @@ function heroPose(p, K, t) {
 // ---------------------------------------------------------------- where he stands
 function heroAt(x, eyeY, z, yaw) {   // put down here: feet on whatever is under those eyes
   const H = HERO; lookStop(); ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = 0; H.idle = 0; H.toward = null; H.yaw = yaw; H.snap = true; if (H.view === 2 && CAM.mode === 'walk') camera.position.copy(ME); if (H.body) H.body.g = null;   // through his eyes the camera is where he is
-  if (!H.body) { H.body = { pos: H.p, yaw: 0, phase: 0, scale: 1, seedA: 0.4, kind: FOLK.on && FOLK.kinds.wade ? 'wade' : 'logger', mode: 'hero', pose: heroPose, tint: [[0.150, 0.118, 0.078], [0.60, 0.64, 0.72], [1, 1, 1]], hat: null, hours: [0, 24], top: 0x4a3c2c, pants: 0x2a3a5a, skin: 0xd8a888, hair: 0x33251b, look: 0 }; if (COLLIDERS[0].top === undefined) readWallTops(); }
+  if (!H.body) { H.body = { pos: H.p, yaw: 0, phase: 0, scale: 1, seedA: 0.4, kind: FOLK.on && FOLK.kinds.wade ? 'wade' : 'logger', mode: 'hero', pose: heroPose, tint: WADETINT, hat: null, hours: [0, 24], top: 0x4a3c2c, pants: 0x2a3a5a, skin: 0xd8a888, hair: 0x33251b, look: 0 }; if (COLLIDERS[0].top === undefined) readWallTops(); }
 }
 function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this circle
   const G = UNDER.firs; if (!G) return; const i0 = Math.floor((x - 2) / 9), i1 = Math.floor((x + 2) / 9), j0 = Math.floor((z - 2) / 9), j1 = Math.floor((z + 2) / 9);
@@ -177,11 +178,11 @@ function readPad(dt) {
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
 const ACTIONS = [], USE = { a: null, d: 0 };
 function findUse() {
-  let best = null, bd = 1e9; if (DRIVE.act) best = null; else if (DRIVE.on) best = Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null; else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0) + (a.later ? a.later() : 0); if (s < bd) { bd = s; best = a; } }
+  let best = null, bd = 1e9; if (DRIVE.act) best = null; else if (DRIVE.on) best = rideUse() || (Math.abs(DRIVE.u) < 2.5 && !DRIVE.out ? GETOUT : null); else if (CAM.mode === 'walk' && !TITLE.on && !HERO.locked) for (const a of ACTIONS) { const q = typeof a.at === 'function' ? a.at() : a.at; if (!q) continue; const dx = q.x - ME.x, dz = q.z - ME.z, d = Math.hypot(dx, dz); if (d > a.r || Math.abs(q.y - ME.y) > 2.4 || (a.on && !a.on())) continue; const s = d + (d > 0.7 ? 0.8 * (1 - (dx * -Math.sin(CAM.yaw) + dz * -Math.cos(CAM.yaw)) / d) : 0) + (a.later ? a.later() : 0); if (s < bd) { bd = s; best = a; } }
   const label = best ? (typeof best.label === 'function' ? best.label() : best.label) : ''; if (best !== USE.a || label !== USE.label) { USE.a = best; USE.label = label; const el = $('use'); el.classList.toggle('on', !!best); if (best) $('useText').textContent = label; }
 }
 const GETOUT = { label: 'Get out', run: () => driveOut() };
 function lightKey() { if (DRIVE.act && DRIVE.act.kind !== 'walk') return; if (DRIVE.on) carLights(); else flashKey(); }
-function useIt(by = 'key') { if (BOOT.on) return bootUse(); if (LOOKC.on) return lookDone(); if (DRIVE.act) return; if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (TALK.ask) return; if (USE.a && !HERO.locked) { if (USE.a.hold) holdStart(USE.a, by); else USE.a.run(); } }
+function useIt(by = 'key') { if (BOOT.on) return bootUse(); if (LOOKC.on) return lookDone(); if (DRIVE.act) return; if (DRIVE.on) { const a = rideUse(); if (a) a.run(); else if (!HERO.locked) driveOut(); return; } if (TALK.ask) return; if (USE.a && !HERO.locked) { if (USE.a.hold) holdStart(USE.a, by); else USE.a.run(); } }
 const VIEWS = ['Close behind', 'Further back', 'Through his eyes'], CARVIEWS = ['Behind the car', 'Further back', 'At the wheel'];
 function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (DRIVE.on) { H.snap = true; H.quiet = 9; showToast(CARVIEWS[H.view]); return; } if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }

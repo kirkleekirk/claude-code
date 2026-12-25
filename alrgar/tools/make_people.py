@@ -41,7 +41,7 @@ CAST = {
     'clear':   dict(cm=177, sex=1, age=36, mus=.48, wt=.46, ht=.55, skin='young_caucasian_male', outfit='male_casualsuit02', shoes='shoes04', top='jersey', pants='track', beard=0, hair=0x6a5034, hairmesh='short04', brow='eyebrow001', seed=149),
     'june':    dict(cm=167, sex=0, age=31, mus=.46, wt=.52, ht=.48, skin='young_caucasian_female2', outfit='female_elegantsuit01', shoes='shoes04', top='uniform', pants='skirt', apron=1, tights=(.32, .20, .13), hair=0x7a4a2c, hairmesh='rehmanpolanski_hair_bun_brown', brow='eyebrow008', seed=107, mild=.7, look={'mouth/mouth-angles-up': .45, 'head/head-age-decr': .2, 'eyebrows/eyebrows-angle-up': .25}),
     'runner':  dict(cm=171, sex=0, age=29, mus=.62, wt=.42, ht=.55, skin='young_caucasian_female2', outfit='male_casualsuit02', shoes='shoes05', top='jersey', pants='track', hair=0x8a6238, hairmesh='ponytail01', brow='eyebrow004', seed=118, mild=0.35, look={'mouth/mouth-angles-up': 0.3, 'eyebrows/eyebrows-angle-up': 0.4, 'head/head-oval': .3}),
-    'lottie':  dict(cm=164, sex=0, age=19, mus=.42, wt=.46, ht=.48, skin='young_caucasian_female', outfit='toigo_female_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', under=(.50, .46, .40), long=1.95, boxy=.4, hair=0x6e4a30, hairmesh='toigo_curled_under_bob', brow='eyebrow004', seed=1959, eyes='green', mild=.35, look={'head/head-oval': .5, 'head/head-age-decr': .4, 'mouth/mouth-angles-up': .4, 'eyebrows/eyebrows-angle-up': .4}),
+    'lottie':  dict(cm=164, sex=0, age=19, mus=.42, wt=.46, ht=.48, skin='young_caucasian_female', outfit='female_elegantsuit01', shoes='shoes04', top='blouse', pants='skirt', hem=1.34, full=.2, tights=(.42, .30, .23), hair=0x6e4a30, hairmesh='toigo_curled_under_bob', brow='eyebrow004', seed=1959, eyes='green', mild=.35, look={'head/head-oval': .5, 'head/head-age-decr': .4, 'mouth/mouth-angles-up': .4, 'eyebrows/eyebrows-angle-up': .4}),
     'molly':   dict(cm=131, sex=0, age=9, mus=.42, wt=.44, ht=.48, skin='young_caucasian_female', outfit='toigo_female_double-breasted_suit', shoes='shoes02', top='rubber', pants='twill', under=(.40, .38, .36), long=2.1, boxy=.8, hair=0x4a3826, hairmesh='long01', brow='eyebrow001', seed=31, eyes='blue', mild=.2, look={'head/head-round': .5, 'head/head-age-decr': .8, 'mouth/mouth-angles-up': .15, 'eyebrows/eyebrows-angle-up': .5}),
     'wade':    dict(cm=184, sex=1, age=37, mus=.62, wt=.52, ht=.60, prop=.2, long=1.55, crop=.011, tune={'nose/nose-scale-depth-decr': .45, 'nose/nose-hump-decr': .5}, cell=1280, skin='middleage_caucasian_male', outfit='male_casualsuit05', shoes='shoes01', top='field', pants='denim', under=(.085, .10, .125), beard=.5, hair=0x463426, hairmesh='short04', brow='eyebrow012', seed=67, eyes='grey'),
     'tallman': dict(cm=188, sex=1, age=55, mus=.60, wt=.68, ht=.62, skin='middleage_caucasian_male', outfit='male_casualsuit05', shoes='shoes04', top='duty', pants='twill', law=1, under=(.31, .235, .145), tie=(.040, .026, .018), stache=1, roots=.92, hair=0x8f8a80, hairmesh='short04', brow='eyebrow012', seed=211, eyes='grey'),
@@ -244,6 +244,13 @@ def build(name):
         for sg, sd in ((1, 'L'), (-1, 'R')):
             m = legs & (V[:, 0] * sg > 0); a, b = J1[f'upperleg01.{sd}____head'], J1[f'lowerleg01.{sd}____head']; t = np.clip((a[1] - V[m, 1]) / (a[1] - b[1]), 0, 1); c = a[[0, 2]] + (b - a)[[0, 2]] * t[:, None]; V[np.ix_(m, [0, 2])] = c + (V[np.ix_(m, [0, 2])] - c) * (1 - .17 * ss(hem - .03, hem + .07, V[m, 1]))[:, None]
         go = legs[f['T']].all(1) & (V[f['T'], 1] > hem + .15).all(1); print('  hem %.2f' % hem, 'trouser faces under the coat dropped', int(go.sum())); f['T'] = f['T'][~go]; f['U'] = f['U'][~go]
+    if o['outfit'] == 'female_elegantsuit01':      # the skirt: its hem has a point in front and behind (a pleat drawn into the cloth); cut it level, and make it as long and as wide as it is worn
+        f = fits['outfit']; isl = components(len(f['uv']), np.concatenate([f['U'][:, [0, 1]], f['U'][:, [1, 2]]]))[f['U'][:, 0]]; V = f['V']; J1 = {k: P[v].mean(0) for k, v in bm['joints'].items()}; wy, cy, ky = J1['spine05____head'][1] + .05, J1['upperleg01.L____head'][1], J1['lowerleg01.L____head'][1]; sk = np.zeros(len(V), bool)
+        for k in np.unique(isl):
+            v = np.unique(f['T'][isl == k]); a, b = V[v, 1].min(), V[v, 1].max()
+            if a < cy - .15 and b < wy + .2: sk[v] = True
+        i = np.where(sk)[0]; c = np.array([0, J1['upperleg01.L____head'][2]]); an = np.floor((np.arctan2(V[i, 0], V[i, 2] - c[1]) + np.pi) / (2 * np.pi) * 16).astype(int) % 16; hem = float(np.median([V[i[an == q], 1].min() for q in np.unique(an)])); was = V[i, 1].min(); V[i, 1] = np.maximum(V[i, 1], hem); m = o.get('hem', 1); t = np.clip((cy - V[i, 1]) / (cy - hem), 0, 1); V[i, 1] -= t * (cy - hem) * (m - 1)
+        V[np.ix_(i, [0, 2])] = c + (V[np.ix_(i, [0, 2])] - c) * (1 + o.get('full', 0) * t ** 1.3)[:, None]; print('  skirt: %d corners, hem %.2f (point at %.2f), knee %.2f, worn to %.2f' % (len(i), hem, was, ky, V[i, 1].min()))
     if o.get('long'):
         f = fits['outfit']; isl = components(len(f['uv']), np.concatenate([f['U'][:, [0, 1]], f['U'][:, [1, 2]]]))[f['U'][:, 0]]; V = f['V']; J1 = {k: P[v].mean(0) for k, v in bm['joints'].items()}; wy, cy, ky = J1['spine05____head'][1] + .05, J1['upperleg01.L____head'][1], J1['lowerleg01.L____head'][1]; low = np.zeros(len(V), bool)
         for k in np.unique(isl):
@@ -392,7 +399,7 @@ def material(o, c, waist, crotch):
     if o['outfit'] == 'male_worksuit01': return 'overall' if b > r * 1.25 else 'metal' if c['area'] < .004 else 'thermal'
     if o['outfit'] == 'male_casualsuit02': return 'track' if c['y'][1] < waist + .2 and c['y'][0] < crotch else 'jersey'
     if o.get('apron'): return 'uniform'
-    if o['outfit'] == 'female_elegantsuit01': return 'blouse' if r > g * 1.2 or c['y'][1] > waist + .2 else 'skirt'
+    if o['outfit'] == 'female_elegantsuit01': return 'blouse' if (r > g * 1.2 and c['y'][1] > waist - .02) or c['y'][1] > waist + .2 else 'skirt'
     if o['outfit'].startswith('toigo'):
         if c['y'][1] < waist + .2 and c['y'][0] < crotch - .15: return 'twill'
         if '_male' in o['outfit'] and c['x'] < .03 and .002 < c['area'] < .008 and g > r: return 'tie'

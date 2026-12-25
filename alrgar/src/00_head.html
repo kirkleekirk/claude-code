@@ -66,14 +66,14 @@
   #zone.show { opacity:1; }
   @media (pointer:fine) { body.armed #zone { bottom:76px; } }
   @media (pointer:coarse) { #zone { bottom:calc(224px + env(safe-area-inset-bottom)); } #zone .z1 { font-size:min(7vw,28px) !important; line-height:1.15; } #zone .z2 { font-size:min(3.2vw,12px) !important; margin-top:0 !important; } }   /* clear of the thumb buttons */
-  @media (pointer:coarse) { body.drive #zone { bottom:calc(258px + env(safe-area-inset-bottom)); } body.drive #use { bottom:max(15%, calc(182px + env(safe-area-inset-bottom))); } }
+  @media (pointer:coarse) { body.drive #zone { left:20px; right:auto; max-width:210px; text-align:left; bottom:calc(20px + env(safe-area-inset-bottom)); } body.drive #use { bottom:max(15%, calc(182px + env(safe-area-inset-bottom))); } }
   #zone .z1 { font-size:min(7vw,34px); font-style:italic; color:#f0eadc; }
   #zone .z2 { font-size:min(3.6vw,15px); letter-spacing:.22em; text-transform:uppercase; color:#b7b0a0; margin-top:2px; font-family: Georgia, serif; }
   @media (max-width:1100px) { #zone.show ~ #hint { opacity:0 !important; transition:opacity .4s !important; } }   /* one thing at a time in that corner */
   #hint { position:absolute; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%);
     font: 12px/1.4 Georgia, serif; color:#a9a294; text-shadow:0 1px 3px #000; letter-spacing:.06em; opacity:.85; text-align:center; white-space:nowrap; }
-  #toast { position:absolute; left:50%; top:22%; transform:translateX(-50%); font-family:'Bebas Neue', Impact, sans-serif;
-    font-size:min(9vw,44px); letter-spacing:.12em; color:#efe9dc; opacity:0; transition:opacity .6s; text-shadow:0 2px 12px #000; }
+  #toast { position:absolute; left:50%; top:22%; transform:translateX(-50%); width:max-content; max-width:88vw; text-align:center; font-family:'Bebas Neue', Impact, sans-serif;
+    font-size:min(8vw,42px); line-height:1.12; letter-spacing:.1em; color:#efe9dc; opacity:0; transition:opacity .6s; text-shadow:0 2px 12px #000; }
   #toast.show { opacity:1; }
   #subs { position:absolute; left:50%; bottom:calc(8.5% + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:min(720px,78vw); text-align:center; font:500 calc(clamp(16px,1.55vw,23px) * var(--subs,1))/1.34 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#f1ede2;
     text-shadow:0 1px 2px #000, 0 0 6px rgba(0,0,0,.95), 0 0 14px rgba(0,0,0,.6); opacity:0; transition:opacity .18s; text-wrap:balance; } #subs.on { opacity:1; } #subs b { color:#e2b45c; font-weight:600; margin-right:.5em; } #subs b::after { content:':'; }
