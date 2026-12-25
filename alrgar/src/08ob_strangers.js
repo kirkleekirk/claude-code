@@ -73,9 +73,10 @@ function strangerProps(mk, turn, box, all, c) {   // from workProps
   return { ...meetProps(mk, turn, box, all, c), shoe: mk(shoe, 9), hurricane: mk(hurricane, 2), spade: mk(spade, 1) };
 }
 function buildStrangers() {
-  buildArne(); buildLois(); buildLyle(); buildMeetings(); buildSightings(); if (CASES.dock) CASES.lamp = addAnchor({ pos: new THREE.Vector3(CASES.dock.x + 0.75, CASES.dock.y + 0.6, CASES.dock.z - 1.5), color: new THREE.Color(1, 0.58, 0.22), power: 13, distance: 9, glow: 0.05, kind: 'lamp', group: 'blink', level: 0, flicker: 0.12 });
+  buildArne(); buildLois(); buildLyle(); buildMeetings(); buildSightings(); buildSalt(); if (CASES.dock) CASES.lamp = addAnchor({ pos: new THREE.Vector3(CASES.dock.x + 0.75, CASES.dock.y + 0.6, CASES.dock.z - 1.5), color: new THREE.Color(1, 0.58, 0.22), power: 13, distance: 9, glow: 0.05, kind: 'lamp', group: 'blink', level: 0, flicker: 0.12 });
 }
 function strangerStep(dt) {
+  saltStep(dt);
   meetStep(dt);
   const N = NIGHT; loisStep(dt); lyleStep(dt); if (CASES.lamp) CASES.lamp.level = caseAt('arne') === 3 ? LOOK.night : 0;
   if (N.id) { if (N.id === 'arne') arneNight(dt); return; } if (TALK.L || HERO.locked || DRIVE.on || HP.out || TITLE.on) return;

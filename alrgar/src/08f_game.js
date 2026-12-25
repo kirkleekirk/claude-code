@@ -2,7 +2,7 @@
 // GAME — what has happened so far, and keeping it: the day, the pages of the Ledger, what Wade carries, and the save.
 // It saves by itself when something is written down, when the page is put away and every two minutes; by hand: go to bed.
 // =====================================================================================
-const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1, cells: 1 }, cash: 43, nerve: 100, health: 100, cell: 1, tips: {}, arms: newArms(), trunk: newTrunk(), law: newLaw(), trust: 30, folk: {} });   // seen[id] = [day, hour, which page it was]
+const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1, cells: 1, sack: 3 }, cash: 43, nerve: 100, health: 100, cell: 1, tips: {}, arms: newArms(), trunk: newTrunk(), law: newLaw(), trust: 30, folk: {}, salted: {}, lamp: 0 });   // seen[id] = [day, hour, which page it was]
 const GAME = newGame();
 const SAVE = { key: 'alrgar.save', v: 1, on: !TEST_MODE || QS.get('save') === '1', next: 120, look: 0, at: 0, found: null, placed: false, up: [] };   // up[n] makes a save of version n into one of version n + 1
 const DAY0 = Date.UTC(1996, 9, 12), DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHNAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

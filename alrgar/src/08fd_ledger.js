@@ -90,9 +90,9 @@ function noteHurry() { const N = CARD; if (!N.on || N.done) return false; if (N.
 function noteAway() { const N = CARD; if (!N.on) return; N.on = false; $('note').classList.remove('on'); $('lookHint').classList.remove('on'); setTimeout(() => { if (!N.on) $('note').classList.add('hidden'); }, 420); GAME.read = Math.max(GAME.read, GAME.seen[N.id] ? GAME.seen[N.id][2] : 0); paperSound(0.9); }
 
 // ---------------------------------------------------------------- what he takes with him
-const TAKES = { key: () => DRIFT.nine, tape: () => DRIFT.nine, gun: () => CABIN.room };
+const TAKES = { key: () => DRIFT.nine, tape: () => DRIFT.nine, gun: () => CABIN.room, sack: () => CABIN.room };
 function takeThing(id) { if (GAME.took[id]) return; GAME.took[id] = 1; TAKES[id]().away(id); if (id === 'gun') { gunFound(); gunSound('open', 'gun'); } else takeSound(id); ledgerStale(); }
-function takenAway() { for (const id of Object.keys(TAKES)) { const R = TAKES[id](); if (R && R.away) R.away(id, !!GAME.took[id]); } }   // after a save has been read, or a new game begun
+function takenAway() { for (const id of Object.keys(TAKES)) { const R = TAKES[id](); if (R && R.away) R.away(id, !!GAME.took[id]); } if (SALT.mesh) saltBack(); }   // after a save has been read, or a new game begun
 
 // ---------------------------------------------------------------- paper, pen, a key. They go past the master volume: the world is turned down while the book is open
 function nearOut(v, of = 'vWorld') { const g = gn(v * loudNow() * volOf(of)); g.connect(AUDIO.lim || AUDIO.ctx.destination); return g; }

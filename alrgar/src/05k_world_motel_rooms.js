@@ -70,7 +70,7 @@ function buildRoom9(F, y0) {
   dinerMesh(new THREE.PlaneGeometry(1.5, 1.12), M.glassMat, RF, WX, 1.52, -0.08, 0, false).renderOrder = 3;
   // salt, lain along the door's threshold and the window sill. The window line is broken.
   dinerMesh(new THREE.PlaneGeometry(1.1, 0.07).rotateX(-Math.PI / 2), R.saltDoor, RF, DX, 0.03, -0.12, 0.0, false);
-  dinerMesh(new THREE.PlaneGeometry(1.5, 0.07).rotateX(-Math.PI / 2), R.saltWin, RF, WX, 0.968, -0.1, 0.0, false);
+  R.gap = [WX, 0.968, -0.1]; R.gapMesh = dinerMesh(new THREE.PlaneGeometry(1.5, 0.07).rotateX(-Math.PI / 2), R.saltWin, RF, WX, 0.968, -0.1, 0.0, false);
   // ---------- the door: a leaf on its hinge at the room's side, ajar, swinging wide when someone comes near
   { const pv = hingedDoor(RF, 1.7, 0, -0.04, 1.08, 2.1, (db, w, h) => { const dc = C(MC.teal), br = C(0x9a7a3c), M2 = new MeshBits(), b = (sx, sy, sz, x, y, z, c) => db.add(boxGeo(sx, sy, sz), x, y, z, 0, c);
       b(w, h, 0.044, -w / 2, h / 2, 0, dc); for (const s of [-1, 1]) { for (const [y0, y1] of [[0.28, 0.9], [1.12, 1.96]]) for (const [a, c, u, v] of [[-w + 0.14, -0.14, y0, y0 + 0.022], [-w + 0.14, -0.14, y1 - 0.022, y1], [-w + 0.14, -w + 0.162, y0, y1], [-0.162, -0.14, y0, y1]]) b(c - a, v - u, 0.01, (a + c) / 2, (u + v) / 2, s * 0.026, dc.clone().multiplyScalar(0.8));   // mouldings on both faces

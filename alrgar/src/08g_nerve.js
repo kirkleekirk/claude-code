@@ -12,7 +12,7 @@ const CELL_LIFE = 720;   // seconds of light in a set of batteries: six hours in
 
 function buildEerie() {
   const night = () => LOOK.night > 0.7, add = (r, k, at) => EERIE.push({ r, k, at }), hour = (a, b) => STATE.hour > a && STATE.hour < b, bath = MOTEL.R9.F.P(0.1, 1.2, -6), grave = CEMETERY.F.P(0, 0, 0), pay = DINER.phone;
-  add(64, 0.45, () => (PEOPLE.watcher?.active ? PEOPLE.watcher.pos : null)); add(60, 0.75, () => (CABIN.eye?.on ? CABIN.eyes.position : null)); add(11, 0.4, () => (CABIN.told > 15 && CABIN.in ? CABIN.pos : null)); add(7, 0.5, () => (MOTEL.shower.on > 0.2 ? bath : null));
+  add(64, 0.45, () => (PEOPLE.watcher?.active ? PEOPLE.watcher.pos : null)); add(60, 0.75, () => (CABIN.eye?.on ? CABIN.eyes.position : null)); add(11, 0.4, () => (CABIN.told > 15 && CABIN.in && !saltAll() ? CABIN.pos : null)); add(7, 0.5, () => (MOTEL.shower.on > 0.2 ? bath : null));
   add(50, 0.16, () => (night() ? grave : null)); add(24, 0.34, () => (night() ? FERRY.end : null)); add(26, 0.34, () => (hour(2.6, 3.25) ? RUIN.F.P(0, 1, 0) : null)); add(24, 0.3, () => (MYST.ring > 0 && night() ? pay : null)); add(46, 0.13, () => (night() ? MILL.pos : null));
   add(12, 0.36, () => { if (!hour(0.5, 4.5)) return null; let b = null, d = 144; for (const c of CROWS) { const q = (c.x - ME.x) ** 2 + (c.z - ME.z) ** 2; if (q < d) { d = q; b = c; } } return b && NERVE.at.set(b.x, ME.y, b.z); });
 }

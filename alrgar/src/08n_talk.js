@@ -52,10 +52,10 @@ const askPad = (hit) => { if (!TALK.ask) return false; for (const [b, i] of [[2,
 
 // ---------------------------------------------------------------- holding the button down: an ACTION with `hold: seconds` runs when the ring is full. `during(k, dt)` is called while it fills; walking off or letting go stops it (`stop`)
 const HOLD = { a: null, t: 0, by: '', k: 0 };
-function holdStart(a, by = 'key') { if (HANDY.kind) return false; if (GUN.id || GUN.want) { gunAway(() => { if (USE.a === a && holdDown(by)) holdStart(a, by); }); return true; } if (a.stand) walkTo({ ...a.stand, max: 3 }); HOLD.a = a; HOLD.t = 0; HOLD.by = by; HOLD.p = [ME.x, ME.z]; a.start?.(); $('use').classList.add('held'); return true; }
+function holdStart(a, by = 'key') { if (HANDY.kind) return false; if (GUN.id || GUN.want) { gunAway(() => { if (USE.a === a && holdDown(by)) holdStart(a, by); }); return true; } if (a.work && HERO.view === 2 && CAM.mode === 'walk') { WORK.eyes = true; viewTo(0); } if (a.stand) walkTo({ max: 3, ...a.stand }); HOLD.a = a; HOLD.t = 0; HOLD.by = by; HOLD.p = [ME.x, ME.z]; a.start?.(); $('use').classList.add('held'); return true; }
 const holdDown = (by) => (by === 'key' ? CAM.keys.KeyE : by === 'pad' ? PAD.was[2] : by === 'touch' ? HOLD.finger : true);
 function holdEnd(done = false) { const H = HOLD, a = H.a; if (!a) return; if (a.stand) HERO.goal = null; H.a = null; $('use').classList.remove('held'); $('use').style.setProperty('--k', 0); if (done) a.run(); else a.stop?.(); }
 function holdStep(dt) {
   const H = HOLD, a = H.a; workStep(dt); if (!a) return; if (HERO.goal) H.p = [ME.x, ME.z]; if (!holdDown(H.by) || HERO.locked || MENU.on || (USE.a !== a && !TEST_MODE) || Math.hypot(ME.x - H.p[0], ME.z - H.p[1]) > 0.5) return holdEnd();
-  if (HERO.goal) return; const sec = typeof a.hold === 'function' ? a.hold() : a.hold; H.t += dt; H.k = Math.min(1, H.t / sec); $('use').style.setProperty('--k', H.k.toFixed(3)); a.during?.(H.k, dt); if (H.t >= sec) holdEnd(true);
+  if (HERO.goal) return; const sec = typeof a.hold === 'function' ? a.hold() : a.hold; H.t += dt; H.k = a.prog ? a.prog() : Math.min(1, H.t / sec); $('use').style.setProperty('--k', H.k.toFixed(3)); a.during?.(H.k, dt); if (a.prog ? H.k >= 1 || H.t > 14 : H.t >= sec) holdEnd(true);
 }

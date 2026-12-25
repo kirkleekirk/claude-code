@@ -10,12 +10,13 @@ const STOCK = [
   { id: 'buck', name: 'Buckshot, five shells', price: 3, n: 5, hint: 'Shotgun. The dead do not mind it.', say: 'For deer. I\u2019m writing down deer.' },
   { id: 'rev', name: '.38 Special, six', price: 5, n: 6, hint: 'For the revolver.', say: 'Six is what comes in the box. It\u2019s never the right number.' },
   { id: 'flare', name: 'Flares, two', price: 6, n: 2, hint: 'For the flare gun.', say: 'Point the red end at the sky. God can take a joke.' },
+  { id: 'sack', name: 'Sack of salt', price: 5, n: 6, hint: 'Six lines on the ground. The dead do not cross one.', say: 'Doors first. Then windows. Then whatever you\u2019re still afraid of.' },
   { id: 'cells', name: 'Batteries', price: 3.5, n: 1, hint: 'One set, for the flashlight.', say: 'They all come back for batteries. The ones who come back.' },
 ];
 const ROOKHI = ['You don\u2019t have to tell me what it\u2019s for.', 'Rope, nails, shells and salt. In that order, most weeks.', 'Mind the bell. It\u2019s older than the building.', 'This week you buy one bag of salt and get one bag of salt.'];
-const rookOpen = () => isOnHours(STATE.hour, [8, 21]), rookHas = (g) => (g.id === 'cells' ? GAME.have.cells || 0 : GAME.arms.n[g.id]), rookRoom = (g) => (g.id === 'cells' ? 4 - rookHas(g) : pocketRoom(g.id)) >= g.n;
+const rookOpen = () => isOnHours(STATE.hour, [8, 21]), rookHas = (g) => (g.id === 'cells' || g.id === 'sack' ? GAME.have[g.id] || 0 : GAME.arms.n[g.id]), rookRoom = (g) => (g.id === 'cells' ? 4 - rookHas(g) : g.id === 'sack' ? 12 - rookHas(g) : pocketRoom(g.id)) >= g.n;
 function rookBuy(g) {
-  if (!rookRoom(g)) ROOK.say = g.id === 'cells' ? 'Four is plenty. It gets light in the morning. Mostly.' : 'You\u2019ll rattle. Put some in the car and come back.'; else if (!pay(priceOf(g.price))) ROOK.say = 'I took a vow of poverty once. I\u2019m not taking yours.'; else { if (g.id === 'cells') { GAME.have.cells = rookHas(g) + 1; ROOK.cells = true; } else GAME.arms.n[g.id] += g.n; ROOK.say = g.say; if (g.id !== 'cells') bootSound('shells', 4); ledgerStale(); } menuBuild();
+  if (!rookRoom(g)) ROOK.say = g.id === 'cells' ? 'Four is plenty. It gets light in the morning. Mostly.' : g.id === 'sack' ? 'That\u2019s a lot of doors. Use some first.' : 'You\u2019ll rattle. Put some in the car and come back.'; else if (!pay(priceOf(g.price))) ROOK.say = 'I took a vow of poverty once. I\u2019m not taking yours.'; else { if (g.id === 'cells') { GAME.have.cells = rookHas(g) + 1; ROOK.cells = true; } else if (g.id === 'sack') { GAME.have.sack = rookHas(g) + g.n; saltSound('sack', ME); } else GAME.arms.n[g.id] += g.n; ROOK.say = g.say; if (SHELLS[g.id] || g.id === 'rev' || g.id === 'flare') bootSound('shells', 4); ledgerStale(); } menuBuild();
 }
 const ROOKPAGES = [
   ['rook', () => 'Rook\u2019s counter', () => [{ k: 'html', html: `<div class="mRook"><p>\u201c${ROOK.say}\u201d</p><span>${cashText(GAME.cash)} on you</span></div>` },

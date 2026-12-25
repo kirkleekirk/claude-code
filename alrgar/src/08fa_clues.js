@@ -16,7 +16,7 @@ function buildClues() {
   A('tape', { on: () => !GAME.took.tape, at: m('cassette'), look: lookIn(R9, [1.56, 1.02, -4.28], [1.84, 0.64, -4.53], 36), ev: -1.3, label: 'Look at the tape' });
   A('page', { at: m('page'), look: lookIn(R9, [1.52, 1.1, -4.4], [1.808, 0.6, -4.409], 34), ev: -1.7, label: 'Read the note' });
   A('key', { on: () => !GAME.took.key, at: m('tag'), look: lookIn(R9, [1.52, 1.66, -1.28], [2.1, 1.61, -1.35], 36), label: 'Look at the key' });
-  A('book', { at: m('notebook'), look: lookIn(R9, [-0.42, 1.36, -1.72], [-0.72, 0.74, -1.18], 44), label: 'Look at his notes' });
+  A('book', { at: m('notebook'), look: lookIn(R9, [-0.42, 1.36, -1.92], [-0.72, 0.74, -1.38], 44), label: 'Look at his notes' });
   A('mirror', { at: m('mirror'), look: lookIn(R9, [0.32, 1.62, -5.3], [0.2, 1.56, -6.4], 46), label: 'Look at the mirror' });
   { const T = MOTEL.truck, P = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(T.m); A('truck', { at: T.tail, r: 2.2, look: () => [P(0.42, 1.42, -4.1), P(-0.05, 0.86, -2.6), 42], label: 'Look at the tailgate', dim: 1 }); }
   // ---- the diner
@@ -26,7 +26,7 @@ function buildClues() {
   // ---- his cabin
   A('frames', { at: CF.P(2.0, 1.5, 1.7), r: 2.0, look: lookIn(CF, [0.25, 1.56, 1.5], [2.5, 1.56, 1.75], 48), label: 'Look at the pictures', dim: 1 });
   A('gun', { at: clueAt(CABIN.clues, 'oldtestament'), r: 1.7, look: lookIn(CF, [-0.86, 1.22, 0.86], [-1.62, 0.28, 0.85], 46), label: 'Look in the footlocker', dim: 1 });
-  A('radio', { at: CF.P(-1.29, 0.9, 3.6), r: 1.7, look: lookIn(CF, [-0.72, 1.44, 2.96], [-1.32, 0.8, 3.62], 44), label: 'Look at the radio', dim: 1 });
+  A('radio', { at: CF.P(-1.29, 0.9, 3.3), r: 1.7, look: lookIn(CF, [-0.72, 1.44, 2.66], [-1.32, 0.8, 3.32], 44), label: 'Look at the radio', dim: 1 });
   A('dial', { at: clueAt(CABIN.clues, 'phone'), r: 1.5, look: lookIn(CF, [1.52, 1.14, 3.24], [1.88, 0.775, 3.29], 34), label: 'Look at the telephone', dim: 1 });
   A('prints', { at: CF.P(...CLUE_PORCH[1]), r: 2.4, on: () => CABIN.prints && CABIN.prints.visible, look: lookIn(CF, CLUE_PORCH[0], CLUE_PORCH[1], 48), label: 'Look at the steps', dim: 1 });
   A('eyes', { auto: true, look: () => [ME.clone(), CABIN.eyes.position.clone(), 30] });
