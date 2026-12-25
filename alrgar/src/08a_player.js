@@ -22,18 +22,19 @@ function heroPose(p, K, t) {
   // ---- body: into the speed, into the bend, and against each other from hip to shoulder
   const lean = m * (0.02 + 0.06 * run + 0.075 * spr) + clamp(H.acc * 0.022, -0.1, 0.12), bank = H.bank, ly = H.look, lp = H.nod, tw = (0.075 + 0.05 * run + 0.05 * spr) * A, aim = H.aim;
   fRot(0, lean * 0.35, -tw * cs + 0.05 * q + ly * 0.06 * rest, 0.035 * A * sn * (1 - 0.4 * run) + 0.05 * q + bank * 0.5);
-  fRot(1, 0.02 + lean * 0.4, tw * 0.8 * cs + ly * 0.12, -0.03 * A * sn - 0.045 * q + bank * 0.35);
-  fRot(2, 0.025 + lean * 0.35 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch), -0.02 * A * sn - 0.02 * q + bank * 0.15);
-  fRot(3, 0.02 - lean * 0.35 - lp * 0.25, ly * 0.24 - tw * 0.6 * cs, -bank * 0.4);
-  fRot(4, -0.02 - lean * 0.6 - lp * 0.45 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest, 0.015 * q - bank * 0.4);
+  fRot(1, 0.02 + lean * 0.4, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
+  fRot(2, 0.025 + lean * 0.35 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
+  fRot(3, 0.02 - lean * 0.35 - lp * 0.25 + 2 * GUN.bn, ly * 0.24 - tw * 0.6 * cs - GUN.by * 0.5, -bank * 0.4 + GUN.br * 0.4);
+  fRot(4, -0.02 - lean * 0.6 - lp * 0.45 - GUN.bn + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), lag = Math.cos((ph + (L ? 0 : 0.5) - 0.045) * 6.2832), a = L ? 5 : 8, swing = lerp(0.29, 0.5, run) + 0.2 * spr, back = 0.1 + lean * 0.6, out = run * (0.5 + 0.5 * sw);   // out: a runner's hand passes the hip on the outside and comes in only in front
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.03 * run + 0.42 * out) * s * m, (-0.055 - 0.015 * rest - 0.13 * run - 0.05 * out) * s, true);
     fRot(a + 1, -lerp(0.2 + 0.05 * q * s, lerp(0.26 + 0.15 * (1 - lag) * Math.min(1, A), 1.5 - 0.16 * lag + 0.1 * spr, run), m), (-0.12 + 0.3 * out) * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
   fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
-  if (H.torch > 0.003) { const S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.04 * u, fz = (0.27 + 0.05 * aim) * u, fy = (-0.42 + 0.1 * aim + 0.13 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run), cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), b = H.beam;
-    torchHold(K, J, smooth(0, 1, H.torch), _fP[S] - rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] + rx * n + fz * c, [b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy]); }
+  if (H.torch > 0.003 && GUN.side < 0.8) { const g = GUN.side, S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.04 * u, fz = (0.27 + 0.05 * aim) * u, fy = (-0.42 + 0.1 * aim + 0.13 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run), cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), b = H.beam;
+    const P = torchPass([_fP[S] - rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] + rx * n + fz * c], K, u, smooth(0, 0.5, g)); torchHold(K, J, smooth(0, 1, H.torch) * (1 - smooth(0.5, 0.8, g)), P[0], P[1], P[2], [b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy]); }
   if (run > 0) for (let i = 0; i < 2; i++) FOLK.hold[i] = Math.max(FOLK.hold[i], 1.15 * run * m);   // half-closed fists at a run
+  if (GUN.id || GUN.side > 0) gunPose(K, u, run);   // 08hb_gun_hands.js
   if (HANDY.kind) handyPose(K, u);   // a cigarette, a cup: 08gc_handy.js
 }
 
@@ -108,7 +109,7 @@ function heroCamera(dt) {
   // ---- on a touch screen or a pad the camera comes round behind him by itself, as long as the thumb leaves it alone
   H.quiet += dt; if (C.soft && H.quiet > 1.1 && H.speed > 0.6 && !H.aimOn) { const d = wrapA(H.yaw + Math.PI - C.yaw); C.yaw += Math.sin(d) * 1.05 * dt * Math.min(1, H.speed / 2.2) * smooth(1.1, 2, H.quiet); C.pitch += (-0.1 - C.pitch) * dt * 0.35 * smooth(1.1, 2.5, H.quiet); }
   const lens = lerp(55, 41, a) + 3 * run; if (Math.abs(lens - H.lens) > 0.01) { H.lens = lerp(H.lens, lens, H.snap ? 1 : ex(7)); camera.fov = H.lens; camera.updateProjectionMatrix(); }
-  const wide = Math.tan(H.lens * Math.PI / 360) * camera.aspect; const dist = lerp(H.view === 1 ? 4.0 : 2.75, 1.45 + 0.5 * tall, a) + 0.35 * run + tall * (1 - a) * 0.6, side = Math.min(lerp(H.view === 1 ? 0.5 : 0.5, 0.46, a), dist * wide * 0.4) * (STATE.indoor ? 0.75 : 1), tight = 1 - smooth(0.5, 1.25, H.boom), up = lerp(1.6, 1.62, a) + (H.view === 1 ? 0.12 : 0) - 0.04 * run + 0.1 * tight;   // squeezed against a wall it looks past his shoulder
+  const wide = Math.tan(H.lens * Math.PI / 360) * camera.aspect; const dist = lerp(H.view === 1 ? 4.0 : 2.75, 1.45 + 0.5 * tall, a) + 0.35 * run + tall * (1 - a) * 0.6, side = Math.min(lerp(H.view === 1 ? 0.5 : 0.5, 0.46, a), dist * wide * 0.4) * (STATE.indoor ? 0.75 : 1) + 0.13 * tall * GUN.aim, tight = 1 - smooth(0.5, 1.25, H.boom), up = lerp(1.6, 1.62, a) + (H.view === 1 ? 0.12 : 0) - 0.04 * run + 0.1 * tight;   // squeezed against a wall it looks past his shoulder
   const k = H.snap ? 1 : ex(13); H.piv.x = lerp(H.piv.x, H.p.x, k); H.piv.z = lerp(H.piv.z, H.p.z, k); H.piv.y = lerp(H.piv.y, H.p.y, H.snap ? 1 : ex(8)); H.side = lerp(H.side, lerp(side, 0.52, tight), H.snap ? 1 : ex(6));
   const cp = Math.cos(C.pitch), fx = -Math.sin(C.yaw) * cp, fy = Math.sin(C.pitch), fz = -Math.cos(C.yaw) * cp, rx = Math.cos(C.yaw), rz = -Math.sin(C.yaw), y0 = H.piv.y + up + 0.012 * run * Math.cos(H.ph * 12.566);
   let q = boomClear(H.p.x, y0, H.p.z, H.piv.x, y0, H.piv.z, 0.2); const ax = lerp(H.p.x, H.piv.x, q), az = lerp(H.p.z, H.piv.z, q); q = boomClear(ax, y0, az, ax + rx * H.side, y0, az + rz * H.side, 0.2); const sx = ax + rx * H.side * q, sz = az + rz * H.side * q;
@@ -148,7 +149,7 @@ function heroTooClose() { const dx = camera.position.x - HERO.p.x, dz = camera.p
 function drawHero(t) {   // from updatePeople, among the others
   const H = HERO; if ((DRIVE.on || (DRIVE.act && DRIVE.act.kind !== 'walk')) && CAM.mode === 'walk' && !TITLE.on) { H.row = -1; wadeAtWheel(t); return; } if (!H.show || !H.body || TITLE.on || (CAM.mode === 'walk' && (H.view === 2 || heroTooClose() || lookHides()))) { H.row = -1; return; } H.body.yaw = H.yaw; H.body.phase = (H.ph % 1) * 6.2832; H.body.moving = H.go > 0.3;
   if (!FOLK.on) { drawPerson(H.body, t); H.hand.set(H.p.x + Math.sin(H.yaw) * 0.4, H.p.y + 1.15, H.p.z + Math.cos(H.yaw) * 0.4); return; }
-  H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); { const K = FOLK.kinds[H.body.kind], u = K.h / 1.75, c = GRIP.tube; heroBone(10, K.J[30] - c[0] * u, K.J[31] + c[1] * u, K.J[32] + c[2] * u, H.hand); }
+  H.row = FOLK.used; drawFolk(H.body, t, H.p.distanceToSquared(camera.position)); { const K = FOLK.kinds[H.body.kind], u = K.h / 1.75, c = GRIP.tube; if (GUN.side > 0.5) heroBone(7, K.J[21] + c[0] * u, K.J[22] + c[1] * u, K.J[23] + c[2] * u, H.hand); else heroBone(10, K.J[30] - c[0] * u, K.J[31] + c[1] * u, K.J[32] + c[2] * u, H.hand); gunDraw(K); }
   if (H.torch > 0.35) { _tA.copy(H.beam); _tB.set(0, 1, 0).cross(_tA).normalize(); const up = _hw.crossVectors(_tA, _tB); _tM.makeBasis(_tB, up, _tA).setPosition(H.hand.x - _tA.x * 0.095, H.hand.y - _tA.y * 0.095, H.hand.z - _tA.z * 0.095); drawTorch(_tM, flashOn ? NERVE.cell : 0); }
   handyDraw();
 }
@@ -158,10 +159,10 @@ const PAD = { on: false, x: 0, y: 0, lx: 0, ly: 0, run: false, was: [] };
 function readPad(dt) {
   let g = null; try { for (const q of navigator.getGamepads?.() || []) if (q && q.connected && q.axes.length >= 4) { g = q; break; } } catch (e) { } if (!g) { if (PAD.on) { PAD.on = false; PAD.x = PAD.y = PAD.lx = PAD.ly = 0; PAD.run = false; HERO.aimOn = false; } return; } PAD.on = true;
   const dead = (x, y) => { const l = Math.hypot(x, y), k = l < 0.16 ? 0 : Math.min(1, (l - 0.16) / 0.8) / l; return [x * k, y * k]; }, [mx, my] = dead(g.axes[0], g.axes[1]), [lx, ly] = dead(g.axes[2], g.axes[3]), b = (i) => (g.buttons[i]?.value ?? 0) > 0.4, hit = (i) => b(i) && !PAD.was[i];
-  PAD.x = mx; PAD.y = -my; if (lx || ly) { const k = lerp(2.7, 1.3, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * 0.7 * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
+  PAD.x = mx; PAD.y = -my; if ((lx || ly) && !WHEEL.on) { const k = lerp(2.7, 1.3, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * 0.7 * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
   if (mx || my) CAM.soft = true;
   if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(13)) wiperKey(); if (hit(15)) radioKey(1); if (hit(14)) radioKey(-1); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
-  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) useIt(); if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
+  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt(); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }

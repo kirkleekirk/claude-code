@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
 CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/ blob:; style-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/; font-src data: https://cdn.jsdelivr.net/npm/; img-src data: blob:; media-src data: blob:; connect-src 'self'; worker-src blob:"
 import http.server, threading
-ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HTML=open(ROOT+'/dist/alrgar.html','rb').read()
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HTML=open(os.environ.get('ALRGAR_HTML') or ROOT+'/dist/alrgar.html','rb').read()
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         ok=self.path.startswith('/index.html'); self.send_response(200 if ok else 404); self.send_header('content-type','text/html; charset=utf-8'); self.send_header('content-security-policy',CSP); self.end_headers(); self.wfile.write(HTML if ok else b'')

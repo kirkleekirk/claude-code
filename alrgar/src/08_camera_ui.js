@@ -153,10 +153,11 @@ const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(do
 addEventListener('keydown', (e) => {
   if (isTyping() || ledgerKeys(e)) return;
   CAM.keys[e.code] = true;
-  if (e.code === 'Tab') { e.preventDefault(); togglePanel(); }
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
+  if ((e.code === 'KeyM' || e.code === 'Backquote') && !e.repeat) togglePanel();
   if (e.code === 'KeyV' && !e.repeat) nextView();
   if (e.code === 'KeyC' && !e.repeat) { if (DRIVE.on) wiperKey(); else smokeKey(); }
-  if (e.code === 'KeyR' && !e.repeat) radioKey();
+  if (e.code === 'KeyR' && !e.repeat) { if (DRIVE.on) radioKey(); else gunReload(); }
   if (e.code === 'KeyE' && !e.repeat) useIt();
   if (e.code === 'KeyN' && !e.repeat) { CAM.mode = CAM.mode === 'walk' ? 'fly' : 'walk'; syncUI(); showToast(CAM.mode === 'walk' ? 'Back on your feet' : 'Free camera'); }
   if (e.code === 'KeyF' && !e.repeat) lightKey();
@@ -164,15 +165,15 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') { STATE.rain = STATE.rain < 0.05 ? 0.35 : STATE.rain < 0.5 ? 0.7 : STATE.rain < 0.85 ? 1.0 : 0; syncUI(); showToast(`Rain ${Math.round(STATE.rain * 100)}%`); }
   if (e.code === 'BracketRight') { STATE.hour = (STATE.hour + 1) % 24; syncUI(); }
   if (e.code === 'BracketLeft') { STATE.hour = (STATE.hour + 23) % 24; syncUI(); }
-  if (/^Digit[1-9]$/.test(e.code)) { const i = +e.code.slice(5) - 1; if (SHOTS[i]) applyShot(SHOTS[i].id); }
+  if (/^Digit[1-9]$/.test(e.code) && !e.repeat) { const i = +e.code.slice(5) - 1; if (CAM.mode === 'fly') { if (SHOTS[i]) applyShot(SHOTS[i].id); } else if (WHEELS[i]) { const id = WHEELS[i][0]; gunWant(id === GUN.want ? '' : id); } }
 });
-addEventListener('keyup', (e) => { CAM.keys[e.code] = false; });
+addEventListener('keyup', (e) => { CAM.keys[e.code] = false; if (e.code === 'Tab') wheelClose(); });
 canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked && !LEDG.on) canvasEl.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { CAM.locked = document.pointerLockElement === canvasEl; });
 const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on) return; const k = 1 - 0.45 * HERO.aim, far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
-addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
-addEventListener('mousedown', (e) => { if (CAM.locked && e.button === 2) HERO.aimOn = true; }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
-addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; });
+addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; if (WHEEL.on) { wheelMove(e.movementX, e.movementY); return; } lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
+addEventListener('mousedown', (e) => { if (CAM.locked && e.button === 2) { GUN.auto = 0; HERO.aimOn = true; } if (CAM.locked && e.button === 0 && !WHEEL.on) fireKey(true); }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; if (e.button === 0) fireKey(false); }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
+addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = false; wheelClose(false); });
 // touch: left thumb stick, right thumb look
 (function touchControls() {
   const tz = document.getElementById('touch'); if (IS_TOUCH) tz.classList.add('on'); else tz.querySelectorAll('.tbtn').forEach((b) => b.classList.add('hidden'));
@@ -193,7 +194,7 @@ addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; });
   hold('tUp', 1); hold('tDown', -1);
   for (const [id, key, v] of [['tGas', 'gas', 1], ['tBrake', 'brk', 1], ['tHand', 'hand', true]]) { const b = document.getElementById(id), set = (on) => { DRIVE.touch[key] = on ? v : typeof v === 'number' ? 0 : false; b.classList.toggle('lit', on); }; b.addEventListener('touchstart', (e) => { set(true); e.preventDefault(); e.stopPropagation(); }, { passive: false }); for (const q of ['touchend', 'touchcancel']) b.addEventListener(q, () => set(false)); }
   const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
-  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt);
+  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt); gunTouch(tap);
 })();
 
 // =====================================================================================
@@ -234,7 +235,7 @@ function initUI() {
   tog('optGrain', 'grain'); tog('optSubs', 'subs'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
   tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
   $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
-  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · Tab menu';
+  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · M menu';
   setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
   syncUI();
 }
@@ -254,7 +255,7 @@ function updateZone(dt) {
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
 }
 let fpsAcc = 0, fpsN = 0, fpsT = 0;
-function updateHUD(dt) {
+function updateHUD(dt) { gunHUD();
   $('clock').textContent = `${dateLine(GAME.day)}  ·  ${fmtHour(STATE.hour)}`;
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
   fpsAcc += dt; fpsN++; fpsT += dt;

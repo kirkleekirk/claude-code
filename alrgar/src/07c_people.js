@@ -150,12 +150,12 @@ function updatePeople(dt) {
     let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse);
     if (p.mode === 'watch') on = on && updateWatcher(p, dt);
     p.active = on; if (!on) continue;
-    p.moving = false;
+    p.moving = false; if (p.flee > 0) p.flee -= dt;   // a gun went off: 08ha_guns.js
     if (p.path) {
-      if (p.wait > 0) { p.wait -= dt; p.look = Math.sin(t * 0.5 + p.phase * 3) * 0.7; } else { p.look = 0; if (p.browse && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
+      if (p.wait > 0) { p.wait -= dt; p.look = Math.sin(t * 0.5 + p.phase * 3) * 0.7; } else { p.look = 0; if (p.browse && !(p.flee > 0) && Math.random() < dt * 0.04) p.wait = 3 + Math.random() * 7; }
       // getting going, slowing down before the end of the way, and no step before he faces it
-      const left = p.dir > 0 ? p.path.len - p.s : p.s, face = p.face ?? 0, go = p.wait > 0 || p.blocked || Math.abs(face) > 1 ? 0 : Math.min(p.speed * (PACEOF[p.kind] || 1), Math.max(0.42, Math.sqrt(1.7 * Math.max(0, left)))) * Math.max(0.3, Math.cos(face)) * p.dir; p.vs = (p.vs ?? go) + clamp(go - (p.vs ?? go), -dt * (p.blocked ? 5 : 2.1), dt * (p.blocked ? 5 : 2.1));
-      p.s = clamp(p.s + p.vs * dt, 0, p.path.len); p.v = Math.abs(p.vs); p.moving = p.v > 0.12; if (!FOLK.on) p.phase += p.vs * dt * 4.4; if (left < 0.06 && p.wait <= 0) { p.dir *= -1; p.wait = 1.2 + Math.random() * 4; }
+      const left = p.dir > 0 ? p.path.len - p.s : p.s, face = p.face ?? 0, go = p.wait > 0 || p.blocked || Math.abs(face) > 1 ? 0 : Math.min(p.flee > 0 ? 3.5 * (PACEOF[p.kind] || 1) : p.speed * (PACEOF[p.kind] || 1), Math.max(0.42, Math.sqrt(1.7 * Math.max(0, left)))) * Math.max(0.3, Math.cos(face)) * p.dir; const pull = dt * (p.blocked ? 5 : p.flee > 0 ? 3.4 : 2.1); p.vs = (p.vs ?? go) + clamp(go - (p.vs ?? go), -pull, pull);
+      p.s = clamp(p.s + p.vs * dt, 0, p.path.len); p.v = Math.abs(p.vs); p.moving = p.v > 0.12; if (!FOLK.on) p.phase += p.vs * dt * 4.4; if (left < 0.06 && p.wait <= 0) { p.dir *= -1; p.wait = 1.2 + Math.random() * 4 + Math.max(0, p.flee || 0); }
       const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (!DRIVE.on && Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; { const to = yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0); if (p.yr === undefined) { p.yaw = to; p.yr = 0; } p.face = wrapA(to - p.yaw); p.yr += (clamp(p.face * 4, -2.6, 2.6) - p.yr) * (1 - Math.exp(-dt * 7)); p.yaw = wrapA(p.yaw + p.yr * dt); }   // he turns, with steps, at a pace a person can
       { const y = groundHeight(p.pos.x, p.pos.z); p.ys = p.ys === undefined || Math.abs(y - p.ys) > 0.7 ? y : walkRise(p, y, p.ys, Math.abs(p.vs || 0) * dt, dt); p.pos.y = p.ys; }
     } else if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z);
