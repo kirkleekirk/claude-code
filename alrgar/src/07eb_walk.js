@@ -44,7 +44,7 @@ function restSpot(p, K, i, yaw, S, out) {   // where this foot stands when he st
 }
 const _rs = [0, 0, 0];
 function walkStep(p, K, dt) {
-  const S = p.scale * (p.kscale || 1), J = K.J, L = legOf(K) * S, now = U.time.value, x = p.pos.x, z = p.pos.z, y = p.pos.y, age = FOLKAGE[p.kind] || 0; let g = p.g;
+  const S = p.scale * (p.kscale || 1), J = K.J, L = legOf(K) * S, now = U.time.value, x = p.pos.x, z = p.pos.z, y = p.pos.y, age = p.age ?? (FOLKAGE[p.kind] || 0); let g = p.g;
   const gone = g ? Math.hypot(x - g.px, z - g.pz) : 0; if (g && g.now === now && gone < 1e-4 && Math.abs(wrapA(p.yaw - g.yaw)) < 1e-4) return g;
   if (!g || now - g.now > 0.35 || now < g.now || gone > 0.5 + 9 * dt) return walkPlace(p, K, S, L, age); g.now = now; if (dt <= 0) return g;
   // ---- how he really moves, whatever moved him

@@ -2,7 +2,7 @@
 // GAME — what has happened so far, and keeping it: the day, the pages of the Ledger, what Wade carries, and the save.
 // It saves by itself when something is written down, when the page is put away and every two minutes; by hand: go to bed.
 // =====================================================================================
-const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1, cells: 1 }, cash: 43, nerve: 100, cell: 1, tips: {}, arms: newArms() });   // seen[id] = [day, hour, which page it was]
+const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1, cells: 1 }, cash: 43, nerve: 100, health: 100, cell: 1, tips: {}, arms: newArms() });   // seen[id] = [day, hour, which page it was]
 const GAME = newGame();
 const SAVE = { key: 'alrgar.save', v: 1, on: !TEST_MODE || QS.get('save') === '1', next: 120, look: 0, at: 0, found: null, placed: false, up: [] };   // up[n] makes a save of version n into one of version n + 1
 const DAY0 = Date.UTC(1996, 9, 12), DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHNAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -18,7 +18,7 @@ function readSave(key) {
   try {
     let d = JSON.parse(localStorage.getItem(key) || 'null'); if (!d || typeof d.v !== 'number' || !d.game || typeof d.game !== 'object') return null; if (d.v > SAVE.v) return null;
     while (d.v < SAVE.v) { d = SAVE.up[d.v](d); d.v++; } const g = d.game, N = newGame(); for (const k of Object.keys(N)) if (typeof g[k] !== typeof N[k] || g[k] === null) g[k] = N[k];
-    for (const [id, s] of Object.entries(g.seen)) if (!Array.isArray(s) || s.length < 3 || !s.every(Number.isFinite)) delete g.seen[id]; g.arms = readArms(g.arms); g.nerve = clamp(g.nerve, 0, 100); g.cell = clamp(g.cell, 0, 1); if (!Number.isFinite(g.have.cells)) g.have.cells = 1; return d;
+    for (const [id, s] of Object.entries(g.seen)) if (!Array.isArray(s) || s.length < 3 || !s.every(Number.isFinite)) delete g.seen[id]; g.arms = readArms(g.arms); g.nerve = clamp(g.nerve, 0, 100); g.health = clamp(g.health, 1, 100); g.cell = clamp(g.cell, 0, 1); if (!Number.isFinite(g.have.cells)) g.have.cells = 1; return d;
   } catch (e) { return null; }
 }
 function findSave() { return SAVE.on ? readSave(SAVE.key) || readSave(SAVE.key + '.before') : null; }
@@ -37,5 +37,5 @@ function saveButtons() {
 // ---------------------------------------------------------------- a bed: the way to the next morning, or to the night
 function inTheDark(then, ms = 1300) { const H = HERO; if (H.locked) return false; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { then(); LIGHTS.timer = 0; setTimeout(() => { el.classList.remove('on'); H.locked = false; }, ms); }, 800); return true; }
 const bedTime = () => { const h = STATE.hour; return h >= 6 && h < 17 ? [18 - h, 'Sleep till dark'] : [(31 - h) % 24, 'Sleep till morning']; };
-function sleepHere() { const [h] = bedTime(); inTheDark(() => { passTime(h); GAME.nerve = 100; if (h > 6) STATE.rain = [0.15, 0.55, 0.05, 0.35, 0.7, 0.25][GAME.day % 6]; syncUI(); saveGame('bed'); showToast(`${fmtHour(STATE.hour)}  ·  saved`); }); }
+function sleepHere() { const [h] = bedTime(); inTheDark(() => { passTime(h); GAME.nerve = GAME.health = 100; if (h > 6) STATE.rain = [0.15, 0.55, 0.05, 0.35, 0.7, 0.25][GAME.day % 6]; syncUI(); saveGame('bed'); showToast(`${fmtHour(STATE.hour)}  ·  saved`); }); }
 function buildBeds() { for (const at of [MOTEL.R9.F.P(0.05, 0.6, -3.1), CABIN.F.P(-1.2, 0.6, -2.9)]) ACTIONS.push({ at, r: 1.25, label: () => bedTime()[1], run: sleepHere, later: () => 0.7 }); }

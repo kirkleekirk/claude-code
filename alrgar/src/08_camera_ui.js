@@ -10,10 +10,10 @@ let flashOn = false;
 function setFlash(on) { flashOn = on; flashlight.intensity = on ? 330 : 0; FOGL.torch = on ? TORCH : null; FOGL.wait = 0; const t = document.getElementById('flashTog'); if (t) t.checked = on; document.getElementById('tFlash')?.classList.toggle('lit', on); }
 
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
-function collide(p, r = 0.35) {
+function collide(p, r = 0.35, foe = false) {   // guard: nothing to see, it only keeps the living from walking off the end of the dock
   for (const c of COLLIDERS) {
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
-      if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
+      if (c.on && !c.on() || foe && c.guard) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
         const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
         let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
@@ -152,7 +152,7 @@ function applyShot(id) {
 const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
 addEventListener('keydown', (e) => {
   if (isTyping() || ledgerKeys(e)) return;
-  CAM.keys[e.code] = true;
+  CAM.keys[e.code] = true; if (!e.repeat && heldPull()) return;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
   if (e.code === 'Backquote' && !e.repeat) togglePanel();   // M is the map
   if (e.code === 'KeyV' && !e.repeat) nextView();

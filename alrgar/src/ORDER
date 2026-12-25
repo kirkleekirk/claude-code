@@ -82,6 +82,8 @@
 08ha_guns.js
 08hb_gun_hands.js
 08hc_gun_ui.js
+08i_drowned.js
+08ia_health.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js
@@ -89,6 +91,7 @@
 09ac_radio_times.js
 09ad_radio.js
 09ae_gun_sound.js
+09af_drowned_sound.js
 09b_audit.js
 10_main.js
 99_tail.html

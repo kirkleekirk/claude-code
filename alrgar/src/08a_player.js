@@ -22,19 +22,20 @@ function heroPose(p, K, t) {
   // ---- body: into the speed, into the bend, and against each other from hip to shoulder
   const lean = m * (0.02 + 0.06 * run + 0.075 * spr) + clamp(H.acc * 0.022, -0.1, 0.12), bank = H.bank, ly = H.look, lp = H.nod, tw = (0.075 + 0.05 * run + 0.05 * spr) * A, aim = H.aim;
   fRot(0, lean * 0.35, -tw * cs + 0.05 * q + ly * 0.06 * rest, 0.035 * A * sn * (1 - 0.4 * run) + 0.05 * q + bank * 0.5);
-  fRot(1, 0.02 + lean * 0.4 + GUN.bl * 0.5, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
-  fRot(2, 0.025 + lean * 0.35 + GUN.bl * 0.5 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
+  fRot(1, 0.02 + lean * 0.4 + GUN.bl * 0.5 - HP.k * 0.13 + HP.fall * 0.5, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
+  fRot(2, 0.025 + lean * 0.35 + GUN.bl * 0.5 - HP.k * 0.16 + HP.fall * 0.45 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
   fRot(3, 0.02 - lean * 0.35 - lp * 0.25 + 2 * GUN.bn + GUN.hd * 0.4, ly * 0.24 - tw * 0.6 * cs - GUN.by * 0.5, -bank * 0.4 + GUN.br * 0.4);
-  fRot(4, -0.02 - lean * 0.6 - lp * 0.45 - GUN.bn + GUN.hd * 0.6 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
+  fRot(4, -0.02 - HP.k * 0.2 + HP.fall * 0.4 - lean * 0.6 - lp * 0.45 - GUN.bn + GUN.hd * 0.6 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), lag = Math.cos((ph + (L ? 0 : 0.5) - 0.045) * 6.2832), a = L ? 5 : 8, swing = lerp(0.29, 0.5, run) + 0.2 * spr, back = 0.1 + lean * 0.6, out = run * (0.5 + 0.5 * sw);   // out: a runner's hand passes the hip on the outside and comes in only in front
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.03 * run + 0.42 * out) * s * m, (-0.055 - 0.015 * rest - 0.13 * run - 0.05 * out) * s, true);
     fRot(a + 1, -lerp(0.2 + 0.05 * q * s, lerp(0.26 + 0.15 * (1 - lag) * Math.min(1, A), 1.5 - 0.16 * lag + 0.1 * spr, run), m), (-0.12 + 0.3 * out) * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
-  fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
+  fSolve(J, hx, hy - 0.46 * smooth(0, 1, HP.fall), J[2] - 0.06 * HP.k); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
   if (H.torch > 0.003 && GUN.side < 0.8) { const g = GUN.side, S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.04 * u, fz = (0.27 + 0.05 * aim) * u, fy = (-0.42 + 0.1 * aim + 0.13 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run), cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), b = H.beam;
     const P = torchPass([_fP[S] - rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] + rx * n + fz * c], K, u, smooth(0, 0.5, g)); torchHold(K, J, smooth(0, 1, H.torch) * (1 - smooth(0.5, 0.8, g)), P[0], P[1], P[2], [b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy]); }
   if (run > 0) for (let i = 0; i < 2; i++) FOLK.hold[i] = Math.max(FOLK.hold[i], 1.15 * run * m);   // half-closed fists at a run
   if (GUN.id || GUN.side > 0) gunPose(K, u, run);   // 08hb_gun_hands.js
+  if (HP.k > 0.01) heldPose(K, u);   // 08ia_health.js
   if (HANDY.kind) handyPose(K, u);   // a cigarette, a cup: 08gc_handy.js
 }
 
@@ -50,10 +51,10 @@ function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this 
 function heroStep(dt, f, s, run) {
   const H = HERO, C = CAM, ex = (r) => 1 - Math.exp(-dt * r); H.dt = dt;
   if (camera.position.distanceToSquared(H.cam) > 1e-5) heroAt(camera.position.x, camera.position.y, camera.position.z, C.yaw + Math.PI);
-  const mag = H.locked ? 0 : Math.min(1, Math.hypot(f, s)), on = mag > 0.08, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), wx = fx * f - fz * s, wz = fz * f + fx * s, inside = STATE.indoor;
-  H.aim += ((H.aimOn && !H.locked ? 1 : 0) - H.aim) * ex(9); if (Math.abs(H.aim - (H.aimOn ? 1 : 0)) < 0.004) H.aim = H.aimOn ? 1 : 0; const strafe = H.aimOn && !H.locked;
+  const mag = H.locked || HP.by || HP.out ? 0 : Math.min(1, Math.hypot(f, s)), on = mag > 0.08, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), wx = fx * f - fz * s, wz = fz * f + fx * s, inside = STATE.indoor;
+  H.aim += ((H.aimOn && !H.locked && !HP.by ? 1 : 0) - H.aim) * ex(9); if (Math.abs(H.aim - (H.aimOn ? 1 : 0)) < 0.004) H.aim = H.aimOn ? 1 : 0; const strafe = H.aimOn && !H.locked && !HP.by;
   // ---- how fast he means to go
-  let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) * (1 - 0.34 * Math.abs(s) / Math.max(mag, 0.08) - (f < 0 ? 0.15 : 0)) : run && mag > 0.3 ? lerp(2.7, inside ? 3.0 : 4.8, smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.5 : 1.68, (mag - 0.08) / 0.92);
+  let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) * (1 - 0.34 * Math.abs(s) / Math.max(mag, 0.08) - (f < 0 ? 0.15 : 0)) : run && mag > 0.3 ? lerp(2.7, (inside ? 3.0 : 4.8) * runTop(), smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.5 : 1.68, (mag - 0.08) / 0.92);
   if (on) { const e = 0.6, l = Math.hypot(wx, wz) || 1, foot = H.p.y + 0.3, up = clamp((groundHeight(H.p.x + wx / l * e, H.p.z + wz / l * e, foot) - groundHeight(H.p.x - wx / l * e, H.p.z - wz / l * e, foot)) / (2 * e), -1, 1); H.hill = lerp(H.hill || 0, up, ex(4)); want *= clamp(1 - Math.max(0, H.hill) * 0.85 + Math.min(0, H.hill + 0.35) * 0.6, 0.45, 1); }
   // ---- turning: quick on the spot, a wide arc at a run; the feet follow the shoulders
   if (on || strafe) H.toward = null; const face = strafe ? C.yaw + Math.PI : on ? Math.atan2(wx, wz) : H.toward ?? H.yaw, off = wrapA(face - H.yaw), most = strafe ? 11 : lerp(7.5, 3.7, smooth(1.4, 5, H.speed)); H.turn = lerp(H.turn, clamp(off * (strafe ? 14 : 10), -most, most), ex(18)); const dy = Math.abs(H.turn * dt) > Math.abs(off) && H.turn * off > 0 ? off : H.turn * dt; H.yaw = wrapA(H.yaw + dy);
@@ -137,9 +138,13 @@ const _tL = new THREE.Vector3(), _tD = new THREE.Vector3();
 function roomOf(x, y, z, grow) {   // the walk-in room this point is in (its box made bigger or smaller by grow)
   for (const R of LITROOMS) { const c = R.U.uProbe.value; if (Math.abs(c.x - x) > 14 || Math.abs(c.z - z) > 14) continue; _tL.set(x, y, z).applyMatrix4(R.U.uRoomInv.value); const b = R.box; if (_tL.x > b[0] - grow && _tL.x < b[1] + grow && _tL.z > b[4] - grow && _tL.z < b[5] + grow && _tL.y > b[2] - 0.6 && _tL.y < b[3] + 0.4) return R; } return null;
 }
+function beamBody(h, b) {   // somebody standing in the light, how near? (white sheets are not frightening)
+  let best = 9; const see = (p) => { if (p.gone || p === HERO.body) return; const x = p.pos.x - h.x, z = p.pos.z - h.z; if (Math.abs(x) > 4.5 || Math.abs(z) > 4.5) return; const t = x * b.x + z * b.z; if (t < 0.1 || Math.abs(p.pos.y + 1.1 - h.y - b.y * t) > 1.2) return; const off = Math.sqrt(Math.max(0, x * x + z * z - t * t)); if (off < 0.35 + t * 0.32) best = Math.min(best, Math.max(0.1, t * 0.85 - 0.35) + Math.max(0, off - 0.35) * 1.2); };
+  for (const p of FOES) if (p.pos) see(p); for (const p of PEOPLE.list) see(p); return best;
+}
 function torchRoom() {   // indoors the spot on the wall lights the rest of the room
   const H = HERO, B = ROOM_TORCH.uRBnc.value; TORCH.pos.copy(H.hand).addScaledVector(H.beam, 0.2); TORCH.dir.copy(H.beam); TORCH.glow = (STATE.indoor ? 0.12 : 1.3) * NERVE.cell; if (!flashOn) { B.w = 0; return; }
-  const h = H.hand, g = boomClear(h.x, h.y, h.z, h.x + H.beam.x * 9, h.y + H.beam.y * 9, h.z + H.beam.z * 9, 0.01) * 9, R = roomOf(h.x, h.y, h.z, 0.1), gain = (d) => { const k = clamp((d + 0.45) / 3.6, 0.16, 1); H.gain = lerp(H.gain ?? k, k, 1 - Math.exp(-H.dt * 9)); flashlight.intensity = 330 * H.gain * NERVE.cell; };   // close to a wall the eye would shut down; here the lamp does
+  const h = H.hand, g = Math.min(boomClear(h.x, h.y, h.z, h.x + H.beam.x * 9, h.y + H.beam.y * 9, h.z + H.beam.z * 9, 0.01) * 9, beamBody(h, H.beam)), R = roomOf(h.x, h.y, h.z, 0.1), gain = (d) => { const k = clamp((d + 0.45) / 3.6, 0.16, 1); H.gain = lerp(H.gain ?? k, k, 1 - Math.exp(-H.dt * 9)); flashlight.intensity = 330 * H.gain * NERVE.cell; };   // close to a wall the eye would shut down; here the lamp does
   if (!R) { B.w = 0; gain(g); return; } const b = R.box; _tD.copy(H.beam).transformDirection(R.U.uRoomInv.value); let t = 1e9, ax = 0; const q = [_tL.x, _tL.y, _tL.z], d = [_tD.x, _tD.y, _tD.z]; for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1e-5) continue; const e = ((d[k] > 0 ? b[k * 2 + 1] : b[k * 2]) - q[k]) / d[k]; if (e < t) { t = e; ax = k; } }
   const N = ROOM_TORCH.uRBncN.value; if (g < t - 0.1) { t = g; N.copy(H.beam).negate(); } else { N.set(ax === 0 ? -Math.sign(d[0]) : 0, ax === 1 ? -Math.sign(d[1]) : 0, ax === 2 ? -Math.sign(d[2]) : 0).transformDirection(R.F.m); }
   gain(t); t = Math.max(0.15, t - 0.12); B.set(h.x + H.beam.x * t, h.y + H.beam.y * t, h.z + H.beam.z * t, 3.6 * H.gain * NERVE.cell);
@@ -162,6 +167,7 @@ function readPad(dt) {
   PAD.x = mx; PAD.y = -my; if ((lx || ly) && !WHEEL.on) { const k = lerp(2.7, 1.3, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * 0.7 * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
   if (mx || my) CAM.soft = true;
   if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(13)) wiperKey(); if (hit(15)) radioKey(1); if (hit(14)) radioKey(-1); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
+  if (HP.by) { if (g.buttons.some((q, i) => hit(i))) heldPull(); PAD.was = g.buttons.map((q) => q.value > 0.4); return; }
   if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt(); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }

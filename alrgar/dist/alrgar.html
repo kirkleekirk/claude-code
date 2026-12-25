@@ -64,6 +64,7 @@
   #zone { position:absolute; right:22px; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:right; opacity:0;
     transition:opacity 1.4s ease; text-shadow:0 2px 8px rgba(0,0,0,.9); }
   #zone.show { opacity:1; }
+  @media (pointer:fine) { body.armed #zone { bottom:76px; } }
   @media (pointer:coarse) { #zone { bottom:calc(224px + env(safe-area-inset-bottom)); } #zone .z1 { font-size:min(7vw,28px) !important; line-height:1.15; } #zone .z2 { font-size:min(3.2vw,12px) !important; margin-top:0 !important; } }   /* clear of the thumb buttons */
   @media (pointer:coarse) { body.drive #zone { bottom:calc(258px + env(safe-area-inset-bottom)); } body.drive #use { bottom:max(15%, calc(182px + env(safe-area-inset-bottom))); } }
   #zone .z1 { font-size:min(7vw,34px); font-style:italic; color:#f0eadc; }
@@ -79,6 +80,8 @@
   #subs.soft { font:italic 400 clamp(15px,1.4vw,20px)/1.34 Georgia, serif; color:#b9c2c4; letter-spacing:.03em; } #subs.on.soft { opacity:.82; }
   #meters { position:absolute; top:calc(max(14px,env(safe-area-inset-top)) + 28px); left:15px; display:flex; align-items:center; gap:12px; filter:drop-shadow(0 1px 3px rgba(0,0,0,.8)); } #meters > div { opacity:0; transition:opacity .7s ease; display:none; } #meters > div.has { display:block; } #meters > div.on { opacity:.94; }
   #mNerve svg { width:42px; height:42px; display:block; } #mNerve circle { fill:rgba(8,9,10,.42); stroke:rgba(233,228,216,.2); stroke-width:2.6; } #mNerve #mNerveR { fill:none; stroke:#e9dcc0; stroke-linecap:round; stroke-dasharray:119.4; transform:rotate(-90deg); transform-origin:22px 22px; transition:stroke-dashoffset .5s ease, stroke .8s; } #mFlame { fill:#e8a94e; transform-origin:22px 31px; transition:transform .6s ease, fill .8s; } #mNerve.low #mNerveR { stroke:#c65a3a; } #mNerve.low #mFlame { fill:#7f93a0; } #mNerve.low svg { animation:mBeat 1s ease-in-out infinite; } @keyframes mBeat { 0%,60%,100% { transform:none; } 15% { transform:scale(1.07); } 32% { transform:scale(1.02); } }
+  #mHealth svg { width:42px; height:42px; display:block; } #mHealth circle { fill:rgba(8,9,10,.42); stroke:rgba(233,228,216,.2); stroke-width:2.6; } #mHealth #mHealthR, #mHealth #mAirR { fill:none; stroke:#d8d2c4; stroke-linecap:round; stroke-dasharray:119.4; transform:rotate(-90deg); transform-origin:22px 22px; transition:stroke-dashoffset .4s ease, stroke .8s, opacity .5s; } #mHealth #mAirR { stroke:#9fb4bd; stroke-width:2; stroke-dasharray:94.3; } #mHealth path { fill:#b8b2a4; transition:fill .8s; } #mHealth.low path { fill:#b4402c; } #mHealth.low #mHealthR { stroke:#c65a3a; } #mHealth.blown #mAirR { stroke:#c65a3a; }
+  #hurt { position:absolute; inset:0; display:none; opacity:0; background:radial-gradient(ellipse at center, rgba(70,6,4,0) 42%, rgba(70,6,4,.5) 78%, rgba(28,2,2,.92) 100%); }
   #mCell svg { width:36px; height:17px; display:block; } #mCell .t { fill:rgba(8,9,10,.42); stroke:#d8d2c4; stroke-width:1.5; stroke-linecap:round; } #mCellR { fill:#e9dcc0; } #mCell.low #mCellR { fill:#c65a3a; } #mSpare { position:absolute; left:41px; top:1px; font:600 14px 'EB Garamond', Georgia, serif; color:#d8d2c4; } #mCell { position:relative; padding-right:22px; } #mCash { font:400 21px 'EB Garamond', Georgia, serif; color:#e9dcc0; }
   #tip { position:absolute; left:16px; top:calc(max(14px,env(safe-area-inset-top)) + 84px); width:min(310px, calc(100vw - 62px)); padding:11px 14px 12px; background:rgba(9,10,11,.74); border-left:2px solid #d9b36a; color:#ddd6c6; font:400 16.5px/1.32 'EB Garamond', Georgia, serif; opacity:0; transform:translateX(-10px); transition:opacity .5s ease, transform .5s ease; } #tip.on { opacity:1; transform:none; } #tip b { display:block; font:400 21px/1.1 'Bebas Neue', Impact, sans-serif; letter-spacing:.08em; color:#efe6d2; margin-bottom:4px; }
   body.title #meters, body.title #tip, body.look #meters, body.look #tip { visibility:hidden; }
@@ -187,9 +190,10 @@
 </div>
 
 <div id="hud">
+  <div id="hurt"></div>
   <div id="clock"></div>
   <div id="fps"></div>
-  <div id="meters"><div id="mNerve"><svg viewBox="0 0 44 44"><circle class="t" cx="22" cy="22" r="19"/><circle id="mNerveR" cx="22" cy="22" r="19"/><path id="mFlame" d="M22 9.5c1.3 4.2 6.9 7.5 6.9 14.1a6.9 7.1 0 0 1-13.8 0c0-3.2 1.7-5 3-6.9.5 1.5 1.2 2.3 2 2.8.1-3.7.4-6.7 1.9-10z"/></svg></div><div id="mCell"><svg viewBox="0 0 34 16"><rect class="t" x="1" y="1.5" width="28" height="13" rx="2.4"/><path class="t" d="M31.5 5.5v5"/><rect id="mCellR" x="4" y="4.5" width="22" height="7" rx="1"/></svg><span id="mSpare"></span></div><div id="mCash"></div></div>
+  <div id="meters"><div id="mHealth"><svg viewBox="0 0 44 44"><circle class="t" cx="22" cy="22" r="19"/><circle id="mHealthR" cx="22" cy="22" r="19"/><circle id="mAirR" cx="22" cy="22" r="15"/><path d="M19.300 13.500h5.400v5.800h5.800v5.400h-5.800v5.800h-5.400v-5.800h-5.800v-5.400h5.800z"/></svg></div><div id="mNerve"><svg viewBox="0 0 44 44"><circle class="t" cx="22" cy="22" r="19"/><circle id="mNerveR" cx="22" cy="22" r="19"/><path id="mFlame" d="M22 9.5c1.3 4.2 6.9 7.5 6.9 14.1a6.9 7.1 0 0 1-13.8 0c0-3.2 1.7-5 3-6.9.5 1.5 1.2 2.3 2 2.8.1-3.7.4-6.7 1.9-10z"/></svg></div><div id="mCell"><svg viewBox="0 0 34 16"><rect class="t" x="1" y="1.5" width="28" height="13" rx="2.4"/><path class="t" d="M31.5 5.5v5"/><rect id="mCellR" x="4" y="4.5" width="22" height="7" rx="1"/></svg><span id="mSpare"></span></div><div id="mCash"></div></div>
   <div id="tip"><b id="tipH"></b><span id="tipT"></span></div>
   <div id="subs"></div><div id="dark"></div>
   <div id="cross"><i></i><i></i><i></i><i></i><i></i></div>
@@ -6379,7 +6383,7 @@ function buildFerryDock() {
   // the end of it: a steel sill, flaps that used to rest on the ferry's bow
   { const M = new MeshBits(), T = new MeshBits(), s0 = ex - 0.97; M.face([s0, Y(s0) + 0.012, zc - hw], [ex, Y(ex) + 0.012, zc - hw], [ex, Y(ex) + 0.012, zc + hw], [s0, Y(s0) + 0.012, zc + hw], [0.05, 1, 0], null, 1); M.face([ex, Y(ex) + 0.012, zc - hw], [ex, Y(ex) - 0.3, zc - hw], [ex, Y(ex) - 0.3, zc + hw], [ex, Y(ex) + 0.012, zc + hw], [1, 0, 0], null, 1); M.face([s0, Y(s0) + 0.012, zc - hw], [s0, Y(s0) - 0.05, zc - hw], [s0, Y(s0) - 0.05, zc + hw], [s0, Y(s0) + 0.012, zc + hw], [-1, 0, 0], null, 1); M.put(W, 'steel', C(0x5a5d54), 2);
     [[-2.42, 0.42, 0], [0, 1.5, 0.1], [2.42, 0.5, -0.03]].forEach(([z, t, tw]) => { const G = new Frame(ex + 0.02, ey - 0.02, zc + z, 0); G.m.multiply(new THREE.Matrix4().makeRotationZ(-t)).multiply(new THREE.Matrix4().makeRotationX(tw)); const D = new MeshBits(); D.bar(0.03, 1.5, -0.015, 0.012, -1.16, 1.16, 'flrktb', 1); for (const u of [-1.0, 0, 1.0]) D.bar(0.05, 1.42, -0.09, -0.015, u - 0.03, u + 0.03, 'flrkb', 1); D.put(G, 'steel', C(0x565a52)); for (const u of [-0.8, 0, 0.8]) rod(G, 'metal', [0, 0, u - 0.16], [0, 0, u + 0.16], 0.03, C(0x4a4640), 7, false); }); }
-  RAMPS.push({ x0: xs, x1: ex, z0: zc - hw, z1: zc + hw, f: (x) => (x < xh ? ay : Y(x)) + 0.02 }, { x0: xs, x1: xh, z0: zc - 5.4, z1: zc + 5.4, f: () => ay }); UNDERS.push({ x0: ax, x1: ex, z0: zc - 4, z1: zc + 4, f: (x) => Y(x) - 0.1 }); COLLIDERS.push({ x0: ex - 1.25, x1: ex, z0: zc - 3.9, z1: zc + 3.9 }); for (const s of [-1, 1]) COLLIDERS.push({ x0: xh - 0.3, x1: ex, z0: zc + s * 3.8 - 0.2, z1: zc + s * 3.8 + 0.2 });
+  RAMPS.push({ x0: xs, x1: ex, z0: zc - hw, z1: zc + hw, f: (x) => (x < xh ? ay : Y(x)) + 0.02 }, { x0: xs, x1: xh, z0: zc - 5.4, z1: zc + 5.4, f: () => ay }); UNDERS.push({ x0: ax, x1: ex, z0: zc - 4, z1: zc + 4, f: (x) => Y(x) - 0.1 }); COLLIDERS.push({ x0: ex - 1.25, x1: ex, z0: zc - 3.9, z1: zc + 3.9, guard: true }); for (const s of [-1, 1]) COLLIDERS.push({ x0: xh - 0.3, x1: ex, z0: zc + s * 3.8 - 0.2, z1: zc + s * 3.8 + 0.2 });
   // pipe rails along the girders; on the north side something took three bays of them
   { const col = C(0x8c8f86), S = 9, u = (i) => lerp(ax + 0.2, ex - 0.35, i / S); for (const s of [-1, 1]) { const z = zc + s * 3.84; for (let i = 0; i <= S; i++) { const bent = s < 0 && i > 5 && i < 9, y = Y(u(i)) + 0.27, d = bent ? 0.3 + q() * 0.55 : (q() - 0.5) * 0.02; rod(W, 'steel', [u(i), y, z], [u(i) + (bent ? 0.2 : 0), y + (bent ? 0.7 : 1.0), z + s * d], 0.028, col, 7); if (i < S && !(s < 0 && i > 4 && i < 9)) for (const h of [0.5, 0.98]) rod(W, 'steel', [u(i), y + h, z], [u(i + 1), Y(u(i + 1)) + 0.27 + h, z], 0.024, col, 6); } } const M = new MeshBits(), a = u(5), b = u(9); mooringLine(M, [a, Y(a) + 1.2, zc - 3.84], [b, Y(b) + 1.2, zc - 3.84], 0.5); mooringLine(M, [a, Y(a) + 0.8, zc - 3.84], [b, Y(b) + 0.7, zc - 3.84], 0.42); M.put(W, 'awning', C(0x9a8a62), 1); rod(W, 'steel', [u(5), Y(u(5)) + 1.25, zc - 3.84], [u(5) + 1.3, Y(u(5)) + 0.5, zc - 4.7], 0.024, col, 6); }
   const tx = ex - 1.45; liftFrame(tx, zc, Y(tx), q);
@@ -10764,7 +10768,7 @@ function updatePeople(dt) {
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260 || (d2 > 150 && !inSight(p.pos.x, p.pos.y + 1, p.pos.z, p.dogRef ? 4 : 1.7))) continue;
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
-  updateDogs(dt);
+  drownDraw(t); updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   drawHero(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
@@ -10818,8 +10822,9 @@ function folkGeo(l) { // undo the packing: columns of zigzag differences, indice
   g.setAttribute('aGrip', new THREE.BufferAttribute(l.grip === undefined ? new Int8Array(n * 4) : un(l.grip, 3, 8, new Int8Array(n * 4), 4), 4, true)); return g;   // the way from the loose hand to the closed one, in eightieths of a metre
 }
 // Light on cloth, skin and hair creeps round a body, and the lit ground sends some back: without it a street lamp cuts a person into an orange and a black half.
-const SOFT_LIGHT = (() => { const a = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', c = THREE.ShaderChunk.lights_physical_pars_fragment; if (!c.includes(a)) { console.warn('soft light on people skipped: three.js changed its light chunk'); return '#include <lights_physical_pars_fragment>'; }
-  return c.replace(a, 'float wl = saturate( ( dot( geometryNormal, directLight.direction ) + 0.38 ) / 1.38 );\n\tfloat dm = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) / 18.0;   /* a sleeve right beside a lamp is bright, not white hot */\n\treflectedLight.directDiffuse += directLight.color / sqrt( 1.0 + dm * dm ) * ( wl * wl * 0.94 + 0.06 ) * diffuseBRDF * ( 1.0 - F );'); })();
+const SOFT_LIGHT = (() => { const a = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', b = 'vec3 irradiance = dotNL * directLight.color;', c = THREE.ShaderChunk.lights_physical_pars_fragment; if (!c.includes(a) || !c.includes(b)) { console.warn('soft light on people skipped: three.js changed its light chunk'); return '#include <lights_physical_pars_fragment>'; }
+  return c.replace(b, 'float dm = max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) / 7.5; dm *= dm; vec3 soft = directLight.color / sqrt( sqrt( 1.0 + dm * dm ) );   /* a sleeve right beside a lamp is bright, not white hot */\n\tvec3 irradiance = dotNL * soft;')
+    .replace(a, 'float wl = saturate( ( dot( geometryNormal, directLight.direction ) + 0.38 ) / 1.38 );\n\treflectedLight.directDiffuse += soft * ( wl * wl * 0.94 + 0.06 ) * diffuseBRDF * ( 1.0 - F );'); })();
 // The skirt of a coat hangs over the legs: whatever of it lies over a thigh keeps to its own side of it, however far the leg swings. Columns 56 to 59: where the thighs are (left from, to; right from, to) and in .w their radius, the rest place of their middle (x, z), the height of the hip
 const SKIRT = `
   if ( int( aNr.w * 127.0 + 0.5 ) == 1 ) { int row = int( aRow + 0.5 ), b0 = int( aBone.x + 0.5 ); float hipY = texelFetch( uBones, ivec2( 59, row ), 0 ).w; if ( position.y < hipY + 0.2 && ( b0 < 3 || b0 > 10 ) ) { bool lf = position.x > 0.0; int k = lf ? 56 : 58, tb = lf ? 33 : 42;
@@ -10837,6 +10842,26 @@ const CREASE = `
   { int b1 = int( aBone.x + 0.5 ), hg = b1 == 5 || b1 == 6 ? 0 : b1 == 8 || b1 == 9 ? 1 : b1 == 11 || b1 == 12 ? 2 : b1 == 14 || b1 == 15 ? 3 : - 1; if ( hg > 1 && int( aNr.w * 127.0 + 0.5 ) == 1 ) hg = - 1;
     if ( hg >= 0 ) { int row = int( aRow + 0.5 ); vec4 hp = texelFetch( uBones, ivec2( 60 + hg * 2, row ), 0 ); if ( hp.w > 0.0 ) { vec3 hn = texelFetch( uBones, ivec2( 61 + hg * 2, row ), 0 ).xyz; int up = hg == 0 ? 5 : hg == 1 ? 8 : hg == 2 ? 11 : 14; float ww = 0.0; for ( int i = 0; i < 4; i ++ ) { int k = int( aBone[ i ] + 0.5 ); ww += k == up ? - aWgt[ i ] : k == up + 1 ? aWgt[ i ] : 0.0; }
       float cd = dot( transformed - hp.xyz, hn ); if ( cd * ww < 0.0 ) transformed -= hn * cd * hp.w; } } }`;
+// Somebody the sea has had for seventy years (column 55: how drowned, how far gone to water, height and depth of the eyes; vDq is measured from between them): skin without blood, sunk eyes like boiled ones,
+// black water out of the corners, weed and salt in the cloth, all of it wet; and he comes apart in patches
+const DROWNED = `
+  float drM = 0.5; if ( vDr.x > 0.0 ) { vec3 q = vDq; float sd = vDr.w * 40.0, n1 = sin( q.x * 47.0 + 3.0 * sin( q.y * 31.0 + sd ) ) * sin( q.z * 43.0 + 3.0 * sin( q.x * 29.0 + q.y * 9.0 ) ), n2 = sin( q.y * 13.0 + 2.0 * sin( q.x * 17.0 + sd * 2.0 ) ) * sin( q.x * 11.0 + 2.0 * sin( q.z * 19.0 + q.y * 7.0 ) ), n3 = sin( q.y * 137.0 + 4.0 * sin( q.x * 61.0 ) ) * sin( q.x * 113.0 + 4.0 * sin( q.z * 83.0 + q.y * 37.0 ) ); drM = 0.5 + 0.22 * n1 + 0.28 * n2;
+    if ( vDr.y > 0.0 && drM * 0.6 - 0.4 * q.y / 1.7 < vDr.y * 1.14 - 0.1 ) discard;
+    float l = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ); bool front = q.z > - 0.035; vec2 fc = vec2( abs( q.x ) - 0.0315, q.y );
+    if ( vDr.z > 0.5 ) diffuseColor.rgb = fc.y > - 0.035 ? mix( vec3( 0.3, 0.32, 0.29 ), diffuseColor.rgb, 0.12 ) : vec3( 0.05, 0.045, 0.03 );
+    else if ( abs( vTint.a - 0.56 ) <= 0.005 ) {
+      vec3 c = mix( vec3( 0.185, 0.19, 0.165 ), vec3( 0.105, 0.115, 0.105 ), smoothstep( 0.35, 0.8, drM ) ); c = mix( c, vec3( 0.13, 0.095, 0.115 ), 0.55 * smoothstep( 0.35, 0.0, drM ) ); c *= ( - 0.01 + 1.75 * l ) * ( 0.93 + 0.14 * n3 );
+      float vn = smoothstep( 0.13, 0.0, abs( sin( q.x * 71.0 + 4.0 * sin( q.y * 41.0 + 2.0 * sin( q.z * 33.0 ) ) ) ) ) * smoothstep( 0.4, 0.75, drM ); c = mix( c, vec3( 0.04, 0.04, 0.065 ), 0.3 * vn );
+      if ( front && q.y > - 0.17 ) { float sk = 1.0 - smoothstep( 0.008, 0.036, length( vec2( fc.x * 0.9, ( fc.y + 0.003 ) * 1.35 ) ) ); c *= 1.0 - 0.78 * sk;
+        float ch = ( 1.0 - smoothstep( 0.012, 0.04, length( vec2( abs( q.x ) - 0.045, ( q.y + 0.062 ) * 0.7 ) ) ) ); c *= 1.0 - 0.38 * ch;   /* cheeks fallen in */
+        float lp = 1.0 - smoothstep( 0.6, 1.15, length( vec2( q.x / 0.028, ( q.y + 0.0715 ) / 0.0105 ) ) ); c = mix( c, vec3( 0.035, 0.036, 0.05 ), 0.85 * lp );
+        float w1 = abs( fc.x + 0.004 + 0.005 * sin( q.y * 95.0 + sd + sign( q.x ) ) ), run = ( 1.0 - smoothstep( 0.0012, 0.0052, w1 ) ) * smoothstep( - 0.085 - 0.03 * sin( sd + sign( q.x ) * 2.0 ), - 0.02, q.y ) * step( q.y, - 0.006 ); float w2 = abs( abs( q.x ) - 0.021 + 0.003 * sin( q.y * 120.0 + sd ) ); run = max( run, ( 1.0 - smoothstep( 0.001, 0.005, w2 ) ) * step( q.y, - 0.07 ) * smoothstep( - 0.135, - 0.08, q.y ) ); c = mix( c, vec3( 0.012, 0.014, 0.012 ), 0.8 * run ); }
+      diffuseColor.rgb = c; }
+    else if ( abs( vTint.a - 0.6 ) > 0.01 ) { vec3 c = diffuseColor.rgb; if ( abs( vTint.a - 0.72 ) < 0.01 ) c = mix( c, vec3( 0.5, 0.5, 0.4 ) * l, 0.7 ) * 0.4;   /* shirt, tie, shoes: the colour is long gone */
+      float dm2 = drM + 0.13 * n3 + 0.05 * sin( q.x * 290.0 + 3.0 * sin( q.y * 23.0 ) ); c *= ( 0.5 + 0.34 * smoothstep( 0.2, 0.75, dm2 ) - 0.2 * smoothstep( - 0.75, - 1.45, q.y ) ) * ( 0.9 + 0.16 * n3 ); c = mix( c, vec3( 0.012, 0.015, 0.006 ), 0.7 * smoothstep( 0.7, 0.86, dm2 ) );
+      vec3 g = q * 78.0, id = floor( g ); float h = fract( sin( dot( id, vec3( 12.99, 78.23, 37.72 ) ) ) * 43758.5 ), bd = length( fract( g ) - 0.5 ); float cl = smoothstep( 0.24, 0.12, drM ); if ( h < 0.55 * cl && bd < 0.36 + 0.12 * h ) c = mix( vec3( 0.12, 0.115, 0.095 ), vec3( 0.02 ), smoothstep( 0.2, 0.12, bd ) );   /* barnacles, in colonies */
+      diffuseColor.rgb = c; } }
+`;
 const FHINGE = [5, 8, 11, 14], _fh = new Float32Array(9);
 // A second step beyond the hand that holds a cup: thumb and fingers go on round whatever lies in it (a stock, a handle), each keeping its distance from the middle. FOLK.hold 1: the cup, 2: the fist
 function closeFist(g, K) {
@@ -10859,16 +10884,16 @@ function folkPatch(m, depth) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBones = { value: FOLK.tex }; sh.uniforms.uThin = FOLK.thin;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      uniform highp sampler2D uBones; attribute vec4 aBone, aWgt, aNr, aGrip, aFist; attribute float aRow; vec4 fkA, fkB, fkC; vec3 fkPos; ${depth ? '' : 'varying vec4 vTint;'}`)
+      uniform highp sampler2D uBones; attribute vec4 aBone, aWgt, aNr, aGrip, aFist; attribute float aRow; vec4 fkA, fkB, fkC; vec3 fkPos; ${depth ? '' : 'varying vec4 vTint, vDr; varying vec3 vDq;'}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
       { int row = int( aRow + 0.5 ); fkA = vec4( 0.0 ); fkB = vec4( 0.0 ); fkC = vec4( 0.0 ); float ws = 0.0;
         for ( int i = 0; i < 4; i ++ ) { float w = aWgt[ i ]; if ( w > 0.0 ) { ws += w; int k = int( aBone[ i ] + 0.5 ) * 3; fkA += w * texelFetch( uBones, ivec2( k, row ), 0 ); fkB += w * texelFetch( uBones, ivec2( k + 1, row ), 0 ); fkC += w * texelFetch( uBones, ivec2( k + 2, row ), 0 ); } }
         fkA /= ws; fkB /= ws; fkC /= ws;
-        int rg = int( aNr.w * 127.0 + 0.5 ); vec4 tn = texelFetch( uBones, ivec2( 50 + max( rg, 1 ), row ), 0 ); ${depth ? '' : 'vTint = vec4( rg == 0 || rg == 4 ? vec3( 1.0 ) : tn.rgb, rg == 4 ? 0.56 : rg == 3 ? 0.6 : rg == 0 ? 0.72 : rg == 1 ? texelFetch( uBones, ivec2( 54, row ), 0 ).r : 0.94 );'} fkPos = position; if ( aGrip.x != 0.0 || aGrip.y != 0.0 || aGrip.z != 0.0 ) { vec4 gp = texelFetch( uBones, ivec2( 54, row ), 0 ); float gh = position.x > 0.0 ? gp.g : gp.b; fkPos += aGrip.xyz * 0.08 * min( gh, 1.0 ) + aFist.xyz * 0.08 * max( gh - 1.0, 0.0 ); }   /* fingers close round what they hold */
+        int rg = int( aNr.w * 127.0 + 0.5 ); vec4 tn = texelFetch( uBones, ivec2( 50 + max( rg, 1 ), row ), 0 ); ${depth ? '' : 'vec4 dw = texelFetch( uBones, ivec2( 55, row ), 0 ); vDq = position - vec3( 0.0, dw.z, dw.w ); vDr = vec4( dw.xy, rg == 0 && vDq.z > - 0.03 && vDq.y > - 0.12 && abs( vDq.x ) < 0.055 ? 1.0 : 0.0, float( row ) * 0.137 ); vTint = vec4( rg == 0 || rg == 4 ? vec3( 1.0 ) : tn.rgb, rg == 4 ? 0.56 : rg == 3 ? 0.6 : rg == 0 ? 0.72 : rg == 1 ? texelFetch( uBones, ivec2( 54, row ), 0 ).r : 0.94 );'} fkPos = position; if ( aGrip.x != 0.0 || aGrip.y != 0.0 || aGrip.z != 0.0 ) { vec4 gp = texelFetch( uBones, ivec2( 54, row ), 0 ); float gh = position.x > 0.0 ? gp.g : gp.b; fkPos += aGrip.xyz * 0.08 * min( gh, 1.0 ) + aFist.xyz * 0.08 * max( gh - 1.0, 0.0 ); }   /* fingers close round what they hold */
         if ( rg == 3 && tn.a > 0.1 ) { vec2 hz = vec2( 0.0, texelFetch( uBones, ivec2( 51, row ), 0 ).a ); float hu = smoothstep( tn.a - 0.03, tn.a + 0.01, position.y ); fkPos.xz = hz + ( position.xz - hz ) * mix( 1.0, 0.84, hu ); fkPos.y = min( position.y, tn.a + texelFetch( uBones, ivec2( 52, row ), 0 ).a ); } }`)
       .replace('#include <beginnormal_vertex>', depth ? '#include <beginnormal_vertex>' : 'vec3 objectNormal = vec3( dot( fkA.xyz, aNr.xyz ), dot( fkB.xyz, aNr.xyz ), dot( fkC.xyz, aNr.xyz ) );')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3( dot( fkA, vec4( fkPos, 1.0 ) ), dot( fkB, vec4( fkPos, 1.0 ) ), dot( fkC, vec4( fkPos, 1.0 ) ) );' + SKIRT + CREASE);
-    if (!depth) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint; uniform float uThin;').replace('#include <lights_physical_pars_fragment>', SOFT_LIGHT).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vTint.rgb; if ( abs( vTint.a - 0.6 ) > 0.01 ) diffuseColor.a = 1.0;   /* only hair has gaps to look through */\n  { float nd = length( vViewPosition ); if ( nd < 0.5 && uThin > 0.5 && smoothstep( 0.22, 0.5, nd ) < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard; }   /* whoever is right in front of the camera thins out instead of being cut open */\n').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vTint.a;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); { vec3 vd = normalize( vViewPosition ); float nv = dot( normal, vd ); if ( nv < 0.12 ) normal = normalize( normal + vd * ( 0.12 - nv ) ); } vec3 nonPerturbedNormal = normal;').replace('#include <opaque_fragment>', `if ( abs( vTint.a - 0.56 ) <= 0.005 ) outgoingLight -= totalSpecular * 0.95 * ( 1.0 - smoothstep( 0.012, 0.04, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) );   /* cropped hair and brows painted on the skin: no wet grey sheen */
+    if (!depth) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint, vDr; varying vec3 vDq; uniform float uThin;').replace('#include <lights_physical_pars_fragment>', SOFT_LIGHT).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vTint.rgb; if ( abs( vTint.a - 0.6 ) > 0.01 ) diffuseColor.a = 1.0;   /* only hair has gaps to look through */\n' + DROWNED + '  { float nd = length( vViewPosition ); if ( nd < 0.5 && uThin > 0.5 && smoothstep( 0.22, 0.5, nd ) < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard; }   /* whoever is right in front of the camera thins out instead of being cut open */\n').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vDr.x > 0.0 ? ( vDr.z > 0.5 ? 0.14 : abs( vTint.a - 0.56 ) <= 0.005 ? 0.55 : 0.78 - 0.2 * smoothstep( 0.45, 0.75, drM + 0.1 * sin( vDq.x * 170.0 + 3.0 * sin( vDq.y * 14.0 ) ) ) ) : vTint.a;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); { vec3 vd = normalize( vViewPosition ); float nv = dot( normal, vd ); if ( nv < 0.12 ) normal = normalize( normal + vd * ( 0.12 - nv ) ); } vec3 nonPerturbedNormal = normal;').replace('#include <opaque_fragment>', `if ( abs( vTint.a - 0.56 ) <= 0.005 ) outgoingLight -= totalSpecular * 0.95 * ( 1.0 - smoothstep( 0.012, 0.04, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) );   /* cropped hair and brows painted on the skin: no wet grey sheen */
       if ( abs( vTint.a - 0.6 ) <= 0.01 ) { outgoingLight -= totalSpecular * ( 0.5 - 0.08 * smoothstep( 0.02, 0.2, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) ); outgoingLight *= mix( 0.62, 1.0, smoothstep( 0.03, 0.2, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) ); outgoingLight /= 1.0 + dot( outgoingLight, vec3( 0.3, 0.6, 0.1 ) ) / ( 0.045 + 1.5 * dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) );   /* strands swallow a strong lamp overhead: brown hair must not light up like a bald head */ }   /* hair shines strand by strand, not like a helmet */
       else { vec3 gn = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); gn *= sign( dot( gn, vViewPosition ) ); outgoingLight *= mix( uThin > 0.5 ? 0.12 : 1.0, 1.0, smoothstep( - 0.05, 0.4, dot( normalize( vNormal ), gn / max( length( gn ), 1e-9 ) ) ) ); }   // cloth seen from inside, or pinched under an arm, lies in shade
       #include <opaque_fragment>`);   // cloth folded over itself keeps facing the way it was sewn, and never turns so far away that it mirrors the sky
@@ -10889,11 +10914,11 @@ function buildFolk() {
   const tube = (r0, r1, len, c) => { const q = new THREE.CylinderGeometry(r1, r0, len, 8); q.rotateX(Math.PI / 2); q.translate(0, 0, len / 2); return setColor(q, new THREE.Color(c)); };
   FOLK.props = { cig: mk(BGU.mergeGeometries([tube(0.004, 0.004, 0.022, 0xb08848), (() => { const q = tube(0.004, 0.004, 0.052, 0xe8e6e0); q.translate(0, 0, 0.022); return q; })()]), 10), rod: mk(BGU.mergeGeometries([tube(0.013, 0.013, 0.34, 0x6a5236), (() => { const q = tube(0.006, 0.0018, 2.3, 0x2a2622); q.translate(0, 0, 0.34); return q; })(), (() => { const q = new THREE.CylinderGeometry(0.03, 0.03, 0.04, 12); q.rotateZ(Math.PI / 2); q.translate(0, -0.045, 0.3); return setColor(q, new THREE.Color(0x3a3a3e)); })()]), 4) };
   Object.assign(FOLK.props, handyProps(mk));   // flashlight, lighter, cups: 08gc_handy.js
-  { const L = {}; Object.assign(FOLK.props, gunProps((g, n, rough) => { const m = mk(g, n); m.material = L[rough] || (L[rough] = roomFill(new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true, side: THREE.DoubleSide }))); return m; })); if (FOLK.kinds.wade) FOLK.sling = slingMesh(FOLK.kinds.wade, mat, dm); }   // the guns: 08h_gun_models.js
+  { const L = {}; Object.assign(FOLK.props, gunProps((g, n, rough) => { const m = mk(g, n); m.material = L[rough] || (L[rough] = roomFill(new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true, side: THREE.DoubleSide }))); return m; })); Object.assign(FOLK.props, drownProps((g, n, rough) => { const m = mk(g, n); m.material = L[rough] || (L[rough] = roomFill(new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true, side: THREE.DoubleSide }))); return m; })); if (FOLK.kinds.wade) FOLK.sling = slingMesh(FOLK.kinds.wade, mat, dm); }   // the guns: 08h_gun_models.js
   FOLK.prop = (n, m, c = _white) => { const M = FOLK.props[n]; if (M.count < M.instanceMatrix.count) { M.setMatrixAt(M.count, m); M.setColorAt(M.count, c); M.count++; } };
 }
 // ---------- the soft shade a body lays on the ground under a grey sky: one broad patch and a darker one under each shoe or paw ----------
-const SHADES = { m: null, n: 0, N: 90 };
+const SHADES = { m: null, n: 0, N: 170 };
 function buildShades() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) { const r = i / 8; g.addColorStop(r, `rgba(255,255,255,${(Math.pow(Math.max(0, 1 - r * r), 1.6)).toFixed(3)})`); } x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2); geo.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(SHADES.N), 1).setUsage(THREE.DynamicDrawUsage));
@@ -10986,10 +11011,10 @@ function drawFolk(p, t, d2) {
   const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0; G[1] = p.drive ? 1 : 0; (p.pose || townPose)(p, K, t);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z); folkLegs(D, K, o0, s);
-  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; }
+  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; { const q = o0 + 55 * 4; D[q] = p.wet || 0; D[q + 1] = p.melt || 0; D[q + 2] = K.ends[3][1]; D[q + 3] = K.ends[3][2]; } D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; }
   const near = P().tex >= 1024 ? 24 : 13, lod = d2 < near * near ? 0 : d2 < near * near * 11 ? 1 : 2, m = K.meshes[lod]; m.geometry.attributes.aRow.array[K.n[lod]++] = row;
   const at = (b, x, y, z, out) => { const o = o0 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }, bm = (b) => { const o = o0 + b * 12; return _M.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); };
-  if (p.hatKind) { const H = FOLK.hats[p.hatKind][lod ? 1 : 0], e = K.head, i = H.count; if (i < H.instanceMatrix.count) { bm(4); _M.multiply(_P.makeTranslation(0, e.brow, e.cz)).multiply(_P.makeScale(e.hw, e.up, e.hd)); H.setMatrixAt(i, _M); H.setColorAt(i, _C.setHex(p.hat ?? 0x2a2a2a).multiplyScalar(1.15)); H.count++; } }
+  if (p.hatKind) { const H = FOLK.hats[p.hatKind][lod ? 1 : 0], e = K.head, i = H.count; if (i < H.instanceMatrix.count) { bm(4); _M.multiply(_P.makeTranslation(0, e.brow, e.cz)).multiply(_P.makeScale(e.hw * (p.hatK ?? 1), e.up * (p.hatK ?? 1), e.hd * (p.hatK ?? 1))); H.setMatrixAt(i, _M); H.setColorAt(i, _C.setHex(p.hat ?? 0x2a2a2a).multiplyScalar(1.15)); H.count++; } }
   if (p.mode === 'smoke') { cigInHand(K, -1, bm(10)); FOLK.prop('cig', _M); _V.set(0, 0, 0.076).applyMatrix4(_M); const r = clamp(0.4 + Math.sqrt(d2) * 0.03, 0.42, 1.1); _P.makeScale(r, r, r).setPosition(_V); put('ember', _P); }   // up close as thin as the cigarette, far off just big enough to be seen
   if (p.mode === 'flash') drawTorch(tubeIn(K, -1, bm(10), 0.095), p.lamp ? p.lamp.level : 0);
   if (p.mode === 'fish') FOLK.prop('rod', tubeIn(K, -1, bm(10), 0.07));
@@ -11052,6 +11077,9 @@ function hatGeo(kind, fine) {
     const cell = [0, 0, 512, 256], yb = (a) => -0.1 - 0.42 * back(a), prof = fine ? [[1.05, 0.02], [1.1, -0.05], [1.16, -0.02], [1.19, 0.1], [1.2, 0.36], [1.185, 0.58], [1.15, 0.67], [1.09, 0.66], [1.06, 0.56]] : [[1.08, -0.04], [1.19, 0.06], [1.19, 0.6], [1.07, 0.66]];
     hatSurf(b, (u, v, i) => { const a = ang(u), [r, y] = prof[i], w = 1 + 0.012 * Math.sin(a * 5 + 1) + 0.008 * Math.sin(a * 11); return [Math.sin(a) * r * w, yb(a) + y, Math.cos(a) * zr(r) * w, u, i / (prof.length - 1) * 0.4]; }, seg, prof.length - 1, cell, (u, v, i) => (i === 0 ? 0.6 : i === prof.length - 1 ? 0.45 : i >= prof.length - 2 && fine ? 0.7 : 1));
     hatSurf(b, (u, v) => { const a = ang(u), y0 = yb(a) + 0.54, th = v * Math.PI / 2, c = Math.pow(Math.cos(th), 0.84), s = Math.pow(Math.sin(th), 0.92), w = 1 + v * (1 - v) * 4 * (0.022 * Math.sin(a * 3 + 0.7) + 0.016 * Math.sin(a * 7 + 2)); return [Math.sin(a) * 1.115 * c * w, y0 + (1.36 - y0) * s, Math.cos(a) * 1.07 * c * w - 0.07 * v * v, u, 0.35 + v * 0.65]; }, seg, fine ? 10 : 5, cell, (u, v) => 0.62 + 0.38 * smooth(0, 0.16, v));
+  } else if (kind === 'sog') {   // the same after seventy years on the bottom: sunk in, the brim hanging
+    const cell = [768, 256, 256, 256], yb = (a) => 0.07 - 0.36 * back(a) + 0.035 * Math.sin(a * 3 + 1.1), dent = (a, v) => 1 + 0.045 * Math.sin(a * 3 + 0.6 + v * 2) + 0.05 * v * Math.sin(a * 5 + 2.2) - 0.06 * Math.exp(-Math.pow((a - 0.9) / 0.5, 2) - Math.pow((v - 0.6) / 0.3, 2)); crown(yb, 1.12, 1.14, 2.7, 2.3, cell, fine ? 11 : 5, dent);
+    hatSurf(b, (u, v) => { const a = ang(u), bk = back(a), L = lerp(0.3, 0.92, Math.pow(bk, 1.6)) + 0.05 * Math.sin(a * 2 + 0.7) + 0.04 * Math.sin(a * 5 + 2), dr = lerp(0.2, 1.42, Math.pow(bk, 1.05)) + 0.2 * Math.pow(Math.sin(a), 2) + 0.1 * Math.sin(a * 4 + 1.3) * v; return [Math.sin(a) * (1.12 * dent(a, 0) + L * 0.8 * v), yb(a) + 0.015 - dr * Math.pow(v, 1.5) + 0.05 * v * v * Math.sin(a * 7 + 1), Math.cos(a) * (zr(1.12) * dent(a, 0) + L * v), u, 0.4 * v]; }, seg, fine ? 7 : 3, cell, (u, v) => (0.5 + 0.35 * v) * (0.8 + 0.2 * Math.sin(u * 43) * Math.sin(u * 17 + v * 5)));
   } else if (kind === 'sou') {
     const cell = [768, 256, 256, 256], yb = (a) => 0.06 - 0.34 * back(a), nv = fine ? 7 : 3; crown(yb, 1.09, 1.3, 2.5, 2.3, cell, fine ? 9 : 5, (a) => 1 - 0.02 * Math.exp(-Math.pow(Math.sin(a * 2) / 0.12, 2)));
     hatSurf(b, (u, v) => { const a = ang(u), bk = back(a), L = lerp(0.24, 0.94, bk * bk) + 0.06 * Math.pow(Math.sin(a), 2), dr = lerp(0.12, 1.3, Math.pow(bk, 1.05)), r = 1.09 + L * v; return [Math.sin(a) * (1.09 + (L * 0.9 + 0.1) * v), yb(a) + 0.015 - dr * Math.pow(v, 1.25) + 0.05 * v * (1 - bk) * Math.cos(a) + 0.02 * v * Math.sin(a * 5), Math.cos(a) * (zr(1.09) + L * v), u, 0.4 * v]; }, seg, nv, cell, (u, v) => (v > 0.9 ? 0.82 : 0.75 + 0.25 * v));
@@ -11066,8 +11094,8 @@ function hatGeo(kind, fine) {
 }
 function buildHats(N) {
   const tex = hatSheet(), mat = (rough, bump) => { const m = new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: bump, roughness: rough, vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'hat'; m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, smoothstep( 0.62, 0.9, diffuseColor.a ) ); diffuseColor.a = 1.0;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { float nl = dot( normal, normal ); if ( ! ( nl > 0.5 && nl < 1.5 ) ) normal = nonPerturbedNormal; }   // seen edge-on the weave has no slope to work with'); }; return roomFill(m); };
-  const cloth = mat(0.95, 1.6), rubber = mat(0.42, 0.5), out = {};
-  for (const k of ['beanie', 'cap', 'trucker', 'sou']) out[k] = [true, false].map((fine) => { const m = new THREE.InstancedMesh(hatGeo(k, fine), k === 'sou' ? rubber : cloth, N); m.count = 0; m.frustumCulled = false; m.castShadow = !P().stillShadow; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); return m; });
+  const cloth = mat(0.95, 1.6), rubber = mat(0.42, 0.5), sog = mat(0.8, 2.2), out = {};
+  for (const k of ['beanie', 'cap', 'trucker', 'sou', 'sog']) out[k] = [true, false].map((fine) => { const m = new THREE.InstancedMesh(hatGeo(k, fine), k === 'sou' ? rubber : k === 'sog' ? sog : cloth, k === 'sog' ? 16 : N); m.count = 0; m.frustumCulled = false; m.castShadow = !P().stillShadow; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); return m; });
   return out;
 }
 // =====================================================================================
@@ -11116,7 +11144,7 @@ function restSpot(p, K, i, yaw, S, out) {   // where this foot stands when he st
 }
 const _rs = [0, 0, 0];
 function walkStep(p, K, dt) {
-  const S = p.scale * (p.kscale || 1), J = K.J, L = legOf(K) * S, now = U.time.value, x = p.pos.x, z = p.pos.z, y = p.pos.y, age = FOLKAGE[p.kind] || 0; let g = p.g;
+  const S = p.scale * (p.kscale || 1), J = K.J, L = legOf(K) * S, now = U.time.value, x = p.pos.x, z = p.pos.z, y = p.pos.y, age = p.age ?? (FOLKAGE[p.kind] || 0); let g = p.g;
   const gone = g ? Math.hypot(x - g.px, z - g.pz) : 0; if (g && g.now === now && gone < 1e-4 && Math.abs(wrapA(p.yaw - g.yaw)) < 1e-4) return g;
   if (!g || now - g.now > 0.35 || now < g.now || gone > 0.5 + 9 * dt) return walkPlace(p, K, S, L, age); g.now = now; if (dt <= 0) return g;
   // ---- how he really moves, whatever moved him
@@ -11797,10 +11825,10 @@ let flashOn = false;
 function setFlash(on) { flashOn = on; flashlight.intensity = on ? 330 : 0; FOGL.torch = on ? TORCH : null; FOGL.wait = 0; const t = document.getElementById('flashTog'); if (t) t.checked = on; document.getElementById('tFlash')?.classList.toggle('lit', on); }
 
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
-function collide(p, r = 0.35) {
+function collide(p, r = 0.35, foe = false) {   // guard: nothing to see, it only keeps the living from walking off the end of the dock
   for (const c of COLLIDERS) {
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
-      if (c.on && !c.on()) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
+      if (c.on && !c.on() || foe && c.guard) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
         const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
         let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
@@ -11939,7 +11967,7 @@ function applyShot(id) {
 const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
 addEventListener('keydown', (e) => {
   if (isTyping() || ledgerKeys(e)) return;
-  CAM.keys[e.code] = true;
+  CAM.keys[e.code] = true; if (!e.repeat && heldPull()) return;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
   if (e.code === 'Backquote' && !e.repeat) togglePanel();   // M is the map
   if (e.code === 'KeyV' && !e.repeat) nextView();
@@ -12075,19 +12103,20 @@ function heroPose(p, K, t) {
   // ---- body: into the speed, into the bend, and against each other from hip to shoulder
   const lean = m * (0.02 + 0.06 * run + 0.075 * spr) + clamp(H.acc * 0.022, -0.1, 0.12), bank = H.bank, ly = H.look, lp = H.nod, tw = (0.075 + 0.05 * run + 0.05 * spr) * A, aim = H.aim;
   fRot(0, lean * 0.35, -tw * cs + 0.05 * q + ly * 0.06 * rest, 0.035 * A * sn * (1 - 0.4 * run) + 0.05 * q + bank * 0.5);
-  fRot(1, 0.02 + lean * 0.4 + GUN.bl * 0.5, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
-  fRot(2, 0.025 + lean * 0.35 + GUN.bl * 0.5 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
+  fRot(1, 0.02 + lean * 0.4 + GUN.bl * 0.5 - HP.k * 0.13 + HP.fall * 0.5, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
+  fRot(2, 0.025 + lean * 0.35 + GUN.bl * 0.5 - HP.k * 0.16 + HP.fall * 0.45 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
   fRot(3, 0.02 - lean * 0.35 - lp * 0.25 + 2 * GUN.bn + GUN.hd * 0.4, ly * 0.24 - tw * 0.6 * cs - GUN.by * 0.5, -bank * 0.4 + GUN.br * 0.4);
-  fRot(4, -0.02 - lean * 0.6 - lp * 0.45 - GUN.bn + GUN.hd * 0.6 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
+  fRot(4, -0.02 - HP.k * 0.2 + HP.fall * 0.4 - lean * 0.6 - lp * 0.45 - GUN.bn + GUN.hd * 0.6 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), lag = Math.cos((ph + (L ? 0 : 0.5) - 0.045) * 6.2832), a = L ? 5 : 8, swing = lerp(0.29, 0.5, run) + 0.2 * spr, back = 0.1 + lean * 0.6, out = run * (0.5 + 0.5 * sw);   // out: a runner's hand passes the hip on the outside and comes in only in front
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.03 * run + 0.42 * out) * s * m, (-0.055 - 0.015 * rest - 0.13 * run - 0.05 * out) * s, true);
     fRot(a + 1, -lerp(0.2 + 0.05 * q * s, lerp(0.26 + 0.15 * (1 - lag) * Math.min(1, A), 1.5 - 0.16 * lag + 0.1 * spr, run), m), (-0.12 + 0.3 * out) * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
-  fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
+  fSolve(J, hx, hy - 0.46 * smooth(0, 1, HP.fall), J[2] - 0.06 * HP.k); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
   if (H.torch > 0.003 && GUN.side < 0.8) { const g = GUN.side, S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.04 * u, fz = (0.27 + 0.05 * aim) * u, fy = (-0.42 + 0.1 * aim + 0.13 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run), cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), b = H.beam;
     const P = torchPass([_fP[S] - rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] + rx * n + fz * c], K, u, smooth(0, 0.5, g)); torchHold(K, J, smooth(0, 1, H.torch) * (1 - smooth(0.5, 0.8, g)), P[0], P[1], P[2], [b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy]); }
   if (run > 0) for (let i = 0; i < 2; i++) FOLK.hold[i] = Math.max(FOLK.hold[i], 1.15 * run * m);   // half-closed fists at a run
   if (GUN.id || GUN.side > 0) gunPose(K, u, run);   // 08hb_gun_hands.js
+  if (HP.k > 0.01) heldPose(K, u);   // 08ia_health.js
   if (HANDY.kind) handyPose(K, u);   // a cigarette, a cup: 08gc_handy.js
 }
 
@@ -12103,10 +12132,10 @@ function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this 
 function heroStep(dt, f, s, run) {
   const H = HERO, C = CAM, ex = (r) => 1 - Math.exp(-dt * r); H.dt = dt;
   if (camera.position.distanceToSquared(H.cam) > 1e-5) heroAt(camera.position.x, camera.position.y, camera.position.z, C.yaw + Math.PI);
-  const mag = H.locked ? 0 : Math.min(1, Math.hypot(f, s)), on = mag > 0.08, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), wx = fx * f - fz * s, wz = fz * f + fx * s, inside = STATE.indoor;
-  H.aim += ((H.aimOn && !H.locked ? 1 : 0) - H.aim) * ex(9); if (Math.abs(H.aim - (H.aimOn ? 1 : 0)) < 0.004) H.aim = H.aimOn ? 1 : 0; const strafe = H.aimOn && !H.locked;
+  const mag = H.locked || HP.by || HP.out ? 0 : Math.min(1, Math.hypot(f, s)), on = mag > 0.08, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw), wx = fx * f - fz * s, wz = fz * f + fx * s, inside = STATE.indoor;
+  H.aim += ((H.aimOn && !H.locked && !HP.by ? 1 : 0) - H.aim) * ex(9); if (Math.abs(H.aim - (H.aimOn ? 1 : 0)) < 0.004) H.aim = H.aimOn ? 1 : 0; const strafe = H.aimOn && !H.locked && !HP.by;
   // ---- how fast he means to go
-  let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) * (1 - 0.34 * Math.abs(s) / Math.max(mag, 0.08) - (f < 0 ? 0.15 : 0)) : run && mag > 0.3 ? lerp(2.7, inside ? 3.0 : 4.8, smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.5 : 1.68, (mag - 0.08) / 0.92);
+  let want = !on ? 0 : strafe ? lerp(0.5, 1.45, mag) * (1 - 0.34 * Math.abs(s) / Math.max(mag, 0.08) - (f < 0 ? 0.15 : 0)) : run && mag > 0.3 ? lerp(2.7, (inside ? 3.0 : 4.8) * runTop(), smooth(0.35, 0.95, mag)) : lerp(0.6, inside ? 1.5 : 1.68, (mag - 0.08) / 0.92);
   if (on) { const e = 0.6, l = Math.hypot(wx, wz) || 1, foot = H.p.y + 0.3, up = clamp((groundHeight(H.p.x + wx / l * e, H.p.z + wz / l * e, foot) - groundHeight(H.p.x - wx / l * e, H.p.z - wz / l * e, foot)) / (2 * e), -1, 1); H.hill = lerp(H.hill || 0, up, ex(4)); want *= clamp(1 - Math.max(0, H.hill) * 0.85 + Math.min(0, H.hill + 0.35) * 0.6, 0.45, 1); }
   // ---- turning: quick on the spot, a wide arc at a run; the feet follow the shoulders
   if (on || strafe) H.toward = null; const face = strafe ? C.yaw + Math.PI : on ? Math.atan2(wx, wz) : H.toward ?? H.yaw, off = wrapA(face - H.yaw), most = strafe ? 11 : lerp(7.5, 3.7, smooth(1.4, 5, H.speed)); H.turn = lerp(H.turn, clamp(off * (strafe ? 14 : 10), -most, most), ex(18)); const dy = Math.abs(H.turn * dt) > Math.abs(off) && H.turn * off > 0 ? off : H.turn * dt; H.yaw = wrapA(H.yaw + dy);
@@ -12190,9 +12219,13 @@ const _tL = new THREE.Vector3(), _tD = new THREE.Vector3();
 function roomOf(x, y, z, grow) {   // the walk-in room this point is in (its box made bigger or smaller by grow)
   for (const R of LITROOMS) { const c = R.U.uProbe.value; if (Math.abs(c.x - x) > 14 || Math.abs(c.z - z) > 14) continue; _tL.set(x, y, z).applyMatrix4(R.U.uRoomInv.value); const b = R.box; if (_tL.x > b[0] - grow && _tL.x < b[1] + grow && _tL.z > b[4] - grow && _tL.z < b[5] + grow && _tL.y > b[2] - 0.6 && _tL.y < b[3] + 0.4) return R; } return null;
 }
+function beamBody(h, b) {   // somebody standing in the light, how near? (white sheets are not frightening)
+  let best = 9; const see = (p) => { if (p.gone || p === HERO.body) return; const x = p.pos.x - h.x, z = p.pos.z - h.z; if (Math.abs(x) > 4.5 || Math.abs(z) > 4.5) return; const t = x * b.x + z * b.z; if (t < 0.1 || Math.abs(p.pos.y + 1.1 - h.y - b.y * t) > 1.2) return; const off = Math.sqrt(Math.max(0, x * x + z * z - t * t)); if (off < 0.35 + t * 0.32) best = Math.min(best, Math.max(0.1, t * 0.85 - 0.35) + Math.max(0, off - 0.35) * 1.2); };
+  for (const p of FOES) if (p.pos) see(p); for (const p of PEOPLE.list) see(p); return best;
+}
 function torchRoom() {   // indoors the spot on the wall lights the rest of the room
   const H = HERO, B = ROOM_TORCH.uRBnc.value; TORCH.pos.copy(H.hand).addScaledVector(H.beam, 0.2); TORCH.dir.copy(H.beam); TORCH.glow = (STATE.indoor ? 0.12 : 1.3) * NERVE.cell; if (!flashOn) { B.w = 0; return; }
-  const h = H.hand, g = boomClear(h.x, h.y, h.z, h.x + H.beam.x * 9, h.y + H.beam.y * 9, h.z + H.beam.z * 9, 0.01) * 9, R = roomOf(h.x, h.y, h.z, 0.1), gain = (d) => { const k = clamp((d + 0.45) / 3.6, 0.16, 1); H.gain = lerp(H.gain ?? k, k, 1 - Math.exp(-H.dt * 9)); flashlight.intensity = 330 * H.gain * NERVE.cell; };   // close to a wall the eye would shut down; here the lamp does
+  const h = H.hand, g = Math.min(boomClear(h.x, h.y, h.z, h.x + H.beam.x * 9, h.y + H.beam.y * 9, h.z + H.beam.z * 9, 0.01) * 9, beamBody(h, H.beam)), R = roomOf(h.x, h.y, h.z, 0.1), gain = (d) => { const k = clamp((d + 0.45) / 3.6, 0.16, 1); H.gain = lerp(H.gain ?? k, k, 1 - Math.exp(-H.dt * 9)); flashlight.intensity = 330 * H.gain * NERVE.cell; };   // close to a wall the eye would shut down; here the lamp does
   if (!R) { B.w = 0; gain(g); return; } const b = R.box; _tD.copy(H.beam).transformDirection(R.U.uRoomInv.value); let t = 1e9, ax = 0; const q = [_tL.x, _tL.y, _tL.z], d = [_tD.x, _tD.y, _tD.z]; for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1e-5) continue; const e = ((d[k] > 0 ? b[k * 2 + 1] : b[k * 2]) - q[k]) / d[k]; if (e < t) { t = e; ax = k; } }
   const N = ROOM_TORCH.uRBncN.value; if (g < t - 0.1) { t = g; N.copy(H.beam).negate(); } else { N.set(ax === 0 ? -Math.sign(d[0]) : 0, ax === 1 ? -Math.sign(d[1]) : 0, ax === 2 ? -Math.sign(d[2]) : 0).transformDirection(R.F.m); }
   gain(t); t = Math.max(0.15, t - 0.12); B.set(h.x + H.beam.x * t, h.y + H.beam.y * t, h.z + H.beam.z * t, 3.6 * H.gain * NERVE.cell);
@@ -12215,6 +12248,7 @@ function readPad(dt) {
   PAD.x = mx; PAD.y = -my; if ((lx || ly) && !WHEEL.on) { const k = lerp(2.7, 1.3, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * 0.7 * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
   if (mx || my) CAM.soft = true;
   if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(13)) wiperKey(); if (hit(15)) radioKey(1); if (hit(14)) radioKey(-1); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
+  if (HP.by) { if (g.buttons.some((q, i) => hit(i))) heldPull(); PAD.was = g.buttons.map((q) => q.value > 0.4); return; }
   if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt(); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(9)) togglePanel(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }
@@ -12860,7 +12894,7 @@ canvasEl.addEventListener('webglcontextlost', pictureLost);
 // GAME — what has happened so far, and keeping it: the day, the pages of the Ledger, what Wade carries, and the save.
 // It saves by itself when something is written down, when the page is put away and every two minutes; by hand: go to bed.
 // =====================================================================================
-const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1, cells: 1 }, cash: 43, nerve: 100, cell: 1, tips: {}, arms: newArms() });   // seen[id] = [day, hour, which page it was]
+const newGame = () => ({ day: 0, n: 0, seen: {}, read: -1, zones: {}, took: {}, have: { torch: 1, smokes: 11, lighter: 1, keys: 1, cells: 1 }, cash: 43, nerve: 100, health: 100, cell: 1, tips: {}, arms: newArms() });   // seen[id] = [day, hour, which page it was]
 const GAME = newGame();
 const SAVE = { key: 'alrgar.save', v: 1, on: !TEST_MODE || QS.get('save') === '1', next: 120, look: 0, at: 0, found: null, placed: false, up: [] };   // up[n] makes a save of version n into one of version n + 1
 const DAY0 = Date.UTC(1996, 9, 12), DAYNAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHNAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -12876,7 +12910,7 @@ function readSave(key) {
   try {
     let d = JSON.parse(localStorage.getItem(key) || 'null'); if (!d || typeof d.v !== 'number' || !d.game || typeof d.game !== 'object') return null; if (d.v > SAVE.v) return null;
     while (d.v < SAVE.v) { d = SAVE.up[d.v](d); d.v++; } const g = d.game, N = newGame(); for (const k of Object.keys(N)) if (typeof g[k] !== typeof N[k] || g[k] === null) g[k] = N[k];
-    for (const [id, s] of Object.entries(g.seen)) if (!Array.isArray(s) || s.length < 3 || !s.every(Number.isFinite)) delete g.seen[id]; g.arms = readArms(g.arms); g.nerve = clamp(g.nerve, 0, 100); g.cell = clamp(g.cell, 0, 1); if (!Number.isFinite(g.have.cells)) g.have.cells = 1; return d;
+    for (const [id, s] of Object.entries(g.seen)) if (!Array.isArray(s) || s.length < 3 || !s.every(Number.isFinite)) delete g.seen[id]; g.arms = readArms(g.arms); g.nerve = clamp(g.nerve, 0, 100); g.health = clamp(g.health, 1, 100); g.cell = clamp(g.cell, 0, 1); if (!Number.isFinite(g.have.cells)) g.have.cells = 1; return d;
   } catch (e) { return null; }
 }
 function findSave() { return SAVE.on ? readSave(SAVE.key) || readSave(SAVE.key + '.before') : null; }
@@ -12895,7 +12929,7 @@ function saveButtons() {
 // ---------------------------------------------------------------- a bed: the way to the next morning, or to the night
 function inTheDark(then, ms = 1300) { const H = HERO; if (H.locked) return false; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { then(); LIGHTS.timer = 0; setTimeout(() => { el.classList.remove('on'); H.locked = false; }, ms); }, 800); return true; }
 const bedTime = () => { const h = STATE.hour; return h >= 6 && h < 17 ? [18 - h, 'Sleep till dark'] : [(31 - h) % 24, 'Sleep till morning']; };
-function sleepHere() { const [h] = bedTime(); inTheDark(() => { passTime(h); GAME.nerve = 100; if (h > 6) STATE.rain = [0.15, 0.55, 0.05, 0.35, 0.7, 0.25][GAME.day % 6]; syncUI(); saveGame('bed'); showToast(`${fmtHour(STATE.hour)}  ·  saved`); }); }
+function sleepHere() { const [h] = bedTime(); inTheDark(() => { passTime(h); GAME.nerve = GAME.health = 100; if (h > 6) STATE.rain = [0.15, 0.55, 0.05, 0.35, 0.7, 0.25][GAME.day % 6]; syncUI(); saveGame('bed'); showToast(`${fmtHour(STATE.hour)}  ·  saved`); }); }
 function buildBeds() { for (const at of [MOTEL.R9.F.P(0.05, 0.6, -3.1), CABIN.F.P(-1.2, 0.6, -2.9)]) ACTIONS.push({ at, r: 1.25, label: () => bedTime()[1], run: sleepHere, later: () => 0.7 }); }
 // =====================================================================================
 // CLUES — the things Wade stops for. A closer look (the camera leaves his shoulder and goes there), and a page in the Ledger.
@@ -12975,6 +13009,8 @@ function clueStep(dt) {   // what he writes down without being asked
 const PAGES = {   // place: the headline · text: what he writes · marks: words and arrows on the sketch [text, x, y, turn, from x, from y, to x, to y], the sketch being 520 by 390
   start: { place: 'Highway 9, the bridge', text: "Gus left a message on my machine. Twelve past three in the morning, a pay phone, rain. He says this island is paying on something old. Four times, every thirty-seven years, and this is the year.|He said don’t come. Then he said bring salt.|So I brought salt." },
   lost: { place: 'The ferry dock', text: "Came to standing up. End of the old ferry dock, toes over the edge, shoes full of water. First gray light.|Last thing I had hold of was the dark, and something in it saying my name. Then nothing. Hours of nothing.|I’ve lost nights before. But I remember paying for those." },
+  met: { place: 'Down by the water', text: "They came up out of the Sound, walking. Oilskins, boots, the hats still tied on. Nobody said a word.|They aren’t fast. They don’t have to be. They only have to still be there when I’m tired.|One of them had a wedding ring on. I could have done without that." },
+  towel: { place: 'Driftwood, room 9', text: "Woke up on the motel step with the Sound in my lungs and a towel over me. Lorraine says nobody brought me. She says I walked.|Ten dollars, for the towel.|It’s a good towel." },
   salt: { place: 'Driftwood, room 9', text: "Salt at the door, salt at the window, no gaps. He taught me that before he taught me to drive.|The door is fine. The window line is broken, and it was broken from the outside.|So he was in here when it tried.", marks: [['broken here', 168, 66, -0.05, 226, 76, 300, 196]] },
   cork: { place: 'Driftwood, room 9', text: "1885, settlers lost in a storm. 1922, four fishermen off Hesper Point. 1959, a girl, nine years old, off the bridge. String from every one of them to the same mountain.|1885 and 37. 1922 and 37. 1959 and 37.|I did it three times. It keeps coming out to now." },
   tape: { place: 'Driftwood, room 9', text: "A tape, with his lettering on it: DON’T PLAY AFTER DARK.|With Gus that isn’t a warning. That’s a recipe.|I’m taking it. The Deacon has a deck, and I’d rather hear it with an engine running." },
@@ -13532,7 +13568,7 @@ function buildShops() {
   const shop = (then) => inTheDark(() => { passTime(0.08); then(); syncUI(); }, 350), cells = (c) => shop(() => { if (pay(c)) { GAME.have.cells = (GAME.have.cells || 0) + 1; NERVE.cellShow = 5; tip('cells', 'Batteries', IS_TOUCH ? 'When the light goes out, tap the flashlight to change them.' : 'When the light goes out, F changes them.'); } }), room = () => (GAME.have.cells || 0) < 4;
   // ---- coffee: the lobby's costs nothing and tastes of it, June's is worth the money
   add(MOTEL.pos.coffee, 1.5, 'Coffee, free', () => MOTEL.open && free(), () => drinkIt('cup', 20, true, MOTEL.pos.coffee)); add(MOTEL.pos.soda, 1.5, 'Cascade Cola, 60¢', () => free() && GAME.cash >= 0.6, () => { if (pay(0.6)) drinkIt('can', 9, false, MOTEL.pos.soda); });
-  const D = DINER.F; add(D.P(-3.62, 1.1, -8.9), 1.6, 'Coffee, 75¢', () => DINER.open && free() && GAME.cash >= 0.75, () => { if (pay(0.75)) drinkIt('mug', 30, true, D.P(-3.62, 1.085, -8.72)); }); add(D.P(-8.0, 1.1, -8.9), 1.6, 'Cherry pie and coffee, $2.50', () => DINER.open && free() && GAME.cash >= 2.5, () => inTheDark(() => { if (pay(2.5)) { passTime(0.4); GAME.nerve = Math.min(100, GAME.nerve + 60); NERVE.show = 6; syncUI(); } }, 700));
+  const D = DINER.F; add(D.P(-3.62, 1.1, -8.9), 1.6, 'Coffee, 75¢', () => DINER.open && free() && GAME.cash >= 0.75, () => { if (pay(0.75)) drinkIt('mug', 30, true, D.P(-3.62, 1.085, -8.72)); }); add(D.P(-8.0, 1.1, -8.9), 1.6, 'Cherry pie and coffee, $2.50', () => DINER.open && free() && GAME.cash >= 2.5, () => inTheDark(() => { if (pay(2.5)) { passTime(0.4); GAME.nerve = Math.min(100, GAME.nerve + 60); healed(45); NERVE.show = 6; syncUI(); } }, 700));
   // ---- batteries and cigarettes
   const S = SHOPS.find((q) => q.s.room === 'hardware'); if (S) add(S.F.P(S.s.doorX ?? 0, 1.2, 0.45), 1.7, 'Batteries, $3.50', () => isOnHours(STATE.hour, [8, 21]) && room() && GAME.cash >= 3.5, () => cells(3.5));
   if (CIVIC.gas) { const at = CIVIC.gas.P(-6.255, 1.2, 0.95), want = () => !(GAME.have.cells > 0) && GAME.cash >= 4.25 ? 1 : (GAME.have.smokes || 0) < 12 ? 2 : room() ? 1 : (GAME.have.smokes || 0) < 40 ? 2 : 0; add(at, 1.7, () => (want() === 1 ? 'Batteries, $4.25' : 'Cigarettes, $1.95'), () => CIVIC.open && want() > 0 && GAME.cash >= (want() === 1 ? 4.25 : 1.95), () => (want() === 1 ? cells(4.25) : shop(() => { if (pay(1.95)) { GAME.have.smokes = (GAME.have.smokes || 0) + 20; NERVE.show = 5; } }))); }
@@ -13540,6 +13576,7 @@ function buildShops() {
 
 // ---------------------------------------------------------------- the two small gauges, and the box that explains something once
 function metersHUD(dt) {   // from updateHUD
+  healthHUD(dt);
   const N = NERVE, G = GAME, n = G.nerve; if (Math.abs(n - N.was) > 1.5 || n < 40) { if (Math.abs(n - N.was) > 1.5) { N.was = n; N.show = Math.max(N.show, 4); } } N.show -= dt; N.cellShow -= dt; N.cashShow -= dt; const on = N.on && (N.show > 0 || n < 40), cell = N.cellShow > 0 || (flashOn && G.cell < 0.3), key = [on, cell, Math.round(n), Math.round(G.cell * 40), N.cashShow > 0, G.have.cells, N.fresh > 0].join(); if (key === N.key) return; N.key = key;
   hudShow('mNerve', on); $('mNerve').classList.toggle('low', n < 34); $('mNerveR').style.strokeDashoffset = (119.4 * (1 - n / 100)).toFixed(1); $('mFlame').style.transform = `scale(${(0.62 + 0.38 * n / 100).toFixed(3)}, ${(0.3 + 0.7 * n / 100).toFixed(3)})`; hudShow('mCell', cell); $('mCell').classList.toggle('low', G.cell < 0.15 && N.fresh <= 0); $('mCellR').setAttribute('width', (22 * G.cell).toFixed(1)); $('mSpare').textContent = G.have.cells > 0 ? '+' + G.have.cells : ''; hudShow('mCash', N.cashShow > 0);
 }
@@ -13728,7 +13765,7 @@ function gunCtx(K) {   // what the holds are written in: q his size, sh the heig
 function gunAimHold(c) {   // against the right shoulder (a handgun: at arm's length), toward what is in the middle of the picture
   const S = GUN, G = GUNS[S.id], q = c.q, H = HERO, cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), dx = S.at.x - H.p.x, dy = S.at.y - H.p.y, dz = S.at.z - H.p.z, T = [dx * cy - dz * sy, dy, dx * sy + dz * cy], s = G.long ? fOn(c.J, 2, -0.134 * q, c.sh - 0.004, 0.75 * c.g.chestZ + 0.004).slice() : fOn(c.J, 2, -0.035 * q, c.sh + 0.05, c.g.chestZ).slice();
   let d = gunit([T[0] - s[0], T[1] - s[1], T[2] - s[2]]); { const f = Math.hypot(d[0], d[2]), a = clamp(Math.atan2(d[0], d[2]), -0.75, 0.75); d = [Math.sin(a) * f, d[1], Math.cos(a) * f]; } const k = S.kick, up = 0.13 * k; d = gunit([d[0], d[1] + up, d[2]]); const b = 0.045 * k, w = NERVE.low + 0.5 * NERVE.jolt; if (w > 0.02) d = gunit([d[0] + 0.012 * w * shiver(U.time.value, 3), d[1] + 0.012 * w * shiver(U.time.value, 4), d[2]]);
-  if (!G.long) return { p: [0, 1, 2].map((i) => s[i] + d[i] * (0.43 * q - b)), d, u: [0, 1, 0] }; const y = -G.butt[1], z = -G.butt[2] - b, U = [-d[0] * d[1], 1 - d[1] * d[1], -d[2] * d[1]]; return { p: [0, 1, 2].map((i) => s[i] + U[i] * y + d[i] * z), d, u: [0, 1, 0] };
+  if (!G.long) return { p: [0, 1, 2].map((i) => s[i] + d[i] * (0.43 * q - b)), d, u: [0, 1, 0] }; const y = -G.butt[1], z = -G.butt[2] - b, upv = [-d[0] * d[1], 1 - d[1] * d[1], -d[2] * d[1]]; return { p: [0, 1, 2].map((i) => s[i] + upv[i] * y + d[i] * z), d, u: [0, 1, 0] };
 }
 function gunPose(K, u, run) {   // from heroPose, when the flashlight has been given its place
   const S = GUN, light = S.lit = smooth(0, 1, HERO.torch) * smooth(0, 0.5, S.side); S.on = false; if (!S.id) { if (light > 0.01) leftTorch(K, u, null, 1, light); return; } const id = S.id, G = GUNS[id], J = K.J, c = gunCtx(K), H = HERO, k = S.k, P = GUNHOLD, torch = smooth(0, 1, H.torch), rl = smooth(0, 1, S.rl), aim = smooth(0, 1, S.aim) * (1 - rl);
@@ -13818,6 +13855,199 @@ function gunTouch(tap) { const $ = (id) => document.getElementById(id);   // fro
 }
 { const W = $('wheel'), hit = (e) => { const el = e.target.closest('[data-w],[data-s]'); e.preventDefault(); e.stopPropagation(); if (!el) { if (e.type === 'touchstart') wheelClose(false); return; } if (el.dataset.s) { shellPick(el.dataset.s); wheelDraw(); return; } const id = el.dataset.w; if (id === '' || GAME.arms.has[id]) { WHEEL.pick = id; wheelDraw(); if (e.type === 'touchstart') wheelClose(); } }; W.addEventListener('touchstart', hit, { passive: false }); W.addEventListener('mousedown', hit); }
 addEventListener('wheel', (e) => { if (LEDG.on || TITLE.on || !CAM.locked || !GUN.id) return; gunShell(e.deltaY > 0 ? 1 : -1); if (WHEEL.on) wheelDraw(); }, { passive: true });
+// =====================================================================================
+// THE DROWNED — thirty-one off the Constance and everybody the Sound took before them, in what they went down in. At night (23:00 to 4:00) they walk up out of the water
+// where somebody stands near the shore: slow, never one alone, without a word. They take hold of him (HP: 08ia_health.js). Salt staggers them, iron takes them apart, lead goes through.
+//   DROWN.list     who is out; each is also one of FOES (08ha_guns.js) and is drawn like a townsman (07e_folk.js) with p.wet and p.melt
+//   drownCall(n, x, z, opt)   n of them from the water nearest to (x, z); missions call this. DROWN.wild: whether they come by themselves
+//   p.st           come, lunge, grab, reel (hurt, thrown back), kneel (too much salt), fall (iron), climb (over an edge), leave
+// =====================================================================================
+const DROWN = { on: true, wild: true, list: [], wait: 25, n: 0, free: 0, tick: 0, near: 1e9, met: false, pools: [], held: null, eerie: new THREE.Vector3() };
+const _dwA = new THREE.Vector3(), _dwB = new THREE.Vector3(), _dwC = new THREE.Vector3();
+const OILS = [[0.105, 0.066, 0.017], [0.034, 0.029, 0.021], [0.052, 0.050, 0.026], [0.130, 0.080, 0.018]], SOGS = [0x4e3c18, 0x25231f, 0x35351f, 0x584216];   // oilskin: linseed yellow gone brown, and tarred black
+
+function drownBed(x, z, y = Infinity) { const g = groundHeight(x, z, y); return g < WORLD.waterLevel ? Math.min(g, terrainHeight(x, z)) : g; }   // groundHeight stops a hand below the water; they do not
+function drownWay(x0, z0, x1, z1) {   // can somebody walk here in a straight line? The way in metres, or 0
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.5); let y = drownBed(x0, z0); for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n, h = drownBed(x, z, y + 0.5); if (h - y > 0.45 || y - h > 0.9) return 0; _dwA.set(x, h + 1, z); collide(_dwA, 0.3, true); if (Math.abs(_dwA.x - x) + Math.abs(_dwA.z - z) > 0.05) return 0; y = h; } return d;
+}
+function drownSpots(x, z, near = 12, far = 46) {   // deep enough to hide a man, and a way from there to (x, z)
+  const L = [], W = WORLD.waterLevel; for (let a = 0; a < 20; a++) { const c = Math.cos(a * 0.31416 + 0.1), s = Math.sin(a * 0.31416 + 0.1); for (let d = 6; d <= far; d += 3) { const X = x + c * d, Z = z + s * d; if (drownBed(X, Z) > W - 1.95) continue; if (d < near) continue; const w = drownWay(X, Z, x, z), t = w ? 0 : drownLedge(X, Z, x, z); if (w || t) L.push({ x: X, z: Z, d, climb: !w, seen: inSight(X, W, Z, 0.5) }); break; } } return L;
+}
+function drownLedge(x0, z0, x1, z1) {   // nothing in the way but one edge he could climb over, and no railing on it
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.4), sx = (x1 - x0) / d, sz = (z1 - z0) / d; let y = drownBed(x0, z0), up = 0; for (let i = 1; i <= n; i++) { const x = x0 + sx * d * i / n, z = z0 + sz * d * i / n, h = drownBed(x, z, y + 0.4), top = drownBed(x, z, y + 3.3); if (up) { if (h > y + 0.45 || y - h > 0.9) return 0; _dwA.set(x, h + 1, z); collide(_dwA, 0.3, true); if (Math.abs(_dwA.x - x) + Math.abs(_dwA.z - z) > 0.05) return 0; y = h; continue; } if (top > y + 0.6 && top < y + 2.4 && y < WORLD.waterLevel) { if (!openEdge(x, top, z, sx, sz)) return 0; up = 1; y = top; continue; } if (h > y + 0.45 || y - h > 0.9) return 0; y = h; } return up ? d : 0;
+}
+function lowRoof(x, z, y, m = 2.4) { const t = drownBed(x, z, y + m); return t > y + 0.6 && t < y + m; }   // a deck over his head, too low to go under
+function openEdge(x, y, z, s, c) { for (const f of [0.15, 0.45, 0.8]) { const X = x + s * f, Z = z + c * f; _dwA.set(X, y + 1, Z); collide(_dwA, 0.28, true); if (Math.abs(_dwA.x - X) + Math.abs(_dwA.z - Z) > 0.06) return false; } return true; }
+function drownOne(x, z) {
+  const i = DROWN.n++, r = (q) => Math.abs(Math.sin(i * 12.9898 + x * 7.23 + q * 78.233) * 43758.5) % 1, k = r(1), kind = k < 0.62 ? 'slicker' : k < 0.84 ? 'coat' : 'oldman', c = OILS[Math.floor(r(2) * OILS.length)], o = Math.floor(r(2) * OILS.length), m = kind === 'slicker' ? 1 : 1.3, T = [c.map((v) => v * m), [0.045, 0.042, 0.036], [0.07, 0.07, 0.062]];
+  const p = { pos: new THREE.Vector3(x, drownBed(x, z), z), yaw: Math.atan2(HERO.p.x - x, HERO.p.z - z), phase: r(3), scale: 0.95 + 0.1 * r(4), seedA: r(5), kind: FOLK.kinds[kind] ? kind : 'slicker', mode: 'drown', pose: drownPose, foe: true, hatKind: kind === 'slicker' ? 'sog' : null, hat: SOGS[o], hatK: 1, tint: T, look: 0, v: 0, age: 0.8 + 0.4 * r(7), wet: 1, melt: 0, own: null,
+    high: 1.86, wide: 0.42, gone: false, struck: drownStruck, st: 'come', t: 0, sp: 0, px: 0, pz: 0, life: 1, salt: 0, rec: 0, rv: 0, kn: 0, rch: 0, tilt: (r(8) - 0.5) * 0.62, pace: 0.66 + 0.34 * r(9), arm: r(10), cool: 0, side: r(11) < 0.5 ? 1 : -1, stuck: 0, round: 0, dur: 0, slosh: 0, prints: [], lands: 0, tw: 0, home: new THREE.Vector3(x, 0, z), touch: null };
+  DROWN.list.push(p); FOES.push(p); return p;
+}
+function drownCall(n, x = HERO.p.x, z = HERO.p.z, opt = {}) {
+  if (!FOLK.on) return 0; const L = drownSpots(x, z, opt.near ?? 12, opt.far ?? 46).sort((a, b) => (a.seen - b.seen) * 30 + (a.climb - b.climb) * 8 + a.d - b.d); let out = 0; if (!L.length) return 0; const best = L[0];
+  const M = L.filter((q) => Math.hypot(q.x - best.x, q.z - best.z) < 26 && q.d < best.d + 16); for (let i = 0; i < n; i++) { const q = M[i % M.length], e = Math.floor(i / M.length) * 1.7, a = i * 2.4; const X = q.x + Math.cos(a) * e, Z = q.z + Math.sin(a) * e; if (drownBed(X, Z) > WORLD.waterLevel - 1.8) continue; const p = drownOne(X, Z); p.late = (opt.gap ?? 2.2) * i; out++; } return out;
+}
+function drownClear() { for (const p of DROWN.list) p.gone = true; DROWN.list.length = 0; DROWN.held = null; for (let i = FOES.length - 1; i >= 0; i--) if (FOES[i].foe) FOES.splice(i, 1); }
+
+// ---------------------------------------------------------------- what a hit does
+function drownStruck(what, share, dist, y) {
+  const p = this; if (p.gone || p.st === 'fall') return; const dx = p.pos.x - HERO.p.x, dz = p.pos.z - HERO.p.z, d = Math.hypot(dx, dz) || 1, push = (v) => { p.px += dx / d * v; p.pz += dz / d * v; }, held = p.st === 'grab'; if (held) heldEnd();
+  const h = p.pos.y + clamp(y || 1.2, 0.3, 1.6), spill = (n, v) => { for (let i = 0; i < n; i++) sprayPuff(p.pos.x + dx / d * 0.15, h + (Math.random() - 0.5) * 0.3, p.pos.z + dz / d * 0.15, dx / d * v * (0.5 + Math.random()) + (Math.random() - 0.5) * 1.6, 0.6 + Math.random() * 1.5, dz / d * v * (0.5 + Math.random()) + (Math.random() - 0.5) * 1.6, 0.07 + Math.random() * 0.06, 0.45 + Math.random() * 0.35, 0.5, 0); };
+  if (what === 'salt') { p.salt += share; push(0.7 + 2.3 * share); p.rv += 5 + 9 * share; if (p.st !== 'climb') drownGo(p, p.salt > 1.45 ? 'kneel' : 'reel', p.salt > 1.45 ? 4.6 : 1.2 + 1.7 * share); if (p.st === 'kneel') p.salt = 0; else if (p.st === 'climb') p.slip = true; spill(3, 1.5); steamOff(p, h, 4 + 6 * share); drownSound('salt', p.pos, share); }
+  else if (what === 'iron') { p.life -= share * 1.15; push(0.8 + 1.8 * share); p.rv += 6 + 8 * share; spill(6, 3); drownSound('iron', p.pos, share); if (p.life <= 0.13 || p.st === 'climb') drownDown(p); else drownGo(p, 'reel', 1.1); }
+  else if (what === 'flare') { push(1.4); p.rv += 9; steamOff(p, h, 12); drownSound('salt', p.pos, 1); drownGo(p, 'kneel', 3.4); }
+  else if (what === 'blade') { push(1.5); p.rv += 6; spill(5, 2.5); drownSound('pass', p.pos, 1); if (p.st !== 'climb') drownGo(p, 'reel', 0.75); }
+  else { spill(what === 'rev' ? 3 : 7, 4.5); p.rv += what === 'rev' ? 1 : 2; drownSound('pass', p.pos, 1); if (held) drownGo(p, 'reel', 0.6); tip('through', 'It went right through', 'Lead does nothing to them. Salt staggers them, iron puts them down.'); }
+}
+const drownGo = (p, st, dur = 0) => { p.st = st; p.t = 0; p.dur = dur; };
+function drownDown(p) { drownGo(p, 'fall'); p.late = 0; DROWN.free = Math.max(DROWN.free, 0.4); GAME.drowned = (GAME.drowned || 0) + 1; }
+function steamOff(p, y, n) { for (let i = 0; i < n; i++) airPuff(p.pos.x + (Math.random() - 0.5) * 0.4, y + (Math.random() - 0.5) * 0.6, p.pos.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.7, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 0.7, 0.12, 0.9 + Math.random() * 0.8, 0.3); }
+
+// ---------------------------------------------------------------- every step of theirs
+function drownStep(dt) {
+  const D = DROWN; if (!FOLK.on || dt <= 0) return; D.free = Math.max(0, D.free - dt); if (TITLE.on) { if (D.list.length) drownClear(); return; }
+  if (D.on && D.wild && (D.tick -= dt) < 0) { D.tick = 1; drownWild(); }
+  let near = 1e9; for (const p of D.list) { drownMove(p, dt); if (p.gone) continue; const d = Math.hypot(p.pos.x - ME.x, p.pos.z - ME.z); if (d < near && p.st !== 'fall' && p.pos.y > WORLD.waterLevel - 1.5) { near = d; D.eerie.copy(p.pos); } } D.near = near;
+  for (let i = D.list.length - 1; i >= 0; i--) if (D.list[i].gone) { const p = D.list[i]; D.list.splice(i, 1); const j = FOES.indexOf(p); if (j >= 0) FOES.splice(j, 1); if (!D.list.length) D.wait = 150 + Math.random() * 160; }
+  for (let i = D.pools.length - 1; i >= 0; i--) if ((D.pools[i].t += dt) > 46) D.pools.splice(i, 1);
+  if (near < 24 && !D.met) { D.met = true; nerveShock(11); tip('drowned', 'The Drowned', GAME.arms.has.gun ? 'Salt staggers them, iron puts them down. They are slow: keep moving, and keep off the water.' : 'They are slow and you are not. Get away from the water, get in the car, get behind a door.'); if (writePage('met')) setTimeout(ledgerHint, 6000); } else if (near > 60) D.met = false;
+}
+const drownHour = () => STATE.hour >= 23 || STATE.hour < 4;
+function drownWild() {   // by themselves: at night, if he stays near the water
+  const D = DROWN; if (D.list.length || !drownHour() || CAM.mode !== 'walk' || DRIVE.on || STATE.indoor || HERO.locked || LOOKC.on || LEDG.on || HP.out) return; const L = LIGHTS; if ((D.wait -= 1) > 0) return; D.wait = 6; if (ME.y > WORLD.waterLevel + 9) return;
+  const n = 2 + (Math.random() < 0.45 ? 1 : 0) + (STATE.hour >= 3 && STATE.hour < 4 ? 1 : 0); if (drownCall(n, HERO.p.x, HERO.p.z, { near: 15, far: 46, gap: 3 })) D.wait = 200;
+}
+function drownMove(p, dt) {
+  const H = HERO, D = DROWN, W = WORLD.waterLevel; if (p.late > 0) { p.late -= dt; return; } p.t += dt; p.cool = Math.max(0, p.cool - dt); const dx = H.p.x - p.pos.x, dz = H.p.z - p.pos.z, d = Math.hypot(dx, dz), up = H.p.y - p.pos.y, deep = W - p.pos.y;
+  // the blow runs through him like through something soft, and swings back
+  p.rv += (-p.rec * 42 - p.rv * 7.5) * dt; p.rec = clamp(p.rec + p.rv * dt, -0.25, 1.25); { const e = Math.exp(-dt * 3.4); p.px *= e; p.pz *= e; }
+  if (p.st === 'climb') { drownClimb(p, dt); return; }
+  const free = !DRIVE.on && !DRIVE.act && CAM.mode === 'walk' && !H.locked && !HP.out && !STATE.indoor, away = !drownHour() && D.wild || d > 75 || !free && p.t > 25; let want = 0, tx = H.p.x, tz = H.p.z, rch = 0, kn = 0, turn = 1.5;
+  if (p.st === 'come') {
+    if (away && p.t > 2) drownGo(p, 'leave'); const seen = d < 20 && inSight(p.pos.x, p.pos.y + 1.2, p.pos.z, 0.4); want = p.pace * (deep > 0.5 ? 0.85 : 1) * (seen ? 1 : 1.28); if (!free && d < 2.6) want = 0; rch = free ? 0.62 * smooth(5.2, 2.6, d) : 0; if (!free && !DRIVE.on && d < 6) want *= smooth(1.6, 3, d);
+    const F = FLARE; if (F.on && F.k > 0.2) { const fx = p.pos.x - F.p.x, fz = p.pos.z - F.p.z, f = Math.hypot(fx, fz); if (f < 7.5) { tx = p.pos.x + fx; tz = p.pos.z + fz; want = 1.15; rch = 0; } else if (f < 9.5 && (dx * -fx + dz * -fz) > 0) { want = 0; p.rch = Math.max(p.rch, 0.01); } }   // fire on the water: none of them goes near it
+    if (free && d < 2.35 && Math.abs(up) < 0.7 && p.cool <= 0 && D.free <= 0 && !D.held) { drownGo(p, 'lunge'); drownSound('lunge', p.pos, 1); }
+  } else if (p.st === 'lunge') { want = 2.35; rch = 1; turn = 3.4; if (d < 0.86 && Math.abs(up) < 0.7 && free && D.free <= 0 && !D.held && hurtable()) { drownGo(p, 'grab'); heldStart(p); } else if (p.t > 1.15 || !free) { drownGo(p, 'come'); p.cool = 1.5; } }
+  else if (p.st === 'grab') { rch = 1; turn = 6; if (D.held !== p) drownGo(p, 'come'); }
+  else if (p.st === 'reel') { rch = 0; turn = 0.4; if (p.t > p.dur) { drownGo(p, 'come'); p.cool = Math.max(p.cool, 0.6); } }
+  else if (p.st === 'kneel') { kn = smooth(0, 0.7, p.t) * (1 - smooth(p.dur - 1.1, p.dur, p.t)); turn = 0; if (p.t > p.dur) drownGo(p, 'come'); }
+  else if (p.st === 'fall') { kn = Math.min(1.5, smooth(0, 0.55, p.t) + 0.5 * smooth(0.4, 1.2, p.t)); turn = 0; drownFall(p, dt); }
+  else if (p.st === 'leave') { tx = p.home.x; tz = p.home.z; want = 0.95; if (!away && p.t > 6) drownGo(p, 'come'); if (deep > 1.95 || (p.t > 45 && !inSight(p.pos.x, p.pos.y + 1, p.pos.z, 1.5))) p.gone = true; if (p.t > 70) drownDown(p); }
+  p.rch += (rch - p.rch) * (1 - Math.exp(-dt * (rch > p.rch ? (p.st === 'lunge' ? 9 : 2.6) : 4))); p.kn += (kn - p.kn) * (1 - Math.exp(-dt * 12));
+  // ---- the way there: straight on, and round what stands in it
+  let a = Math.atan2(tx - p.pos.x, tz - p.pos.z); if (p.round > 0) { p.round -= dt; a += p.side * 1.15; } for (const q of D.list) { if (q === p || q.gone || q.late > 0) continue; const ex = p.pos.x - q.pos.x, ez = p.pos.z - q.pos.z, e = Math.hypot(ex, ez); if (e < 1.25 && e > 1e-3) { const f = (1.25 - e) * 1.6; p.px += ex / e * f * dt * 4; p.pz += ez / e * f * dt * 4; } }
+  const off = wrapA(a - p.yaw); p.yr = (p.yr || 0) + (clamp(off * 3, -turn, turn) - (p.yr || 0)) * (1 - Math.exp(-dt * 6)); if (p.st !== 'fall') p.yaw = wrapA(p.yaw + p.yr * dt); p.tw += (clamp(off, -0.6, 0.6) - p.tw) * (1 - Math.exp(-dt * 3)); want *= Math.max(0.15, Math.cos(off)); p.sp += clamp(want - p.sp, -dt * 4, dt * (p.st === 'lunge' ? 6 : 1.6));
+  if (d < 0.62 && p.st !== 'fall') p.sp = Math.min(p.sp, 0); const ox = p.pos.x, oz = p.pos.z; let nx = ox + (Math.sin(p.yaw) * p.sp + p.px) * dt, nz = oz + (Math.cos(p.yaw) * p.sp + p.pz) * dt; if (p.st === 'grab') { nx = ox + (H.p.x - Math.sin(p.yaw) * 0.6 - ox) * (1 - Math.exp(-dt * 9)); nz = oz + (H.p.z - Math.cos(p.yaw) * 0.6 - oz) * (1 - Math.exp(-dt * 9)); }
+  _dwA.set(nx, p.pos.y + 1, nz); trunksNear(nx, nz, 0.25, (t, ex, ez, l, R) => { if (l > 1e-3) { _dwA.x = t.x + ex / l * R; _dwA.z = t.z + ez / l * R; } }); collide(_dwA, 0.3, true); const y = p.pos.y, h = drownBed(_dwA.x, _dwA.z, y + 0.35); let shut = false; if (y - h > 1.0 || h - y > 0.55 || deep > 0 && lowRoof(_dwA.x, _dwA.z, y) && !lowRoof(p.pos.x, p.pos.z, y)) shut = true; if (roomOf(_dwA.x, h + 1, _dwA.z, -0.1)) shut = true;   // no doorstep of a lit house
+  if (!shut) { p.pos.x = _dwA.x; p.pos.z = _dwA.z; } const went = Math.hypot(p.pos.x - ox, p.pos.z - oz); p.v = went / dt; const g = drownBed(p.pos.x, p.pos.z, p.pos.y + 0.35); p.pos.y = walkRise(p, g, p.pos.y, went, dt);
+  if (want > 0.3 && went < want * dt * 0.35) { p.stuck += dt; if (p.stuck > 0.45) { p.stuck = 0; if (drownEdge(p)) return; p.side = Math.random() < 0.75 ? p.side : -p.side; p.round = 1.1 + Math.random() * 0.9; } } else p.stuck = Math.max(0, p.stuck - dt * 2);
+  if (DRIVE.on && Math.abs(DRIVE.u) > 3.2 && p.st !== 'fall') { const c = Math.cos(DRIVE.yaw), s = Math.sin(DRIVE.yaw), ex = p.pos.x - DRIVE.p.x, ez = p.pos.z - DRIVE.p.z; if (Math.abs(ex * c - ez * s) < 1.15 && Math.abs(ex * s + ez * c) < 2.9 && Math.abs(p.pos.y - DRIVE.p.y) < 1.2) { drownSound('iron', p.pos, 1); for (let i = 0; i < 12; i++) sprayPuff(p.pos.x, p.pos.y + 0.4 + Math.random(), p.pos.z, (Math.random() - 0.5) * 4 + s * DRIVE.u * 0.5, 1 + Math.random() * 3, (Math.random() - 0.5) * 4 + c * DRIVE.u * 0.5, 0.13, 0.8, 0.55, 0); drownDown(p); p.t = 0.45; p.melt = 0.35; } }   // three thousand pounds of iron
+  // ---- water: round the legs, out of the sleeves, on the ground behind him
+  const wade = deep > 0.02 && deep < 1.9; if ((p.slosh -= dt * (0.5 + p.v)) < 0 && d < 40) { p.slosh = wade ? 0.55 : 0.8; if (wade && p.v > 0.15) { for (let i = 0; i < 2; i++) sprayPuff(p.pos.x + (Math.random() - 0.5) * 0.5, W + 0.03, p.pos.z + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.6 + Math.sin(p.yaw) * 0.4, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6 + Math.cos(p.yaw) * 0.4, 0.07, 0.4, 0.28, 0); drownSound('wade', p.pos, 0.6); } }
+  if (p.g && p.g.lands !== p.lands) { p.lands = p.g.lands; if (deep < 0.05) { const i = p.g.last; p.prints.push([p.g.x[i], p.g.y[i], p.g.z[i], p.g.a[i], U.time.value]); if (p.prints.length > 12) p.prints.shift(); if (d < 26) drownSound('step', p.pos, 0.5); } }
+}
+function drownFall(p, dt) {   // the knees go, and then there is only water
+  if (!p.spilt && p.t > 0.42) { p.spilt = true; drownSound('gone', p.pos, 1); DROWN.pools.push({ x: p.pos.x + Math.sin(p.yaw) * 0.2, y: p.pos.y, z: p.pos.z + Math.cos(p.yaw) * 0.2, yaw: p.yaw, t: 0 }); if (DROWN.pools.length > 8) DROWN.pools.shift(); }
+  if (p.t > 0.4) { p.melt = Math.min(1, p.melt + dt / 1.05); p.hatK = 1 - smooth(0.35, 0.75, p.melt); p.spill = (p.spill || 0) + dt * 60 * (1 - p.melt); while (p.spill > 1) { p.spill--; const a = Math.random() * 6.28, r = 0.1 + Math.random() * 0.2; sprayPuff(p.pos.x + Math.cos(a) * r, p.pos.y + 0.15 + Math.random() * 1.0 * (1 - p.melt), p.pos.z + Math.sin(a) * r, Math.cos(a) * 0.9 * Math.random(), -0.5 + Math.random() * 0.9, Math.sin(a) * 0.9 * Math.random(), 0.07 + Math.random() * 0.06, 0.55, 0.7, 0); if (Math.random() < 0.16) airPuff(p.pos.x + Math.cos(a) * r * 1.6, p.pos.y + 0.1, p.pos.z + Math.sin(a) * r * 1.6, Math.cos(a) * 0.8, 0.12, Math.sin(a) * 0.8, 0.16, 0.9, 0.2); } }
+  if (p.t > 1.7) p.gone = true;
+}
+
+// ---------------------------------------------------------------- over the edge of a dock: hands, chest, a knee, up
+function drownEdge(p) {   // stands before an edge between his hips and his crown? Then up
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), y = p.pos.y; if (y > WORLD.waterLevel - 0.1 || lowRoof(p.pos.x, p.pos.z, y, 3.4)) return false; for (let d = 0.3; d < 1.0; d += 0.1) { const x = p.pos.x + s * d, z = p.pos.z + c * d, h = drownBed(x, z, y + 3.4); if (h > y + 0.6 && h < y + 2.4) { p.edge = { x: x - s * 0.05, z: z - c * 0.05, y: h, x0: p.pos.x, z0: p.pos.z, y0: y, s, c }; if (drownBed(x + s * 0.6, z + c * 0.6, h + 0.3) < h - 0.3 || !openEdge(x, h, z, s, c)) return false; drownGo(p, 'climb'); p.sp = 0; p.slip = false; drownSound('climb', p.pos, 1); return true; } } return false;
+}
+const CLIMB = 3.5;
+function drownClimb(p, dt) {
+  const E = p.edge, t = p.t, k0 = smooth(0, 0.6, t), k1 = smooth(0.7, 1.9, t), k2 = smooth(1.75, 2.75, t), k3 = smooth(2.45, CLIMB - 0.1, t); if (p.slip) { p.slip = false; drownGo(p, 'reel', 1.6); p.pos.set(E.x0, E.y0, E.z0); p.g = null; p.rise = null; p.cool = 2; p.stuck = 0; drownSound('gone', p.pos, 0.6); return; }   // salt in the face: back down
+  const out = lerp(lerp(Math.hypot(E.x - E.x0, E.z - E.z0), 0.3, k0), lerp(0.2, -0.42, k3), k2); p.pos.x = E.x - E.s * out; p.pos.z = E.z - E.c * out; p.pos.y = lerp(lerp(E.y0, E.y - 1.12, k1), E.y, k2 * 0.62 + k3 * 0.38); p.v = 0; p.climb = t; p.kn += (0 - p.kn) * 0.2; p.rch += (0 - p.rch) * (1 - Math.exp(-dt * 6)); if (Math.random() < dt * 22) sprayPuff(p.pos.x + (Math.random() - 0.5) * 0.5, p.pos.y + 0.6 + Math.random() * 0.7, p.pos.z + (Math.random() - 0.5) * 0.5, 0, -0.6, 0, 0.05, 0.5, 0.35, 0);
+  if (t > CLIMB) { p.climb = 0; p.g = null; p.rise = null; p.pos.y = E.y; drownGo(p, 'come'); p.cool = 0.5; }
+}
+
+// ---------------------------------------------------------------- how they carry themselves: a body the water moved for seventy years
+function drownPose(p, K, t) {
+  const J = K.J, u = K.h / 1.75, g = walkStep(p, K, FOLK.dt), k = p.seedA, C = p.st === 'climb' ? p.climb : 0, go = C ? 0 : g.go, ph = g.ph * 6.2832, c = Math.cos(ph), s1 = Math.sin(ph), R = g.run, rec = p.rec, kn = Math.min(1, p.kn), slump = Math.max(0, p.kn - 0.15), rch = p.rch, sway = Math.sin(t * 0.55 + k * 20) * (1 - go), sway2 = Math.sin(t * 0.83 + k * 11);
+  const cl = C ? smooth(0.1, 0.8, C) * (1 - smooth(2.4, CLIMB, C)) : 0, over = C ? smooth(1.5, 2.2, C) * (1 - smooth(2.6, CLIMB, C)) : 0;
+  fRot(0, 0.03 + 0.05 * R - 0.1 * rec + 0.12 * kn + 0.3 * over, -0.13 * c * go, 0.075 * s1 * go + 0.03 * sway + p.tilt * 0.06); fRot(1, 0.12 + 0.02 * sway2 - 0.24 * rec + 0.3 * slump + 0.35 * over, 0.09 * c * go + p.tw * 0.12, -0.06 * s1 * go - 0.035 * sway - p.tilt * 0.12);
+  fRot(2, 0.15 - 0.3 * rec + 0.34 * slump - 0.06 * rch + 0.2 * over, 0.13 * c * go + p.tw * 0.2 + 0.1 * (p.arm - 0.5) * rch, -0.05 * s1 * go + 0.03 * sway - p.tilt * 0.1); fRot(3, 0.1 - 0.12 * rec + 0.25 * slump - 0.15 * cl, p.tw * 0.25, p.tilt * 0.45); fRot(4, -0.16 - 0.42 * rec + 0.4 * slump - 0.3 * cl - 0.1 * rch + 0.03 * sway2, p.tw * 0.3 + 0.05 * sway, p.tilt * 0.75 + 0.05 * sway2 + 0.05 * s1 * go);
+  for (const s of [1, -1]) { const L = s > 0, a = L ? 5 : 8, lag = Math.cos(ph + (L ? 0 : Math.PI) - 0.6), one = L ? p.arm : 1 - p.arm;   // arms that hang: they swing late and little, palms to the back
+    fRot(a, -0.33 - 0.08 * one + 0.12 * lag * go - 0.35 * rec - 0.6 * slump, (0.1 + 0.25 * one) * s, (-0.1 - 0.1 * rec - 0.05 * one) * s, true); fRot(a + 1, -0.2 - 0.08 * lag * go - 0.2 * one - 0.35 * Math.max(0, rec), 0, 0, true); fRot(a + 2, -0.1 + 0.05 * sway2, 0, 0, true); for (const q of L ? [11, 12, 13] : [14, 15, 16]) fRot(q, 0, 0, 0, true); }
+  const stand = J[1] - 0.05, low = K.leg * 0.5; fSolve(J, 0.03 * s1 * go + 0.02 * sway, lerp(stand, walkHips(g, K) - 0.012, go) + (C ? 0 : g.drop) - low * kn - 0.12 * Math.max(0, p.kn - 1) - 0.34 * smooth(0.1, 0.9, p.melt), J[2] - 0.05 * rec - 0.06 * kn);
+  if (C) climbLegs(p, K, u, C); else walkLegs(p, K, g);
+  // ---- the arms go up to him
+  const S = p.scale, cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), into = (w) => { const x = (w.x - p.pos.x) / S, z = (w.z - p.pos.z) / S; return [x * cy - z * sy, (w.y - p.pos.y) / S, x * sy + z * cy]; };
+  if (rch > 0.02) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, one = s > 0 ? p.arm : 1 - p.arm; let T; if (p.st === 'grab' && HERO.row >= 0) { const b = s > 0 ? 8 : 5, W = FOLK.kinds.wade; heroBone(b, W.J[b * 3] * 1.05, W.J[b * 3 + 1] - 0.03, W.J[b * 3 + 2] + 0.02, _dwB); T = into(_dwB); T[2] -= 0.05; } else { const q = fOn(J, 2, (0.13 + 0.05 * one) * s * u, J[a * 3 + 1] - (0.02 + 0.17 * one) * u, (0.5 - 0.09 * one + 0.02 * sway2) * u); T = [q[0], q[1], q[2]]; }
+    const e = smooth(0.12 * one, 1, rch), x = lerp(_fP[h * 3], T[0], e), y = lerp(_fP[h * 3 + 1], T[1], e), z = lerp(_fP[h * 3 + 2], T[2], e); fIK(J, a, x, y, z, 0.55 * s, -0.75, -0.45); fFollow(h, -0.55 * e, -0.5 * s * e, 0); }
+  if (C) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, E = p.edge, w = smooth(s > 0 ? 0 : 0.22, s > 0 ? 0.5 : 0.75, C) * (1 - smooth(s > 0 ? 2.5 : 2.9, CLIMB, C)); if (w <= 0) continue; const o = 0.23 * s * S, inn = 0.07; _dwC.set(E.x + E.c * o + E.s * inn, E.y + 0.045, E.z - E.s * o + E.c * inn); const T = into(_dwC); fIK(J, a, lerp(_fP[h * 3], T[0], w), lerp(_fP[h * 3 + 1], T[1], w), lerp(_fP[h * 3 + 2], T[2], w), 0.8 * s, 0.15, -0.5); fFollow(h, -0.9 * w * smooth(1.2, 2.2, C), 0, 0); }
+}
+function climbLegs(p, K, u, C) {   // they hang, one knee comes up over the edge, then the other foot
+  const J = K.J, S = p.scale, E = p.edge; for (const s of [1, -1]) { const a = s > 0 ? 11 : 14, h = a + 2, w = s > 0 ? smooth(1.75, 2.5, C) : smooth(2.45, 3.25, C), hang = smooth(0, 0.9, C), reach = K.leg * 0.95, hipY = _fP[a * 3 + 1], out = ((p.pos.x - E.x) * E.s + (p.pos.z - E.z) * E.c) / S, deck = (E.y - p.pos.y) / S; const y0 = lerp(K.ankle, Math.min(K.ankle + 0.35, hipY - reach) + 0.05 * Math.sin(C * 7 + s), hang), z0 = lerp(J[41], -0.1 + 0.12 * Math.sin(C * 5.5 + s * 1.6), hang), y1 = deck + K.ankle, z1 = -out + (s > 0 ? 0.4 : 0.34);
+    fIK(J, a, s * 0.11 * u, lerp(y0, y1, w) + 0.16 * Math.sin(Math.PI * w), lerp(z0, z1, w), 0.25 * s, 0.1, 1); fRot(h, 0.75 * hang * (1 - w), 0.08 * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; }
+}
+function drownDraw(t) {   // from updatePeople
+  const D = DROWN, now = U.time.value; for (const q of D.pools) { shadeSlope(q.x, q.z, q.y); const r = 0.35 + 1.15 * smooth(0, 2.2, q.t), k = 0.72 * (1 - smooth(18, 46, q.t)); layShade(q.x, q.y, q.z, q.yaw, r, r * 1.35, k); layShade(q.x + 0.2, q.y, q.z - 0.15, q.yaw + 1, r * 0.8, r, k * 0.7); }
+  for (const p of D.list) { if (p.late > 0) continue; const d2 = p.pos.distanceToSquared(ME); for (const f of p.prints) { const k = 0.5 * (1 - smooth(9, 26, now - f[4])); if (k > 0.02 && d2 < 900) { _shN.set(0, 1, 0); layShade(f[0], f[1], f[2], f[3], 0.2, 0.42, k); } } if (p.pos.y + 1.95 < WORLD.waterLevel) continue; if (!inSight(p.pos.x, p.pos.y + 1, p.pos.z, 1.7) && d2 > 150) { if (p.g) p.g.now = -9; continue; } const row = FOLK.used; drawFolk(p, t, d2); if (d2 < 1200 && p.hatK > 0.1) weedOn(p, row, t); }
+}
+// ---------------------------------------------------------------- what the Sound hung on them: strands of kelp, always straight down
+function drownProps(mk) {
+  let n = 7; const q = () => { n = (n * 16807) % 2147483647; return n / 2147483647; }, pos = [], col = [], idx = [], nor = []; for (let k = 0; k < 11; k++) { const x0 = (q() - 0.5) * 0.1, z0 = (q() - 0.5) * 0.03, len = 0.14 + 0.36 * q() * q() + 0.08 * q(), w0 = 0.0025 + 0.0055 * q(), a0 = q() * 6.28, ph = q() * 6.28, m = 9; const b = pos.length / 3; for (let i = 0; i <= m; i++) { const v = i / m, y = 0.03 * Math.sin(k * 2.3) - len * v, w = w0 * (0.35 + 1.2 * Math.sin(Math.PI * Math.min(1, v * 0.85 + 0.12))) * (1 + 0.35 * Math.sin(i * 2.1 + ph)), a = a0 + v * 1.7, cx = x0 + 0.018 * Math.sin(v * 7 + ph) * v, cz = z0 + 0.016 * Math.cos(v * 6 + ph) * v; for (const s of [-1, 1]) { pos.push(cx + Math.cos(a) * w * s, y, cz + Math.sin(a) * w * s); nor.push(-Math.sin(a) * 0.6, -0.25, Math.cos(a) * 0.6 + 0.4); const g = 0.6 + 0.5 * q(); col.push(0.05 * g, 0.05 * g, 0.014 * g); } if (i) { const o = b + i * 2; idx.push(o - 2, o - 1, o, o - 1, o + 1, o); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return { weed: mk(g, 48, 0.95) };
+}
+const _wdM = new THREE.Matrix4(), _wdE = new THREE.Euler();
+function rowBone(row, b, x, y, z, out) { const D = FOLK.data, o = row * FOLK.W * 4 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }
+function weedOn(p, row, t) {
+  const K = FOLK.kinds[p.kind], J = K.J, g = K.girth, k = p.seedA, L = [[2, 0.6 * J[15] * (k < 0.5 ? 1 : -1), J[16] + 0.045, J[17] + 0.105, 1.05], [k < 0.5 ? 9 : 6, J[(k < 0.5 ? 9 : 6) * 3], J[28] + 0.02, J[29] + 0.035, 0.7], [1, (k < 0.5 ? -0.09 : 0.09), g.waistY + 0.1, g.bellyZ + 0.012, 0.9]]; if (p.hatKind) L.push([4, 0.036 * (k < 0.5 ? -1 : 1), K.head.brow + 0.012, K.head.cz + 0.118, 0.5]);
+  L.forEach(([b, x, y, z, s], i) => { if ((k * 7.3 + i * 0.37) % 1 < 0.25) return; rowBone(row, b, x, y, z, _dwC); const q = s * p.hatK * (0.8 + 0.4 * ((k * 3.1 + i * 0.61) % 1)), w = Math.sin(t * 1.7 + i * 2 + k * 9) * (0.04 + 0.09 * Math.min(1, p.v)); _wdM.makeRotationFromEuler(_wdE.set(w - 0.12 * Math.min(1, p.v), p.yaw + i * 1.3, w * 0.7)); _wdM.scale(_dwB.set(q, q, q)).setPosition(_dwC); FOLK.prop('weed', _wdM); });
+}
+function buildDrowned() { EERIE.push({ r: 26, k: 0.7, at: () => (DROWN.near < 26 ? DROWN.eerie : null) }); }
+// =====================================================================================
+// HEALTH AND BREATH — GAME.health, 100 down to 0. What takes it: hurt(n). By itself it comes back to half; the rest is food and a bed.
+//   HP.held 0 to 1: somebody has hold of him (heldStart, heldEnd). He cannot walk; pressing anything, or pulling the stick about, shakes them off sooner
+//   At nothing he falls, and wakes the next morning in Room 9, ten dollars poorer. Nothing else is lost.
+//   HERO.wind      how far out of breath, 0 to 1 (08a_player.js counts it): after about a quarter of a minute he cannot run flat out until he has it back
+// =====================================================================================
+const HP = { on: true, k: 0, by: null, pull: 0, t: 0, calm: 20, show: 0, was: 100, red: 0, blown: false, slow: 0, out: false, fall: 0, bite: 0, key: '', sx: 0, sy: 0, op: -1, pant: 0, god: false };
+function hurtable() { return HP.on && !HP.out && !HERO.locked && !TITLE.on; }
+function hurt(n) {
+  const G = GAME; if (!hurtable() || HP.god) return; G.health = Math.max(0, G.health - n); HP.calm = 0; HP.show = 7; HP.red = Math.min(1, HP.red + 0.25 + n / 26); NERVE.jolt = Math.min(1, NERVE.jolt + n / 22); hurtSound(n); try { if (IS_TOUCH) navigator.vibrate?.(Math.min(90, 25 + n * 4)); } catch (e) { }
+  if (G.health < 45) tip('health', 'You are hurt', 'Left alone it gets half better by itself. For the rest: something to eat at the diner, or a bed.'); if (G.health <= 0) faint();
+}
+function healed(n) { GAME.health = Math.min(100, GAME.health + n); HP.show = 6; }
+// ---------------------------------------------------------------- somebody has him
+function heldStart(p) { HP.by = p; HP.t = 0; HP.pull = 0; HP.bite = 0.45; DROWN.held = p; HERO.aimOn = false; GUN.held = false; if (WHEEL.on) wheelClose(false); handyEnd(); nerveShock(12); hurt(8); drownSound('grab', p.pos, 1); tip('held', 'It has hold of you', IS_TOUCH ? 'Tap and pull at the screen to tear loose.' : 'Hammer E or any key to tear loose.'); }
+function heldEnd() { const p = HP.by; HP.by = null; DROWN.held = null; DROWN.free = 1.9; if (!p || p.gone) return; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); if (p.st === 'grab') { drownGo(p, 'reel', 1.5); p.px -= s * 2.6; p.pz -= c * 2.6; p.rv += 8; p.cool = 1.6; } HERO.speed = 0; drownSound('pass', p.pos, 0.8); }
+function heldPull() { if (!HP.by) return false; HP.pull += 0.17; NERVE.jolt = Math.min(1, NERVE.jolt + 0.06); return true; }   // from every key, tap and button
+function heldStep(dt) {
+  const H = HERO, p = HP.by; HP.k += ((p ? 1 : 0) - HP.k) * (1 - Math.exp(-dt * (p ? 13 : 6))); if (HP.k < 0.003) HP.k = 0; if (!p) return; if (p.gone || p.st !== 'grab' || DRIVE.on || H.locked && !HP.out) { heldEnd(); return; } HP.t += dt; HP.pull = Math.max(0, HP.pull - dt * 0.25);
+  const off = wrapA(Math.atan2(p.pos.x - H.p.x, p.pos.z - H.p.z) - H.yaw); H.yaw = wrapA(H.yaw + off * (1 - Math.exp(-dt * 7))); { const l = Math.abs(PAD.x) + Math.abs(PAD.y) + Math.abs(CAM.jx || 0) + Math.abs(CAM.jy || 0); if (Math.abs(l - HP.sx) > 0.5) { HP.sx = l; HP.pull += 0.1; } }
+  if ((HP.bite -= dt) < 0) { HP.bite = 0.42; hurt(4.7); } if (HP.by && (HP.pull >= 1 || HP.t > 1.75)) heldEnd();
+}
+// ---------------------------------------------------------------- every picture
+function healthStep(dt) {
+  const G = GAME, H = HERO, walk = CAM.mode === 'walk' && !TITLE.on; heldStep(dt); HP.calm += dt; if (walk && HP.calm > 7 && G.health < 50 && !HP.out) G.health = Math.min(50, G.health + dt * 1.5); HP.red *= Math.exp(-dt * 1.5);
+  if (H.wind >= 0.995) HP.blown = true; else if (H.wind < 0.5) HP.blown = false; HP.slow += ((HP.blown ? 1 : 0) - HP.slow) * (1 - Math.exp(-dt * 1.6)); if (H.wind > 0.55 && walk && !DRIVE.on && (HP.pant -= dt * (0.8 + 0.6 * H.wind)) < 0) { HP.pant = 1.15; pantSound(smooth(0.5, 1, H.wind)); }
+  if (HP.fall > 0 && HP.fall < 1) HP.fall = Math.min(1, HP.fall + dt / 0.9);
+  const o = walk ? clamp(HP.red * 0.85 + 0.42 * smooth(42, 5, G.health) * (0.85 + 0.15 * Math.sin(U.time.value * 2.2)), 0, 1) : 0, q = Math.round(o * 50) / 50; if (q !== HP.op) { HP.op = q; const e = $('hurt'); e.style.opacity = q; e.style.display = q > 0 ? 'block' : 'none'; }
+}
+const runTop = () => lerp(1, 0.6, HP.slow) * (GAME.health < 26 ? 0.86 : 1);   // how much of his speed is left when he runs
+function healthHUD(dt) {
+  const G = GAME, n = G.health, w = HERO.wind; if (Math.abs(n - HP.was) > 0.8) { HP.was = n; HP.show = Math.max(HP.show, 3.5); } HP.show -= dt; const on = HP.show > 0 || n < 46, air = w > 0.42 || HP.blown, key = [on, air, Math.round(n), Math.round(w * 30), HP.blown].join(); if (key === HP.key) return; HP.key = key;
+  hudShow('mHealth', on || air); $('mHealth').classList.toggle('low', n < 30); $('mHealth').classList.toggle('blown', HP.blown); $('mHealthR').style.strokeDashoffset = (119.4 * (1 - n / 100)).toFixed(1); $('mAirR').style.strokeDashoffset = (94.3 * w).toFixed(1); $('mAirR').style.opacity = air ? 1 : 0;
+}
+// ---------------------------------------------------------------- the end of the night, for him
+function faint() {
+  if (HP.out) return; HP.out = true; HP.fall = 0.01; if (HP.by) { const p = HP.by; HP.t = 0; HP.bite = 9; } handyEnd(); gunGone(); HERO.aimOn = false; if (LEDG.on) ledgerClose(); lookStop();
+  const go = () => inTheDark(() => { const h = STATE.hour; heldEnd(); drownClear(); passTime((31.6 - h) % 24 || 24); STATE.rain = Math.min(STATE.rain, 0.25); setFlash(false); GAME.health = 55; GAME.nerve = Math.max(52, Math.min(GAME.nerve, 70)); GAME.cash = Math.max(0, Math.round((GAME.cash - 10) * 100) / 100); NERVE.low = 0.1; NERVE.jolt = 0; NERVE.cashShow = 9; $('mCash').textContent = cashText(GAME.cash); HP.red = HP.k = HP.fall = 0; HP.by = null; HP.out = false; HP.calm = 9; HERO.wind = 0; HP.blown = false;
+    const at = MOTEL.R9.F.P(1.05, 0, -1.7), y = groundHeight(at.x, at.z, MOTEL.R9.F.P(0, 0.4, 0).y + 0.3), to = MOTEL.R9.F.P(0.2, 0, 3); CAM.mode = 'walk'; const yaw = Math.atan2(to.x - at.x, to.z - at.z); heroAt(at.x, y + CAM.eye, at.z, yaw); CAM.yaw = yaw + Math.PI; CAM.pitch = -0.1; HERO.snap = true; HERO.cam.copy(camera.position); FOREST.last.set(1e9, 0, 0); GAME.fell = (GAME.fell || 0) + 1; ledgerStale(); syncUI(); writePage('towel'); saveGame(); setTimeout(() => { subSay('', 'Lorraine found you on the step. She charged for the towel.', null, 5.5); setTimeout(ledgerHint, 7200); }, 2600); }, 2600);
+  setTimeout(() => { if (!go()) { HERO.locked = false; go(); } }, 950);
+}
+addEventListener('touchstart', () => { heldPull(); }, { capture: true, passive: true }); addEventListener('mousedown', () => { heldPull(); }, true);
+// ---------------------------------------------------------------- his body while it is held, and when it gives way (from heroPose, before and after the bones are chained)
+function heldPose(K, u) {
+  const p = HP.by || HP.last, k = HP.k; if (HP.by) HP.last = HP.by; if (k <= 0.01 || !p) return; const J = K.J, armed = GUN.id && GUN.k > 0.3, S = 1, cy = Math.cos(HERO.yaw), sy = Math.sin(HERO.yaw), t = U.time.value, sh = 0.03 * Math.sin(t * 23) + 0.02 * Math.sin(t * 37);
+  if (armed) return; const dx = p.pos.x - HERO.p.x, dz = p.pos.z - HERO.p.z, x0 = dx * cy - dz * sy, z0 = dx * sy + dz * cy, y0 = (FOLK.kinds[p.kind].J[7]) * p.scale + p.pos.y - HERO.p.y;
+  for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, tx = x0 + 0.14 * s, ty = y0 + (s > 0 ? 0.02 : -0.1) + sh, tz = z0 - 0.15; fIK(J, a, lerp(_fP[h * 3], tx, k), lerp(_fP[h * 3 + 1], ty, k), lerp(_fP[h * 3 + 2], tz, k), 0.7 * s, -0.6, -0.3); fFollow(h, -0.85 * k, -0.3 * s * k, 0); }
+}
 // =====================================================================================
 // AUDIO — recorded rain, wind, thunder, water, gutters, birds, crickets, the diner's murmur and a crow (assets/snd, credits in assets/CREDITS.md),
 // mixed by weather, hour and place; footsteps, passing cars, dogs, owl, gulls, bells and neon are made here. Without the pack (?pack=0) everything is synthesised.
@@ -14599,6 +14829,28 @@ function gunSound(what, id = '', shell = '') {
   else if (what === 'swing') burst(t + 0.12, 0.2, 'bandpass', 700, 2100, 1.4, 0.4, o, 0.08);
 }
 function shellSound() { if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime, o = nearOut(0.16), p = 0.9 + Math.random() * 0.2; for (const [d, f, l] of [[0, 1900, 0.03], [0.004, 3400, 0.06], [0.07, 2300, 0.03]]) { const q = ctx.createOscillator(), g = gn(0); q.type = 'triangle'; q.frequency.value = f * p; g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.6, t + d + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, t + d + l); chain(q, g, o); q.start(t + d); q.stop(t + d + l + 0.02); } }
+// =====================================================================================
+// THE DROWNED AND THE HURT, TO HEAR — all made here. They have no voice; what one hears is water: wading, dripping steps, cloth, the hiss of salt, and a bathtub emptied at once when iron finds them.
+// Every sound has a part above 300 Hz (phones have no bass; test/sound.py).
+// =====================================================================================
+function _wash(out, t, len, f0, f1, q, v, att = 0.02) { const ctx = AUDIO.ctx, n = tsNoise(ctx, len + 0.06), f = bq('bandpass', f0, q), g = gn(0); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + len); chain(n, f, g, out); n.start(t); n.stop(t + len + 0.03); }
+function _drop(out, t, f, v) { const ctx = AUDIO.ctx, o = ctx.createOscillator(), g = gn(0); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.1, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075); chain(o, g, out); o.start(t); o.stop(t + 0.09); }   // a bubble bursting rings upward
+function drownSound(what, pos, k = 1) {
+  if (!audioOn()) return; const ctx = AUDIO.ctx, t = ctx.currentTime, R = (a, b) => a + Math.random() * (b - a), out = voiceAt(pos, { wade: 0.9, step: 0.7, salt: 1.5, iron: 1.7, pass: 1.1, gone: 1.9, lunge: 1.4, grab: 1.7, climb: 1.2 }[what] * (0.5 + 0.5 * k));
+  if (what === 'wade') { _wash(out, t, 0.5, R(500, 700), R(900, 1300), 0.8, 0.5, 0.14); _wash(out, t + 0.1, 0.4, 2200, 1400, 0.9, 0.16, 0.1); for (let i = 0; i < 3; i++) _drop(out, t + R(0.15, 0.6), R(420, 900), 0.2); }
+  else if (what === 'step') { _wash(out, t, 0.09, 420, 300, 0.9, 0.8, 0.004); _wash(out, t + 0.03, 0.2, 1500, 2600, 1.1, 0.4, 0.05); for (let i = 0; i < 2; i++) _drop(out, t + R(0.15, 0.5), R(700, 1500), 0.14); }   // a full shoe
+  else if (what === 'salt') { _wash(out, t, 1.3 + 0.7 * k, 5200, 3100, 0.7, 0.55, 0.012); _wash(out, t, 0.22, 900, 380, 0.8, 1.0, 0.004); for (let i = 0; i < 9; i++) _wash(out, t + R(0.05, 1.1), 0.05, R(3800, 7000), 3000, 3, 0.3, 0.003); }
+  else if (what === 'iron') { _wash(out, t, 0.3, 1100, 330, 0.7, 1.4, 0.003); _wash(out, t + 0.02, 0.5, 2600, 900, 0.8, 0.5, 0.01); }
+  else if (what === 'pass') { _wash(out, t, 0.24, 1600, 500, 0.8, 0.9, 0.004); for (let i = 0; i < 4; i++) _drop(out, t + R(0.08, 0.5), R(500, 1100), 0.16); }
+  else if (what === 'gone') { _wash(out, t, 1.1, 1500, 420, 0.6, 1.5, 0.05); _wash(out, t + 0.1, 1.5, 3400, 1300, 0.7, 0.5, 0.1); for (let i = 0; i < 14; i++) _drop(out, t + 0.2 + Math.pow(Math.random(), 1.6) * 2.2, R(380, 1300), 0.2); }
+  else if (what === 'climb') { _wash(out, t, 0.9, 700, 1500, 0.7, 0.9, 0.3); for (let i = 0; i < 12; i++) _drop(out, t + R(0.3, 2.6), R(600, 1500), 0.18); for (const d of [0.45, 0.75, 1.9, 2.6]) _wash(out, t + d, 0.1, 480, 330, 1, 0.9, 0.004); }
+  else if (what === 'lunge') { _wash(out, t, 0.45, 600, 1900, 0.8, 1.0, 0.2); }
+  else if (what === 'grab') { _wash(out, t, 0.16, 520, 340, 0.8, 1.5, 0.004); _wash(out, t + 0.05, 0.7, 1200, 700, 0.6, 0.6, 0.05); for (let i = 0; i < 6; i++) _drop(out, t + R(0.1, 1.2), R(300, 640), 0.3); }
+}
+// a man's breath through a tight throat: out hard when he is hit, in and out when he has run too far
+function _breath(out, t, len, v, f, rise) { for (const [m, q, w] of [[1, 4, 1], [2.6, 5, 0.6], [4.4, 3, 0.35]]) _wash(out, t, len, f * m, f * m * rise, q, v * w, len * 0.35); }
+function hurtSound(n) { if (!audioOn()) return; const t = AUDIO.ctx.currentTime, o = nearOut(0.75); _wash(o, t, 0.12, 460, 320, 0.8, 0.9, 0.003); _breath(o, t + 0.03, 0.3 + 0.012 * n, 1.1, 620, 0.72); }
+function pantSound(k) { if (!audioOn()) return; const t = AUDIO.ctx.currentTime, o = nearOut(0.2 + 0.3 * k); _breath(o, t, 0.36, 0.7, 760, 1.18); _breath(o, t + 0.5, 0.45, 0.9, 640, 0.8); }
 
 // =====================================================================================
 // AUDIT — geometric sanity checks over the whole town (test mode only)
@@ -14701,7 +14953,7 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildShops(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildShops(); buildEdge(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -14724,7 +14976,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  if (TITLE.on) titleStep(); else { lookBack(); updateCamera(dt); lookOver(dt); gunStep(dt); emptiesStep(dt); flareStep(dt); } if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
+  if (TITLE.on) titleStep(); else { lookBack(); updateCamera(dt); lookOver(dt); gunStep(dt); emptiesStep(dt); flareStep(dt); } drownStep(dt); healthStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);
