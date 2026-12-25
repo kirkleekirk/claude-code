@@ -4,7 +4,8 @@
 // texture, so a crowd costs a handful of draw calls. If the pack is missing the plain figures in
 // 07c_people.js take over.
 // =====================================================================================
-const FOLK = { thin: { value: 1 }, on: false, kinds: {}, W: 56, rows: 0, used: 0, hats: {}, props: {}, prop() {} };
+const FOLK = { thin: { value: 1 }, hold: [0, 0],   // how far the left and the right hand of whoever is drawn now are closed
+  on: false, kinds: {}, W: 56, rows: 0, used: 0, hats: {}, props: {}, prop() {} };
 const FB = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, uarmL: 5, farmL: 6, handL: 7, uarmR: 8, farmR: 9, handR: 10, thighL: 11, shinL: 12, footL: 13, thighR: 14, shinR: 15, footR: 16 };
 const FPAR = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15];
 async function loadFolk() {
@@ -20,7 +21,8 @@ function folkGeo(l) { // undo the packing: columns of zigzag differences, indice
   const g = new THREE.InstancedBufferGeometry(), q = un(l.pos, 3, 16, new Int16Array(n * 3)), P3 = new Float32Array(n * 3), N4 = un(l.nor, 3, 8, new Int8Array(n * 4), 4), uv = un(l.uv, 2, 16, new Uint16Array(n * 2)), W4 = new Uint8Array(n * 4), B4 = new Uint8Array(n * 4), idx = new Uint16Array(l.t * 3);
   for (let i = 0; i < n * 3; i++) P3[i] = q[i] / 8192; for (let i = 0; i < n; i++) { N4[i * 4 + 3] = B[l.reg + i]; uv[i * 2 + 1] = 65535 - uv[i * 2 + 1]; for (let c = 0; c < 4; c++) { W4[i * 4 + c] = B[l.w + c * n + i]; B4[i * 4 + c] = B[l.b + c * n + i]; } }
   for (let i = 0, h = 0, N = l.t * 3; i < N; i++) { const v = h - (B[l.idx + i] | (B[l.idx + N + i] << 8)); idx[i] = v; if (v >= h) h = v + 1; }
-  g.setAttribute('position', new THREE.BufferAttribute(P3, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N4, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('aBone', new THREE.BufferAttribute(B4, 4)); g.setAttribute('aWgt', new THREE.BufferAttribute(W4, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+  g.setAttribute('position', new THREE.BufferAttribute(P3, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N4, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setAttribute('aBone', new THREE.BufferAttribute(B4, 4)); g.setAttribute('aWgt', new THREE.BufferAttribute(W4, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.setAttribute('aGrip', new THREE.BufferAttribute(l.grip === undefined ? new Int8Array(n * 4) : un(l.grip, 3, 8, new Int8Array(n * 4), 4), 4, true)); return g;   // the way from the loose hand to the closed one, in eightieths of a metre
 }
 // Light on cloth, skin and hair creeps round a body, and the lit ground sends some back: without it a street lamp cuts a person into an orange and a black half.
 const SOFT_LIGHT = (() => { const a = 'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );', c = THREE.ShaderChunk.lights_physical_pars_fragment; if (!c.includes(a)) { console.warn('soft light on people skipped: three.js changed its light chunk'); return '#include <lights_physical_pars_fragment>'; }
@@ -29,12 +31,12 @@ function folkPatch(m, depth) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBones = { value: FOLK.tex }; sh.uniforms.uThin = FOLK.thin;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      uniform highp sampler2D uBones; attribute vec4 aBone, aWgt, aNr; attribute float aRow; vec4 fkA, fkB, fkC; vec3 fkPos; ${depth ? '' : 'varying vec4 vTint;'}`)
+      uniform highp sampler2D uBones; attribute vec4 aBone, aWgt, aNr, aGrip; attribute float aRow; vec4 fkA, fkB, fkC; vec3 fkPos; ${depth ? '' : 'varying vec4 vTint;'}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
       { int row = int( aRow + 0.5 ); fkA = vec4( 0.0 ); fkB = vec4( 0.0 ); fkC = vec4( 0.0 ); float ws = 0.0;
         for ( int i = 0; i < 4; i ++ ) { float w = aWgt[ i ]; if ( w > 0.0 ) { ws += w; int k = int( aBone[ i ] + 0.5 ) * 3; fkA += w * texelFetch( uBones, ivec2( k, row ), 0 ); fkB += w * texelFetch( uBones, ivec2( k + 1, row ), 0 ); fkC += w * texelFetch( uBones, ivec2( k + 2, row ), 0 ); } }
         fkA /= ws; fkB /= ws; fkC /= ws;
-        int rg = int( aNr.w * 127.0 + 0.5 ); vec4 tn = texelFetch( uBones, ivec2( 50 + max( rg, 1 ), row ), 0 ); ${depth ? '' : 'vTint = vec4( rg == 0 || rg == 4 ? vec3( 1.0 ) : tn.rgb, rg == 4 ? 0.56 : rg == 3 ? 0.6 : rg == 0 ? 0.72 : rg == 1 ? texelFetch( uBones, ivec2( 54, row ), 0 ).r : 0.94 );'} fkPos = position;
+        int rg = int( aNr.w * 127.0 + 0.5 ); vec4 tn = texelFetch( uBones, ivec2( 50 + max( rg, 1 ), row ), 0 ); ${depth ? '' : 'vTint = vec4( rg == 0 || rg == 4 ? vec3( 1.0 ) : tn.rgb, rg == 4 ? 0.56 : rg == 3 ? 0.6 : rg == 0 ? 0.72 : rg == 1 ? texelFetch( uBones, ivec2( 54, row ), 0 ).r : 0.94 );'} fkPos = position; if ( aGrip.x != 0.0 || aGrip.y != 0.0 || aGrip.z != 0.0 ) { vec4 gp = texelFetch( uBones, ivec2( 54, row ), 0 ); fkPos += aGrip.xyz * 0.08 * ( position.x > 0.0 ? gp.g : gp.b ); }   /* fingers close round what they hold */
         if ( rg == 3 && tn.a > 0.1 ) { vec2 hz = vec2( 0.0, texelFetch( uBones, ivec2( 51, row ), 0 ).a ); float hu = smoothstep( tn.a - 0.03, tn.a + 0.01, position.y ); fkPos.xz = hz + ( position.xz - hz ) * mix( 1.0, 0.84, hu ); fkPos.y = min( position.y, tn.a + texelFetch( uBones, ivec2( 52, row ), 0 ).a ); } }`)
       .replace('#include <beginnormal_vertex>', depth ? '#include <beginnormal_vertex>' : 'vec3 objectNormal = vec3( dot( fkA.xyz, aNr.xyz ), dot( fkB.xyz, aNr.xyz ), dot( fkC.xyz, aNr.xyz ) );')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3( dot( fkA, vec4( fkPos, 1.0 ) ), dot( fkB, vec4( fkPos, 1.0 ) ), dot( fkC, vec4( fkPos, 1.0 ) ) );');
@@ -151,10 +153,10 @@ function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so 
     D[o + 3] = cy * tx * thin + sy * tz * thin + px; D[o + 7] = s * ty + py; D[o + 11] = -sy * tx * thin + cy * tz * thin + pz; }
 }
 function drawFolk(p, t, d2) {
-  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; (p.pose || townPose)(p, K, t);
+  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0; G[1] = p.drive ? 1 : 0; (p.pose || townPose)(p, K, t);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z);
-  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; }
+  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; }
   const near = P().tex >= 1024 ? 24 : 13, lod = d2 < near * near ? 0 : d2 < near * near * 11 ? 1 : 2, m = K.meshes[lod]; m.geometry.attributes.aRow.array[K.n[lod]++] = row;
   const at = (b, x, y, z, out) => { const o = o0 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }, bm = (b) => { const o = o0 + b * 12; return _M.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); };
   if (p.hatKind) { const H = FOLK.hats[p.hatKind][lod ? 1 : 0], e = K.head, i = H.count; if (i < H.instanceMatrix.count) { bm(4); _M.multiply(_P.makeTranslation(0, e.brow, e.cz)).multiply(_P.makeScale(e.hw, e.up, e.hd)); H.setMatrixAt(i, _M); H.setColorAt(i, _C.setHex(p.hat ?? 0x2a2a2a).multiplyScalar(1.15)); H.count++; } }

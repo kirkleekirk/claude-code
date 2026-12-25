@@ -40,11 +40,13 @@ CAST = {
     'clear':   dict(cm=177, sex=1, age=36, mus=.48, wt=.46, ht=.55, skin='young_caucasian_male', outfit='male_casualsuit02', shoes='shoes04', top='jersey', pants='track', beard=0, hair=0x6a5034, hairmesh='short04', brow='eyebrow001', seed=149),
     'june':    dict(cm=167, sex=0, age=46, mus=.44, wt=.58, ht=.48, skin='middleage_caucasian_female', outfit='female_elegantsuit01', shoes='shoes04', top='uniform', pants='skirt', apron=1, tights=(.32, .20, .13), hair=0x7a4a2c, hairmesh='rehmanpolanski_hair_bun_brown', brow='eyebrow008', seed=107),
     'runner':  dict(cm=171, sex=0, age=29, mus=.62, wt=.42, ht=.55, skin='young_caucasian_female2', outfit='male_casualsuit02', shoes='shoes05', top='jersey', pants='track', hair=0x8a6238, hairmesh='ponytail01', brow='eyebrow004', seed=118),
-    'wade':    dict(cm=185, sex=1, age=37, mus=.70, wt=.46, ht=.64, prop=.6, cell=1280, skin='middleage_caucasian_male', outfit='male_casualsuit05', shoes='shoes01', top='field', pants='denim', under=(.085, .10, .125), beard=.5, hair=0x33251b, hairmesh='short01', brow='eyebrow012', seed=67, eyes='grey'),
+    'wade':    dict(cm=184, sex=1, age=37, mus=.62, wt=.52, ht=.60, prop=.2, long=1.55, crop=.011, tune={'nose/nose-scale-depth-decr': .45, 'nose/nose-hump-decr': .5}, cell=1280, skin='middleage_caucasian_male', outfit='male_casualsuit05', shoes='shoes01', top='field', pants='denim', under=(.085, .10, .125), beard=.5, hair=0x463426, hairmesh='short04', brow='eyebrow012', seed=67, eyes='grey'),
     'kid':     dict(cm=136, sex=1, age=9.5, mus=.45, wt=.46, ht=.50, skin='young_caucasian_male', outfit='male_casualsuit03', shoes='shoes06', top='plaid', pants='denim', hair=0x8a6a44, hairmesh='short02', brow='eyebrow002', seed=96),
 }
 
 # ---------------------------------------------------------------- the body: MakeHuman's shape sums
+TUNE = {'m': {'armslegs/upperlegs-height-decr': .5, 'armslegs/lowerlegs-height-decr': .7, 'torso/torso-vshape-decr': .3, 'limb/upperleg-scale-horiz-incr': .4, 'limb/upperleg-scale-depth-incr': .3, 'limb/lowerleg-scale-horiz-incr': .4, 'limb/lowerleg-scale-depth-incr': .2},
+        'f': {'armslegs/upperlegs-height-decr': .25, 'armslegs/lowerlegs-height-decr': .35, 'limb/upperleg-scale-horiz-incr': .25, 'limb/lowerleg-scale-horiz-incr': .5, 'limb/lowerleg-scale-depth-incr': .35}}
 def shape(o, base, tg):
     meta, arr = tg; P = base['positions'].reshape(-1, 3).astype(np.float64).copy(); a = o['age']; af = np.interp(a, [1, 10, 25, 90], [0, .1875, .5, 1])
     old = max(0, af * 2 - 1); young = min(1, max(0, (af - .1875) * 3.2)) if af < .5 else 1 - old; child = 0 if af >= .5 else max(0, 1 - young); age = {'old': old, 'young': young, 'child': child}; sex = {'male': o['sex'], 'female': 1 - o['sex']}
@@ -62,6 +64,10 @@ def shape(o, base, tg):
                     add(f'macrodetails/universal-{sx}-{ag}-{m}-{w}', fs * fa * fm * fw)
                     for h, fh in ht.items(): add(f'macrodetails/height/{sx}-{ag}-{m}-{w}-{h}', fs * fa * fm * fw * fh)
                     for p, fp in pr.items(): add(f'macrodetails/proportions/{sx}-{ag}-{m}-{w}-{p}', fs * fa * fm * fw * fp)
+    # built like people who work for a living: the MakeHuman grown-up has legs at the long end and trousers like stockings
+    if a >= 14:
+        for n, f in {**TUNE['m' if o['sex'] > .5 else 'f'], **o.get('tune', {})}.items():
+            for q in ([f'{n.split("/")[0]}/{sd}-{n.split("/")[1]}' for sd in 'lr'] if n.startswith('limb/') else [n]): add(q.replace('limb/', 'armslegs/'), f)
     r = np.random.default_rng(o['seed']); face = [n for n in meta['targets'] if n.split('/')[0] in ('nose', 'head', 'chin', 'cheek', 'forehead', 'mouth', 'ears', 'eyes') and not any(k in n for k in ('trans-in', 'trans-out', 'age', 'angle', 'epicanthus'))]
     pairs = {}
     for n in face: pairs.setdefault(n.split('/')[1].replace('l-', '').replace('r-', '').rsplit('-', 1)[0], []).append(n)
@@ -87,19 +93,20 @@ def reduce_bone(n):
     return {'head': 1}
 def rot(ax, a): ax = ax / np.linalg.norm(ax); K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 def between(a, b): a = a / np.linalg.norm(a); b = b / np.linalg.norm(b); c = np.cross(a, b); return rot(c, np.arctan2(np.linalg.norm(c), a @ b)) if np.linalg.norm(c) > 1e-6 else np.eye(3)
-def pose_setup(P, meta):
+def pose_setup(P, meta, grip=False):      # grip: the hand closed round a cup or a handle; otherwise it hangs, fingers softly bent and the thumb beside them
     J = {k: P[v].mean(0) for k, v in meta['joints'].items()}; bones = {b['name']: b for b in meta['bones']}; par = {n: b['parent'] for n, b in bones.items()}; head = {n: J[b['head']] for n, b in bones.items()}; tail = {n: J[b['tail']] for n, b in bones.items()}
     L = {n: np.eye(3) for n in bones}      # each bone's own turn, in the frame of its parent's turn
     for s, sg in (('.L', 1), ('.R', -1)):
         d = head['lowerarm01' + s] - head['upperarm01' + s]; want = np.array([sg * 0.17, -1, 0.03]); full = between(d, want); ax = np.array([0, 0, 1.0]); ang = np.arctan2(np.linalg.norm(np.cross(d, want)), d @ want)
         L['shoulder01' + s] = rot(ax, -sg * ang * 0.32); L['upperarm01' + s] = L['shoulder01' + s].T @ full
         fa = full @ (head['wrist' + s] - head['lowerarm01' + s]); L['lowerarm01' + s] = full.T @ between(fa, np.array([sg * .03, -1, .2])) @ full
-        d = head['foot' + s] - head['upperleg01' + s]; Rz = rot(np.array([0, 0, 1.0]), -sg * (np.arctan2(sg * d[0], -d[1]) - .03)); L['upperleg01' + s] = Rz; L['foot' + s] = Rz.T @ rot(np.array([0, 1.0, 0]), sg * .12)
+        d = head['foot' + s] - head['upperleg01' + s]; Rz = rot(np.array([0, 0, 1.0]), -sg * (np.arctan2(sg * d[0], -d[1]) - .006)); L['upperleg01' + s] = Rz; L['foot' + s] = Rz.T @ rot(np.array([0, 1.0, 0]), sg * .12)
         W = head['finger3-1' + s] - head['wrist' + s]; side = head['finger2-1' + s] - head['finger5-1' + s]; palm = np.cross(W, side); palm = palm if palm @ np.array([0, -1, 0]) > 0 else -palm
         for f in range(2, 6):
-            for k, a in ((1, .34 + .05 * f), (2, .55), (3, .35)):
+            for k, a in ((1, .34 + .05 * f), (2, .55), (3, .35)) if grip else ((1, .10 + .055 * f), (2, .34 + .03 * f), (3, .20)):
                 n = f'finger{f}-{k}{s}'; dd = tail[n] - head[n]; L[n] = rot(np.cross(dd, palm), a)
-        for k, a in ((1, .1), (2, .3), (3, .3)): n = f'finger1-{k}{s}'; dd = tail[n] - head[n]; L[n] = rot(np.cross(dd, palm), a)
+        for k, a in ((1, .1), (2, .3), (3, .3)): n = f'finger1-{k}{s}'; dd = tail[n] - head[n]; L[n] = rot(np.cross(dd, palm), a if grip else .12)
+        if not grip: n = f'finger1-1{s}'; dd = tail[n] - head[n]; L[n] = rot(np.cross(dd, W), .42) @ L[n]
     G, T = {}, {}
     def solve(n):
         if n in G: return
@@ -218,6 +225,9 @@ def img(name, a=False):
 def build(name):
     o = CAST[name]; CELL = o.get('cell', 640); r = np.random.default_rng(o['seed'] * 7 + 1); bm, ba = load('base.pack'); P = shape(o, ba, load('targets.pack')); nb = len(bm['bones']); off = ba['wOff'].astype(int); W = sparse.csr_matrix((ba['wVal'].astype(np.float64), ba['wBone'].astype(int), off), (len(P), nb)); W = W.tolil(); W[5388] = W[5387]; W[11988] = W[11987]; W = W.tocsr()      # one point behind each ear hangs on the wrong bone in the source: it dragged a sliver of skin down the neck
     P *= o['cm'] / 100 / np.ptp(P[:13380, 1]); P[:, 1] -= P[:13380, 1].min(); bt, bu = tris(np.full(bm['faceCount'], 4), ba['faceVerts'].astype(int), ba['faceUVs'].astype(int)); buv = ba['uvs'].reshape(-1, 2).astype(np.float64)
+    # no skull longer than people have: what lies behind the ears moves in
+    ey = P[bm['joints']['eye.L____head']].mean(0); hj = P[bm['joints']['head____head']].mean(0); sl = P[:13380]; sl = sl[(np.abs(sl[:, 1] - ey[1] - .036) < .012) & (np.abs(sl[:, 0]) < .12)]; z0, z1, wd = sl[:, 2].min(), sl[:, 2].max(), 2 * np.abs(sl[:, 0]).max(); zc = z1 - .47 * (z1 - z0); most = min(1.29 * wd, .112 * o['cm'] / 100) if o['age'] >= 14 else 1.32 * wd
+    if z1 - z0 > most: f = (most - (z1 - zc)) / (zc - z0); hw = ss(hj[1] - .045, hj[1] + .03, P[:, 1]) * ss(0, .03, zc - P[:, 2]); P[:, 2] += (zc - P[:, 2]) * (1 - f) * hw; print('  skull %.3f long, %.3f wide: made %.3f' % (z1 - z0, wd, most))
     fits = {'outfit': fit(P, W, f"proxies/outfit_{o['outfit']}.pack"), 'shoes': fit(P, W, f"proxies/shoes_{o['shoes']}.pack"), 'eyes': fit(P, W, 'proxies/eyes_low-poly.pack')}
     if o.get('hairmesh'): fits['hair'] = fit(P, W, f"proxies/hair_{o['hairmesh']}.pack")
     if 'double-breasted' in o['outfit']:      # the trousers under a coat: slimmer beneath its skirt, and gone higher up, so a hip can never push through the cloth
@@ -239,15 +249,19 @@ def build(name):
         for i, qq in zip(idx, q):
             side = ss(-.07, .07, V[i, 0]); th = min(1, qq * 1.7) * (.6 + .36 * ss(.07, .15, abs(V[i, 0]))); row = np.zeros(nb); row[nm.index('root')] = 1 - th; row[nm.index('upperleg01.L')] = th * side; row[nm.index('upperleg01.R')] = th * (1 - side); W2[i] = row
         f['W'] = W2.tocsr()
+    if str(o.get('hairmesh')).startswith('short'): o.setdefault('crop', .014)
+    if 'hair' in fits and o.get('crop'):      # the MakeHuman cuts stand off the head like a cap: lay the outer hair closer to the skull
+        from scipy.spatial import cKDTree
+        hs = P[np.unique(bt)]; V = fits['hair']['V']; dd, ii = cKDTree(hs).query(V, k=10); w = 1 / (dd + .002) ** 2; B = (hs[ii] * w[..., None]).sum(1) / w.sum(1)[:, None]; dd = np.linalg.norm(V - B, axis=1); q = np.maximum(dd - .003, 0); cr = o['crop'] * (.3 + .7 * ss(hj[1] - .05, hj[1] + .02, V[:, 1])); fits['hair']['V'] = B + (V - B) * ((np.minimum(dd, .003) + cr * (1 - np.exp(-q / cr))) / np.maximum(dd, 1e-6))[:, None]; print('  hair stood %.0f mm off the skull, now %.0f' % (np.percentile(dd, 95) * 1000, np.percentile(np.linalg.norm(fits['hair']['V'] - B, axis=1), 95) * 1000))
     if 'hair' in fits:
         hv = fits['hair']['V'][:, 1]; nm = [b['name'] for b in bm['bones']]; jy = lambda n: P[bm['joints'][n]].mean(0)[1]; hw = ss(jy('neck01____head') - .06, jy('head____head') - .01, hv); fits['hair']['W'] = sparse.csr_matrix((np.concatenate([hw, 1 - hw]), (np.tile(np.arange(len(hv)), 2), np.repeat([nm.index('head'), nm.index('spine01')], len(hv)))), (len(hv), nb))
     fits['eyes']['mat'] = {'diffuse': f"eyes_{o.get('eyes', ('brown', 'blue', 'green', 'grey', 'darkbrown')[o['seed'] % 5])}.png"}; brow = fit(P, W, f"proxies/eyebrows_{o['brow']}.pack"); gone = np.zeros(len(P), bool)
     for k in ('outfit', 'shoes'): gone[fits[k]['dele']] = True
     keep = ~gone[bt].all(1); J0 = {k: P[v].mean(0) for k, v in bm['joints'].items()}
-    G, T, order, jh, jt = pose_setup(P, bm); pieces = {'skin': dict(V=P, W=W, T=bt[keep], U=bu[keep], uv=buv, mat={'diffuse': f"skin_{o['skin']}.jpg"})}; pieces.update(fits)
+    G, T, order, jh, jt = pose_setup(P, bm); Gg, Tg, *_ = pose_setup(P, bm, True); pieces = {'skin': dict(V=P, W=W, T=bt[keep], U=bu[keep], uv=buv, mat={'diffuse': f"skin_{o['skin']}.jpg"})}; pieces.update(fits)
     H = P[:13380, 1].max()
     # charts: texture islands; the front of the face is cut out of the head and given far more room
-    allV, allV0, allN, allW, tri, cor, charts, reg = [], [], [], [], [], [], [], []; vbase = 0; cid = 0; RED = np.zeros((nb, len(BONES)))
+    allV, allV0, allN, allW, tri, cor, charts, reg, allD = [], [], [], [], [], [], [], [], []; vbase = 0; cid = 0; RED = np.zeros((nb, len(BONES)))
     for i, n in enumerate(order):
         for k, w in reduce_bone(n).items(): RED[i, BONES.index(k)] += w
     eyeJ = J0['eye.L____head']; mouthJ = (J0['oris01____tail'] + J0['oris05____tail']) / 2; fc = P[:13380][np.unique(bt)]; near = fc[(np.abs(fc[:, 0]) < .012) & (fc[:, 1] < mouthJ[1] - .012) & (fc[:, 1] > mouthJ[1] - .075) & (fc[:, 2] > mouthJ[2] - .045)]; chin = near[np.argmax(near[:, 2] - 1.2 * near[:, 1])] if len(near) else mouthJ - [0, .05, 0]
@@ -269,12 +283,21 @@ def build(name):
             yy = v3[..., 1]; xx = np.abs(v3[..., 0]); st = np.clip((uv.mean(1) * 1024).astype(int), 0, 1023); mc = arr[1023 - st[:, 1], st[:, 0]]; ch = dict(id=cid, piece=pn, q0=q0, q1=q1, m=np.sqrt(a3 / a2), area=a3, src=src, nrm=nrm, arr=pic, y=(yy.min(), yy.max()), x=xx.mean(), col=(mc[:, :3] * mc[:, 3:]).sum(0) / max(mc[:, 3].sum(), 1e-6), z=v3[..., 2].mean())
             ch['front'] = pn == 'skin' and k % 2 == 1; ch['head'] = c3[f][:, 1].mean() > hy + .03; ch['kind'] = 'hollow' if pn == 'plug' else material(o, ch, waist, crotch); ch['f3'] = f
             dens = {'hollow': .05, 'face': 1.0, 'scalp': .3 if not o.get('hairmesh') else .16, 'skin': .42, 'eye': .9, 'hair': .62, 'shoe': .32, 'denim': .27, 'twill': .24, 'overall': .3}.get(ch['kind'], .33); ch['dens'] = dens; charts.append(ch); tri.append(p['T'][f] + vbase); cor.append(np.stack([p['U'][f], np.full(p['U'][f].shape, cid)], -1)); reg.append(np.full(len(f), {'plaid': 1, 'wool': 1, 'canvas': 1, 'rubber': 1, 'vest': 1, 'field': 1, 'thermal': 1, 'blouse': 1, 'shirt': 0, 'denim': 2, 'twill': 2, 'overall': 2, 'skirt': 2, 'jersey': 1, 'track': 2, 'hair': 3, 'face': 4, 'skin': 4, 'scalp': 4}.get(ch['kind'], 0))); cid += 1
-        allV0.append(V0); allV.append(Vp); allW.append(p['W'] @ RED); allN.append(normals(Vp, p['T'])); vbase += len(V0)
-    V, V0, N3, Wr, tri, cor, reg = np.concatenate(allV), np.concatenate(allV0), np.concatenate(allN), np.concatenate(allW), np.concatenate(tri), np.concatenate(cor), np.concatenate(reg); lift = -V[np.unique(tri), 1].min(); V[:, 1] += lift; top = V[np.unique(tri), 1].max()
+        allV0.append(V0); allV.append(Vp); allD.append(skin(V0, p['W'], Gg, Tg) - Vp if pn == 'skin' else np.zeros_like(Vp)); allW.append(p['W'] @ RED); allN.append(normals(Vp, p['T'])); vbase += len(V0)
+    D3 = np.concatenate(allD); V, V0, N3, Wr, tri, cor, reg = np.concatenate(allV), np.concatenate(allV0), np.concatenate(allN), np.concatenate(allW), np.concatenate(tri), np.concatenate(cor), np.concatenate(reg); lift = -V[np.unique(tri), 1].min(); V[:, 1] += lift; top = V[np.unique(tri), 1].max()
     if '--list' in sys.argv:
         for c in charts: print(c['id'], c['piece'], c['kind'], 'area %.4f' % c['area'], 'y %.2f-%.2f' % c['y'], 'x %.2f' % c['x'], (c['col'] * 255).astype(int))
-    # tuck skin in under the cloth so nothing pokes through once the shapes are simplified
     from scipy.spatial import cKDTree
+    # a shirt under an open coat: pushed clear of the coat, and left out altogether where the coat covers it, so it cannot come through at the shoulder when an arm swings
+    kindof = {c['id']: material(o, c, waist, crotch) for c in charts if c['piece'] == 'outfit'}; isin = lambda ks: np.isin(cor[:, 0, 1], [i for i, k in kindof.items() if k in ks]); shf, cof = isin(('shirt', 'tie')), isin((o['top'],)); under = np.zeros(len(V), bool)
+    if shf.any() and cof.any() and 'toigo' not in o['outfit']:
+        sv = np.setdiff1d(np.unique(tri[shf]), np.unique(tri[cof])); q = tri[cof]; ca = np.linalg.norm(np.cross(V[q[:, 1]] - V[q[:, 0]], V[q[:, 2]] - V[q[:, 0]]), axis=1); rr = np.random.default_rng(5); q = q[rr.choice(len(q), 90000, p=ca / ca.sum())]; bw = rr.dirichlet([1, 1, 1], len(q))[..., None]; CP = (V[q] * bw).sum(1); CN = (N3[q] * bw).sum(1); CN /= np.maximum(np.linalg.norm(CN, axis=1), 1e-9)[:, None]; tree = cKDTree(CP)
+        for it in range(3):
+            dd, ii = tree.query(V[sv], k=24); rel = V[sv][:, None] - CP[ii]; n6 = CN[ii]; sd = (rel * n6).sum(-1); lat = np.linalg.norm(rel - sd[..., None] * n6, axis=-1); ok = (lat < .008) & (sd < .02) & (sd > -.06) & ((n6 * N3[sv][:, None]).sum(-1) > .2); push = np.where(ok, np.clip(.009 + sd, 0, .025), 0); k = push.argmax(1); V[sv] -= n6[np.arange(len(sv)), k] * push[np.arange(len(sv)), k][:, None]
+            if it == 0: under[sv] = ok.any(1)
+        for _ in range(2): bare = np.zeros(len(V), bool); f3 = tri[shf]; bare[f3[~under[f3].all(1)].ravel()] = True; under &= ~bare
+        print('  shirt faces under the coat dropped', int((shf & under[tri].all(1)).sum()), 'of', int(shf.sum()))
+    # tuck skin in under the cloth so nothing pokes through once the shapes are simplified
     pv = np.zeros(nv0 := len(V), int); o0 = 0
     for i, (pn, p) in enumerate(pieces.items()): pv[o0:o0 + len(p['V'])] = i; o0 += len(p['V'])
     kinds = list(pieces); used = np.zeros(nv0, bool); used[np.unique(tri)] = True; ci = np.where(used & np.isin(pv, [kinds.index(k) for k in ('outfit', 'shoes')]))[0]; si = np.where(used & (pv == kinds.index('skin')))[0]; nearc = np.zeros(nv0)
@@ -298,7 +321,7 @@ def build(name):
     for _ in range(4): ao = .4 * ao + .6 * (adj @ ao) / deg
     for b, sd in ((5, 'L'), (8, 'R')):      # the fold under the arm: open while the arms are spread for modelling, shut and dark once they hang
         aj = jh[f'upperarm01.{sd}']; mix = (np.minimum(Wr[:, b], Wr[:, :3].sum(1)) > .2) & (V0[:, 1] < aj[1] - .05) & (np.abs(V0[:, 0] - aj[0]) < .1) & (pv == kinds.index('outfit'))
-        if mix.any(): pit = V0[mix]; pit = pit[pit[:, 1] < pit[:, 1].min() + .05]; dd, _ = cKDTree(pit).query(V0); ao = ao * (1 - ss(.075, .012, dd)) - .2 * ss(.075, .012, dd)
+        if mix.any(): pit = V0[mix]; pit = pit[pit[:, 1] < pit[:, 1].min() + .05]; dd, _ = cKDTree(pit).query(V0); ao = ao * (1 - ss(.075, .012, dd)) + .08 * ss(.075, .012, dd)
     lab = [c['id'] for c in charts if c.get('label')]
     if lab: isl = np.isin(cor[:, 0, 1], lab); lv = np.unique(tri[isl]); cv = np.setdiff1d(np.unique(tri[~isl & (pv[tri[:, 0]] == kinds.index('outfit'))]), lv); lnear = cv[cKDTree(V0[cv]).query(V0[lv], k=6)[1]]; ao[lv] = ao[lnear].mean(1)
     # pack the charts into the cell
@@ -323,7 +346,7 @@ def build(name):
     for s in 'LR': aj = jh[f'upperarm01.{s}']; hid &= ~((np.linalg.norm(V0[:, :2] - aj[:2], axis=1) < .15) & (V0[:, 1] < aj[1] + .01) & (pv == kinds.index('outfit')))      # the armpits: out of sight with the arms down, but not when they swing
     fc3 = V0[tri].mean(1); fn3 = np.cross(V0[tri[:, 1]] - V0[tri[:, 0]], V0[tri[:, 2]] - V0[tri[:, 0]]); fn3 /= np.maximum(np.linalg.norm(fn3, axis=1), 1e-12)[:, None]; body = P[np.unique(bt)]; bn = normals(P, bt)[np.unique(bt)]; dd, ii = cKDTree(body).query(fc3); tob = body[ii] - fc3; lining = np.zeros(len(tri), bool)
     for s in 'LR': aj = jh[f'upperarm01.{s}']; lining |= (pv[tri[:, 0]] == kinds.index('outfit')) & (np.linalg.norm(fc3 - aj, axis=1) < .24) & (fc3[:, 1] < aj[1] + .02) & (np.abs(fc3[:, 0]) > .07) & ((tob * fn3).sum(1) > .25 * dd) & (dd > .002) & ((bn[ii] * fn3).sum(1) < -.1)      # the lining of the armholes looks at the body; it would turn out through the seam once the arm hangs
-    gonef = hid[tri].all(1) | deep[tri].all(1) | lining; print('  lining dropped', int(lining.sum())); print('  hidden faces dropped', int(gonef.sum()), 'of', len(tri), flush=True)
+    gonef = hid[tri].all(1) | deep[tri].all(1) | lining | (shf & under[tri].all(1)); print('  lining dropped', int(lining.sum())); print('  hidden faces dropped', int(gonef.sum()), 'of', len(tri), flush=True)
     # simplify, weld corners into vertices
     wt = np.ones(nv); headv = Wr[:, 4] > .5; skinv = np.zeros(nv, bool); skinv[:len(P)] = True; wt[skinv & (V0[:, 1] > hy - .06) & (np.abs(V0[:, 0]) < .1)] = 5; wt[headv & skinv & (V0[:, 2] > hz + 0.03)] = 26; wt[headv & ~skinv] = 4; wt[(Wr[:, 7] + Wr[:, 10]) > .5] = 14; wt = np.where(nearc > 0, np.maximum(wt, 9), wt)
     key, inv = np.unique(cor.reshape(-1, 2), axis=0, return_inverse=True); wu = inv.reshape(-1, 3); ukey = np.zeros((len(key), 2)); ukey[inv.ravel()] = uvn.reshape(-1, 2); rk = np.zeros(len(key), int); rk[inv.ravel()] = np.repeat(reg, 3)
@@ -335,7 +358,7 @@ def build(name):
     joints = np.array([J[b] for b in BONES]) + [0, lift, 0]; ends = np.array([jt['finger3-1.L'] + [0, lift, 0], jt['finger3-1.R'] + [0, lift, 0], J0['head____head'] * [0, 0, 0] + [0, top, hz], [0, J0['eye.L____head'][1] + lift, J0['eye.L____head'][2]]]); lods = simplify(V, tri[~gonef], wu[~gonef], wt, list(LODS)); hd = P[np.unique(bt)]; hl = eyeJ[1] + .036; sl = hd[(np.abs(hd[:, 1] - hl) < .012) & (hd[:, 1] > hy)]; cl = V[np.unique(tri[np.isin(cor[:, 0, 1], [c['id'] for c in charts if c['piece'] == 'outfit'])])]; yh = jh['upperleg01.L'][1] + lift; band = lambda y, q=.03: cl[(np.abs(cl[:, 1] - y) < q) & (np.abs(cl[:, 0]) < .30 * o['cm'] / 175)]; wa = jh['spine03'][1] + lift
     girth = np.array([band(wa)[:, 2].max(), np.percentile(np.abs(band(yh)[:, 0]), 99), band(yh + .02)[:, 2].max(), band(yh)[:, 2].min(), wa, jh['spine01'][1] + lift, cl[(np.abs(cl[:, 1] - jh['spine01'][1] - lift) < .04) & (np.abs(cl[:, 0]) < .1)][:, 2].max()]); res = dict(girth=girth, hat=np.array([hl + lift, (sl[:, 2].max() + sl[:, 2].min()) / 2, np.abs(sl[:, 0]).max(), hd[:, 1].max() - hl, np.ptp(sl[:, 2]) / 2]), joints=joints, ends=ends, height=top)
     for i, k in enumerate(LODS):
-        t, u = lods[k]; NL = normals(V, t); hv = pv == (kinds.index('hair') if 'hair' in kinds else -1); hc = np.array([0, eyeJ[1] + lift + .005, hz - .02]); rad = (V - hc) * [1, .8, 1]; NL[lv] = N3[lnear].mean(1) if lab else 0; rad /= np.maximum(np.linalg.norm(rad, axis=1), 1e-6)[:, None]; NL[hv] = np.where((NL[hv] * rad[hv]).sum(1)[:, None] < 0, -NL[hv], NL[hv]) * .45 + rad[hv]; NL /= np.maximum(np.linalg.norm(NL, axis=1), 1e-9)[:, None]; cc = np.stack([t.ravel(), u.ravel()], 1); kk, iv = np.unique(cc, axis=0, return_inverse=True); w4 = Wr[kk[:, 0]]; top = np.argsort(-w4, 1)[:, :4]; ww = np.take_along_axis(w4, top, 1); ww /= ww.sum(1, keepdims=True); res.update({f'p{i}': V[kk[:, 0]], f'n{i}': NL[kk[:, 0]], f't{i}': ukey[kk[:, 1]], f'r{i}': rk[kk[:, 1]], f'w{i}': ww, f'b{i}': top, f'i{i}': iv.reshape(-1, 3)}); print('  lod', i, len(t), 'tris', len(kk), 'verts', flush=True)
+        t, u = lods[k]; NL = normals(V, t); hv = pv == (kinds.index('hair') if 'hair' in kinds else -1); hc = np.array([0, eyeJ[1] + lift + .005, hz - .02]); rad = (V - hc) * [1, .8, 1]; NL[lv] = N3[lnear].mean(1) if lab else 0; rad /= np.maximum(np.linalg.norm(rad, axis=1), 1e-6)[:, None]; NL[hv] = np.where((NL[hv] * rad[hv]).sum(1)[:, None] < 0, -NL[hv], NL[hv]) * .45 + rad[hv]; NL /= np.maximum(np.linalg.norm(NL, axis=1), 1e-9)[:, None]; cc = np.stack([t.ravel(), u.ravel()], 1); kk, iv = np.unique(cc, axis=0, return_inverse=True); w4 = Wr[kk[:, 0]]; top = np.argsort(-w4, 1)[:, :4]; ww = np.take_along_axis(w4, top, 1); ww /= ww.sum(1, keepdims=True); res.update({f'p{i}': V[kk[:, 0]], f'g{i}': D3[kk[:, 0]], f'n{i}': NL[kk[:, 0]], f't{i}': ukey[kk[:, 1]], f'r{i}': rk[kk[:, 1]], f'w{i}': ww, f'b{i}': top, f'i{i}': iv.reshape(-1, 3)}); print('  lod', i, len(t), 'tris', len(kk), 'verts', flush=True)
     np.savez_compressed(f'{CACHE}/{name}.npz', **res)
 
 def material(o, c, waist, crotch):
@@ -380,7 +403,7 @@ def brow_points(b, o):   # eyebrow cards as a cloud of dark dots to press onto t
     X = (v[k] * w).sum(1); q = (b['uv'][b['U'][k]] * w).sum(1); ij = np.clip((q * 256).astype(int), 0, 255); return X, im[255 - ij[:, 1], ij[:, 0], 3]
 def hair_points(b):     # where there really is hair, not the clear part of its cards
     im = np.asarray(img(b['mat']['diffuse'], True).resize((512, 512), Image.BOX))[..., 3]; r = np.random.default_rng(2); n = 60000; v = b['V'][b['T']]; a = np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1); k = r.choice(len(a), n, p=a / a.sum()); b1, b2 = r.random(n), r.random(n); f = b1 + b2 > 1; b1[f], b2[f] = 1 - b1[f], 1 - b2[f]; w = np.stack([1 - b1 - b2, b1, b2], 1)[..., None]
-    q = (b['uv'][b['U'][k]] * w).sum(1); ij = np.clip((q * 512).astype(int), 0, 511); return (v[k] * w).sum(1)[im[511 - ij[:, 1], ij[:, 0]] > 120]
+    q = (b['uv'][b['U'][k]] * w).sum(1); ij = np.clip((q * 512).astype(int), 0, 511); q = (v[k] * w).sum(1)[im[511 - ij[:, 1], ij[:, 0]] > 120]; from scipy.spatial import cKDTree; t = cKDTree(q); m = np.array([len(x) for x in t.query_ball_point(q, .009)]); return q[m > .22 * np.median(m)]      # a stray hair alone on the forehead would leave a smudge
 def bake(o, c, w, h, G, M, r, brow, k):
     W2, H2 = w + 4, h + 4; X, Nn, ao = G[..., :3], G[..., 3:6], G[..., 6]; im = c['arr']; SW, SH = im.size; d = c['q1'] - c['q0']; pu, pv = d[0] / (h if c['rot'] else w) * 2, d[1] / (w if c['rot'] else h) * 2
     box = ((c['q0'][0] - pu) * SW, (1 - c['q1'][1] - pv) * SH, (c['q1'][0] + pu) * SW, (1 - c['q0'][1] + pv) * SH)
@@ -401,28 +424,31 @@ def bake(o, c, w, h, G, M, r, brow, k):
         if o['age'] > 40 and 'african' not in o['skin'] and o['skin'] != 'old_caucasian_male': col = col * np.array([1.02, .93, .86])      # those two are warm enough as they are
         if o['skin'] == 'old_caucasian_male': col = col * .8 + (col @ [.2126, .7152, .0722])[..., None] * .2 * np.array([1.12, .98, .9])
         col = col * (1.06 if 'african' in o['skin'] else 0.82); mouth, eye, chin = k['mouth'], k['eye'], k['chin']; rel = X - mouth; n1 = noise((H2, W2), .7, r) * .5 + noise((H2, W2), 1.6, r) * .5; fw = abs(eye[0]); hr = hexc(o['hair'])
+        hs = np.random.default_rng(int(c['id']) + 5).standard_normal((H2, W2)); hs = ndi.gaussian_filter(hs, (3.2, .55) if abs(up[1]) > abs(up[0]) else (.55, 3.2)); hs = hs / max(hs.std(), 1e-9)      # strokes along the way the hair grows
+        if kind == 'face':      # the scanned noses and cheeks are redder than October makes them
+            q = col[..., 0] / np.maximum(col[..., 1], 1e-4); md = np.median(q[M]) if M.any() else 1.4; lp = ss(1.3, .8, np.hypot(rel[..., 0] / (fw * .85), rel[..., 1] / .013)); f = 1 + np.clip(q / md - 1, 0, 1) * (.62 - .25 * lp); col = col * np.stack([1 / f, f ** .12, f ** .05], -1)
         if o.get('beard') and kind != 'skin' or (o.get('beard') and X[..., 1].max() > chin[1] - .05 and X[..., 1].max() < chin[1] + .08):
             ax = np.abs(rel[..., 0]); line = -.012 + 1.5 * np.maximum(0, ax - fw * 1.15) + .012 * ss(.5, 1.1, ax / fw)                       # the cheek line climbs toward the sideburns
-            j = ss(.66, 1.18, ax / fw); top = mouth[1] + (.021 - .14 * ax) * (1 - j) + line * j + .0016 * n1.clip(-2, 2); low = ss(.0075, -.0075, X[..., 1] - top); lips = 1 - ss(.65, 1.25, np.hypot(rel[..., 0] / (fw * .70), (rel[..., 1] - .001) / .0085)); neck = ss(chin[1] - .045, chin[1] - .012, X[..., 1] + .5 * (X[..., 2] - chin[2])); f = ss(k['hz'] - .035, k['hz'] + .01, X[..., 2]); m = np.clip(low * (1 - lips) * neck * f, 0, 1)
+            j = ss(.66, 1.18, ax / fw); top = mouth[1] + (.021 - .14 * ax) * (1 - j) + line * j + .0016 * n1.clip(-2, 2); low = ss(.012, -.016, X[..., 1] - top); lips = 1 - ss(.65, 1.25, np.hypot(rel[..., 0] / (fw * .70), (rel[..., 1] - .001) / .0085)); neck = ss(chin[1] - .045, chin[1] - .012, X[..., 1] + .5 * (X[..., 2] - chin[2])); f = ss(k['hz'] - .035, k['hz'] + .01, X[..., 2]); m = np.clip(low * (1 - lips) * neck * f, 0, 1)
             full = o['beard'] > .5
             if full: m = np.clip(m * (.94 + .06 * n1), 0, .95)[..., None]; col = col * (1 - m) + hr * (.95 + .3 * n1.clip(-2, 2))[..., None] * m
-            else: m = np.clip(m * o['beard'] * 1.7 * (1 + .4 * n1), 0, .6)[..., None]; col = col * (1 - m) + (col * .35 + hr * .4) * m
+            else: m = np.clip(m * o['beard'] * 1.5 * (1 + .16 * n1), 0, .62)[..., None]; col = col * (1 - m) + (col * .42 + hr * .30 + .006) * np.array([.93, .99, 1.06]) * m
         if kind == 'face':     # eyebrows, pressed on from the MakeHuman brow cards; a darker lash line
             from scipy.spatial import cKDTree
             Bx, ba = brow; near = np.where((np.abs(X[..., 1] - eye[1] - .012) < .035) & (X[..., 2] > k['hz']))
             if len(near[0]):
                 dd, ii = cKDTree(Bx[:, :2]).query(X[near][:, :2], k=12, distance_upper_bound=.0045); ok = np.isfinite(dd); wgt = np.where(ok, np.exp(-(np.where(ok, dd, 1) / .0024) ** 2), 0); a = (wgt * ba[np.minimum(ii, len(ba) - 1)]).sum(1) / np.maximum(wgt.sum(1), 1e-6) * ok.any(1); e = np.clip(a * 1.5, 0, .9)[:, None]; col[near] = col[near] * (1 - e) + hr * np.array([.50, .43, .37]) * e
         if kind in ('scalp', 'face') and k.get('hair') is not None: dd, _ = k['hair'].query(X.reshape(-1, 3)); stub = np.maximum(stub, ss(.022, .010, dd.reshape(H2, W2)) * ss(k['hz'] - .014, k['hz'] - .026, X[..., 2]) * (col @ [1, 1, 1] > 0))      # the skin under the hair behind the ears: no bare streaks between the strands
-        if kind in ('face', 'scalp') and k.get('strands') is not None: dd, _ = k['strands'].query(X.reshape(-1, 3)); stub = np.maximum(stub, (.62 + .12 * n1.clip(-2, 2)) * ss(.017, .002, dd.reshape(H2, W2)) * ss(eye[1] + .012, eye[1] + .030, X[..., 1]))      # fine hairs and shade where the hair begins, instead of a cut edge
-        if kind in ('scalp', 'face'): m = np.clip(stub * (1.15 + .25 * n1), 0, 1)[..., None] * (.95 if o.get('hairmesh') else .8); col = col * (1 - m) + hr * (.7 + .25 * n1.clip(-2, 2))[..., None] * m
+        if kind in ('face', 'scalp') and k.get('strands') is not None: dd, _ = k['strands'].query(X.reshape(-1, 3)); stub = np.maximum(stub, ss(.0145, .0035, dd.reshape(H2, W2) + .0034 * hs.clip(-1.8, 1.8)) * ss(eye[1] + .012, eye[1] + .030, X[..., 1]))      # fine hairs and shade where the hair begins, instead of a cut edge
+        if kind in ('scalp', 'face'): m = np.clip(stub * (1.12 + .10 * hs), 0, 1)[..., None] * (.97 if o.get('hairmesh') else .8); col = col * (1 - m) + hr * ((.44 + .10 * hs.clip(-2, 2)) if o.get('hairmesh') else (.7 + .25 * n1.clip(-2, 2)))[..., None] * m
         col = col * (0.45 + 0.55 * np.clip(ao * 1.15, 0, 1))[..., None]; al = np.ones_like(al)
     elif kind == 'hollow': col = np.ones_like(col) * np.array([.030, .010, .009]); al = np.ones_like(al)
     elif kind == 'eye':     # the lid throws its shade on the upper half; one small spark of sky, or the look is dead
         e = np.array(k['eye']); dx, dy = np.abs(X[..., 0]) - abs(e[0]), X[..., 1] - e[1]; col = col * .74 * (1 - .5 * ss(.0005, .0065, dy))[..., None] * (1 - .25 * ss(.007, .013, np.abs(dx)))[..., None]; sp = ss(.0019, .0008, np.hypot(X[..., 0] - np.sign(X[..., 0]) * abs(e[0]) + .0022, dy - .0024)); col = col * (1 - .75 * sp[..., None]) + .75 * sp[..., None] * np.array([.62, .68, .72]); al = np.ones_like(al)
     elif kind == 'hair':
         on = al > .3; lo = ndi.gaussian_filter(np.where(on, lumS, 0), 5) / np.maximum(ndi.gaussian_filter(on.astype(float), 5), 1e-3); l = lo / max(np.percentile(lo[on], 70) if on.any() else .2, 1e-3); st = np.clip(lumS / np.maximum(lo, 1e-4), .2, 2.6)      # broad light and dark, and the strands on top of it, a good deal stronger
-        col = (np.clip(l, .35, 1.25) ** .7 * st ** 1.15)[..., None] * hexc(o['hair']) * (0.45 + 0.55 * ao)[..., None]
-    elif kind == 'shoe': d = {'shoes01': .55, 'shoes06': .8}.get(o['shoes'], .2); col = (col * (1 - d) + lumS[..., None] * d * np.array([1.06, 1, .93])) * {'shoes01': .75, 'shoes06': 1.7}.get(o['shoes'], .85) * (0.4 + 0.6 * ao)[..., None]; al = np.ones_like(al)
+        col = (np.clip(l, .35, 1.25) ** .7 * st ** 1.15)[..., None] * hexc(o['hair']) * (0.62 + 0.38 * ao)[..., None]
+    elif kind == 'shoe': d = {'shoes01': .74, 'shoes06': .8}.get(o['shoes'], .2); col = (col * (1 - d) + lumS[..., None] * d * np.array([1.06, 1, .93])) * {'shoes01': .52, 'shoes06': 1.7}.get(o['shoes'], .85) * (0.4 + 0.6 * ao)[..., None]; al = np.ones_like(al)
     else:
         lumS = col @ [.2126, .7152, .0722]; al = np.ones_like(al); det = lumS / np.maximum(ndi.gaussian_filter(lumS, max(2, .02 / mpx)), 1e-4)
         if kind == 'denim': md = max(np.median(lumS[M]) if M.any() else .1, 1e-3); q = (lumS / md).clip(.05, 6); g = col / np.maximum(lumS, 1e-4)[..., None]; col = (q ** .7)[..., None] * (g * .34 + .66 * np.array([.93, 1.0, 1.05])) * .10
@@ -463,11 +489,11 @@ def pack():
     for i, n in enumerate(names):
         z = np.load(f'{CACHE}/{n}.npz'); cx, cy, cw = spot[n]; at.paste(Image.open(f'{CACHE}/{n}.png'), (cx * CELL, cy * CELL)); e = dict(id=n, at=[cx, cy, cw], height=round(float(z['height']), 4), head=dict(zip(('brow', 'cz', 'hw', 'up', 'hd'), np.round(z['hat'], 4).tolist())), girth=dict(zip(('bellyZ', 'hipX', 'hipZ', 'seatZ', 'waistY', 'chestY', 'chestZ'), np.round(z['girth'], 4).tolist())), joints=np.round(z['joints'], 4).tolist(), ends=np.round(z['ends'], 4).tolist(), lods=[])
         for l in range(3):
-            p = z[f'p{l}']; nn = z[f'n{l}']; uv = z[f't{l}'].copy(); uv[:, 0] = (cx + cw * uv[:, 0]) / cols; uv[:, 1] = (cy + cw * uv[:, 1]) / rows; w = np.round(z[f'w{l}'] * 255).astype(int); w[:, 0] += 255 - w.sum(1)
+            gd = z[f'g{l}'] if f'g{l}' in z else np.zeros_like(z[f'p{l}']); p = z[f'p{l}']; nn = z[f'n{l}']; uv = z[f't{l}'].copy(); uv[:, 0] = (cx + cw * uv[:, 0]) / cols; uv[:, 1] = (cy + cw * uv[:, 1]) / rows; w = np.round(z[f'w{l}'] * 255).astype(int); w[:, 0] += 255 - w.sum(1)
             vo, t = order(z[f'i{l}']); hw = 0; code = []
             for q in t.ravel().tolist():
                 code.append(hw - q); hw = max(hw, q + 1)
-            code = np.array(code); e['lods'].append(dict(n=len(vo), t=len(t), pos=put(delta(np.round(p * 8192).astype(int)[vo], 16)), nor=put(delta(np.round(nn * 127).astype(int)[vo], 8)), uv=put(delta(np.round(np.clip(uv, 0, 1) * 65535).astype(int)[vo], 16)), w=put(w[vo].astype('u1').T.ravel()), b=put(z[f'b{l}'][vo].astype('u1').T.ravel()), reg=put(z[f'r{l}'][vo].astype('u1')), idx=put(np.concatenate([(code & 255).astype('u1'), (code >> 8).astype('u1')]))))
+            code = np.array(code); e['lods'].append(dict(n=len(vo), t=len(t), pos=put(delta(np.round(p * 8192).astype(int)[vo], 16)), nor=put(delta(np.round(nn * 127).astype(int)[vo], 8)), uv=put(delta(np.round(np.clip(uv, 0, 1) * 65535).astype(int)[vo], 16)), w=put(w[vo].astype('u1').T.ravel()), b=put(z[f'b{l}'][vo].astype('u1').T.ravel()), reg=put(z[f'r{l}'][vo].astype('u1')), **(dict(grip=put(delta(np.clip(np.round(gd / .08 * 127), -127, 127).astype(int)[vo], 8))) if l < 2 else {}), idx=put(np.concatenate([(code & 255).astype('u1'), (code >> 8).astype('u1')]))))
         head['people'].append(e)
     os.makedirs(OUT, exist_ok=True); hj = json.dumps(head, separators=(',', ':')).encode(); hj += b' ' * (-len(hj) % 4); open(f'{OUT}/bodies.bin', 'wb').write(gzip.compress(struct.pack('<I', len(hj)) + hj + blob, 9)); at.save(f'{CACHE}/atlas.png'); at.save(f'{OUT}/atlas.webp', quality=80, method=6, alpha_quality=60); print('bodies', os.path.getsize(f'{OUT}/bodies.bin') // 1024, 'KB  atlas', at.size, os.path.getsize(f'{OUT}/atlas.webp') // 1024, 'KB')
 if MODE == 'pack': pack()
