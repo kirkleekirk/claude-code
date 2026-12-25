@@ -10,6 +10,7 @@ function newLaw() { return { heat: 0, eli: 0, tal: 0, rob: 0 }; }   // asked for
 function readLaw(l) { const N = newLaw(); for (const k of Object.keys(N)) if (!Number.isFinite(l?.[k]) || l[k] < 0) (l ||= {})[k] = N[k]; l.heat = Math.min(l.heat, 3.3); return l; }
 function buildLaw() {
   const W = LAW, c = TRAFFIC.cars[0]; if (!c || !c.sheriff) return; W.car = c; const p = W.man = person({ pos: new THREE.Vector3(0, -50, 0), yaw: 0, hours: [0, 24], still: true, mode: 'idle', kind: 'tallman', stance: 3, scale: 1, seedA: 0.31, top: 0xffffff, pants: 0x4e3f2c, hat: 0x5a4630, when: () => LAW.mode === 'wait' }); if (FOLK.on) castFolk(p);
+  W.back = addAnchor({ pos: new THREE.Vector3(0, -60, 0), color: new THREE.Color(1, 0.93, 0.82), power: 5.5, distance: 6, glow: 0, kind: 'lamp', group: 'blink', level: 0, first: true, flicker: 0 });   // what his coat and the wet street give back of the lamp: the face of whoever stands beside it
   W.beam = addAnchor({ pos: new THREE.Vector3(0, -60, 0), dir: new THREE.Vector3(0, 0, 1), color: new THREE.Color(1, 0.95, 0.84), power: 520, angle: 0.13, penumbra: 0.5, distance: 48, glow: 0.3, kind: 'head', group: 'blink', level: 0, first: true, flicker: 0 });
 }
 // ---------------------------------------------------------------- what they hear and see
@@ -41,7 +42,7 @@ function lawStep(dt) {
 function lawHUD(dt) {
   const W = LAW, G = GAME.law; W.show -= dt; W.fresh -= dt; const h = G.heat, s = Math.floor(h + 1e-6), on = h > 0.3 && (s > 0 || W.show > 0), key = [on, s, h % 1 > 0.35, W.fresh > 0].join(); if (key === W.key) return; W.key = key; hudShow('mLaw', on); const el = $('mLaw'); el.classList.toggle('new', W.fresh > 0); [...el.querySelectorAll('path')].forEach((p, i) => p.setAttribute('class', i < s ? 'full' : i === s && h % 1 > 0.35 ? 'half' : ''));
 }
-function lawGone() { const W = LAW, c = W.car; c.law = null; W.mode = null; W.sees = false; W.t = 0; W.beam.level = 0; }
+function lawGone() { const W = LAW, c = W.car; c.law = null; W.mode = null; W.sees = false; W.t = 0; W.beam.level = W.back.level = 0; }
 function lawSees(r = 48) { const q = LAW.car.mesh.position, d = Math.hypot(q.x - ME.x, q.z - ME.z); return d < r && !STATE.indoor && openLine(q, ME); }
 const openLine = (a, b) => boomClear(a.x, groundHeight(a.x, a.z, a.y + 0.5) + 1.95, a.z, b.x, groundHeight(b.x, b.z, b.y + 0.1) + 1.95, b.z, 0.03) > 0.96;   // over parked cars and hedges, not through houses
 
@@ -107,6 +108,7 @@ function tallTakes(any) { const W = LAW, G = GAME, A = G.arms, fine = Math.min(G
 
 // ---------------------------------------------------------------- the lamp on the pillar of the windshield: a hard white circle that finds him
 function lawBeam(dt) {
-  const W = LAW, c = W.car, b = W.beam, q = c.mesh.position, on = (W.mode === 'look' || W.mode === 'talk') && LOOK.night > 0.15; b.level = lerp(b.level, on ? 1 : 0, 1 - Math.exp(-dt * 9)); if (b.level < 0.01) { b.level = 0; return; } const y = c.yawP ?? 0, s = Math.sin(y), k = Math.cos(y); b.pos.set(q.x + k * 0.85 + s * 0.7, q.y + 1.22, q.z - s * 0.85 + k * 0.7);
+  const W = LAW, c = W.car, b = W.beam, q = c.mesh.position, on = (W.mode === 'look' || W.mode === 'talk' || W.mode === 'wait' && W.lit) && LOOK.night > 0.15, p = W.man; { const e = W.back, near = W.mode === 'wait' ? Math.hypot(p.pos.x - ME.x, p.pos.z - ME.z) : 99; e.level = lerp(e.level, on && near < 8 ? 1 : 0, 1 - Math.exp(-dt * 4)); if (e.level < 0.01) e.level = 0; else { const f = Math.min(1.7, near * 0.55) / Math.max(near, 0.1); e.pos.set(p.pos.x + (ME.x - p.pos.x) * f, ME.y - 0.45, p.pos.z + (ME.z - p.pos.z) * f); } }
+  b.level = lerp(b.level, on ? 1 : 0, 1 - Math.exp(-dt * 9)); if (b.level < 0.01) { b.level = 0; return; } const y = c.yawP ?? 0, s = Math.sin(y), k = Math.cos(y); b.pos.set(q.x + k * 0.85 + s * 0.7, q.y + 1.22, q.z - s * 0.85 + k * 0.7);
   const sw = W.sees ? 0 : Math.sin(W.t * 0.9) * 13, tx = W.sees ? ME.x : W.at[0] + k * sw, tz = W.sees ? ME.z : W.at[1] - s * sw, ty = (W.sees ? ME.y - 0.5 : groundHeight(tx, tz) + 0.8); _lwA.set(tx, ty, tz).sub(b.pos).normalize(); b.dir.lerp(_lwA, 1 - Math.exp(-dt * 5)).normalize();
 }
