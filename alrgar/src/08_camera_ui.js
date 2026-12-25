@@ -249,7 +249,7 @@ function updateZone(dt) {
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
 }
 let fpsAcc = 0, fpsN = 0, fpsT = 0;
-function updateHUD(dt) { gunHUD();
+function updateHUD(dt) { gunHUD(); marksHUD();
   $('clock').textContent = `${dateLine(GAME.day)}  ·  ${fmtHour(STATE.hour)}`;
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
   fpsAcc += dt; fpsN++; fpsT += dt;

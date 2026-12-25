@@ -18,9 +18,10 @@ function suspect(n, x = ME.x, z = ME.z) { const W = LAW, G = GAME.law; if (!W.on
 function lawTip() { if (GAME.tips.law) return; setTimeout(() => tip('law', 'Suspicion', 'People here notice gunfire, drawn guns and broken locks. One star, and a deputy drives by. Three, and the sheriff comes himself. Stay out of sight and it blows over. So does a night’s sleep.'), 900); }
 function lawCall(n, x, z) { const W = LAW, c = W.calls.at(-1); if (!W.on || W.hush) return; if (c && c.t > 0) { c.n = Math.min(1.35, c.n + n * 0.25); c.x = x; c.z = z; } else W.calls.push({ t: 5 + Math.random() * 7, n, x, z }); }
 const deadHours = () => STATE.hour > 0.9 && STATE.hour < 4.4;   // after one o'clock nobody in Alrgar calls about noises
-function gunHeard(x, z, id) {
+function gunHeard(x, z, id) { lyleNoise(x, z);
   const W = LAW; if (!W.on || W.hush || id === 'blade') return; const loud = (id === 'gun' ? 130 : id === 'rev' ? 95 : 42) * (STATE.indoor ? 0.5 : 1) * (1 - 0.35 * STATE.rain), c = W.car?.mesh; let ears = 0;
   for (const p of PEOPLE.list) if (p.active && !p.foe && p.mode !== 'watch' && !p.kid && Math.abs(p.pos.x - x) < loud && Math.abs(p.pos.z - z) < loud && Math.hypot(p.pos.x - x, p.pos.z - z) < loud) ears++;
+  if (ears > 2 && U.time.value - (W.shotAt ?? -99) > 25) { W.shotAt = U.time.value; trust(-2, true); }   // nobody likes it on Main Street
   if (!deadHours()) for (const h of HOUSES) if (!h.abandoned && Math.hypot(h.x - x, h.z - z) < loud * 0.55) ears++;
   if (c?.visible && Math.hypot(c.position.x - x, c.position.z - z) < loud && !W.mode) { suspect(0.8, x, z); return ears + 1; } if (ears) lawCall(0.7, x, z); return ears;
 }

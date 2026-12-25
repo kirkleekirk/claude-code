@@ -85,6 +85,7 @@
 08hc_gun_ui.js
 08i_drowned.js
 08ia_health.js
+08ib_rise.js
 08j_sight.js
 08k_menu.js
 08ka_debug.js
@@ -94,6 +95,11 @@
 08na_lines.js
 08nb_law.js
 08nc_work.js
+08o_town.js
+08oa_marks.js
+08ob_strangers.js
+08oc_lois.js
+08od_lyle.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js
@@ -105,6 +111,7 @@
 09ag_sight_sound.js
 09ah_trunk_sound.js
 09ai_law_sound.js
+09aj_folk_sound.js
 09b_audit.js
 10_main.js
 99_tail.html

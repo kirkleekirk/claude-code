@@ -31,18 +31,21 @@ CAST = {
     'coat':    dict(cm=180, sex=1, age=47, mus=.50, wt=.56, ht=.62, skin='middleage_caucasian_male', outfit='toigo_male_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', tie=(.13, .035, .03), under=(.30, .29, .27), long=1.7, beard=.18, hair=0x49382a, hairmesh='short04', brow='eyebrow007', seed=21),
     'oldman':  dict(cm=171, sex=1, age=74, mus=.36, wt=.50, ht=.44, skin='old_caucasian_male', outfit='toigo_male_double-breasted_suit', shoes='shoes04', top='canvas', pants='twill', under=(.20, .055, .04), beard=.30, hair=0xb4aea4, hairmesh='short04', brow='eyebrow011', seed=5),
     'young':   dict(cm=179, sex=1, age=20, mus=.46, wt=.38, ht=.62, skin='young_caucasian_male', outfit='male_casualsuit03', shoes='shoes06', top='plaid', pants='denim', beard=0, hair=0x6a4c30, hairmesh='short01', brow='eyebrow001', seed=31),
-    'mia':     dict(cm=166, sex=0, age=33, mus=.45, wt=.48, ht=.50, skin='middleage_caucasian_female', outfit='male_casualsuit03', shoes='shoes01', top='plaid', pants='denim', hair=0x523c2b, hairmesh='culturalibre_hair_01', brow='eyebrow004', seed=41),
-    'student': dict(cm=163, sex=0, age=18, mus=.42, wt=.42, ht=.46, race='asian', skin='young_asian_female', outfit='male_casualsuit05', shoes='shoes06', top='vest', pants='denim', hair=0x2e2622, hairmesh='toigo_blunt_bob_with_bangs', brow='eyebrow002', seed=52, eyes='darkbrown'),
-    'lady':    dict(cm=165, sex=0, age=50, mus=.42, wt=.60, ht=.46, skin='middleage_caucasian_female', outfit='toigo_female_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', under=(.42, .38, .32), long=1.8, hair=0x6b472f, hairmesh='toigo_curled_under_bob', brow='eyebrow003', seed=63),
-    'granny':  dict(cm=158, sex=0, age=73, mus=.34, wt=.56, ht=.34, skin='old_caucasian_female', outfit='female_elegantsuit01', shoes='shoes04', top='blouse', pants='skirt', tights=(.035, .03, .028), hair=0xc0bab0, hairmesh='short02', brow='eyebrow005', seed=74),
+    'mia':     dict(cm=166, sex=0, age=33, mus=.45, wt=.48, ht=.50, skin='middleage_caucasian_female', outfit='male_casualsuit03', shoes='shoes01', top='plaid', pants='denim', hair=0x523c2b, hairmesh='culturalibre_hair_01', brow='eyebrow004', seed=41, mild=0.5, look={'mouth/mouth-angles-up': 0.35, 'eyebrows/eyebrows-angle-up': 0.4, 'head/head-oval': .3}),
+    'student': dict(cm=163, sex=0, age=18, mus=.42, wt=.42, ht=.46, race='asian', skin='young_asian_female', outfit='male_casualsuit05', shoes='shoes06', top='vest', pants='denim', hair=0x2e2622, hairmesh='toigo_blunt_bob_with_bangs', brow='eyebrow002', seed=52, eyes='darkbrown', mild=0.25, look={'mouth/mouth-angles-up': 0.35, 'eyebrows/eyebrows-angle-up': 0.5, 'head/head-oval': .3}),
+    'lady':    dict(cm=165, sex=0, age=50, mus=.42, wt=.60, ht=.46, skin='middleage_caucasian_female', outfit='toigo_female_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', under=(.42, .38, .32), long=1.8, hair=0x6b472f, hairmesh='toigo_curled_under_bob', brow='eyebrow003', seed=63, mild=0.35, look={'mouth/mouth-angles-up': 0.4, 'eyebrows/eyebrows-angle-up': 0.4, 'head/head-oval': .4}),
+    'granny':  dict(cm=158, sex=0, age=73, mus=.34, wt=.56, ht=.34, skin='old_caucasian_female', outfit='female_elegantsuit01', shoes='shoes04', top='blouse', pants='skirt', tights=(.035, .03, .028), hair=0xc0bab0, hairmesh='short02', brow='eyebrow005', seed=74, mild=0.5, look={'mouth/mouth-angles-up': 0.5, 'eyebrows/eyebrows-angle-up': 0.35, 'head/head-round': .3}),
     'elder':   dict(cm=177, sex=1, age=62, mus=.55, wt=.60, ht=.58, skin='old_caucasian_male', outfit='male_casualsuit05', shoes='shoes01', top='vest', pants='denim', beard=1.0, hair=0x9a948a, hairmesh='short01', brow='eyebrow012', seed=85),
-    'slicker': dict(cm=181, sex=1, age=38, mus=.60, wt=.55, ht=.60, skin='young_caucasian_male2', outfit='toigo_male_double-breasted_suit', shoes='shoes02', top='rubber', pants='twill', long=2.15, under=(.11, .10, .09), beard=.42, hair=0x4a3626, brow='eyebrow010', seed=131),
+    'slicker': dict(cm=181, sex=1, age=38, mus=.60, wt=.55, ht=.60, boxy=.75, skin='young_caucasian_male2', outfit='toigo_male_double-breasted_suit', shoes='shoes02', top='rubber', pants='twill', long=2.15, under=(.11, .10, .09), beard=.42, hair=0x4a3626, brow='eyebrow010', seed=131),
+    'arne':    dict(cm=177, sex=1, age=66, mus=.62, wt=.70, ht=.56, boxy=1, skin='old_caucasian_male', outfit='toigo_male_double-breasted_suit', shoes='shoes02', top='rubber', pants='twill', long=2.0, under=(.035, .045, .07), beard=1.0, hair=0xa9a398, brow='eyebrow012', seed=59, eyes='blue'),
     'clear':   dict(cm=177, sex=1, age=36, mus=.48, wt=.46, ht=.55, skin='young_caucasian_male', outfit='male_casualsuit02', shoes='shoes04', top='jersey', pants='track', beard=0, hair=0x6a5034, hairmesh='short04', brow='eyebrow001', seed=149),
-    'june':    dict(cm=167, sex=0, age=46, mus=.44, wt=.58, ht=.48, skin='middleage_caucasian_female', outfit='female_elegantsuit01', shoes='shoes04', top='uniform', pants='skirt', apron=1, tights=(.32, .20, .13), hair=0x7a4a2c, hairmesh='rehmanpolanski_hair_bun_brown', brow='eyebrow008', seed=107),
-    'runner':  dict(cm=171, sex=0, age=29, mus=.62, wt=.42, ht=.55, skin='young_caucasian_female2', outfit='male_casualsuit02', shoes='shoes05', top='jersey', pants='track', hair=0x8a6238, hairmesh='ponytail01', brow='eyebrow004', seed=118),
+    'june':    dict(cm=167, sex=0, age=31, mus=.46, wt=.52, ht=.48, skin='young_caucasian_female2', outfit='female_elegantsuit01', shoes='shoes04', top='uniform', pants='skirt', apron=1, tights=(.32, .20, .13), hair=0x7a4a2c, hairmesh='rehmanpolanski_hair_bun_brown', brow='eyebrow008', seed=107, mild=.7, look={'mouth/mouth-angles-up': .45, 'head/head-age-decr': .2, 'eyebrows/eyebrows-angle-up': .25}),
+    'runner':  dict(cm=171, sex=0, age=29, mus=.62, wt=.42, ht=.55, skin='young_caucasian_female2', outfit='male_casualsuit02', shoes='shoes05', top='jersey', pants='track', hair=0x8a6238, hairmesh='ponytail01', brow='eyebrow004', seed=118, mild=0.35, look={'mouth/mouth-angles-up': 0.3, 'eyebrows/eyebrows-angle-up': 0.4, 'head/head-oval': .3}),
+    'lottie':  dict(cm=164, sex=0, age=19, mus=.42, wt=.46, ht=.48, skin='young_caucasian_female', outfit='toigo_female_double-breasted_suit', shoes='shoes04', top='wool', pants='twill', under=(.50, .46, .40), long=1.95, boxy=.4, hair=0x6e4a30, hairmesh='toigo_curled_under_bob', brow='eyebrow004', seed=1959, eyes='green', mild=.35, look={'head/head-oval': .5, 'head/head-age-decr': .4, 'mouth/mouth-angles-up': .4, 'eyebrows/eyebrows-angle-up': .4}),
+    'molly':   dict(cm=131, sex=0, age=9, mus=.42, wt=.44, ht=.48, skin='young_caucasian_female', outfit='toigo_female_double-breasted_suit', shoes='shoes02', top='rubber', pants='twill', under=(.40, .38, .36), long=2.1, boxy=.8, hair=0x4a3826, hairmesh='long01', brow='eyebrow001', seed=31, eyes='blue', mild=.2, look={'head/head-round': .5, 'head/head-age-decr': .8, 'mouth/mouth-angles-up': .15, 'eyebrows/eyebrows-angle-up': .5}),
     'wade':    dict(cm=184, sex=1, age=37, mus=.62, wt=.52, ht=.60, prop=.2, long=1.55, crop=.011, tune={'nose/nose-scale-depth-decr': .45, 'nose/nose-hump-decr': .5}, cell=1280, skin='middleage_caucasian_male', outfit='male_casualsuit05', shoes='shoes01', top='field', pants='denim', under=(.085, .10, .125), beard=.5, hair=0x463426, hairmesh='short04', brow='eyebrow012', seed=67, eyes='grey'),
     'tallman': dict(cm=188, sex=1, age=55, mus=.60, wt=.68, ht=.62, skin='middleage_caucasian_male', outfit='male_casualsuit05', shoes='shoes04', top='duty', pants='twill', law=1, under=(.31, .235, .145), tie=(.040, .026, .018), stache=1, roots=.92, hair=0x8f8a80, hairmesh='short04', brow='eyebrow012', seed=211, eyes='grey'),
-    'kid':     dict(cm=136, sex=1, age=9.5, mus=.45, wt=.46, ht=.50, skin='young_caucasian_male', outfit='male_casualsuit03', shoes='shoes06', top='plaid', pants='denim', hair=0x8a6a44, hairmesh='short02', brow='eyebrow002', seed=96),
+    'kid':     dict(cm=136, sex=1, age=9.5, mus=.45, wt=.46, ht=.50, skin='young_caucasian_male', outfit='male_casualsuit03', shoes='shoes06', top='plaid', pants='denim', hair=0x8a6a44, hairmesh='short02', brow='eyebrow002', seed=96, mild=0.35, look={'mouth/mouth-angles-up': 0.3, 'eyebrows/eyebrows-angle-up': 0.4, 'head/head-round': .4, 'head/head-age-decr': .5}),
 }
 
 # ---------------------------------------------------------------- the body: MakeHuman's shape sums
@@ -74,9 +77,10 @@ def shape(o, base, tg):
     for n in face: pairs.setdefault(n.split('/')[1].replace('l-', '').replace('r-', '').rsplit('-', 1)[0], []).append(n)
     keys = sorted(pairs)
     for k in r.permutation(len(keys))[:26]:     # everybody gets a face of their own
-        side = sorted({n.rsplit('-', 1)[1] for n in pairs[keys[k]]}); s = side[int(r.integers(0, len(side)))]; f = 0.15 + 0.42 * r.random() * (0.6 if a < 14 else 1)
+        side = sorted({n.rsplit('-', 1)[1] for n in pairs[keys[k]]}); s = side[int(r.integers(0, len(side)))]; f = (0.15 + 0.42 * r.random() * (0.6 if a < 14 else 1)) * o.get('mild', 1)
         for n in pairs[keys[k]]:
             if n.endswith(s): add(n, f)
+    for n, f in o.get('look', {}).items(): add(n, f)
     return P * 0.1
 
 # ---------------------------------------------------------------- a natural standing pose, fingers relaxed
@@ -250,11 +254,25 @@ def build(name):
         for i, qq in zip(idx, q):
             side = ss(-.07, .07, V[i, 0]); th = min(1, qq * 1.7) * (.6 + .36 * ss(.07, .15, abs(V[i, 0]))); row = np.zeros(nb); row[nm.index('root')] = 1 - th; row[nm.index('upperleg01.L')] = th * side; row[nm.index('upperleg01.R')] = th * (1 - side); W2[i] = row
         f['W'] = W2.tocsr()
+        if o.get('boxy'):      # a raincoat hangs from the chest: no waist cut in, a little wider at the hem
+            jk = np.zeros(len(V), bool)
+            for k in np.unique(isl):
+                v = np.unique(f['T'][isl == k])
+                if V[v, 1].max() > wy + .2: jk[v] = True
+            jk &= ~arm; ch0 = J1['spine01____head'][1] - .02; ys = np.linspace(V[jk, 1].min(), ch0 + .02, 40); c0 = np.array([0, J1['upperleg01.L____head'][2]]); top = None; ks = []
+            for y in ys[::-1]:
+                b = jk & (np.abs(V[:, 1] - y) < .022); e = [np.percentile(V[b, 0], 97), np.percentile(V[b, 2], 97) - c0[1], c0[1] - np.percentile(V[b, 2], 3)] if b.sum() > 12 else (ks[-1][0] if ks else [1, 1, 1]); ks.append((e,))
+            e = ndi.gaussian_filter1d(np.array([q[0] for q in ks]), 1.6, axis=0, mode='nearest'); top = e[0]; drop = np.linspace(0, 1, len(e))[:, None]; want = np.maximum(e, top * np.array([1.0, .90, 1.0]) * (1 + drop * np.array([.10, .16, .10]))); g = 1 + (want / e - 1) * o['boxy'] * ss(0, .16, drop); yy = ys[::-1]
+            G3 = np.stack([np.interp(-V[jk, 1], -yy, g[:, i]) for i in range(3)], 1); j = np.where(jk)[0]; d = V[j, 2] - c0[1]; V[j, 0] *= G3[:, 0]; V[j, 2] = c0[1] + d * np.where(d > 0, G3[:, 1], G3[:, 2]); print('  boxy: waist was %.0f%% of the chest, widened by up to %.0f%%' % (100 * e[:, 0].min() / top[0], 100 * (g.max() - 1)))
     if str(o.get('hairmesh')).startswith('short'): o.setdefault('crop', .014)
     if 'hair' in fits and o.get('crop'):      # the MakeHuman cuts stand off the head like a cap: lay the outer hair closer to the skull
         from scipy.spatial import cKDTree
         eye_y = P[bm['joints']['eye.L____head']].mean(0)[1]; hs = P[np.unique(bt)]; V = fits['hair']['V']; dd, ii = cKDTree(hs).query(V, k=10); w = 1 / (dd + .002) ** 2; B = (hs[ii] * w[..., None]).sum(1) / w.sum(1)[:, None]; dd = np.linalg.norm(V - B, axis=1); q = np.maximum(dd - .003, 0); cr = o['crop'] * (.3 + .7 * ss(hj[1] - .05, hj[1] + .02, V[:, 1])); fits['hair']['V'] = B + (V - B) * ((np.minimum(dd, .003) + cr * (1 - np.exp(-q / cr))) / np.maximum(dd, 1e-6))[:, None]; c = np.array([0, hj[1] + .06, hj[2]]); n = fits['hair']['V'] - c; n /= np.linalg.norm(n, axis=1)[:, None]; up = np.maximum(.0022 - ((fits['hair']['V'] - B) * n).sum(1), 0) * ss(hj[2] - .01, hj[2] + .03, V[:, 2]) * ss(eye_y + .015, eye_y + .035, V[:, 1]); fits['hair']['V'] = fits['hair']['V'] + n * np.minimum(up, .012)[:, None]      # the roots over the forehead lie on the skin: sunk into it they left a bald, jagged rim
         print('  hair stood %.0f mm off the skull, now %.0f' % (np.percentile(dd, 95) * 1000, np.percentile(np.linalg.norm(fits['hair']['V'] - B, axis=1), 95) * 1000))
+    if 'hair' in fits and str(o.get('hairmesh')).startswith('toigo'):      # these have a corner where the crown should turn down to the back: round it off, never into the skull
+        from scipy.spatial import cKDTree
+        V = fits['hair']['V']; hs = P[np.unique(bt)]; hs = hs[hs[:, 1] > hj[1] - .02]; yc, zc = hj[1] + .075, hj[2] + .005; b, a = V[:, 1].max() - yc, zc - np.percentile(V[np.abs(V[:, 1] - yc) < .03, 2], 2); m = (V[:, 1] > yc) & (V[:, 2] < zc + .03); dz, dy = np.maximum(zc - V[m, 2], 0) / a, (V[m, 1] - yc) / b; q = (dz ** 2.15 + dy ** 2.15) ** (1 / 2.15); f = np.where(q > 1, 1 / q, 1); N = V.copy(); N[m, 1] = yc + (V[m, 1] - yc) * f; N[m, 2] = np.where(V[m, 2] < zc, zc + (V[m, 2] - zc) * f, V[m, 2])
+        dd, ii = cKDTree(hs).query(N, k=1); c = np.array([0, yc, zc]); u = N - c; l = np.linalg.norm(u, axis=1); need = np.linalg.norm(hs[ii] - c, axis=1) + .005; m2 = m & (l < need); N[m2] = c + u[m2] * (np.minimum(need, np.linalg.norm(V - c, axis=1)) / l)[m2][:, None]; fits['hair']['V'] = N; print('  crown rounded off by up to %.0f mm' % (1000 * np.linalg.norm(N - V, axis=1).max()))
     if 'hair' in fits:
         hv = fits['hair']['V'][:, 1]; nm = [b['name'] for b in bm['bones']]; jy = lambda n: P[bm['joints'][n]].mean(0)[1]; hw = ss(jy('neck01____head') - .06, jy('head____head') - .01, hv); fits['hair']['W'] = sparse.csr_matrix((np.concatenate([hw, 1 - hw]), (np.tile(np.arange(len(hv)), 2), np.repeat([nm.index('head'), nm.index('spine01')], len(hv)))), (len(hv), nb))
     fits['eyes']['mat'] = {'diffuse': f"eyes_{o.get('eyes', ('brown', 'blue', 'green', 'grey', 'darkbrown')[o['seed'] % 5])}.png"}; brow = fit(P, W, f"proxies/eyebrows_{o['brow']}.pack"); gone = np.zeros(len(P), bool)
@@ -379,7 +397,8 @@ def material(o, c, waist, crotch):
         if c['y'][1] < waist + .2 and c['y'][0] < crotch - .15: return 'twill'
         if '_male' in o['outfit'] and c['x'] < .03 and .002 < c['area'] < .008 and g > r: return 'tie'
         if .0005 < c['area'] < .0010 and c['y'][0] > 1.1 and .07 < c['x'] < .13: c['label'] = True; return o['top']      # the label on the back fills a hole in the cloth: make it cloth too
-        return 'metal' if c['area'] < .0022 else 'shirt' if (r + g + b) > 420 or (r > g * 1.7) else o['top']
+        if '_female' in o['outfit'] and c['x'] < .035 and c['area'] > .0005 * (o['cm'] / 165) ** 2: return 'shirt'      # no necktie on her
+        return 'metal' if c['area'] < .0022 * (min(o['cm'], 165) / 165) ** 2 else 'shirt' if (r + g + b) > 420 or (r > g * 1.7) else o['top']
     return o['pants'] if c['y'][1] < waist + .2 and c['y'][0] < crotch else o['top']
 
 def pack_rects(sz, S):   # skyline, tallest first
@@ -495,7 +514,7 @@ def order(t):     # walk the surface from triangle to neighbouring triangle, the
 def delta(a, bits):   # per column differences, zigzag, low bytes then high bytes
     d = np.diff(a.astype(np.int64), axis=0, prepend=np.zeros((1, a.shape[1]), np.int64)); h = 1 << (bits - 1); d = ((d + h) % (2 * h)) - h; z = np.where(d >= 0, d * 2, -d * 2 - 1).T.ravel(); return z.astype('u1') if bits == 8 else np.concatenate([(z & 255).astype('u1'), (z >> 8).astype('u1')])
 def pack():
-    names = list(CAST); big = [n for n in names if CAST[n].get('cell', CELL) > CELL]; rows = 4; cols = 4 + 2 * len(big); free = [(c, r) for r in range(rows) for c in range(4)] + [(c, r) for r in range(2, rows) for c in range(4, cols)]; spot = {n: (4 + 2 * i, 0, 2) for i, n in enumerate(big)}      # the big cells stand to the right of the sixteen old ones
+    names = list(CAST); big = [n for n in names if CAST[n].get('cell', CELL) > CELL]; small = len(names) - len(big); cols = 4 + 2 * len(big); rows = 4 + max(0, -(-(small - 16 - 2 * (cols - 4)) // cols)); free = [(c, r) for r in range(4) for c in range(4)] + [(c, r) for r in range(2, 4) for c in range(4, cols)] + [(c, r) for r in range(4, rows) for c in range(cols)]; spot = {n: (4 + 2 * i, 0, 2) for i, n in enumerate(big)}      # the big cells stand to the right of the sixteen old ones
     for n in names:
         if n not in spot: spot[n] = (*free.pop(0), 1)
     at = Image.new('RGBA', (cols * CELL, rows * CELL)); head = dict(bones=BONES, cell=CELL, cols=cols, rows=rows, people=[]); blob = b''

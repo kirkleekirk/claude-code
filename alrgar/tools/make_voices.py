@@ -17,6 +17,9 @@ WHO = {
     'gus': ('am_santa*0.45+am_adam*0.55', 0.92, 0.9, 'tape'),
     'breath': ('af_nicole*0.8+af_sky*0.2', 0.8, 1.0, 'whisper'), 'danny': ('am_liam*0.7+am_puck*0.3', 0.84, 1.04, 'whisper'), 'low': ('am_onyx*0.6+am_adam*0.4', 0.78, 0.94, 'whisper'),   # nobody is there
     'wade': ('am_michael*0.55+am_echo*0.45', 0.96, 0.94, 'near'), 'eli': ('am_puck*0.65+am_liam*0.35', 1.1, 1.06, 'near'), 'tallman': ('am_onyx*0.72+am_adam*0.28', 0.86, 0.93, 'near'),   # whoever stands in front of you
+    'man': ('am_fenrir*0.5+am_eric*0.5', 0.98, 0.97, 'near'), 'oldtimer': ('am_santa*0.55+am_onyx*0.45', 0.88, 0.95, 'near'), 'lady': ('af_kore*0.5+af_sarah*0.5', 1.0, 0.98, 'near'), 'gran': ('af_bella*0.5+af_nicole*0.5', 0.86, 0.9, 'near'),   # people in the street
+    'arne': ('am_santa*0.35+am_fenrir*0.65', 0.9, 0.9, 'near'), 'lois': ('af_nicole*0.4+af_alloy*0.6', 0.88, 0.93, 'near'), 'lyle': ('am_eric*0.6+am_echo*0.4', 0.94, 0.98, 'near'), 'curtis': ('am_liam*0.6+am_puck*0.4', 1.04, 1.07, 'near'),
+    'lottie': ('af_sky*0.6+af_nicole*0.4', 0.9, 1.06, 'near'), 'brenda': ('af_jessica*0.5+af_nova*0.5', 1.06, 1.0, 'near'),
 }
 FX = {
     'near': 'highpass=f=72,equalizer=f=230:t=q:w=0.9:g=1.5,equalizer=f=3200:t=q:w=0.9:g=1.5,acompressor=threshold=-22dB:ratio=2.6:attack=8:release=140:makeup=4dB',
