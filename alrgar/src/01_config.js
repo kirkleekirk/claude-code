@@ -15,7 +15,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 
-const BUILD = 'Beta · Phase A · Alrgar, October 1996';
+const BUILD = 'Beta · Alrgar, October 1996';
 const QS = new URLSearchParams(location.search);
 const TEST_MODE = QS.has('test');
 const IS_TOUCH = (navigator.maxTouchPoints || 0) > 0 && matchMedia('(pointer: coarse)').matches;
@@ -30,8 +30,12 @@ const PRESETS = {
 const SETTINGS = {
   preset: IS_TOUCH ? 'low' : 'high',
   refl: true, ao: false, vol: true, bloom: true, grain: true, sound: true, subs: true, showFps: false,
+  vAll: 1, vWorld: 1, vMusic: 1, vVoice: 1, bright: 0, look: 1, aimLook: 1, invY: false, subSize: 1,   // 08k_menu.js. Volumes are squared before they reach the ear
 };
+const SETTINGS0 = { ...SETTINGS };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('alrgar.settings') || '{}')); } catch (e) {}
+for (const [k, lo, hi] of [['vAll', 0, 1], ['vWorld', 0, 1], ['vMusic', 0, 1], ['vVoice', 0, 1], ['bright', -1, 1], ['look', 0.2, 3], ['aimLook', 0.2, 3], ['subSize', 0, 3]]) if (!(typeof SETTINGS[k] === 'number' && SETTINGS[k] >= lo && SETTINGS[k] <= hi)) SETTINGS[k] = SETTINGS0[k];   // whatever an old or broken note says
+if (!PRESETS[SETTINGS.preset]) SETTINGS.preset = SETTINGS0.preset;
 if (QS.get('preset') && PRESETS[QS.get('preset')]) SETTINGS.preset = QS.get('preset');
 for (const k of ['refl', 'ao', 'vol', 'bloom', 'grain']) if (QS.has(k)) SETTINGS[k] = QS.get(k) !== '0';
 const P = () => PRESETS[SETTINGS.preset];

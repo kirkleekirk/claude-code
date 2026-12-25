@@ -139,10 +139,15 @@ function updateSmoke(dt) {
 }
 // ---------- zone names from where you stand ----------
 function zoneFromRoads(p) {
-  if (p.x > shoreX(p.z) - 2) return { name: 'Hollow Sound', sub: 'Alrgar Island' };
+  const near = (id, r) => { const q = PLACES[id][1](); return q && Math.hypot(p.x - q[0], p.z - q[1]) < r; };
+  if (p.x > BRIDGE.a.x + 6 && p.x < BRIDGE.b.x - 6 && Math.abs(p.z - BRIDGE.zc) < 9 && p.y > BRIDGE.a.y - 2) return { name: 'The Widow’s Span', sub: 'Highway 9' };
+  if (near('ferry', 42) && p.x > 196) return { name: 'The Old Ferry Dock', sub: 'Hollow Sound' };
+  if (near('mill', 42)) return { name: 'Ashgrove Timber Co.', sub: 'Mill No. 1' };
+  if (near('ruin', 17)) return { name: 'The Cascade House', sub: '1891 to 1922' };
   if (CEMETERY.center && p.distanceTo(CEMETERY.center) < 40) return { name: 'Pioneer Cemetery', sub: 'Alrgar, Oregon' };
   if (Math.abs(p.x - CANNERY.pos.x) < 40 && Math.abs(p.z - CANNERY.pos.z) < 30) return { name: 'Ashgrove Cannery', sub: 'The Waterfront' };
   if (p.x > MARINA.x0 - 40 && Math.abs(p.z - MARINA.z) < 30) return { name: 'Alrgar Marina', sub: 'The Waterfront' };
+  if (p.x > shoreX(p.z) - 2) return { name: 'Hollow Sound', sub: 'Alrgar Island' };
   if (Math.abs(p.x) < 30 && p.z > -215 && p.z < 215) return { name: 'Main Street', sub: 'Alrgar, Oregon' };
   if (CABIN.pos && Math.hypot(p.x - CABIN.pos.x, p.z - CABIN.pos.z) < 26) return { name: 'Gus Fairweather’s Cabin', sub: 'Hollow Pine Woods' };
   { const q = PLACES.diner[1](); if (Math.hypot(p.x - q[0], p.z - q[1]) < 27) return { name: 'Lantern Hours Diner', sub: 'Highway 9' }; }

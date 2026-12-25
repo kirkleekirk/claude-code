@@ -24,7 +24,7 @@ function readSave(key) {
 function findSave() { return SAVE.on ? readSave(SAVE.key) || readSave(SAVE.key + '.before') : null; }
 function takeSave(d) { for (const k of Object.keys(GAME)) if (d.game[k] !== undefined) GAME[k] = d.game[k]; gunGone(); takenAway(); ledgerStale(); if (d.place) { if (!SAVE.placed) placeTo(d.place); if (d.place.run !== undefined) STATE.clockRun = !!d.place.run; } }
 function dropSave() { try { localStorage.removeItem(SAVE.key); localStorage.removeItem(SAVE.key + '.before'); } catch (e) { } Object.assign(GAME, newGame()); gunGone(); takenAway(); ledgerStale(); }
-function gameStep(dt) { if (TITLE.on) return; if ((SAVE.look -= dt) < 0) { SAVE.look = 0.7; placesSeen(); } if ((SAVE.next -= dt) < 0 && !DRIVE.act && !LOOKC.on && !HERO.locked) saveGame(); }
+function gameStep(dt) { if (TITLE.on) return; debugStep(); if ((SAVE.look -= dt) < 0) { SAVE.look = 0.7; placesSeen(); } if ((SAVE.next -= dt) < 0 && !DRIVE.act && !LOOKC.on && !HERO.locked) saveGame(); }
 if (SAVE.on) { const put = () => { if (performance.now() - SAVE.at > 500) saveGame(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) put(); }); addEventListener('pagehide', put); }
 
 // the first screen: go on, or begin again. Beginning again asks once more, on the same button

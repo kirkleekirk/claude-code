@@ -85,6 +85,8 @@
 08i_drowned.js
 08ia_health.js
 08j_sight.js
+08k_menu.js
+08ka_debug.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js

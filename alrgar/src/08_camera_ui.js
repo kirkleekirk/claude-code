@@ -151,7 +151,7 @@ function applyShot(id) {
 // ---------- input ----------
 const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
 addEventListener('keydown', (e) => {
-  if (isTyping() || ledgerKeys(e)) return;
+  if (isTyping() || menuKeys(e) || ledgerKeys(e)) return;
   CAM.keys[e.code] = true; if (!e.repeat && heldPull()) return;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
   if (e.code === 'Backquote' && !e.repeat) togglePanel();   // M is the map
@@ -169,9 +169,9 @@ addEventListener('keydown', (e) => {
   if (/^Digit[1-9]$/.test(e.code) && !e.repeat) { const i = +e.code.slice(5) - 1; if (CAM.mode === 'fly') { if (SHOTS[i]) applyShot(SHOTS[i].id); } else if (WHEELS[i]) { const id = WHEELS[i][0]; gunWant(id === GUN.want ? '' : id); } }
 });
 addEventListener('keyup', (e) => { CAM.keys[e.code] = false; if (e.code === 'Tab') wheelClose(); });
-canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked && !LEDG.on) canvasEl.requestPointerLock?.(); });
-document.addEventListener('pointerlockchange', () => { CAM.locked = document.pointerLockElement === canvasEl; });
-const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on) return; const k = 1 - 0.45 * HERO.aim, far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
+canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked && !LEDG.on && !MENU.on) canvasEl.requestPointerLock?.(); });
+document.addEventListener('pointerlockchange', () => { const was = CAM.locked; CAM.locked = document.pointerLockElement === canvasEl; if (was && !CAM.locked && !$('panel').classList.contains('open') && menuMay() && !TITLE.on) { menuOpen(); MENU.lock = true; } });   // Escape gives the mouse back to the browser, and that is all the page hears of it
+const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on || MENU.on) return; const k = (1 - 0.45 * HERO.aim) * lerp(SETTINGS.look, SETTINGS.aimLook, HERO.aim); if (SETTINGS.invY) dy = -dy; const far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
 addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; if (WHEEL.on) { wheelMove(e.movementX, e.movementY); return; } lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
 addEventListener('mousedown', (e) => { if (CAM.locked && e.button === 2) { GUN.auto = 0; HERO.aimOn = true; } if (CAM.locked && e.button === 0 && !WHEEL.on) fireKey(true); }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; if (e.button === 0) fireKey(false); }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
 addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = false; wheelClose(false); });
@@ -202,7 +202,7 @@ addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = f
 // UI — panel, HUD, zone names, toasts
 // =====================================================================================
 const $ = (id) => document.getElementById(id);
-function togglePanel(force) { const p = $('panel'); const open = force ?? !p.classList.contains('open'); p.classList.toggle('open', open); if (open && document.pointerLockElement) document.exitPointerLock(); }
+function togglePanel(force) { const p = $('panel'); const open = force ?? !p.classList.contains('open'); if (open) syncDebug(); p.classList.toggle('open', open); if (open && document.pointerLockElement) document.exitPointerLock(); }
 let toastTimer = 0;
 function showToast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800); }
 function fmtHour(h) { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); const ap = hh < 12 ? 'AM' : 'PM'; const h12 = hh % 12 === 0 ? 12 : hh % 12; return `${h12}:${String(mm).padStart(2, '0')} ${ap}`; }
@@ -226,17 +226,8 @@ function initUI() {
   $('photoBtn').onclick = () => { document.body.classList.add('photo'); togglePanel(false); showToast('Press P or tap twice to show the interface'); };
   canvasEl.addEventListener('dblclick', () => document.body.classList.remove('photo'));
   $('flashTog').onchange = (e) => setFlash(e.target.checked);
-  const ps = $('presetSel'); for (const [k, v] of Object.entries(PRESETS)) { const o = document.createElement('option'); o.value = k; o.textContent = 'Graphics: ' + v.label; ps.appendChild(o); } ps.value = SETTINGS.preset;
-  ps.onchange = () => { SETTINGS.preset = ps.value; saveSettings(); location.reload(); };
-  const tog = (id, key, fn) => { const el = $(id); el.checked = SETTINGS[key]; el.onchange = () => { SETTINGS[key] = el.checked; saveSettings(); fn?.(); }; };
-  tog('optRefl', 'refl', () => initReflections());
-  tog('optAO', 'ao', () => buildComposer());
-  tog('optVol', 'vol', () => { fogLightPass.u.uStrength.value = SETTINGS.vol ? 1 : 0; });
-  tog('optBloom', 'bloom', () => { bloomPass.enabled = SETTINGS.bloom; });
-  tog('optGrain', 'grain'); tog('optSubs', 'subs'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
-  tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
-  $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
-  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · ` menu';
+  initMenu(); initDebug(); $('panelClose').onclick = () => togglePanel(false);
+  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · Esc menu';
   setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
   syncUI();
 }

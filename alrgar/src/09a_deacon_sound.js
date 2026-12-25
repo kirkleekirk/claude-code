@@ -40,7 +40,7 @@ function deaconBufs() { const A = DSND; if (A.six) return; const b = A.raw.map((
 function deaconNodes() {
   const ctx = AUDIO.ctx, N = { s: [], g: [] }, at = ctx.currentTime + 0.02, src = (buf, rate = 1, off = 0) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(at, off); N.s.push(s); return s; };
   N.out = gn(0); N.cab = gn(0); N.pan = ctx.createStereoPanner ? ctx.createStereoPanner() : gn(1); chain(N.pan, N.out, AUDIO.out); const echo = gn(0.1); N.out.connect(echo); echo.connect(AUDIO.send);
-  N.box = bq('lowpass', 1500, 0.6); N.boom = bq('peaking', 105, 1.1, 6); chain(N.box, N.boom, N.cab, AUDIO.master);   // in the cabin: dull, with a boom from the floor
+  N.box = bq('lowpass', 1500, 0.6); N.boom = bq('peaking', 105, 1.1, 6); chain(N.box, N.boom, N.cab, AUDIO.fx);   // in the cabin: dull, with a boom from the floor
   const both = (n) => { n.connect(N.pan); n.connect(N.box); return n; };
   N.eng = gn(0); N.lp = bq('lowpass', 1200, 0.6); N.body = bq('peaking', 420, 0.8, 0); DSND.loops.forEach((b, i) => { const g = gn(0); chain(src(b, 0.2), g, N.lp); N.g.push(g); }); both(chain(N.lp, N.body, N.eng)); N.rate = N.s.slice();
   N.suck = gn(0); N.suckF = bq('bandpass', 500, 1.3); both(chain(src(AUDIO.buf.pink, 1, 2.2), N.suckF, N.suck));   // the four-barrel carburettor, drinking

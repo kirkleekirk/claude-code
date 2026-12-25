@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel), the Drowned with health and breath, and Second Sight. The settings and debug menus and the Deacon's trunk come next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel), the Drowned with health and breath, Second Sight, the menu with its settings, and the debug menu. The Deacon's trunk comes next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -49,10 +49,11 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | N | Free camera (Space and C rise and sink; there C is not the cigarette) |
   | T | Cycle the rain |
   | `[` and `]` | Hour back and forward |
-  | Backtick or the menu button | Panel (shots, time, weather) |
+  | Escape or the menu button | The menu: the world stands still. Resume, sound, picture, controls, subtitles, credits, debug menu, quit to the title. Arrows or W A S D, Enter, Escape; finger; gamepad (cross or stick, A, B) |
+  | Backtick | Debug menu (on a phone: Menu, Debug menu): go to twelve places at their hour, time, rain, fog, lightning, god mode, endless shells, Nerve, all weapons, bring the Deacon, call the Drowned, free camera, shots, frame rate and draw calls |
   | P | Photo mode (hides the UI) |
   | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), R radio (88.1 The Hollow, 104.3 Clearwater, Gus's tape, off), H horn, V camera (behind, further back, at the wheel), E get out |
-  | Gamepad | Sticks, A run, LT aim, RT fire, RB gun out or away, LB held weapon wheel (right stick chooses), left on the cross other shells, Y or up light, X use or load, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers, right and left the radio |
+  | Gamepad | Sticks, A run, LT aim, RT fire, RB gun out or away, LB held weapon wheel (right stick chooses), left on the cross other shells, Y or up light, X use or load, B or R3 camera, Start menu; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers, right and left the radio |
   | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. With a gun: its button takes it out and puts it away, held it opens the wheel; aim is a switch, fire can be held and slid to aim, a tap on the shells loads. In the car: left thumb steers, pedals and handbrake on the right, buttons for the wipers and the radio |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
@@ -91,12 +92,14 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/curb.js` | With `run_js.py`: how hard the hips are thrown about at a curb (up, down, along it, slanted), walking and running. Walking stays below about 40 m/s², running below about 100. Run it after touching `walkRise`, `g.drop` or `g.down`. |
 | `test/guns.js` | With `run_js.py`: the guns from the footlocker to the save. Finds, draws, fires, loads, swaps shells, hits a dummy at three distances, and measures in every movement how far the gun is from both hands, the bend of the wrists, barrels in the body and the muzzle over the ground. Must end with "0 faults". Run it after changes to `08h*`, poses or the body. |
 | `test/drowned.js` | With `run_js.py`: the Drowned, health and breath. Where they come out of the water, how their feet stand, the climb onto the dock, holding on, salt, iron, lead, flare and blade, a shot from the real gun, doors, five o'clock, running out of breath, fainting and Room 9, old and broken saves. Must end with "0 faults". Run it after changes to `08i*`, `08ha`, walking or poses. |
+| `test/menu.js` | With `run_js.py`: the menu and the debug menu. The world stands, every line by keys, finger and gamepad, what is chosen lasts, every place of the debug menu can be stood in and walked away from. Must end with "0 faults". Run it after changes to `08k*`, settings, input or the sound buses. |
 | `test/sight.js` | With `run_js.py`: Second Sight. How slow the world gets, the price in Nerve, when it stays shut and when it lets go, who shows where and when, the weak places, nothing left behind. Must end with "0 faults". Run it after changes to `08j`, `07e`, the grade or the main loop. |
 | `test/names.sh` | Reads the whole game for names used before they exist and names nobody knows. Such a slip only shows when that very line runs (the gun shook with low Nerve and the picture stopped). Must say "0 faults". Run it after every build. |
 | `test/arms.js` | With `run_js.py`: which share of the forearms disappears in the coat while Wade stands, walks and runs. Up to about 40 % is a sleeve lying against the coat; more looks like an arm growing out of a pocket. |
 | `test/broken.js` | With `run_js.py`, on `low` **and** `medium`: looks for numbers that are none (0/0) in the lists of lamps from 3,759 places and in finished pictures. Every count must be 0. |
 | `test/ledger.py out w h preset what…` | **Pictures of the Ledger and of the closer looks**: page ids, `turn:0.4`, `few`, `new`, `all`, `look:<clue>:<seconds>`, `hour:<h>`, `run:<js>`. Look at a changed clue by day and at 21:00, upright and wide. |
 | `test/ledger.js` | With `run_js.py`: draws every page and lists words that overlap or leave the paper, and names on the map that touch. Must end with "0 faults". |
+| `tools/pack92.py` | Packs `assets/` into the page; both builders call it. Without Python `build.sh` falls back to base64, a megabyte longer (too long for the page limit by now) |
 | `tools/make_sketches.py shoot DIR [ids]`, then `draw DIR [ids]` | Makes the pencil sketches (`assets/ink/*.webp`): photographs the clue through its own `look`, then draws it. Run both for a clue whenever its look or the thing itself changes. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. `ALRGAR_TOUCH=1` opens it like a phone, with the thumb buttons; `ALRGAR_Q='&hide=0'` adds to the address. |
 
@@ -198,6 +201,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `09af_drowned_sound.js` | Wading, wet steps, salt, iron, the climb, his breath |
 | `09ag_sight_sound.js` | In and out of Second Sight, the ringing glass while it lasts (more of it the nearer somebody dead is), the town behind a wall (`AUDIO.sight`) |
 | `08gc_handy.js` | **What his hands do**: smoking and drinking as a list of steps (`HANDY_WAY`: from one grip to another), `drinkIt(item, give, hot, from)`, the flashlight prop (`drawTorch`). `GRIP` holds where each thing sits in the hand |
+| `08k_menu.js` | **The menu.** `MPAGES` are its pages, each a list of small objects: `slide` (a number in SETTINGS), `flip` (yes or no), `pick` (one of a list), `act`. A new setting is one line there, a default in `SETTINGS` (01) and a range in the check below it. `menuMay()` says when it may open, `menuFrame()` runs in place of a step of the game, `MENU.fresh = 3` draws the standing picture again. `reloadHere()` starts the page again with him where he is |
+| `08ka_debug.js` | **The debug menu** (`#panel`). `SPOTS`: places to stand, with hour and weather (`jumpTo(name)`). Missions add `{ name, run }` to `JUMPS` and appear above them. `deaconHere()`, `debugArm()`, `DBG.full` |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
 | `09aa_radio_music.js` | **The music on the radio**, all ours: `SONGS` holds chords and tunes as short text, `songNotes(key)` turns one into a list of notes, `radioBand()` plays the instruments (guitar, organ, vibraphone, voices, drums) note by note. The notes of the next song are worked out in a worker (`bandFor`, `bandReady`) |
@@ -368,7 +373,8 @@ These are learned the hard way. Follow them.
 - Dents only exist in the shader and in `DENT`; the mesh is never touched, so no new program is built and mending is one call. A new `THREE.Vector4()` starts with w = 1, not 0.
 - Someone gets into the car by moving hips, head and feet along measured lines; the head goes *down* before it goes in. After changes to seat, roof or door run `test/inout.js` and film it with `cside:`.
 - **Voices:** `tools/make_voices.py [ID,ID…]` speaks `RADIO_LINES` with the open speech model Kokoro (Apache 2.0, free, runs offline; its header says how to get it) and writes `assets/voice/*.ogg` and the sentence times. `tools/make_jingle.py` sings the station jingle. A line without a recording still shows its subtitle for the right time. After changing a line run the tool for that ID.
-- **Page size:** the built file must stay under 16 MiB to be shown as a page; it is at 16.4 million of 16.78 million bytes. New recordings or pictures need a denser packing than base64 first.
+- **Page size:** the built file must stay under 16 MiB to be shown as a page; it is at 15.7 million of 16.78 million bytes. The assets lie in it as 13 bits to two signs (`tools/pack92.py`), which is about as dense as plain text gets; what comes next has to be paid for by making something else smaller.
+- **Volumes:** four sliders. `AUDIO.fx` (the town), `AUDIO.music`, `AUDIO.voice` run into `AUDIO.master`; `volSet()` puts them where the menu says. Mission music goes to `AUDIO.music`, spoken lines to `AUDIO.voice` or `nearOut(v, 'vVoice')`, everything else to `AUDIO.out` (outdoors, goes dull behind walls), `AUDIO.fx` or `nearOut(v)`. Never read `LOUD` alone: `loudNow()`.
 
 ### The Ledger and the rooms (phase C)
 
@@ -511,7 +517,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Missions P0 to P5, a settings menu, the debug menu (it moves onto the backtick key, which opens the panel for now), the Deacon's trunk.
+- Missions P0 to P5, the Deacon's trunk.
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
@@ -528,7 +534,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. The guns, the Drowned, health and Second Sight are in too. Next the rest of phase C (settings and debug menu, the Deacon's trunk) and phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. The guns, the Drowned, health, Second Sight and the menus are in too. Next the rest of phase C (the Deacon's trunk) and phase D (missions P0 to P5).
 
 ## Known issues
 

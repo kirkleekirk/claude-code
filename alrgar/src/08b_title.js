@@ -18,10 +18,10 @@ function titlePose(t) {
 }
 function titleStart() { // keeps where the player stands, and what the weather is there, for later
   TITLE.back = { p: camera.position.toArray(), yaw: CAM.yaw, pitch: CAM.pitch, mode: CAM.mode, state: { hour: STATE.hour, rain: STATE.rain, fogExtra: STATE.fogExtra, fogScale: STATE.fogScale, wet: STATE.wet } };
-  TITLE.on = true; document.body.classList.add('title'); $('toast').classList.remove('show'); titleShot(0);
+  TITLE.on = true; $('titleSet').classList.remove('hidden'); document.body.classList.add('title'); $('toast').classList.remove('show'); titleShot(0);
 }
 function titleStep() { // in place of updateCamera while the title is up. Timed by the clock, like the fades it has to match
-  const now = performance.now(), shade = $('shade').classList; TITLE.f++;
+  const now = performance.now(), shade = $('shade').classList; TITLE.f++; menuPad(0.016);
   if (TITLE.f === 5) { TITLE.t0 = now; if (!TITLE.leave) { shade.add('off'); $('loading').classList.add('live'); } }   // the first frames in a new place are the slow ones: they stay in the dark
   const t = TITLE.f < 5 ? 0 : (now - TITLE.t0) / (TITLE.len + TITLE.dark); titlePose(clamp(t, 0, 1));
   if (TITLE.leave) { if (now - TITLE.leave > TITLE.dark) titleEnd(); return; }

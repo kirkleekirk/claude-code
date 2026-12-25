@@ -7,7 +7,11 @@
 //   sounds in the room with you -> master
 // =====================================================================================
 const AUDIO = { ctx: null, master: null, out: null, send: null, wall: null, started: false, bounce: false, L: {}, buf: {}, acc: 0, hush: 0, nextHush: 90 };
-const LOUD = 0.5;   // the master volume
+const LOUD = 0.5;   // the master volume, times what the menu says
+const volOf = (k) => SETTINGS[k] * SETTINGS[k], loudNow = () => (SETTINGS.sound === false ? 0 : LOUD * volOf('vAll'));
+function volSet() {   // the sliders: everything, the town (AUDIO.fx), songs and voices. Whatever speaks goes to AUDIO.voice, whatever plays to AUDIO.music, the rest to AUDIO.fx or AUDIO.out
+  const A = AUDIO; if (!A.master) return; glide(A.master.gain, loudNow(), 0.05); glide(A.fx.gain, volOf('vWorld'), 0.05); glide(A.music.gain, volOf('vMusic'), 0.05); glide(A.voice.gain, volOf('vVoice'), 0.05); if (A.radio) { glide(A.radio.song.gain, volOf('vMusic'), 0.05); glide(A.radio.say.gain, volOf('vVoice'), 0.05); }
+}
 const audioOn = () => !!AUDIO.ctx && (AUDIO.ctx.state === 'running' || AUDIO.bounce);
 function noiseBuffer(ctx, seconds = 4, color = 'pink') {
   const len = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -40,8 +44,8 @@ function startAudio(given = null) {
   if (AUDIO.started || (TEST_MODE && !AUDIO.forceTest)) return; AUDIO.started = true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC && !given) return;
   const ctx = given || new AC(); AUDIO.ctx = ctx; AUDIO.L = {}; AUDIO.buf = {}; AUDIO.cars = null; AUDIO.deacon = null; AUDIO.radio = null;
-  AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(SETTINGS.sound === false ? 0 : LOUD); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; AUDIO.lim = lim; chain(AUDIO.master, lim, ctx.destination);
-  AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); AUDIO.sight = bq('lowpass', AUDIO.open, 0.7); chain(AUDIO.out, AUDIO.wall, AUDIO.sight, AUDIO.master);
+  AUDIO.open = Math.min(20000, ctx.sampleRate * 0.499); AUDIO.master = gn(loudNow()); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.knee.value = 10; lim.ratio.value = 8; lim.attack.value = 0.004; lim.release.value = 0.25; AUDIO.lim = lim; chain(AUDIO.master, lim, ctx.destination);
+  AUDIO.wall = bq('lowpass', AUDIO.open, 0.5); AUDIO.out = gn(1); AUDIO.sight = bq('lowpass', AUDIO.open, 0.7); AUDIO.fx = gn(volOf('vWorld')); AUDIO.music = gn(volOf('vMusic')); AUDIO.voice = gn(volOf('vVoice')); for (const q of [AUDIO.fx, AUDIO.music, AUDIO.voice]) q.connect(AUDIO.master); chain(AUDIO.out, AUDIO.wall, AUDIO.sight, AUDIO.fx);
   { // the echo: hills and house fronts, dark and long
     const sr = ctx.sampleRate, T = SETTINGS.preset === 'low' ? 1.4 : 2.6, n = Math.floor(sr * T), b = ctx.createBuffer(2, n, sr);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n, k = 0.32 * Math.exp(-t * 2.6) + 0.02; lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.exp(-t * 5.2) * (i < sr * 0.035 ? 0 : 1); } for (const [q, a] of [[0.047 + c * 0.009, 0.5], [0.093 + c * 0.013, 0.36], [0.171 - c * 0.011, 0.26], [0.29 + c * 0.02, 0.16]]) for (let i = 0; i < 90; i++) d[Math.floor(q * sr) + i] += a * (Math.random() * 2 - 1) * (1 - i / 90) * 0.5; }
@@ -55,7 +59,7 @@ async function loadSounds() {   // the most important first, so a slow phone hea
   const pink = AUDIO.buf.pink = noiseBuffer(AUDIO.ctx, 5, 'pink'), brown = AUDIO.buf.brown = noiseBuffer(AUDIO.ctx, 6, 'brown');
   const rain = await recording('rain', 1.4) || pink, kr = rain === pink ? 0.6 : 1;
   layer('rain', rain, { fx: [bq('highpass', 90, 0.5), bq('highshelf', 5200, 0.7, 0)], k: kr });
-  layer('roof', rain, { rate: 0.8, at: 9, fx: [bq('lowpass', 520, 0.6), bq('peaking', 190, 0.9, 5)], to: AUDIO.master, k: kr });
+  layer('roof', rain, { rate: 0.8, at: 9, fx: [bq('lowpass', 520, 0.6), bq('peaking', 190, 0.9, 5)], to: AUDIO.fx, k: kr });
   const wind = await recording('wind', 1.5) || brown;
   layer('wind', wind, { fx: [bq('highpass', 84, 0.6), bq('lowpass', 1200, 0.5)] }); layer('gust', wind, { rate: 1.23, at: 6, fx: [bq('bandpass', 420, 0.7)] });
   layer('trees', pink, { at: 2, fx: [bq('bandpass', 1500, 0.45), bq('lowpass', 5200, 0.5)] });
@@ -64,10 +68,10 @@ async function loadSounds() {   // the most important first, so a slow phone hea
   layer('surf', surf || pink, { k: surf ? 1 : 0.3, fx: [bq('lowpass', 7000, 0.5)], pan: true });
   layer('gutter', await recording('gutter', 0.8), { fx: [bq('peaking', 900, 1, 3)] });
   AUDIO.buf.crow = await recording('crow');
-  layer('diner', await recording('diner', 1.2), { fx: [bq('lowpass', 7000, 0.5)], pan: true, to: AUDIO.master });
+  layer('diner', await recording('diner', 1.2), { fx: [bq('lowpass', 7000, 0.5)], pan: true, to: AUDIO.fx });
   layer('birds', await recording('birds', 1.2)); layer('crickets', await recording('crickets', 0.6), { rate: 0.87 });
   layer('unease', await recording('unease', 2.6), { rate: 0.75 });
-  layer('tone', brown, { rate: 0.7, fx: [bq('lowpass', 210, 0.7)], to: AUDIO.master });   // the air in a closed room
+  layer('tone', brown, { rate: 0.7, fx: [bq('lowpass', 210, 0.7)], to: AUDIO.fx });   // the air in a closed room
   buildCarSounds();
 }
 
@@ -166,7 +170,7 @@ function carSounds(dt) {
 function tsNoise(ctx, dur) { const n = Math.floor(ctx.sampleRate * dur), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; return s; }
 function tsPan(pos) { _aV.subVectors(pos, camera.position); return _aV.normalize().dot(_aR.set(1, 0, 0).applyQuaternion(camera.quaternion)); }
 function tsOut(gain, pan = 0, dist = 0, inside = false) {
-  const ctx = AUDIO.ctx, g = gn(gain), to = inside ? AUDIO.master : AUDIO.out; let n = g; if (dist > 18) n = chain(g, bq('lowpass', clamp(16000 * Math.exp(-dist / 95), 900, 16000), 0.5));
+  const ctx = AUDIO.ctx, g = gn(gain), to = inside ? AUDIO.fx : AUDIO.out; let n = g; if (dist > 18) n = chain(g, bq('lowpass', clamp(16000 * Math.exp(-dist / 95), 900, 16000), 0.5));
   if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); n.connect(p).connect(to); } else n.connect(to);
   if (!inside && dist > 8) { const e = gn(clamp(dist / 130, 0.06, 0.7)); n.connect(e); e.connect(AUDIO.send); } return g;
 }

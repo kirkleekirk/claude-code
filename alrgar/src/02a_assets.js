@@ -1,16 +1,18 @@
 
 // =====================================================================================
 // PACKED ASSETS — free scans, people and recordings that travel inside this file.
-// build.sh turns every file in assets/ into a plain-text script node (data-asset="tex/brick") holding base64. Never write a closing script tag in these sources, not even in a comment.
+// The build turns every file in assets/ into a plain-text script node (data-asset="tex/brick"), 13 bits to two signs (tools/pack92.py), or base64 where there is no Python. Never write a closing script tag in these sources, not even in a comment.
 // Sources and licences: assets/CREDITS.md. Anything missing or undecodable falls back to the drawn textures and synthesised sound.
 // =====================================================================================
 const PACK = {};
 if (QS.get('pack') !== '0') for (const n of document.querySelectorAll('script[data-asset]')) PACK[n.dataset.asset] = n;
-function packBytes(name) {   // decodes once, then frees the base64 text
-  const n = PACK[name]; if (!n) return null; delete PACK[name];
-  const s = n.textContent; n.remove(); let a;
-  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
-  const b = atob(s); a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a;
+const SIGN92 = (() => { const t = new Uint8Array(128); let k = 0; for (let c = 33; c < 127; c++) if (c !== 38 && c !== 60) t[c] = k++; return t; })();
+function packBytes(name) {   // decodes once, then frees the text
+  const n = PACK[name]; if (!n) return null; delete PACK[name]; const s = n.textContent; n.remove();
+  if (!n.dataset.n) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return a; }
+  const a = new Uint8Array(+n.dataset.n), T = SIGN92, m = s.length; let acc = 0, bits = 0, o = 0;   // two signs hold 13 bits, the lowest first
+  for (let i = 0; i < m; i += 2) { acc |= (T[s.charCodeAt(i)] + 92 * T[s.charCodeAt(i + 1)]) << bits; bits += 13; do { a[o++] = acc; acc >>>= 8; bits -= 8; } while (bits > 7); }
+  return a;
 }
 async function packImage(name, { flip = true, width = 0, quality = 'high' } = {}) {   // -> ImageBitmap (rows already flipped for WebGL) or null
   const b = packBytes(name); if (!b) return null;
