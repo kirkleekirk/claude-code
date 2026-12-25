@@ -4,7 +4,7 @@
 //   P1S is what only this mission needs. The road it drives on is 05ic_coast.js, the mirror 08ed_mirror.js, the hand on the glass DROPS.print (08ea_deacon_rain.js). For scenes the car drives itself: DRIVE.auto, see pilot() in 08e_deacon.js.
 //   s is always metres along P1S.rt: down the coast, over the bridge and on to Main Street.
 // =====================================================================================
-const P1S = { rt: null, mark: 0, sign: 0, girlS: 0, girl: null, eli: null, torch: null, key: null, cred: 0, tape: 0, wade: 0, out: '', t: 0, dark: 0, print: null, breath: 0, end: 0, run: 0 };
+const P1S = { rt: null, mark: 0, sign: 0, girlS: 0, girl: null, eli: null, torch: null, key: null, cred: 0, tape: 0, wade: 0, out: '', t: 0, dark: 0, far: 0, astray: 0, jam: 0, print: null, breath: 0, end: 0, run: 0 };
 const cabAt = (x, y, z) => () => carP(x, y, z, new THREE.Vector3());   // a spot in the Deacon, wherever it is by now
 function laneAt(s, off = 1.75) { const q = routeAt(P1S.rt, s, {}); return { x: q.x - q.dz * off, z: q.z + q.dx * off, yaw: Math.atan2(q.dx, q.dz) }; }   // off: metres to the right of the middle
 const byRoad = (s, side, up) => () => { const q = laneAt(s, side); return [q.x, groundHeight(q.x, q.z) + up, q.z]; };
@@ -48,6 +48,11 @@ function roadStep(dt) {   // while he has the wheel, on the coast
 function keyStep() {   // for faces in the car: a little of the grey sky that falls through the windshield. Only while a scene's camera is inside
   const S = P1S, a = S.key, s = STORY.shot; if (!a) return; a.level = lerp(a.level, s?.in ? S.keyK ?? 1 : 0, 0.35); if (a.level < 0.01) { a.level = 0; return; } carP(0.1, 1.3, 0.85, a.pos); a.dir.copy(carP(0.42, 0.98, -0.25, _p1K)).sub(a.pos).normalize();
 }
+function wayStep(dt) {   // he cannot get lost out here: far off the road, stuck for good or a long way back, and the picture goes dark and he is on it again
+  const S = P1S, D = DRIVE; if (STORY.scene || !D.on || HERO.locked) { S.astray = S.jam = 0; return; } const n = routeNear(S.rt, D.p.x, D.p.z), s = n.s, push = D.gas > 0.4 || D.brk > 0.4 && Math.abs(D.u) < 0.4; S.far = Math.max(S.far, s); const back = s < S.far - 170 || s < 6;
+  S.astray = n.d > 15 || back ? S.astray + dt : 0; S.jam = push && Math.abs(D.u) < 0.5 && (n.d > 3.4 || Math.abs(wrapA(laneAt(s).yaw - D.yaw)) > 0.6) ? S.jam + dt : Math.max(0, S.jam - dt * 0.5); if (S.astray < 1.4 && S.jam < 4.5) return;
+  const to = clamp(back ? S.far : Math.min(s, S.far), 24, S.rt.len - 60); S.astray = S.jam = 0; inTheDark(() => { carAt(Math.min(to, S.girlS - 60 > to ? to : S.girlS - 60), 0); D.r = 0; EYE.snap = 3; }, 500); if (back) showToast('Alrgar is the other way');
+}
 const _p1K = new THREE.Vector3();
 const stopNear = () => { const S = P1S, D = DRIVE, d = S.mark - carS(); return d < D.u * D.u / 11 + 12 && d > -30; };
 
@@ -80,10 +85,10 @@ MISSIONS.push({
   clean() { const S = P1S; if (!S.rt) return; spanClear(); DROPS.open = false; RADIO.show = []; RADIO.cue = 0; S.torch.level = S.key.level = 0; S.girl = S.eli = null; spanLamps(0); coastSet(false); STORY.stay = ''; },
   done() { P1S.torch && (P1S.torch.level = P1S.key.level = 0); },
   parts: [
-    { id: 'road', set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); Object.assign(S, { cred: 0, tape: 0, wade: 0, tip: 0, t: 0, out: '', top: 0 }); GAME.tips.law = GAME.tips.law || 0; carAt(14, 15); STORY.stay = 'Not out here'; WIPES.wet = 1; RADIO.band = 1; RADIO.tune = 88.1; RADIO.tape = 1; DRIVE.auto = { rt: S.rt, v: 15 }; }, steps: [
+    { id: 'road', set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); tickOn('way', wayStep); Object.assign(S, { cred: 0, tape: 0, wade: 0, tip: 0, t: 0, out: '', top: 0, far: 0 }); GAME.tips.law = GAME.tips.law || 0; carAt(14, 15); STORY.stay = 'Not out here'; WIPES.wet = 1; RADIO.band = 1; RADIO.tune = 88.1; RADIO.tape = 1; DRIVE.auto = { rt: S.rt, v: 15 }; }, steps: [
       { black: 1 },
       { scene: [
-        () => { radioNow({ k: 'air', sec: 1.6 }, talkOf('P1_DALE_01', 'P1_CALLER_01', 'P1_DALE_02', 'P1_CALLER_02', 'P1_DALE_02B'), { k: 'air', sec: 0.9 }, talkOf('P1_DALE_03'), { k: 'song', key: 'lowtide' }); wadeLooks(cabAt(0.3, 1.0, 12)); }, 1.6, { card: ['', 'Highway 9, Hollow Sound. October 12, 1996. 4:40 PM.'], sec: 4.2 }, 2.2, () => carAt(34, 15),
+        () => { radioNow({ k: 'air', sec: 1.6 }, talkOf('P1_DALE_01', 'P1_CALLER_01', 'P1_DALE_02', 'P1_CALLER_02', 'P1_DALE_02B'), { k: 'air', sec: 0.9 }, talkOf('P1_DALE_03'), { k: 'air', sec: 900 }); let w = 0; tickOn('score', (dt) => { const c = RADIO.st[1]?.cur; if ((w += dt) > 45 || (!RADIO.show.length && c?.k === 'air' && c.sec > 99)) { scoreCue(); tickOff('score'); } }); wadeLooks(cabAt(0.3, 1.0, 12)); }, 1.6, { card: ['', 'Highway 9, Hollow Sound. October 12, 1996. 4:40 PM.'], sec: 4.2 }, 2.2, () => { carAt(34, 15); scorePlay('title'); },
         { shot: { from: byRoad(104, 3.75, 0.5), to: byRoad(104.6, 3.7, 0.48), look: () => { const p = DRIVE.p; return [p.x, p.y + 0.7, p.z]; }, lens: 34, sec: 7, tall: { lens: 40 } } }, { black: 0, sec: 1.1, go: true }, 1.4, () => creditShow('a game by', 'Shneegle', false, 4.0), 4.3,
         { shot: { in: true, from: cabAt(-0.36, 1.13, 0.5), to: cabAt(-0.3, 1.14, 0.52), look: cabAt(0.33, 1.09, -0.14), look2: cabAt(0.3, 1.09, -0.12), lens: 32, sec: 7, tall: { from: cabAt(-0.24, 1.12, 0.56), to: cabAt(-0.2, 1.13, 0.57), look: cabAt(0.36, 1.06, -0.14), look2: cabAt(0.36, 1.06, -0.14), lens: 31 } } }, 0.7, () => creditShow('driving', 'Wade Calloway', false, 4.4), 0.7, () => wadeLooks(cabAt(0.03, 0.86, 0.36)), 1.5, () => wadeLooks(cabAt(0.3, 1.0, 12), { smile: 0.35 }), 2.9,
         { shot: { in: true, from: cabAt(0.02, 1.2, -0.78), to: cabAt(0.03, 1.2, -0.7), look: cabAt(0.12, 1.0, 1.4), lens: 44, sec: 5.6, tall: { look: cabAt(0.2, 1.0, 1.4), lens: 52 } } }, 5.4,
@@ -91,9 +96,9 @@ MISSIONS.push({
       () => tip('p1drive', 'The Deacon', IS_TOUCH ? 'Your left thumb steers. The pedals are on the right.' : 'W is the gas, S the brake. A and D steer.'), () => tickOn('credits', roadStep),
       { goal: 'Take the Widow\u2019s Span to Alrgar', at: () => { const q = laneAt(P1S.mark); return { x: q.x, y: CHECK.pos.y, z: q.z }; }, sign: 'A', till: stopNear, keep: true },
     ] },
-    { id: 'bridge', hour: 16.8, set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); Object.assign(S, { cred: 9, tape: 2, wade: 1, tip: 1, out: '', top: 0 }); carAt(S.mark - 30, 11); STORY.stay = 'Not out here'; WIPES.wet = 1; if (RADIO.band === 3) RADIO.band = 1; }, steps: [
+    { id: 'bridge', hour: 16.8, set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); tickOn('way', wayStep); Object.assign(S, { cred: 9, tape: 2, wade: 1, tip: 1, out: '', top: 0, far: 0 }); carAt(S.mark - 30, 11); STORY.stay = 'Not out here'; WIPES.wet = 1; if (RADIO.band === 3) RADIO.band = 1; }, steps: [
       { scene: [
-        () => { const S = P1S; tickOff('credits'); creditOff(); if (RADIO.band === 3) radioTo(1); RADIO.duck = 1; carAt(S.mark - 27, 11); DRIVE.auto = { rt: S.rt, v: (s) => Math.sqrt(Math.max(0, 2 * 2.35 * (S.mark - s - 0.02))) }; eliHere('wave'); wadeLooks(byMark(0.9, 1.4, 4.6)); },
+        () => { const S = P1S; tickOff('credits'); tickOff('score'); creditOff(); scoreOut(5); if (RADIO.band === 3) radioTo(1); RADIO.duck = 1; carAt(S.mark - 27, 11); DRIVE.auto = { rt: S.rt, v: (s) => Math.sqrt(Math.max(0, 2 * 2.35 * (S.mark - s - 0.02))) }; eliHere('wave'); wadeLooks(byMark(0.9, 1.4, 4.6)); },
         { shot: { from: byMark(-0.95, 1.5, 8.0), to: byMark(-0.85, 1.45, 7.6), look: byMark(0.62, 1.25, 0), look2: byMark(0.66, 1.18, 0), lens: 36, sec: 6, tall: { from: byMark(-0.3, 1.6, 8.8), to: byMark(-0.25, 1.55, 8.4), look: byMark(0.5, 1.2, 0), look2: byMark(0.5, 1.15, 0), lens: 40 } } }, 5.4,
         () => { eliHere('door'); DROPS.open = true; wadeLooks(() => eliEyes()); }, { shot: { in: true, from: cabAt(-0.4, 1.03, 0.42), to: cabAt(-0.37, 1.03, 0.4), look: cabAt(0.8, 1.13, -0.02), lens: 28, sec: 7, tall: { from: cabAt(-0.48, 1.03, 0.4), to: cabAt(-0.45, 1.03, 0.39), look: cabAt(0.8, 1.13, 0.0), lens: 34 } } }, () => storySound('crank'), 1.1, 'P1_ELI_01',
         { shot: { in: true, from: cabAt(1.5, 1.24, 0.5), to: cabAt(1.46, 1.23, 0.47), look: cabAt(0.37, 1.09, -0.15), lens: 30, sec: 4 } }, 0.35, 'P1_WADE_02', 0.15,
@@ -104,8 +109,8 @@ MISSIONS.push({
         () => { tickOff('eliface'); eliHere('go'); const p = P1S.eli; p.e.go = 0; p.mood = { smile: 0.6, brow: 0.6 }; p.gaze = () => wadeEyes(); }, { shot: { in: true, from: cabAt(0.64, 1.08, -0.16), to: cabAt(0.66, 1.08, -0.13), look: () => { const q = eliEyes(); return [q.x, q.y - 0.2, q.z]; }, lens: 40, sec: 6 } }, 'P1_ELI_04', 0.4,
       ], end() { const S = P1S; tickOff('eliface'); DROPS.open = false; DRIVE.auto = null; if (S.eli) S.eli.mood = null; wadeLooks(null); RADIO.duck = 0; carAt(S.mark, 0); eliHere('go'); goalSet(null); } },
     ] },
-    { id: 'span', hour: 16.9, rain: 0.5, fog: 0.25, set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); Object.assign(S, { cred: 9, tape: 2, wade: 1, tip: 1 }); carAt(S.mark, 0); eliHere('go'); STORY.stay = 'Not on the bridge'; WIPES.wet = 1; if (RADIO.band === 3) RADIO.band = 1; }, steps: [
-      () => { const S = P1S; Object.assign(S, { out: '', top: 0, t: 0, pace: null }); STORY.stay = 'Not on the bridge'; girlHere(); storyWeather(0.78, 0.62, 16); tickOn('span', spanStep); },
+    { id: 'span', hour: 16.9, rain: 0.5, fog: 0.25, set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); tickOn('way', wayStep); Object.assign(S, { cred: 9, tape: 2, wade: 1, tip: 1, far: 0 }); carAt(S.mark, 0); eliHere('go'); STORY.stay = 'Not on the bridge'; WIPES.wet = 1; if (RADIO.band === 3) RADIO.band = 1; }, steps: [
+      () => { const S = P1S; Object.assign(S, { out: '', top: 0, t: 0, pace: null }); STORY.stay = 'Not on the bridge'; girlHere(); if (RADIO.st[1]?.cur?.k !== 'song') radioNow({ k: 'song', key: 'lowtide' }); storyWeather(0.78, 0.62, 16); tickOn('span', spanStep); },
       { goal: 'Cross the Widow\u2019s Span', at: () => { const q = laneAt(P1S.sign - 34); return { x: q.x, y: BRIDGE.a.y, z: q.z }; }, sign: 'A', till: () => P1S.out, keep: true },
       { scene: [
         () => { const S = P1S, how = S.out; goalSet(null); S.girl.on = false; S.said = 0; const fwd = cabAt(0.32, 1.02, 9);
@@ -121,10 +126,10 @@ MISSIONS.push({
         { shot: { in: true, from: cabAt(-0.2, 1.0, -0.08), to: cabAt(-0.17, 0.99, -0.04), look: cabAt(-0.01, 0.85, 0.36), lens: 32, sec: 4 } }, 2.6, () => { wadeLooks(cabAt(0.0, 0.85, 0.36), { brow: 0.1 }); },
         { shot: { in: true, from: cabAt(0.0, 1.13, 0.5), to: cabAt(0.02, 1.13, 0.48), look: cabAt(0.37, 1.1, -0.15), lens: 28, sec: 3 } }, 1.0, () => wadeLooks(cabAt(...REAR.c), { brow: 0.35 }), 1.1,
         () => { carAt(P1S.girlS + 34, 9.5); crossAuto(10); STATE.hour = 17.3; STORY.wx = null; STATE.fogExtra = 0.16; STATE.rain = 0.5; lampsGo(); }, { shot: { in: true, mirror: true, from: cabAt(0.233, 1.144, -0.096), to: cabAt(0.216, 1.15, -0.072), look: cabAt(0.0, 1.228, 0.232), lens: 25, sec: 8, tall: { from: cabAt(0.244, 1.14, -0.112), to: cabAt(0.23, 1.145, -0.092), lens: 32 } } }, 7.4,
-        { shot: { in: true, from: cabAt(0.02, 1.13, 0.5), to: cabAt(0.05, 1.13, 0.46), look: cabAt(0.37, 1.1, -0.15), lens: 27, sec: 3 } }, 0.2, () => wadeLooks(cabAt(0.3, 1.0, 12), { smile: 0.2 }), 0.25, 'P1_WADE_06', 0.35,
+        { shot: { in: true, from: cabAt(0.02, 1.13, 0.5), to: cabAt(0.05, 1.13, 0.46), look: cabAt(0.37, 1.1, -0.15), lens: 27, sec: 3 } }, 0.2, () => wadeLooks(cabAt(0.3, 1.0, 12), { smile: 0.2 }), 0.25, () => scoreSoon('sign'), 'P1_WADE_06', 0.35,
         // WELCOME TO ALRGAR
-        () => { const S = P1S; S.dark = 9; spanLamps(9); carAt(S.sign - 44, 12.5); crossAuto(12.5); }, { shot: { from: () => signCam(0), to: () => signCam(1), look: () => signLook(0), look2: () => signLook(1), lens: 40, sec: 9.5, tall: { lens: 46 } } }, 0.7, () => creditShow('written and directed by', 'Shneegle', true, 2.9), 3.6, () => { creditOff(); $('bigTitle').classList.add('on'); }, 5.0, { black: 1, sec: 0.7 }, 0.9,
-      ], dark: true, end() { const S = P1S; for (const k of ['pace', 'eli']) tickOff(k); spanClear(); creditOff(); S.torch.level = 0; S.pace = null; DRIVE.auto = null; wadeLooks(null); const L = STORY.cast; for (const a of [S.girl, S.eli]) { const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); } S.girl = S.eli = null; spanLamps(9); STATE.hour = 17.32; STORY.wx = null; STATE.rain = 0.42; STATE.fogExtra = 0.12; STORY.stay = ''; coastSet(false); carAt(S.sign + 70, 12); if (RADIO.show.length) radioNow({ k: 'song', key: 'raincheck' }); } },
+        () => { const S = P1S; S.dark = 9; spanLamps(9); carAt(S.sign - 44, 12.5); crossAuto(12.5); RADIO.duck = 1; scorePlay('sign'); }, { shot: { from: () => signCam(0), to: () => signCam(1), look: () => signLook(0), look2: () => signLook(1), lens: 40, sec: 9.5, tall: { lens: 46 } } }, 0.7, () => creditShow('written and directed by', 'Shneegle', true, 2.9), 3.6, () => { creditOff(); $('bigTitle').classList.add('on'); }, 5.0, { black: 1, sec: 0.7 }, 0.9,
+      ], dark: true, end(skipped) { const S = P1S; scoreOut(skipped ? 0.8 : 4); for (const k of ['pace', 'eli', 'way']) tickOff(k); spanClear(); creditOff(); S.torch.level = 0; S.pace = null; DRIVE.auto = null; wadeLooks(null); const L = STORY.cast; for (const a of [S.girl, S.eli]) { const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); } S.girl = S.eli = null; spanLamps(9); STATE.hour = 17.32; STORY.wx = null; STATE.rain = 0.42; STATE.fogExtra = 0.12; STORY.stay = ''; coastSet(false); carAt(S.sign + 70, 12); if (RADIO.show.length) radioNow({ k: 'song', key: 'raincheck' }); } },
       { black: 0, sec: 1.4, go: true },
     ] },
   ],

@@ -104,7 +104,7 @@ function updateAudio(dt) {
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);
-  carSounds(ddt); deaconSound(ddt); radioSound(ddt);
+  carSounds(ddt); deaconSound(ddt); radioSound(ddt); scoreSound(ddt);
 }
 const _aR = new THREE.Vector3(), _aV = new THREE.Vector3();
 

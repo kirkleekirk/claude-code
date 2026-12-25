@@ -13,7 +13,7 @@ const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.
 function collide(p, r = 0.35, foe = false) {   // guard: nothing to see, it only keeps the living from walking off the end of the dock
   for (const c of COLLIDERS) {
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
-      if (c.on && !c.on() || foe && c.guard) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
+      if (c.car || c.on && !c.on() || foe && c.guard) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes
         const cs = Math.cos(c.ry), sn = Math.sin(c.ry), dx = p.x - c.cx, dz = p.z - c.cz;
         let lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;

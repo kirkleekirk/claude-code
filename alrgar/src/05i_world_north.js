@@ -227,13 +227,19 @@ function wBeam(P, head, tail) {   // corrugated highway rail through the points 
   // cut into 24 m lengths so the batches stay local
   const per = (WPROF.length - 1) * 12, n = pos.length / 3; for (let s = 0; s < n; s += per * 12) { const e = Math.min(n, s + per * 12), h = new THREE.BufferGeometry(); for (const [k, z2] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) h.setAttribute(k, new THREE.BufferAttribute(g.attributes[k].array.slice(s * z2, e * z2), z2)); h.userData.cls = 2; TOWN.b.paintedMetal.addMatrix(h, new THREE.Matrix4(), null, true); }
 }
+const RAILS = [];   // the lines of the guardrails: [[x, y, z]…]
+function railWalls() {   // once everything has its place (nothing should move because of it): what a car bumps into. Wade steps over one
+  for (const L of RAILS) for (let i = 0; i + 1 < L.length;) { let j = i + 1; const dir = (a, b) => Math.atan2(L[b][0] - L[a][0], L[b][2] - L[a][2]), d0 = dir(i, j); while (j + 1 < L.length && j - i < 6 && Math.abs(wrapA(dir(j, j + 1) - d0)) < 0.06) j++;
+    const a = L[i], b = L[j], hz = Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 + 0.05, hx = 0.17, ry = Math.atan2(b[0] - a[0], b[2] - a[2]), cx = (a[0] + b[0]) / 2, cz = (a[2] + b[2]) / 2, ex = Math.abs(Math.cos(ry)) * hx + Math.abs(Math.sin(ry)) * hz, ez = Math.abs(Math.sin(ry)) * hx + Math.abs(Math.cos(ry)) * hz;
+    COLLIDERS.push({ x0: cx - ex, x1: cx + ex, z0: cz - ez, z1: cz + ez, cx, cz, hx, hz, ry, high: (a[1] + b[1]) / 2 + 0.16, car: true, onRoad: true }); i = j; }
+}
 function roadsideDress(R, s0, s1, seed, bridge = 0, o = {}) {   // bridge: the end (1 last, -1 first) where the rail is bolted to the bridge's end posts. o.late: after the town was finished; o.rail(side, s), o.tree(side, s): only there
   // mossy guardrails, white delineators and bare maples leaning in over the lanes
   const B = TOWN.b, S = R.S, half = R.spec.half, r = mulberry32(seed), at = (s) => S[clamp(Math.round(s / 2), 0, S.length - 1)];
   const otherRoad = (x, z, m = 6) => { const n = nearestRoad(x, z); return n && n.road !== R && n.road.spec.id !== R.spec.joins && n.d < n.half + m; };
   for (const sd of [-1, 1]) { let run = [];
     const bolt = () => { const e = bridge > 0 ? BRIDGE.a : BRIDGE.b, at = (u) => ({ x: e.x + bridge * u, y: e.y + 0.68, z: e.z + sd * (5.1 - (u < 0 ? 0.03 : 0)), nx: 0, nz: -sd, old: false }); return bridge > 0 ? [at(-0.1), at(0.78)] : [at(0.78), at(-0.1)]; };
-    const flush = (last) => { if (run.length > 2) wBeam(run, bridge < 0 && run[0].s === s0 ? bolt() : null, bridge > 0 && last ? bolt() : null); run = []; };
+    const flush = (last) => { if (run.length > 2) { const h = bridge < 0 && run[0].s === s0 ? bolt() : null, t = bridge > 0 && last ? bolt() : null; wBeam(run, h, t); RAILS.push([...(h || []), ...run, ...(t || [])].map((p) => [p.x, p.y, p.z])); } run = []; };
     for (let s = s0; s <= s1; s += 2) {
       const q = at(s), px = q.x - q.tz * sd * (half + 1.15), pz = q.z + q.tx * sd * (half + 1.15), oc = occGet(px, pz);
       if (otherRoad(px, pz) || oc === 2 || oc === 4 || (o.rail && !o.rail(sd, s)) || terrainHeight(px, pz) < WORLD.waterLevel + 0.5) { flush(); continue; }

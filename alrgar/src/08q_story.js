@@ -27,7 +27,7 @@ const storyOnly = () => STORY.on && STORY.who !== 'wade';   // somebody else is 
 
 // ---------------------------------------------------------------- beginning, going on, leaving
 function storyClean() {   // nothing of the part before stays
-  const S = STORY; if (TALK.L) talkStop(); sceneOver(); S.run = []; S.cues = []; S.ticks = {}; S.wait = 0; S.hold = null; S.at = {}; S.shot = null; S.hushTo = S.hush = 0; S.cab = 0; S.cars = null; S.cast.length = 0; S.lamp = null; S.hide = false; S.wx = null; S.stay = ''; DRIVE.auto = null; DRIVE.manTo = 0; if (DRIVE.man) DRIVE.man.gaze = DRIVE.man.mood = null; creditOff(); HERO.toward = null; goalSet(null); $('card').classList.remove('on'); for (const M of MISSIONS) M.clean?.();
+  const S = STORY; if (TALK.L) talkStop(); sceneOver(); S.run = []; S.cues = []; S.ticks = {}; S.wait = 0; S.hold = null; S.at = {}; S.shot = null; S.hushTo = S.hush = 0; S.cab = 0; S.cars = null; S.cast.length = 0; S.lamp = null; S.hide = false; S.wx = null; S.stay = ''; DRIVE.auto = null; DRIVE.manTo = 0; if (DRIVE.man) DRIVE.man.gaze = DRIVE.man.mood = null; creditOff(); if (SCORE.id) scoreOut(0.8); HERO.toward = null; goalSet(null); $('card').classList.remove('on'); for (const M of MISSIONS) M.clean?.();
 }
 function storyGo(m, part = 0, flow = false) {   // flow: straight from the part before, so the world is already as it should be
   const S = STORY, M = MISSIONS[m]; if (!M) return storyHalt(true); if (!flow) { storyClean(); lookStop(); if (DRIVE.on || DRIVE.act) driveQuit(); if (HP.by) heldEnd(); drownClear(); }
