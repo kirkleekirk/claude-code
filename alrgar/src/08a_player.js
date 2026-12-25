@@ -41,7 +41,7 @@ function heroPose(p, K, t) {
 
 // ---------------------------------------------------------------- where he stands
 function heroAt(x, eyeY, z, yaw) {   // put down here: feet on whatever is under those eyes
-  const H = HERO; lookStop(); ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = 0; H.idle = 0; H.toward = null; H.yaw = yaw; H.snap = true; if (H.body) H.body.g = null;
+  const H = HERO; lookStop(); ME.set(x, eyeY, z); collide(ME, 0.33); const y = groundHeight(ME.x, ME.z, eyeY - CAM.eye + 0.3); H.p.set(ME.x, y, ME.z); ME.y = y + CAM.eye; H.v.set(0, 0, 0); CAM.vel.set(0, 0, 0); H.speed = H.anim = H.turn = H.acc = H.bank = H.go = H.look = H.nod = 0; H.idle = 0; H.toward = null; H.yaw = yaw; H.snap = true; if (H.view === 2 && CAM.mode === 'walk') camera.position.copy(ME); if (H.body) H.body.g = null;   // through his eyes the camera is where he is
   if (!H.body) { H.body = { pos: H.p, yaw: 0, phase: 0, scale: 1, seedA: 0.4, kind: FOLK.on && FOLK.kinds.wade ? 'wade' : 'logger', mode: 'hero', pose: heroPose, tint: [[0.150, 0.118, 0.078], [0.60, 0.64, 0.72], [1, 1, 1]], hat: null, hours: [0, 24], top: 0x4a3c2c, pants: 0x2a3a5a, skin: 0xd8a888, hair: 0x33251b, look: 0 }; if (COLLIDERS[0].top === undefined) readWallTops(); }
 }
 function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this circle

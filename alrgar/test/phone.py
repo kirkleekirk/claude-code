@@ -65,7 +65,11 @@ async def main():
             await touch('touchStart', [(2, g[0], g[1]), (1, 90, 640)]); await touch('touchMove', [(2, g[0], g[1]), (1, 50, 640)]); await asyncio.sleep(2); await shot('steer'); print('left:', await car())
             await touch('touchEnd', [(2, g[0], g[1])]); await touch('touchEnd', []); await touch('touchStart', [(3, br[0], br[1])]); await asyncio.sleep(6); print('brake:', await car()); await touch('touchEnd', []); await asyncio.sleep(1)
             for k in range(2): await page.tap('#tView'); await asyncio.sleep(4)
-            await shot('inside'); print('view:', await car()); await page.tap('#tFlash'); await asyncio.sleep(2); await page.tap('#use'); await asyncio.sleep(8); await shot('out'); print('out:', await car(), await page.evaluate("document.body.className"))
+            await shot('inside'); print('view:', await car()); await page.tap('#tFlash'); await asyncio.sleep(2); await page.tap('#use')
+            for k in range(90):
+                await asyncio.sleep(1)
+                if await page.evaluate("ALRGAR.ev('!DRIVE.on && !DRIVE.act')"): break
+            await asyncio.sleep(3); await shot('out'); print('out:', await car(), await page.evaluate("document.body.className"))
         if 'save' in sys.argv:
             cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/save_{n}.png', timeout=60000); ev = lambda x: page.evaluate('(x) => ALRGAR.ev(x)', x); is_ = lambda name, ok, note='': print(f'{name}: {note} ' + ('ok' if ok else 'WRONG'))
             async def until(x, sec=60):
@@ -104,6 +108,7 @@ async def main():
                     if await ev(q): return True
                     await asyncio.sleep(0.5)
                 return False
+            await until("!DRIVE.act && !DRIVE.on && !HERO.locked", 160)
             await ev("DROWN.wild = false; { const p = carP(0, 0, -3.4, new THREE.Vector3()); heroAt(p.x, groundHeight(p.x, p.z) + 1.62, p.z, DRIVE.yaw); CAM.yaw = DRIVE.yaw + Math.PI; } 1"); await asyncio.sleep(5); okay('the word for it: ' + await page.evaluate("document.getElementById('useText').textContent"), await ev("USE.label === 'Open the trunk'")); p0 = await ev("renderer.info.programs.length"); await shot('before')
             await page.tap('#use'); okay('it opens', await until("BOOT.shown && LID.a > 1.1 && LOOKC.k > 0.99")); await asyncio.sleep(2); await shot('open'); okay(f'nothing had to be built for it ({p0} -> {await ev("renderer.info.programs.length")})', p0 == await ev("renderer.info.programs.length"))
             for i in ('flare', 'salt', 'blade', 'rev'):

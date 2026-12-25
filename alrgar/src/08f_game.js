@@ -35,7 +35,7 @@ function saveButtons() {
 }
 
 // ---------------------------------------------------------------- a bed: the way to the next morning, or to the night
-function inTheDark(then, ms = 1300) { const H = HERO; if (H.locked) return false; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { then(); LIGHTS.timer = 0; setTimeout(() => { el.classList.remove('on'); H.locked = false; }, ms); }, 800); return true; }
+function inTheDark(then, ms = 1300) { const H = HERO; if (H.locked) return false; H.locked = true; const el = $('dark'); el.classList.add('on'); setTimeout(() => { then(); LIGHTS.timer = 0; const mine = H.locked; setTimeout(() => { el.classList.remove('on'); if (mine) H.locked = false; }, ms); }, 800); return true; }
 const bedTime = () => { const h = STATE.hour; return h >= 6 && h < 17 ? [18 - h, 'Sleep till dark'] : [(31 - h) % 24, 'Sleep till morning']; };
 function sleepHere() { const [h] = bedTime(); inTheDark(() => { passTime(h); GAME.nerve = GAME.health = 100; if (h > 6) STATE.rain = [0.15, 0.55, 0.05, 0.35, 0.7, 0.25][GAME.day % 6]; syncUI(); saveGame('bed'); showToast(`${fmtHour(STATE.hour)}  ·  saved`); }); }
 function buildBeds() { for (const at of [MOTEL.R9.F.P(0.05, 0.6, -3.1), CABIN.F.P(-1.2, 0.6, -2.9)]) ACTIONS.push({ at, r: 1.25, label: () => bedTime()[1], run: sleepHere, later: () => 0.7 }); }
