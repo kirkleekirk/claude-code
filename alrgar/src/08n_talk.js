@@ -11,17 +11,18 @@ const TALKERS = { wade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman
 const talkLen = (id) => RADIO_TIMES[id]?.[0] ?? Math.max(1.1, (LINES[id]?.[1].length ?? 20) / 14.5);
 function talk(steps, o = {}) { if (TALK.L) talkStop(); const T = TALK; T.L = steps.slice(); T.i = -1; T.t = o.wait || 0; T.at = o.at || {}; T.end = o.end || null; T.face = null; for (const s of steps) { const id = Array.isArray(s) ? s[0] : s; if (typeof id === 'string') { lineReady(id); break; } } return true; }
 function talkStop(over = false) {   // over: it came to its end by itself
-  const T = TALK, f = T.end; if (!T.L) return; T.L = null; T.id = T.who = null; T.end = null; askShut(); if (T.node) { try { T.vol?.gain.setTargetAtTime(0, AUDIO.ctx.currentTime, 0.03); T.node.stop(AUDIO.ctx.currentTime + 0.15); } catch (e) { /* it is over already */ } T.node = null; } if (!over && SUBS.talk) subOff(); f?.(over);
+  const T = TALK, f = T.end; if (!T.L) return; T.L = null; T.id = T.who = T.body = T.cast = null; T.end = null; askShut(); if (T.node) { try { T.vol?.gain.setTargetAtTime(0, AUDIO.ctx.currentTime, 0.03); T.node.stop(AUDIO.ctx.currentTime + 0.15); } catch (e) { /* it is over already */ } T.node = null; } if (!over && SUBS.talk) subOff(); f?.(over);
 }
 function lineReady(id, then) {   // unpacks a recording a moment before it is needed
   const T = TALK; if (T.bufs.has(id) || !AUDIO.ctx) return then?.(T.bufs.get(id) || null); const raw = packBytes('voice/' + id); if (!raw) { T.bufs.set(id, null); return then?.(null); }
   AUDIO.ctx.decodeAudioData(raw.slice().buffer).then((b) => { T.bufs.set(id, b); if (T.bufs.size > 24) T.bufs.delete(T.bufs.keys().next().value); then?.(b); }, () => { T.bufs.set(id, null); then?.(null); });
 }
+const talkBody = (who) => { if (who === 'wade') return HERO.body; const a = TALK.at[who], q = typeof a === 'function' ? a() : a; return q && q.pos && FOLK.kinds[q.kind] ? q : null; };   // whose mouth moves
 const talkPlace = (who) => { const a = TALK.at[who]; if (!a) return null; const q = typeof a === 'function' ? a() : a; return q ? q.pos || q : null; };
 function lineSay(id) {   // one line: its subtitle, its voice from where the speaker stands; returns how long it takes
   const T = TALK, W = LINES[id]; if (!W) { console.warn('no line ' + id); return 0.1; } T.spy?.push(id); if (who_(W) && T.at[W[0]]) T.face = W[0]; const len = talkLen(id), who = W[0], q = who !== 'wade' && !DRIVE.on && HERO.speed < 0.3 && !HERO.goal && !HOLD.a ? talkPlace(who) : null; if (q && Math.abs(wrapA(Math.atan2(q.x - HERO.p.x, q.z - HERO.p.z) - HERO.yaw)) > 0.5) HERO.toward = Math.atan2(q.x - HERO.p.x, q.z - HERO.p.z);   // he turns to whoever speaks to him
-  T.id = id; T.who = who; T.node = null; subSay(T.names?.[who] ?? TALKERS[who] ?? '', W[1], RADIO_TIMES[id], len); SUBS.talk = true;
-  if (audioOn()) lineReady(id, (b) => { if (!b || T.id !== id || !audioOn()) return; const ctx = AUDIO.ctx, s = ctx.createBufferSource(), v = gn(0), p = ctx.createStereoPanner ? ctx.createStereoPanner() : gn(1); s.buffer = b; chain(s, v, p, AUDIO.voice || AUDIO.master); if (AUDIO.send && talkPlace(who) && !STATE.indoor) { const w = gn(0.12); v.connect(w); w.connect(AUDIO.send); } T.node = s; T.vol = v; T.pan = p.pan || null; talkHear(true); s.start(); s.onended = () => { if (T.node === s) T.node = null; }; });
+  T.id = id; T.who = who; T.node = null; T.body = talkBody(who); T.run = 0; T.t0 = null; mouthLine(id, null); if (T.body && T.body !== HERO.body) (T.cast || (T.cast = new Set())).add(T.body); subSay(T.names?.[who] ?? TALKERS[who] ?? '', W[1], RADIO_TIMES[id], len); SUBS.talk = true;
+  if (audioOn()) lineReady(id, (b) => { if (!b || T.id !== id || !audioOn()) return; const ctx = AUDIO.ctx, s = ctx.createBufferSource(), v = gn(0), p = ctx.createStereoPanner ? ctx.createStereoPanner() : gn(1); s.buffer = b; chain(s, v, p, AUDIO.voice || AUDIO.master); if (AUDIO.send && talkPlace(who) && !STATE.indoor) { const w = gn(0.12); v.connect(w); w.connect(AUDIO.send); } T.node = s; T.vol = v; T.pan = p.pan || null; talkHear(true); s.start(); T.t0 = ctx.currentTime + (ctx.outputLatency || 0) * 0.8; mouthLine(id, b); s.onended = () => { if (T.node === s) T.node = null; }; });
   return len;
 }
 function talkHear(now) {   // louder up close, and from the right side
@@ -34,7 +35,7 @@ function talkFrame(dt) {   // whoever speaks to him stands beside his shoulder i
   const now = wrapA(CAM.yaw - Math.atan2(dx, dz)), eyes = H.view === 2, lo = eyes ? -0.2 : clamp(0.66 / d, 0.13, 0.36), hi = eyes ? 0.2 : Math.max(lo + 0.05, camera.aspect < 1 ? 0.3 : 0.55), go = now < lo ? lo - now : now > hi ? hi - now : 0; CAM.yaw = wrapA(CAM.yaw + clamp(go * 2.2, -1.5, 1.5) * dt * smooth(0.8, 1.6, H.quiet)); if (CAM.pitch < -0.22) CAM.pitch += (-0.22 - CAM.pitch) * dt;
 }
 function talkStep(dt) {   // from step: it stands still while the menu is open
-  const T = TALK; if (!T.L) return; talkHear(false); talkFrame(dt); if (T.ask) return askStep(dt); if (T.till) { if ((T.till.sec = (T.till.sec ?? 1e9) - dt) > 0 && !T.till.till()) return; T.till = null; T.t = 0; } if ((T.t -= dt) > 0) return; T.id = T.who = null;
+  const T = TALK; if (!T.L) return; T.run += dt; talkHear(false); talkFrame(dt); if (T.ask) return askStep(dt); if (T.till) { if ((T.till.sec = (T.till.sec ?? 1e9) - dt) > 0 && !T.till.till()) return; T.till = null; T.t = 0; } if ((T.t -= dt) > 0) return; T.id = T.who = null;
   for (let n = 0; n < 20 && T.L && T.t <= 0 && !T.ask && !T.till; n++) { if (++T.i >= T.L.length) return talkStop(true); const s = T.L[T.i];
     if (typeof s === 'number') T.t = s; else if (typeof s === 'function') { const L = T.L, q = s(); if (T.L !== L) return; if (Array.isArray(q)) T.L.splice(T.i + 1, 0, ...q); } else if (s.ask) askOpen(s); else if (s.till) T.till = Object.assign({}, s); else { const id = Array.isArray(s) ? s[0] : s; T.t = Math.max(0.05, lineSay(id) + (Array.isArray(s) ? s[1] : 0.3)); const x = T.L[T.i + 1], nx = Array.isArray(x) ? x[0] : x; if (typeof nx === 'string') lineReady(nx); } }
 }
