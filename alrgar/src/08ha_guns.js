@@ -75,7 +75,7 @@ function gunFire() {
   for (const [F, s] of share) F.struck(what, s.n / n, s.t, s.y / s.n, s.w >= 2);
   S.kv += long ? 34 : id === 'rev' ? 22 : 16; S.flash = 0.055; S.spin = Math.random() * 6.28; CAM.pitch = clamp(CAM.pitch + (long ? 0.034 : 0.018), -1.15, 1.15); CAM.yaw += (Math.random() - 0.5) * (long ? 0.016 : 0.01); H.quiet = 0; gunSound('shot', id, what); if (id === 'flare') flareGo(o, d);
   for (let i = 0; i < (long ? 7 : 3); i++) { const k = 0.05 + i * 0.13, v = (long ? 5.5 : 3) * (1 - i * 0.11); airPuff(o.x + d.x * k, o.y + d.y * k, o.z + d.z * k, d.x * v + (Math.random() - 0.5) * 0.8, d.y * v + 0.25 + Math.random() * 0.4, d.z * v + (Math.random() - 0.5) * 0.8, long ? 0.14 + 0.05 * i : 0.08, 1.1 + Math.random() * 0.9, 0.34); }
-  peopleScare(H.p.x, H.p.z, 62);
+  peopleScare(H.p.x, H.p.z, 62); gunHeard(H.p.x, H.p.z, id);
 }
 function blockedMuzzle(o) { const H = HERO, x = H.p.x, y = o.y, z = H.p.z, q = boomClear(x, y, z, o.x, y, o.z, 0.01); return q < 0.999 ? new THREE.Vector3(x + (o.x - x) * q * 0.9, y, z + (o.z - z) * q * 0.9) : null; }   // the barrels stick through a wall: the shot starts on this side
 function foeRay(F, o, d) { const dx = F.pos.x - o.x, dz = F.pos.z - o.z, f = d.x * d.x + d.z * d.z; if (f < 1e-4) return null; const t = (dx * d.x + dz * d.z) / f; if (t < 0) return null; const y = o.y + d.y * t - F.pos.y; return y > -0.05 && y < F.high && Math.hypot(dx - d.x * t, dz - d.z * t) < F.wide ? t : null; }

@@ -70,7 +70,7 @@ const fractOf = (v) => v - Math.floor(v);
 
 // ---------- doors ----------
 function shopDoor(F, x, z, w, h, o) {   // o: { color, trim, pairs, full, room, W, lit, card, D }
-  const T = new MeshBits(), S = new MeshBits(), M = new MeshBits(), G = [], n = o.pair ? 2 : 1, lw = w / n, top = o.full === false ? h * 0.42 : 0.26;
+  F.door ??= { x, z, w, h, hand: o.pair ? 0 : o.hand || 1 }; const T = new MeshBits(), S = new MeshBits(), M = new MeshBits(), G = [], n = o.pair ? 2 : 1, lw = w / n, top = o.full === false ? h * 0.42 : 0.26;
   T.ring(x - w / 2 - 0.07, x + w / 2 + 0.07, 0, h + 0.07, [0.07, 0.07, 0, 0.07], z - 0.05, z + 0.06);
   for (let i = 0; i < n; i++) { const a = x - w / 2 + i * lw + 0.004, b = a + lw - 0.008, s = n > 1 ? (i ? 1 : -1) : o.hand || 1, hx = s > 0 ? a + 0.07 : b - 0.07;
     S.ring(a, b, 0.012, h, [0.1, 0.1, top, 0.13], z - 0.02, z + 0.022, false); if (o.full === false) for (const q of [0, 1]) S.ring(a + 0.1 + q * (lw - 0.2) / 2, a + 0.1 + (q + 1) * (lw - 0.2) / 2, 0.2, top - 0.06, 0.05, z + 0.012, z + 0.03);

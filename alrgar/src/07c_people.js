@@ -147,7 +147,7 @@ function updatePeople(dt) {
   const t = U.time.value, h = STATE.hour, cam = ME; pcReset(); if (SHADES.m) SHADES.m.count = 0; if (FOLK.on) folkBegin();
   for (const p of PEOPLE.list) {
     if (p.drive) { p.active = false; continue; }   // drivers are drawn with their cars
-    let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse);
+    let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse) && (!p.when || p.when());
     if (p.mode === 'watch') on = on && updateWatcher(p, dt);
     p.active = on; if (!on) continue;
     p.moving = false; if (p.flee > 0) p.flee -= dt;   // a gun went off: 08ha_guns.js

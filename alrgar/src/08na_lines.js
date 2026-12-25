@@ -1,0 +1,41 @@
+// =====================================================================================
+// WHAT IS SAID — id: [who, what the subtitle says, how it is spoken when that differs, what it goes through ('horn': the loudspeaker on the cruiser's roof)].
+//   Same form as the radio's table: tools/make_voices.py reads it (keep it plain JSON between the two marks).
+// =====================================================================================
+const LINES = /*JSON*/{
+"L_ELI_01": ["eli", "Evening, sir! Hi. Is this on? ...Okay, it's on.", "Evening, sir! | Hi. [0.3] Is this on? [0.5] Okay, it's on.", "horn"],
+"L_ELI_02": ["eli", "We got a call about gunshots. Did you, uh... hear any gunshots?", "We got a call about gunshots. [0.2] Did you, uh, [0.3] hear any gunshots?", "horn"],
+"L_WADE_01": ["wade", "That was my car. She backfires."],
+"L_ELI_03": ["eli", "That's a lot of backfiring.", "That's a lot of backfiring.", "horn"],
+"L_WADE_02": ["wade", "She's from sixty-seven."],
+"L_ELI_04": ["eli", "Okay. I'm gonna write down 'car.' Good night, sir.", "Okay. [0.2] I'm gonna write down, car. [0.3] Good night, sir.", "horn"],
+"L_WADE_03": ["wade", "There was something out there."],
+"L_ELI_05": ["eli", "Something like a deer?", "Something like a deer?", "horn"],
+"L_WADE_04": ["wade", "No."],
+"L_ELI_06": ["eli", "...I'm gonna write down 'deer.' Please stay inside after dark, sir. I would.", "[0.5] I'm gonna write down, deer. [0.4] Please stay inside after dark, sir. [0.2] I would.", "horn"],
+"L_ELI_08": ["eli", "Hi again, sir. It's about the noise. Again.", "Hi again, sir. It's about the noise. [0.2] Again.", "horn"],
+"L_WADE_05": ["wade", "Deer."],
+"L_ELI_09": ["eli", "That's what I wrote last time. ...Okay. Deer.", "That's what I wrote last time. [0.5] Okay. [0.2] Deer.", "horn"],
+"L_ELI_10": ["eli", "Sir! Stop right there! ...Please.", "Sir! Stop right there! [0.5] Please.", "horn"],
+"L_ELI_11": ["eli", "Could you put that away? It's making me nervous, and I've got one too.", "Could you put that away? [0.2] It's making me nervous, and I've got one too.", "horn"],
+"L_ELI_12": ["eli", "Thank you. Okay. The sheriff says two calls is a citation. It's ten dollars.", "Thank you. Okay. [0.2] The sheriff says two calls is a citation. [0.2] It's ten dollars.", "horn"],
+"L_WADE_06": ["wade", "You take cash?"],
+"L_ELI_13": ["eli", "I'm not supposed to. ...Yeah.", "I'm not supposed to. [0.6] Yeah.", "horn"],
+"L_WADE_07": ["wade", "Not tonight, Deputy."],
+"L_ELI_14": ["eli", "Then I have to tell him. I really don't want to have to tell him.", "Then I have to tell him. [0.2] I really don't want to have to tell him.", "horn"],
+"L_WADE_08": ["wade", "I've got lint and a flashlight."],
+"L_ELI_15": ["eli", "Keep the lint, sir. Just stop shooting things where people can hear it.", "Keep the lint, sir. [0.2] Just, stop shooting things where people can hear it.", "horn"],
+"L_ELI_16": ["eli", "Sir? ...Sir? Okay. I'm telling the sheriff!", "Sir? [0.7] Sir? [0.5] Okay. I'm telling the sheriff!", "horn"],
+"L_ELI_17": ["eli", "Hello? ...If anybody's out there, please don't be.", "Hello? [0.8] If anybody's out there, please don't be.", "horn"],
+"L_TAL_01": ["tallman", "Evening, Mr. Calloway."],
+"L_TAL_02": ["tallman", "Nice night. Little loud.", "Nice night. [0.4] Little loud."],
+"L_TAL_03": ["tallman", "Folks here like it quiet. We've been quiet a long, long time."],
+"L_WADE_10": ["wade", "You know what's out there, Sheriff."],
+"L_TAL_04": ["tallman", "Fog, mostly. ...And you.", "Fog, mostly. [0.8] And you."],
+"L_WADE_11": ["wade", "Won't happen again."],
+"L_TAL_05": ["tallman", "No, sir. I don't believe it will."],
+"L_TAL_06": ["tallman", "I'll hold on to those shells for you. You'll sleep better."],
+"L_TAL_07": ["tallman", "I won't look in the trunk. I'd like to sleep, too.", "I won't look in the trunk. [0.4] I'd like to sleep, too."],
+"L_TAL_08": ["tallman", "Mind how you go."],
+"L_TAL_09": ["tallman", "We keep meeting like this. Next time I'll come by your room. Nine, isn't it?", "We keep meeting like this. [0.3] Next time, I'll come by your room. [0.4] Nine, isn't it?"]
+}/*JSON*/;

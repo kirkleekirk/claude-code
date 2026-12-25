@@ -36,6 +36,7 @@ function heroPose(p, K, t) {
   if (run > 0) for (let i = 0; i < 2; i++) FOLK.hold[i] = Math.max(FOLK.hold[i], 1.15 * run * m);   // half-closed fists at a run
   if (GUN.id || GUN.side > 0) gunPose(K, u, run);   // 08hb_gun_hands.js
   if (HP.k > 0.01) heldPose(K, u);   // 08ia_health.js
+  if (WORK.k > 0) workPose(K, u);   // 08nc_work.js
   if (HANDY.kind) handyPose(K, u);   // a cigarette, a cup: 08gc_handy.js
 }
 
@@ -166,10 +167,11 @@ function readPad(dt) {
   const dead = (x, y) => { const l = Math.hypot(x, y), k = l < 0.16 ? 0 : Math.min(1, (l - 0.16) / 0.8) / l; return [x * k, y * k]; }, [mx, my] = dead(g.axes[0], g.axes[1]), [lx, ly] = dead(g.axes[2], g.axes[3]), b = (i) => (g.buttons[i]?.value ?? 0) > 0.4, hit = (i) => b(i) && !PAD.was[i];
   PAD.x = mx; PAD.y = -my; if ((lx || ly) && !WHEEL.on) { const k = lerp(2.7 * SETTINGS.look, 1.3 * SETTINGS.aimLook, HERO.aim); CAM.yaw -= lx * Math.abs(lx) * k * dt; CAM.pitch = clamp(CAM.pitch - ly * Math.abs(ly) * k * (SETTINGS.invY ? -0.7 : 0.7) * dt, -1.2, 1.1); HERO.quiet = 0; CAM.soft = true; }
   if (mx || my) CAM.soft = true;
+  if (askPad(hit)) { PAD.was = g.buttons.map((q) => q.value > 0.4); return; }
   if (DRIVE.on) { const T = (i) => g.buttons[i]?.value ?? 0, G = DRIVE.pad; G.gas = T(7); G.brk = T(6); G.hand = b(0); if (hit(2)) useIt(); if (hit(3) || hit(12)) lightKey(); if (hit(11) || hit(1)) nextView(); if (hit(13)) wiperKey(); if (hit(15)) radioKey(1); if (hit(14)) radioKey(-1); if (hit(9)) menuOpen(); if (hit(8)) ledgerKey(); DRIVE.horn = b(4); PAD.run = false; PAD.lt = false; PAD.was = g.buttons.map((q) => q.value > 0.4); return; }   // triggers are the pedals, A the handbrake
   if (BOOT.on) { bootPad(hit, mx, my, dt); PAD.was = g.buttons.map((q) => q.value > 0.4); return; }
   if (HP.by) { if (g.buttons.some((q, i) => hit(i))) heldPull(); PAD.was = g.buttons.map((q) => q.value > 0.4); return; }
-  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt(); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(10)) sightKey(); if (hit(9)) menuOpen(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
+  if (hit(0)) PAD.run = !PAD.run; if (Math.hypot(mx, my) < 0.2) PAD.run = false; if (hit(2)) { if (USE.a || !GUN.id) useIt('pad'); else gunReload(); } if (hit(3) || hit(12)) flashKey(); if (hit(15)) smokeKey(); if (hit(14)) gunShell(1); if (hit(5)) gunKey(); { const f = b(7); if (f !== PAD.rt) { PAD.rt = f; fireKey(f); } const w = b(4); if (w !== PAD.lb) { PAD.lb = w; if (w) wheelOpen(); else wheelClose(); } if (WHEEL.on && Math.hypot(lx, ly) > 0.4) wheelPick(lx, ly); } if (hit(11) || hit(1)) nextView(); if (hit(10)) sightKey(); if (hit(9)) menuOpen(); if (hit(8)) ledgerKey(); const lt = b(6); if (lt !== PAD.lt) { HERO.aimOn = lt; PAD.lt = lt; }
   PAD.was = g.buttons.map((q) => q.value > 0.4);
 }
 // ---------------------------------------------------------------- one button for whatever is in reach. Others add to ACTIONS: { at: Vector3 or () => Vector3, r, label or () => label, on: () => bool, run }
@@ -180,6 +182,6 @@ function findUse() {
 }
 const GETOUT = { label: 'Get out', run: () => driveOut() };
 function lightKey() { if (DRIVE.act && DRIVE.act.kind !== 'walk') return; if (DRIVE.on) carLights(); else flashKey(); }
-function useIt() { if (BOOT.on) return bootUse(); if (LOOKC.on) return lookDone(); if (DRIVE.act) return; if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (USE.a && !HERO.locked) USE.a.run(); }
+function useIt(by = 'key') { if (BOOT.on) return bootUse(); if (LOOKC.on) return lookDone(); if (DRIVE.act) return; if (DRIVE.on) { if (!HERO.locked) driveOut(); return; } if (TALK.ask) return; if (USE.a && !HERO.locked) { if (USE.a.hold) holdStart(USE.a, by); else USE.a.run(); } }
 const VIEWS = ['Close behind', 'Further back', 'Through his eyes'], CARVIEWS = ['Behind the car', 'Further back', 'At the wheel'];
 function nextView() { if (CAM.mode !== 'walk') { CAM.mode = 'walk'; syncUI(); return; } const H = HERO; H.view = (H.view + 1) % 3; if (DRIVE.on) { H.snap = true; H.quiet = 9; showToast(CARVIEWS[H.view]); return; } if (H.view === 2) { camera.position.copy(ME); camera.fov = 55; H.lens = 55; camera.updateProjectionMatrix(); CAM.yaw = wrapA(H.yaw + Math.PI); H.cam.copy(camera.position); } else if (H.view === 0) { H.yaw = CAM.yaw + Math.PI; H.snap = true; H.cam.copy(camera.position); } showToast(VIEWS[H.view]); }

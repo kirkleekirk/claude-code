@@ -43,7 +43,7 @@ function handyProps(mk) {   // from buildFolk
   // Gus's flashlight: two D cells, a barrel cut like a file, bright metal where thirty years of truck seats have rubbed it. Along +z, 25 cm; the glass is its own little lamp
   const iron = c(0x1b1c1e), file = c(0x26272a), rub = c(0x6a6d70), torch = all([turn([[0, 0], [0.0148, 0], [0.0172, 0.0025], [0.0179, 0.006], [0.0179, 0.022], [0.0166, 0.0232], [0.0166, 0.0252], [0.0171, 0.0262]], iron), turn([[0.0171, 0.0262], [0.0171, 0.16]], file), turn([[0.0171, 0.16], [0.0164, 0.1625], [0.0164, 0.187], [0.0192, 0.191], [0.0272, 0.212], [0.0281, 0.2155]], iron), turn([[0.0281, 0.2155], [0.0283, 0.217], [0.0283, 0.241]], file), turn([[0.0283, 0.241], [0.0281, 0.2445], [0.0268, 0.2468], [0.0238, 0.2468]], rub), turn([[0.0238, 0.2468], [0.0234, 0.2425]], iron), box(0.0105, 0.017, 0.004, 0, 0.1745, 0.0168, c(0x0d0d0e))]); torch.rotateX(Math.PI / 2); torch.rotateZ(Math.PI);
   const lens = lit((() => { const g = new THREE.CircleGeometry(0.0236, 18); g.translate(0, 0, 0.2432); return g; })(), 6);
-  return { torch: mk(torch, 6), lens, mug: mk(mug, 3), cup: mk(cup, 3), can: mk(can, 3), zipShut: mk(zipShut, 2), zipOpen: mk(zipOpen, 2), flame, coal: lit(new THREE.SphereGeometry(0.0047, 8, 6), 2) };
+  return { ...workProps(mk, turn, box, all, c), torch: mk(torch, 6), lens, mug: mk(mug, 3), cup: mk(cup, 3), can: mk(can, 3), zipShut: mk(zipShut, 2), zipOpen: mk(zipOpen, 2), flame, coal: lit(new THREE.SphereGeometry(0.0047, 8, 6), 2) };
 }
 // ---------------------------------------------------------------- the hand. Everybody's hand is the same open C: four fingers bent across the palm, the thumb over them (test/people.py shows it).
 // GRIP gives places in it, from the wrist of the left hand at rest (x to his left, y up, z ahead; a right hand is the mirror image): where a cigarette sits between two fingers, where a lighter or a cup is held.
@@ -93,6 +93,7 @@ function heroM(b, out) { const D = FOLK.data, o = HERO.row * FOLK.W * 4 + b * 12
 const _hdX = new THREE.Vector3(), _hdY = new THREE.Vector3(), _hdZ = new THREE.Vector3();
 function cigInHand(K, s, m) { const u = K.h / 1.75, j = (s > 0 ? 7 : 10) * 3, c = GRIP.cig, d = GRIP.cigD; _hdZ.set(d[0] * s, d[1], d[2]); _hdY.set(0, 0, 1); _hdX.crossVectors(_hdY, _hdZ); return m.multiply(_hdQ.makeBasis(_hdX, _hdY, _hdZ).setPosition(K.J[j] + c[0] * s * u, K.J[j + 1] + c[1] * u, K.J[j + 2] + c[2] * u)); }   // m: the hand's own matrix
 function handyDraw() {   // from drawHero, once his bones are known
+  if (WORK.k > 0) workDraw();
   const S = HANDY; if (S.fly) { _hdM.makeRotationFromEuler(S.fly.r).setPosition(S.fly.p); FOLK.prop('cig', _hdM); _hdB.set(0, 0, 0.076).applyMatrix4(_hdM); ember(_hdB, S.fly.hot); } if (!S.kind || !S.seq[S.i]) return; const what = S.seq[S.i][0], K = FOLK.kinds[HERO.body.kind], u = K.h / 1.75, k = S.k, h = 21, J = K.J, held = (g) => heroM(7, _hdM).multiply(_hdQ.makeBasis(_hdX.set(0, 1, 0), _hdY.set(0, 0, 1), _hdZ.set(1, 0, 0)).setPosition(J[h] + g[0] * u, J[h + 1] + g[1] * u, J[h + 2] + g[2] * u));
   if (S.kind === 'smoke') {
     const inHand = ['tomouth', 'down', 'rest', 'up', 'drag'].includes(what) || (what === 'take' && k >= 0.92) || (what === 'toss' && k < 0.5);

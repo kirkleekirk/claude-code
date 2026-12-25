@@ -34,6 +34,7 @@ function updateCamera(dt) {
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
   let run = CAM.run || CAM.push || PAD.run || k.ShiftLeft || k.ShiftRight;
   const fly = CAM.mode === 'fly'; if (DRIVE.wantIn && !fly) { DRIVE.wantIn = false; driveEnter(true); }
+  if (HERO.goal && !fly && !DRIVE.act) [f, s, run] = goalWalk(dt, f, s);
   if (DRIVE.act) { if (fly) driveQuit(); else if (DRIVE.act.kind === 'walk') [f, s, run] = ioWalk(dt, f, s); if (DRIVE.act && DRIVE.act.kind !== 'walk' && !DRIVE.on && ioStep(dt)) return; }   // getting in or out: 08eb_deacon_inout.js
   if (DRIVE.on) { if (fly) driveQuit(); else if (driveStep(dt, f, s)) return; }   // at the wheel: 08e_deacon.js
   if (!fly && HERO.view !== 2) { heroStep(dt, f, s, !!run); return; }   // behind him: 08a_player.js. Below: the free camera, and through his eyes
@@ -153,6 +154,7 @@ const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(do
 addEventListener('keydown', (e) => {
   if (isTyping() || menuKeys(e) || ledgerKeys(e)) return;
   CAM.keys[e.code] = true; if (!e.repeat && heldPull()) return;
+  if (askKeys(e)) return;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
   if (e.code === 'Backquote' && !e.repeat) togglePanel();   // M is the map
   if (e.code === 'KeyV' && !e.repeat) nextView();
@@ -195,7 +197,7 @@ addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = f
   hold('tUp', 1); hold('tDown', -1);
   for (const [id, key, v] of [['tGas', 'gas', 1], ['tBrake', 'brk', 1], ['tHand', 'hand', true]]) { const b = document.getElementById(id), set = (on) => { DRIVE.touch[key] = on ? v : typeof v === 'number' ? 0 : false; b.classList.toggle('lit', on); }; b.addEventListener('touchstart', (e) => { set(true); e.preventDefault(); e.stopPropagation(); }, { passive: false }); for (const q of ['touchend', 'touchcancel']) b.addEventListener(q, () => set(false)); }
   const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
-  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tSight', sightKey); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); tap('use', useIt); document.getElementById('use').addEventListener('click', useIt); gunTouch(tap);
+  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tSight', sightKey); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); { const u = document.getElementById('use'); tap('use', () => { HOLD.finger = true; useIt('touch'); }); for (const q of ['touchend', 'touchcancel']) u.addEventListener(q, () => { HOLD.finger = false; }); u.addEventListener('mousedown', () => { HOLD.finger = true; if (USE.a?.hold) useIt('touch'); }); addEventListener('mouseup', () => { HOLD.finger = false; }); u.addEventListener('click', () => { if (!USE.a?.hold) useIt('touch'); }); } gunTouch(tap);
 })();
 
 // =====================================================================================

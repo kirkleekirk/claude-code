@@ -140,7 +140,8 @@ function radioArm(J, S, w) {   // the right hand leaves the rim backwards, goes 
 // ---------------------------------------------------------------- subtitles
 const SUBS = { line: null, i: -1, t: 0, radio: false };
 function subSay(who, text, times, sec, wait = 0, radio = false) {   // times: [length, start of every sentence…] or nothing
-  const q = text.split(/(?<=[.!?])\s+/).filter(Boolean), n = text.length, P = []; let c = 0; q.forEach((s, i) => { const t = times?.[i + 1] ?? c / n * sec, l = P.at(-1); c += s.length; if (l && l[1].length + s.length < 84 && t - l[2] < s.length * 0.03 + 0.28) l[1] += ' ' + s; else P.push([t, s, 0]); P.at(-1)[2] = t + s.length / 15.5; });
+  if (radio && TALK.id && SUBS.line) return; SUBS.talk = false;   // whoever stands in front of him comes first
+  const q = text.split(/(?<=[.!?])(?<!Mrs?\.|Dr\.)\s+/).filter(Boolean), n = text.length, P = []; let c = 0; q.forEach((s, i) => { const t = times?.[i + 1] ?? c / n * sec, l = P.at(-1); c += s.length; if (l && l[1].length + s.length < 84 && t - l[2] < s.length * 0.03 + 0.28) l[1] += ' ' + s; else P.push([t, s, 0]); P.at(-1)[2] = t + s.length / 15.5; });
   SUBS.line = { who, P, end: sec + 0.5 }; SUBS.i = -1; SUBS.t = -wait; SUBS.radio = radio === true; SUBS.soft = radio === 'whisper';
 }
 function subOff() { SUBS.line = null; SUBS.radio = false; }

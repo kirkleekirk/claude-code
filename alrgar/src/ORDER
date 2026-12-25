@@ -90,6 +90,10 @@
 08ka_debug.js
 08l_trunk.js
 08m_rook.js
+08n_talk.js
+08na_lines.js
+08nb_law.js
+08nc_work.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js
@@ -100,6 +104,7 @@
 09af_drowned_sound.js
 09ag_sight_sound.js
 09ah_trunk_sound.js
+09ai_law_sound.js
 09b_audit.js
 10_main.js
 99_tail.html

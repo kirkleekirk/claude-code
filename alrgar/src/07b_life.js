@@ -53,9 +53,10 @@ function aheadOf(c, i) {   // how fast this car may go behind whoever is in its 
 }
 function updateTraffic(dt) {
   if (!TRAFFIC.cars.length) return;
-  const k = LOOK, lightsOn = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
+  const k = LOOK, lit = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
   const h = STATE.hour, want = Math.round(isOnHours(h, [7, 19]) ? 12 : isOnHours(h, [19, 23.5]) ? 7 : isOnHours(h, [5, 7]) ? 5 : 3);
   const cam = ME;   // the player, not the camera behind him
+  const siren = LAW.car?.law?.siren && LAW.car.mesh.visible ? LAW.car : null;
   TRAFFIC.cars.forEach((c, i) => {
     const rt = TRAFFIC.routes[c.rt];
     // cars join and leave the roads out of sight: a car only appears or vanishes more than 90 m from the camera
@@ -63,10 +64,11 @@ function updateTraffic(dt) {
     if (i < want) { if (!c.act && far) c.act = true; } else if (c.act && far) c.act = false;
     if (!c.act) { c.mesh.visible = false; c.head.level = 0; c.tail.level = 0; if (c.red) c.red.level = c.blue.level = 0; return; }
     // keep distance from the car ahead on the same route and direction
-    let vt = c.vmax;
-    const lead = aheadOf(c, i); vt = Math.min(vt, Math.max(lead.v, 0));
+    let vt = c.law ? c.law.v : c.vmax; if (siren && c !== siren) { const q = siren.mesh.position, m = c.mesh.position, e = Math.hypot(q.x - m.x, q.z - m.z); c.yield = e < 60 ? 1.2 : 0; if (e < 60) vt = Math.min(vt, 3); } else c.yield = 0;   // a siren: everybody to the side
+    const lead = aheadOf(c, i); if (c === siren && lead.v < 90) { lead.v = Math.max(lead.v, 6); c.yield = -1.6; } vt = Math.min(vt, Math.max(lead.v, 0));
     let x, z, dx, dz, p;
-    if (c.turnT > 0) { // a U-turn at the end of a street: pull forward, swing across to the other lane, come back the other way
+    if (c.law?.park) { [x, z] = c.law.park; dx = Math.sin(c.law.park[2]); dz = Math.cos(c.law.park[2]); c.v = 0; p = { dy: 0 }; }   // the sheriff stands and waits: 08nb_law.js
+    else if (c.turnT > 0) { // a U-turn at the end of a street: pull forward, swing across to the other lane, come back the other way
       c.turnT -= dt; const k = smooth(0, 1, 1 - Math.max(0, c.turnT) / 2.6); p = routeAt(rt, c.s, c.p);
       const ax = p.dx * c.dir, az = p.dz * c.dir, lane = 1.75 * Math.cos(Math.PI * k), fwd = Math.sin(Math.PI * k) * 3.2, a = Math.atan2(ax, az) + Math.PI * k;
       x = p.x - az * lane + ax * fwd; z = p.z + ax * lane + az * fwd; dx = Math.sin(a); dz = Math.cos(a);
@@ -75,7 +77,7 @@ function updateTraffic(dt) {
       const v0 = c.v; c.v = lerp(c.v, vt, Math.min(1, dt * 1.5)); if (c.v > lead.v) c.v = Math.max(lead.v, Math.min(v0, c.v) - 8.5 * dt); c.s += v0 * dt * c.dir;   // by the speed it ended up with last time, or a waiting car creeps
       if (c.s < 0 || c.s > rt.len) { if (rt.loop) c.s = (c.s % rt.len + rt.len) % rt.len; else { c.s = clamp(c.s, 0, rt.len); c.turnT = 2.6; c.v = 0; } }
       p = routeAt(rt, c.s, c.p); dx = p.dx * c.dir; dz = p.dz * c.dir;
-      let off = 0;   // someone is standing in the road: ease off and steer around them, toward whichever side is closer
+      let off = c.yield || 0;   // someone is standing in the road: ease off and steer around them, toward whichever side is closer
       { const lx = p.x - dz * 1.75, lz = p.z + dx * 1.75, ex = cam.x - lx, ez = cam.z - lz, ahead = ex * dx + ez * dz, side = ex * -dz + ez * dx, low = cam.y - p.y < 3.2;   // side > 0: they are to the right of the lane centre
         if (low && !DRIVE.on && ahead > -4 && ahead < 26 && Math.abs(side) < 2.3) { off = side > -0.35 ? side - 2.3 : side + 2.3; if (off > 1.3) off = side - 2.3; c.v = Math.min(c.v, lerp(c.v, ahead < 14 ? 4 : 7, Math.min(1, dt * 2.5))); } }
       { const B = deaconInWay(p.x - dz * 1.75, p.z + dx * 1.75, dx, dz, c.v); if (c.stun > 0) c.stun -= dt;   // the Deacon ahead: up to it, wait, lean on the horn, and round it if nobody moves it
@@ -88,13 +90,14 @@ function updateTraffic(dt) {
     const y = (Math.abs(x) < 8 && z > -205 && z < 205) ? 0.03 : groundHeight(x, z) + 0.02;
     c.mesh.visible = true; c.mesh.position.set(x, y, z);
     _te.set(c.turnT > 0 ? 0 : -Math.atan(p.dy * c.dir), Math.atan2(dx, dz), 0, 'YXZ'); c.mesh.quaternion.setFromEuler(_te);
+    const lightsOn = c.law?.park ? c.law.lamp > 0 : lit;
     { const rec = c.mesh.userData.car, yaw = Math.atan2(dx, dz); let dy = yaw - (c.yawP ?? yaw); if (dy > Math.PI) dy -= 6.2832; if (dy < -Math.PI) dy += 6.2832; c.yawP = yaw; const vv = c.turnT > 0 ? 3 : c.v, acc = (c.v - (c.vP ?? c.v)) / Math.max(dt, 1e-3); c.vP = c.v;
       rec.spin = (rec.spin + vv * dt / CARK[rec.kind].wr) % 6.2832; rec.steer = lerp(rec.steer, clamp(dy / Math.max(dt, 1e-3) * 2.9 / Math.max(vv, 2), -0.55, 0.55), Math.min(1, dt * 5));
       c.brake = lerp(c.brake || 0, acc < -0.5 || c.turnT > 0 ? 1 : 0, Math.min(1, dt * 6)); rec.lamp[0] = lightsOn ? 4 : 0; rec.lamp[1] = (lightsOn ? 1.1 : 0) + c.brake * 2.4; rec.lamp[2] = c.turnT > 0 && U.time.value % 0.8 < 0.4 ? 2.6 : 0; }
     c.head.pos.set(x + dx * 2.7, y + 0.72, z + dz * 2.7); c.head.dir.set(dx, -0.12, dz).normalize();
     { const tx = cam.x - x, tz = cam.z - z, tl = Math.hypot(tx, tz) + 1e-3, face = smooth(0.55, 0.97, (tx * dx + tz * dz) / tl) * smooth(60, 14, tl); c.head.level = lightsOn ? 1 - 0.78 * face : 0; }   // dipped beams: an oncoming car dazzles, it does not flood the road white
     c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
-    if (c.sheriff) { const tt = U.time.value, flash = (LOOK.night ?? 0) > 0.4 && Math.floor(tt / 75) % 3 === 0, ph = Math.sin(tt * 11) > 0;
+    if (c.sheriff) { const tt = U.time.value, flash = c.law ? c.law.flash : (LOOK.night ?? 0) > 0.4 && Math.floor(tt / 75) % 3 === 0, ph = Math.sin(tt * 11) > 0;
       c.barR.material.emissiveIntensity = flash && ph ? 8 : 0.0; c.barB.material.emissiveIntensity = flash && !ph ? 8 : 0.0;
       c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); const near = lerp(0.3, 1, smooth(2.5, 10, Math.hypot(ME.x - x, ME.z - z)));   // passing close by it must not dye a person red from head to foot
       c.red.level = flash && ph ? near : 0; c.blue.level = flash && !ph ? near : 0; }
