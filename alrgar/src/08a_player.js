@@ -26,14 +26,14 @@ function heroPose(p, K, t) {
   fRot(2, 0.025 + lean * 0.35 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch), -0.02 * A * sn - 0.02 * q + bank * 0.15);
   fRot(3, 0.02 - lean * 0.35 - lp * 0.25, ly * 0.24 - tw * 0.6 * cs, -bank * 0.4);
   fRot(4, -0.02 - lean * 0.6 - lp * 0.45 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest, 0.015 * q - bank * 0.4);
-  for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), lag = Math.cos((ph + (L ? 0 : 0.5) - 0.045) * 6.2832), a = L ? 5 : 8, swing = lerp(0.29, 0.5, run) + 0.2 * spr, back = 0.1 + lean * 0.6;
-    fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.14 * run) * s * m, (-0.055 - 0.015 * rest - 0.13 * run) * s, true);
-    fRot(a + 1, -lerp(0.2 + 0.05 * q * s, lerp(0.26 + 0.15 * (1 - lag) * Math.min(1, A), 1.5 - 0.16 * lag + 0.1 * spr, run), m), -0.12 * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
+  for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), lag = Math.cos((ph + (L ? 0 : 0.5) - 0.045) * 6.2832), a = L ? 5 : 8, swing = lerp(0.29, 0.5, run) + 0.2 * spr, back = 0.1 + lean * 0.6, out = run * (0.5 + 0.5 * sw);   // out: a runner's hand passes the hip on the outside and comes in only in front
+    fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.03 * run + 0.42 * out) * s * m, (-0.055 - 0.015 * rest - 0.13 * run - 0.05 * out) * s, true);
+    fRot(a + 1, -lerp(0.2 + 0.05 * q * s, lerp(0.26 + 0.15 * (1 - lag) * Math.min(1, A), 1.5 - 0.16 * lag + 0.1 * spr, run), m), (-0.12 + 0.3 * out) * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }
   fSolve(J, hx, hy, J[2]); if (IO.M.k > 0) { IO.M.k = Math.max(0, IO.M.k - dt / 0.4); _pA.set(IO.M.R); for (let i = 0; i < 3; i++) _hA[i] = IO.M.H[i]; poseMix(J, 1 - smooth(0, 1, IO.M.k)); } walkLegs(p, K, G);   // the legs over feet that stand still: 07eb_walk.js
   // ---- the hand with the flashlight
   if (H.torch > 0.003) { const S = 24, c = Math.cos(ly * 0.75), n = Math.sin(ly * 0.75), rx = 0.04 * u, fz = (0.27 + 0.05 * aim) * u, fy = (-0.42 + 0.1 * aim + 0.13 * lp) * u, bob = 0.012 * m * Math.cos(ph * 12.566) * (1 + run), cy = Math.cos(H.yaw), sy = Math.sin(H.yaw), b = H.beam;
     torchHold(K, J, smooth(0, 1, H.torch), _fP[S] - rx * c + fz * n, _fP[S + 1] + fy + bob, _fP[S + 2] + rx * n + fz * c, [b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy]); }
-  if (run > 0) for (let i = 0; i < 2; i++) FOLK.hold[i] = Math.max(FOLK.hold[i], 0.85 * run * m);   // loose fists at a run
+  if (run > 0) for (let i = 0; i < 2; i++) FOLK.hold[i] = Math.max(FOLK.hold[i], 1.15 * run * m);   // half-closed fists at a run
   if (HANDY.kind) handyPose(K, u);   // a cigarette, a cup: 08gc_handy.js
 }
 
@@ -66,7 +66,7 @@ function heroStep(dt, f, s, run) {
   for (let k = 0; k < 2; k++) { trunksNear(ME.x, ME.z, 0.27, (t, dx, dz, d, R) => { if (d > 1e-3) { ME.x = t.x + dx / d * R; ME.z = t.z + dz / d * R; } }); collide(ME, 0.33); }
   { const foot = H.p.y, edge = (x, z) => { const d = foot - groundHeight(x, z, foot); return d > 1.25 || (d > 0.45 && foot - d < WORLD.waterLevel + 0.15); }; if (edge(ME.x, ME.z)) { if (!edge(ME.x, oz)) ME.z = oz; else if (!edge(ox, ME.z)) ME.x = ox; else { ME.x = ox; ME.z = oz; } } }
   const went = Math.hypot(ME.x - ox, ME.z - oz); if (dt > 0) { const real = went / dt; if (real < H.speed * 0.8) H.speed = Math.max(real, Math.min(H.speed, real + 0.25)); H.anim = lerp(H.anim, Math.min(real, 6), ex(12)); }   // against a wall he stops walking instead of treading the air
-  H.p.x = ME.x; H.p.z = ME.z; const gy = groundHeight(H.p.x, H.p.z, H.p.y + 0.1), dg = gy - H.p.y; H.p.y += dg * ex(Math.abs(dg) > 0.6 ? 9 : 15); ME.y = H.p.y + C.eye;
+  H.p.x = ME.x; H.p.z = ME.z; H.p.y = walkRise(H, groundHeight(H.p.x, H.p.z, (H.rise && Math.abs(H.rise.y - H.p.y) < 0.004 ? H.rise.g : H.p.y) + 0.1), H.p.y, went, dt); ME.y = H.p.y + C.eye;
   // ---- what the body makes of it
   H.go = lerp(H.go, smooth(0.04, 0.45, H.anim), ex(11)); if (!on && H.speed < 0.05 && H.go < 0.02) H.go = 0;
   { const b = H.body, K = FOLK.on && FOLK.kinds[b.kind]; b.yaw = H.yaw; if (K) H.ph = walkStep(b, K, dt).ph; else { gaitAt(H.anim, 0.87); H.ph += went / _G.len; } }   // his feet: 07eb_walk.js
