@@ -22,10 +22,10 @@ function heroPose(p, K, t) {
   // ---- body: into the speed, into the bend, and against each other from hip to shoulder
   const lean = m * (0.02 + 0.06 * run + 0.075 * spr) + clamp(H.acc * 0.022, -0.1, 0.12), bank = H.bank, ly = H.look, lp = H.nod, tw = (0.075 + 0.05 * run + 0.05 * spr) * A, aim = H.aim;
   fRot(0, lean * 0.35, -tw * cs + 0.05 * q + ly * 0.06 * rest, 0.035 * A * sn * (1 - 0.4 * run) + 0.05 * q + bank * 0.5);
-  fRot(1, 0.02 + lean * 0.4, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
-  fRot(2, 0.025 + lean * 0.35 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
-  fRot(3, 0.02 - lean * 0.35 - lp * 0.25 + 2 * GUN.bn, ly * 0.24 - tw * 0.6 * cs - GUN.by * 0.5, -bank * 0.4 + GUN.br * 0.4);
-  fRot(4, -0.02 - lean * 0.6 - lp * 0.45 - GUN.bn + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
+  fRot(1, 0.02 + lean * 0.4 + GUN.bl * 0.5, tw * 0.8 * cs + ly * 0.12 + GUN.by * 0.42, -0.03 * A * sn - 0.045 * q + bank * 0.35);
+  fRot(2, 0.025 + lean * 0.35 + GUN.bl * 0.5 + breathe - lp * 0.1, tw * 1.3 * cs + ly * (0.2 + 0.2 * H.torch) + GUN.by * 0.58, -0.02 * A * sn - 0.02 * q + bank * 0.15);
+  fRot(3, 0.02 - lean * 0.35 - lp * 0.25 + 2 * GUN.bn + GUN.hd * 0.4, ly * 0.24 - tw * 0.6 * cs - GUN.by * 0.5, -bank * 0.4 + GUN.br * 0.4);
+  fRot(4, -0.02 - lean * 0.6 - lp * 0.45 - GUN.bn + GUN.hd * 0.6 + 0.012 * m * Math.cos(ph * 12.566) + 0.03 * Math.sin(t * 0.21) * rest, ly * 0.38 - tw * 0.55 * cs + (0.06 * Math.sin(t * 0.33 + 1) + smooth(4, 7, H.idle) * 0.5 * Math.sin(t * 0.37) * smooth(0.1, 0.5, Math.sin(t * 0.19))) * rest * (1 - aim) - GUN.by * 0.5, 0.015 * q - bank * 0.4 + GUN.br * 0.6);
   for (const s of [1, -1]) { const L = s > 0, sw = Math.cos((ph + (L ? 0 : 0.5)) * 6.2832), lag = Math.cos((ph + (L ? 0 : 0.5) - 0.045) * 6.2832), a = L ? 5 : 8, swing = lerp(0.29, 0.5, run) + 0.2 * spr, back = 0.1 + lean * 0.6, out = run * (0.5 + 0.5 * sw);   // out: a runner's hand passes the hip on the outside and comes in only in front
     fRot(a, m * (swing * Math.min(1, A) * sw + back * 0.6 + 0.1 * run) + 0.03 * rest, (-0.1 - 0.03 * run + 0.42 * out) * s * m, (-0.055 - 0.015 * rest - 0.13 * run - 0.05 * out) * s, true);
     fRot(a + 1, -lerp(0.2 + 0.05 * q * s, lerp(0.26 + 0.15 * (1 - lag) * Math.min(1, A), 1.5 - 0.16 * lag + 0.1 * spr, run), m), (-0.12 + 0.3 * out) * s, 0, true); fRot(a + 2, -0.06, 0, 0, true); fRot(L ? 11 : 14, 0, 0, 0, true); fRot(L ? 12 : 15, 0, 0, 0, true); fRot(L ? 13 : 16, 0, 0, 0, true); }

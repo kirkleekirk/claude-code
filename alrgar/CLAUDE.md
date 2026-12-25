@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, and Nerve with the flashlight battery, coffee and cigarettes. Combat, Second Sight, the weapon wheel and the debug menu come next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** C ("Systems"). Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel). The Drowned with health and stamina, Second Sight, the settings and debug menus and the Deacon's trunk come next, then the missions, in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -38,6 +38,8 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | Click | Capture the mouse |
   | WASD and mouse | Move and look; Shift runs |
   | Right mouse button | Aim (camera over the shoulder) |
+  | Left mouse button | Fire (without aiming he raises the gun first and lowers it again) |
+  | Tab, held | Weapon wheel, time at a quarter speed; mouse chooses, mouse wheel changes the shells. 1 to 5 take a weapon directly (again: away). R loads |
   | V | Camera: close, further back, through his eyes |
   | F / E | Flashlight (with an empty battery: put fresh ones in) / use what the prompt names (look at a clue, open a door, go to bed, drink something) |
   | C | On foot: a cigarette, if he has one. Gamepad: right on the cross. Touch: the cigarette button, which only shows when it would help |
@@ -45,11 +47,11 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
   | N | Free camera (Space and C rise and sink; there C is not the cigarette) |
   | T | Cycle the rain |
   | `[` and `]` | Hour back and forward |
-  | Tab | Panel (shots, time, weather) |
+  | Backtick or the menu button | Panel (shots, time, weather) |
   | P | Photo mode (hides the UI) |
   | In the car | W gas, S brake and reverse, A/D steer, Space handbrake, F headlights, C wipers (off, slow, fast; until then they follow the rain by themselves), R radio (88.1 The Hollow, 104.3 Clearwater, Gus's tape, off), H horn, V camera (behind, further back, at the wheel), E get out |
-  | Gamepad | Sticks, A run, LT aim, Y or up light, X use, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers, right and left the radio |
-  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. In the car: left thumb steers, pedals and handbrake on the right, buttons for the wipers and the radio |
+  | Gamepad | Sticks, A run, LT aim, RT fire, RB gun out or away, LB held weapon wheel (right stick chooses), left on the cross other shells, Y or up light, X use or load, B or R3 camera, Start panel; in the car RT and LT are the pedals, A the handbrake, LB the horn, down the wipers, right and left the radio |
+  | Touch | Left thumb walks (pull further: run), right thumb looks, buttons for run, light, camera, use. With a gun: its button takes it out and puts it away, held it opens the wheel; aim is a switch, fire can be held and slid to aim, a tap on the shells loads. In the car: left thumb steers, pedals and handbrake on the right, buttons for the wipers and the radio |
 
 **Test tools** need Python 3 and Playwright: `pip install playwright pillow` then `playwright install chromium`.
 
@@ -85,6 +87,7 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/nerve.js` | With `run_js.py`: does Nerve fall and come back where it should (dark, light, eerie places, radio, coffee, cigarettes, sleep), does the battery run down and get swapped. Must end with "0 faults". |
 | `test/handy.js` | With `run_js.py`: measures his left hand while he smokes and drinks, standing and walking: speed, jerk, bend of the wrist, distance from the lips. Must end with "0 faults". Run it after changes to `08gc_handy.js`, the grips or the body. |
 | `test/curb.js` | With `run_js.py`: how hard the hips are thrown about at a curb (up, down, along it, slanted), walking and running. Walking stays below about 40 m/s², running below about 100. Run it after touching `walkRise`, `g.drop` or `g.down`. |
+| `test/guns.js` | With `run_js.py`: the guns from the footlocker to the save. Finds, draws, fires, loads, swaps shells, hits a dummy at three distances, and measures in every movement how far the gun is from both hands, the bend of the wrists, barrels in the body and the muzzle over the ground. Must end with "0 faults". Run it after changes to `08h*`, poses or the body. |
 | `test/arms.js` | With `run_js.py`: which share of the forearms disappears in the coat while Wade stands, walks and runs. Up to about 40 % is a sleeve lying against the coat; more looks like an arm growing out of a pocket. |
 | `test/broken.js` | With `run_js.py`, on `low` **and** `medium`: looks for numbers that are none (0/0) in the lists of lamps from 3,759 places and in finished pictures. Every count must be 0. |
 | `test/ledger.py out w h preset what…` | **Pictures of the Ledger and of the closer looks**: page ids, `turn:0.4`, `few`, `new`, `all`, `look:<clue>:<seconds>`, `hour:<h>`, `run:<js>`. Look at a changed clue by day and at 21:00, upright and wide. |
@@ -155,7 +158,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07_weather_time.js` | Time of day (`STATE.hour`), lighting keyframes (`LOOK`), fog, light group levels, rain and wetness |
 | `07b_life.js` | Traffic (routes, circuits, U-turns, the sheriff), chimney smoke, `updateLife()` |
 | `07c_people.js` | Who is where and when: walkers, still people through `st()`, the Watcher |
-| `07e_folk.js` | The people themselves: 17 dressed bodies, skeleton, poses, feet on the ground. `FOLK.hold = [left, right]` (0 to 1, set by a pose every frame) closes the hands; left alone they hang loose |
+| `07e_folk.js` | The people themselves: 17 dressed bodies, skeleton, poses, feet on the ground. `FOLK.hold = [left, right]` (set by a pose every frame) closes the hands: 0 loose, 1 round a cup, 2 a fist round a handle (only Wade has the fist, `closeFist`). In the shader: `SKIRT` keeps the skirt of a coat outside the thighs, `CREASE` folds elbows and knees at a plane instead of letting the halves pass through each other; columns 56 to 67 of the bone texture feed them (`folkLegs`, call it after every `folkBones`) |
 | `07ea_hats.js` | The hats: one cloth sheet (`hatSheet`), one shape per kind (`hatGeo(kind, fine)`), near and far versions. Half-clear parts of the sheet (the mill's badge) keep their own colour |
 | `07eb_walk.js` | **How everybody walks and runs, Wade included.** A foot that carries is locked to one spot of the ground (`p.g.x/z`) until it lifts; step length and pace come from speed and leg length (`gaitAt`), the shoe rolls heel to toe (`ROLL`), turns, starts and stops are made of steps (`walkStep`), standing and walking flow into each other (`townPose`, `poseMix`) |
 | `07f_animals.js` | Bodies of the dogs (four breeds, five coats), crows and gulls: smooth flesh from rounded shapes (`Flesh`), skeleton and gaits (`dogRig`, `poseDog`), fur in shells, the feather sheet |
@@ -179,6 +182,11 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08g_nerve.js` | **Nerve and the flashlight battery.** `NERVE` is how he is doing (`low` 0..1, `eerie`, `jolt`), `GAME.nerve` the number (0 to 100). `nerveFlow` lets it fall in the dark and near `EERIE` places and come back in light and with music; `nerveShock(n)` is a fright, `nerveGive(n)` a help, `SCARES` the frights the world gives by itself. `CELL_LIFE` is how long a battery lasts, `flashKey` the switch, `freshCells` a swap. `nerveStep` sets `uFear` and `uPulse`, which the grade **and** `FinishPass` draw (dark closing in, blur, heartbeat). Also here: `coldBreath`, `airPuff`, `heroMouth` |
 | `08ga_whispers.js` | The whispers (`WHISPERS`), recorded as `assets/voice/W_*.ogg` |
 | `08gb_nerve_sound.js` | What he hears: heart, shock, whispers, steps behind him, a far telephone, and all the small near sounds (switch, batteries, lighter, breath, cup, till). Each has a part above 300 Hz, or a phone speaker plays nothing |
+| `08h_gun_models.js` | **The guns as things**: `GUNS` (where hands, hinge, breech and muzzle are, along +z), `SHELLS`, `gunProps`. `rBox` stands on its foot, so the box helper here centres it |
+| `08ha_guns.js` | **What the guns do**: `GAME.arms` (`newArms`, `readArms`), `GUN` (state), `gunWant(id)`, `fireKey`, `gunReload`, `shellPick`, `gunStep(dt)`, `gunRay`. `FOES` are the ones a shot can hurt: `{ pos, high, wide, gone, struck(what, share, dist, y) }`. He never points a barrel at townspeople (`S.friend` lowers it); `peopleScare(x, z, r)` makes them run |
+| `08hb_gun_hands.js` | **How he holds them**: `GUNHOLD` (on the back, ready, running, one-handed, loading), `gunAimHold`, `fistOn` (the hand follows the forearm; right hand on a stock: thumb forward, knuckles DOWN), `gunPose`, `gunDraw`, and the strap `slingMesh`, cut round the coat and hung from the coat's own bones |
+| `08hc_gun_ui.js` | Weapon wheel (`TIMEK` slows the world), cross, shells, the phone's gun buttons |
+| `09ae_gun_sound.js` | Shot, echo, hinge, shells, hammer, blade |
 | `08gc_handy.js` | **What his hands do**: smoking and drinking as a list of steps (`HANDY_WAY`: from one grip to another), `drinkIt(item, give, hot, from)`, the flashlight prop (`drawTorch`). `GRIP` holds where each thing sits in the hand |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
@@ -491,7 +499,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Combat, Second Sight, weapon wheel, missions P0 to P5, a settings menu, the debug menu (backtick key).
+- The Drowned, health and stamina, Second Sight, missions P0 to P5, a settings menu, the debug menu (it moves onto the backtick key, which opens the panel for now), the Deacon's trunk.
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo

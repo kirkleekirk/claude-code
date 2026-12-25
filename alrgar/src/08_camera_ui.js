@@ -154,7 +154,7 @@ addEventListener('keydown', (e) => {
   if (isTyping() || ledgerKeys(e)) return;
   CAM.keys[e.code] = true;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
-  if ((e.code === 'KeyM' || e.code === 'Backquote') && !e.repeat) togglePanel();
+  if (e.code === 'Backquote' && !e.repeat) togglePanel();   // M is the map
   if (e.code === 'KeyV' && !e.repeat) nextView();
   if (e.code === 'KeyC' && !e.repeat) { if (DRIVE.on) wiperKey(); else smokeKey(); }
   if (e.code === 'KeyR' && !e.repeat) { if (DRIVE.on) radioKey(); else gunReload(); }
@@ -235,7 +235,7 @@ function initUI() {
   tog('optGrain', 'grain'); tog('optSubs', 'subs'); tog('optSound', 'sound', () => { if (AUDIO.master) glide(AUDIO.master.gain, SETTINGS.sound ? LOUD : 0, 0.05); });
   tog('optFps', 'showFps', () => { $('fps').textContent = ''; });
   $('menuBtn').onclick = () => togglePanel(); $('panelClose').onclick = () => togglePanel(false);
-  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · M menu';
+  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · ` menu';
   setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
   syncUI();
 }
