@@ -81,7 +81,7 @@ function buildCast() {
     st(b2.a, Math.PI, [6.5, 21.5], 'sit', { kind: 'logger', hatKind: 'cap', desk: 0.77, seatH: 0.52, top: 0x7a2620, hat: 0x2f4a36 }); st(b2.b, 0, [6.5, 21.5], 'sit', { kind: 'elder', desk: 0.77, seatH: 0.52, top: 0x3a4a3a, hat: 0x5e4a30, hatKind: 'beanie' }); // two loggers
     st(b4.a, Math.PI, [7, 19.5], 'sit', { kind: 'oldman', desk: 0.77, seatH: 0.52, top: 0x5a5a62, hair: 0xb0a890, hat: null }); st(b4.b, 0, [7, 19.5], 'sit', { kind: 'granny', desk: 0.77, seatH: 0.52, top: 0x7a5a5a, hair: 0xc8c0b0, hat: null }); // the old couple who never speak
     st(D.seats.counter[4], -Math.PI / 2, [11, 21], 'sit', { kind: 'clear', desk: 1.08, seatH: 0.8, top: 0x8ea8b8, pants: 0xd8d4c8, hat: null }); }                     // the man in the Clearwater sweater, with his celery
-  if (CHECK.eli.lengthSq() > 0) { const e = st(CHECK.eli.clone(), CHECK.eliYaw, [0, 24], 'flash', { top: 0xd8b020, pants: 0x2a2a2a, hat: 0xd8b020 }); const f = new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw));
+  if (CHECK.eli.lengthSq() > 0) { const e = CHECK.man = st(CHECK.eli.clone(), CHECK.eliYaw, [0, 24], 'flash', { top: 0xd8b020, pants: 0x2a2a2a, hat: 0xd8b020 }); const f = new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw));
     e.lamp = addAnchor({ pos: e.pos.clone().add(new THREE.Vector3(-f.z * 0.2, 1.02, f.x * 0.2)).addScaledVector(f, 0.62), dir: f.clone().setY(-0.33).normalize(), color: new THREE.Color(1, 0.9, 0.72), power: 13, angle: 0.4, penumbra: 1, distance: 24, glow: 0.08, kind: 'flashlight', group: 'street' }); }
   // porch sitters at dusk
   let ps = 0; const chairs = [];

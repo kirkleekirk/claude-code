@@ -123,7 +123,7 @@ function camFrom(len) { CAMB.k = 1; CAMB.len = len; CAMB.p.copy(camera.position)
 function camBlend(dt) { const B = CAMB; if (B.k <= 0) return; B.k -= dt / B.len; if (B.k <= 0) { B.k = 0; return; } const e = B.k * B.k * (3 - 2 * B.k); camera.position.lerp(B.p, e); camera.quaternion.slerp(B.q, e); }
 // ---------------------------------------------------------------- what the dials show, and the wipers
 function dashStep(dt) {   // every picture, whether he sits in it or not
-  const D = DRIVE, on = D.run >= 1 ? 1 : D.run > 0 ? 0.6 : 0, ex = (r) => 1 - Math.exp(-dt * r), a = Math.abs(D.u) * 2.237; D.inside = D.on && HERO.view === 2 && D.door < 0.03;
+  const D = DRIVE, on = D.run >= 1 ? 1 : D.run > 0 ? 0.6 : 0, ex = (r) => 1 - Math.exp(-dt * r), a = Math.abs(D.u) * 2.237; D.inside = D.on && cabView() && D.door < 0.03;
   D.key = lerp(D.key || 0, D.run > 0 ? 1 : 0, ex(2.2)); D.mph = lerp(D.mph || 0, a, ex(7)); D.fuel = D.fuel ?? 0.63; D.warm = lerp(D.warm ?? 0.05, D.run >= 1 ? 0.46 : 0.05, 1 - Math.exp(-dt / (D.run >= 1 ? 90 : 600))); D.oil = lerp(D.oil || 0, on * (0.3 + 0.34 * smooth(500, 3200, D.rpm)), ex(3)); D.amp = lerp(D.amp || 0, D.run > 0 && D.run < 1 ? -0.3 : on * (0.05 + 0.08 * smooth(700, 1800, D.rpm) - 0.05 * (D.glow || 0)), ex(5));
   wiperStep(dt); if (camera.position.distanceToSquared(D.p) < 100) moveBits(D, D.wipeA ?? WIPER.a0);
 }
@@ -148,12 +148,22 @@ function carCamera(dt) {
 }
 
 // ---------------------------------------------------------------- one picture at the wheel (from updateCamera)
+const cabView = () => (STORY.shot ? !!STORY.shot.in : HERO.view === 2);   // is the picture taken from inside the car? A scene's shot says so itself (in: true)
+const _pil = { gas: 0, brk: 0, steer: 0, hand: false }, _pilQ = {};
+function pilot() {   // the car drives itself for a scene: D.auto = { rt, off, v }. rt: a route, off: metres to the right of its middle, v(s): how fast, s metres along it
+  const D = DRIVE, A = D.auto, sp = Math.abs(D.u), o = A.off ?? 1.75; A.s = routeNear(A.rt, D.p.x, D.p.z).s; const q = routeAt(A.rt, A.s + 4.5 + 0.55 * sp, _pilQ), x = q.x - q.dz * o - D.p.x, z = q.z + q.dx * o - D.p.z, side = x * Math.cos(D.yaw) - z * Math.sin(D.yaw), want = Math.atan(DK.wb * 2 * side / Math.max(1, x * x + z * z)), v = typeof A.v === 'function' ? A.v(A.s) : A.v, d = v - D.u;
+  _pil.steer = clamp(want / Math.min(0.5, Math.atan(D.mu * 1.16 * DK.wb / Math.max(sp * sp, 1)) + 0.012), -1, 1); _pil.gas = v < 0.3 ? 0 : clamp(0.16 + 0.012 * v + d * 0.35, 0, A.gas ?? 0.85); if (d < -0.4) _pil.gas = 0; _pil.brk = D.u > 0.45 ? clamp((-d - 0.3) * 0.42, 0, 1) : 0; _pil.hand = v < 0.3 && sp < 0.5; return _pil;
+}
 function driveStep(dt, f, s) {
   const D = DRIVE, k = CAM.keys, T = D.touch, G = D.pad; if (camera.position.distanceToSquared(HERO.cam) > 1e-5) { driveQuit(); return false; }   // somebody has moved the camera somewhere else: he is there now, and the car stays where it is
   const A = D.act; if (A) { ioTick(dt); if (A.kind === 'in' && A.t >= IO.T) ioStop(); else if (A.kind === 'out' && A.t <= IO.FREE) { driveRise(); return ioStep(0); } }
+  if (D.auto && !D.act) { const a = pilot(); carRun(dt, a.gas, a.brk, a.steer, a.hand); return driveSit(dt); }
   const lock = HERO.locked || !!D.act, gas = lock ? (D.u < -0.5 ? 1 : 0) : Math.max(k.KeyW || k.ArrowUp ? 1 : 0, T.gas, G.gas), brk = lock ? (D.u > 0.5 ? 1 : 0) : Math.max(k.KeyS || k.ArrowDown ? 1 : 0, T.brk, G.brk), steer = lock ? 0 : clamp(-s, -1, 1), hand = lock ? Math.abs(D.u) < 0.5 : !!(k.Space || T.hand || G.hand); void f;
   carRun(dt, gas, brk, IS_TOUCH || PAD.on ? steer * (0.55 + 0.45 * Math.abs(steer)) : steer, hand); if (D.out && !D.act && Math.abs(D.u) < 0.35) { driveLeave(); if (!D.on) return true; }
-  ME.set(D.p.x, D.p.y + CAM.eye, D.p.z); const H = HERO; H.p.copy(carP(DK.seat[0], DK.seat[1], DK.seat[2], _dA)); H.yaw = D.yaw; H.v.copy(D.v); H.speed = Math.abs(D.u); H.anim = 0; H.go = 0; H.show = true; CAM.vel.set(0, 0, 0); carCamera(dt); return true;
+  return driveSit(dt);
+}
+function driveSit(dt) {   // he is wherever the car is
+  const D = DRIVE; ME.set(D.p.x, D.p.y + CAM.eye, D.p.z); const H = HERO; H.p.copy(carP(DK.seat[0], DK.seat[1], DK.seat[2], _dA)); H.yaw = D.yaw; H.v.copy(D.v); H.speed = Math.abs(D.u); H.anim = 0; H.go = 0; H.show = true; CAM.vel.set(0, 0, 0); carCamera(dt); return true;
 }
 function driveEnter(now = false, quick = false) { if (!now && (GUN.id || GUN.want)) { gunAway(() => driveEnter(now, quick)); return; }   // now: he sits there already. quick: without the walk and the door (no room for it)
   const D = DRIVE, H = HERO; if (D.on || !D.obj) return; if (!H.body) heroAt(ME.x, ME.y, ME.z, D.yaw); if (!now && !quick && ioStart()) return; ioStop(); driveSeat(now);
@@ -164,7 +174,7 @@ function driveSeat(now = false) {   // from here on the car is his
   USE.a = null; findUse(); $('tFlash').classList.toggle('lit', D.lit); D.start?.(now || act);
 }
 function freeSpot(x, z, y) { _dB.set(x, y + CAM.eye, z); collide(_dB, 0.36); if (Math.hypot(_dB.x - x, _dB.z - z) > 0.06 || Math.abs(groundHeight(x, z, y + 0.3) - y) > 0.55) return false; let ok = true; trunksNear(x, z, 0.35, () => { ok = false; }); return ok; }
-function driveOut() { const D = DRIVE; if (!D.on) return; D.out = true; if (Math.abs(D.u) < 0.35) driveLeave(); }   // E: it is braked to a stop first
+function driveOut() { const D = DRIVE; if (!D.on) return; if (STORY.stay) { showToast(STORY.stay); return; } D.out = true; if (Math.abs(D.u) < 0.35) driveLeave(); }   // E: it is braked to a stop first
 function driveRise() {   // he is out of the seat: his own feet and the camera behind him again
   const D = DRIVE, H = HERO; D.on = false; D.out = false; D.v.set(0, 0, 0); D.r = 0; carParked(); if (H.view !== 2) camFrom(1.3); driveTidy(); CAM.pitch = H.view === 2 ? CAM.pitch : -0.1; H.snap = true; H.quiet = 0; if (H.view === 2) { camera.fov = H.lens = 55; camera.updateProjectionMatrix(); }
 }
@@ -173,7 +183,7 @@ function driveLeave() {
   const D = DRIVE, H = HERO, s = Math.sin(D.yaw), c = Math.cos(D.yaw); D.on = false; D.out = false; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; carParked(); let spot = null; for (const [lx, lz] of [[1.5, 0.15], [-1.5, 0.15], [1.5, -1], [-1.5, -1], [1.5, 1.6], [-1.5, 1.6], [0, -3.3], [0, 3.3], [2.2, 0], [-2.2, 0]]) { const x = D.p.x + c * lx + s * lz, z = D.p.z - s * lx + c * lz; if (freeSpot(x, z, D.p.y)) { spot = [x, z, lx]; break; } }
   if (!spot) spot = [D.p.x + c * 1.6, D.p.z - s * 1.6, 1.6]; const yaw = D.yaw + (Math.abs(spot[2]) < 0.1 ? 0 : spot[2] > 0 ? 0.5 : -0.5); camFrom(0.95); driveTidy(); heroAt(spot[0], groundHeight(spot[0], spot[1], D.p.y + 0.3) + CAM.eye, spot[1], yaw); CAM.pitch = -0.08; CAM.yaw = wrapA(H.view === 2 ? yaw + Math.PI : CAM.yaw); if (H.view === 2) { camera.position.copy(ME); CAMB.k = 0; } H.cam.copy(camera.position); camera.fov = H.lens = 55; camera.updateProjectionMatrix(); D.stopSound?.();
 }
-function driveQuit() { const D = DRIVE; ioStop(); if (!D.on) return; D.on = false; D.out = false; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; carParked(); CAMB.k = 0; driveTidy(); camera.fov = HERO.lens = 55; camera.updateProjectionMatrix(); D.stopSound?.(); }
+function driveQuit() { const D = DRIVE; ioStop(); D.auto = null; if (!D.on) return; D.on = false; D.out = false; D.run = 0; D.lit = false; D.v.set(0, 0, 0); D.r = 0; carParked(); CAMB.k = 0; driveTidy(); camera.fov = HERO.lens = 55; camera.updateProjectionMatrix(); D.stopSound?.(); }
 function driveTidy() { const T = DRIVE.touch; FOLK.thin.value = 1; T.gas = T.brk = 0; T.hand = false; document.body.classList.remove('drive'); $('tFlash').classList.toggle('lit', flashOn); USE.a = null; for (const id of ['tGas', 'tBrake', 'tHand']) $(id)?.classList.remove('lit'); }
 function carLights() { const D = DRIVE; D.lit = !D.lit; $('tFlash').classList.toggle('lit', D.lit); D.click?.(); }
 function carReturn() {   // the map's edge turned the car round: it is on a road again, on its own side, pointing at town
@@ -196,10 +206,8 @@ function drivePose(p, K, t, lean = 0) {   // lean: out to the left, for the door
   fSolve(J, 0, hy, hz); const foot = (s, x, y, z, tip) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x, y, z, 0.16 * s, 1, 0.35); fRot(h, tip, 0.08 * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; }; for (const s of [1, -1]) { ioSeatFoot(s, K, _ioQ); foot(s, _ioQ[0], _ioQ[1], _ioQ[2], _ioQ[3]); }
   // the hands hold the rim: its tube lies in the hollow of the hand, the thumb runs along it toward the top, the wrist stays behind it. Hand over hand, each keeps to its own side
   const [wx, wy, wz, R, tilt] = DK.wheel, ct = Math.cos(tilt), st = Math.sin(tilt), slide = (a0, lo, hi) => { const n = hi - lo, q = (a0 - turn - lo) / n; return lo + (1 - Math.abs(1 - ((q % 2) + 2) % 2)) * n; };
-  const hold = (s, a) => { const h = s > 0 ? 7 : 10, ca = Math.cos(a), sa = Math.sin(a), px = (wx + ca * R - DK.seat[0]) / S, py = (wy + sa * R * ct - DK.seat[1]) / S, pz = (wz + sa * R * st - DK.seat[2]) / S, k = 0.42 + 0.3 * Math.max(0, sa), m = Math.sqrt(1 - k * k);
-    const nx = -m * ca, ny = -k * st - m * sa * ct, nz = k * ct - m * sa * st, tx = -sa * s, ty = ca * ct * s, tz = ca * st * s, X = [-nx * s, -ny * s, -nz * s], Y = [ty * X[2] - tz * X[1], tz * X[0] - tx * X[2], tx * X[1] - ty * X[0]], e = K.ends[s > 0 ? 0 : 1], vx = e[0] - 0.014 * s - J[h * 3], vy = e[1] + 0.047 - J[h * 3 + 1], vz = e[2] - 0.004 - J[h * 3 + 2];
-    fIK(J, h - 2, px - X[0] * vx - Y[0] * vy - tx * vz, py - X[1] * vx - Y[1] * vy - ty * vz, pz - X[2] * vx - Y[2] * vy - tz * vz, s * 0.7, -0.9, -0.3); const o = h * 9; for (let i = 0; i < 3; i++) { _fR[o + i * 3] = X[i]; _fR[o + i * 3 + 1] = Y[i]; } _fR[o + 2] = tx; _fR[o + 5] = ty; _fR[o + 8] = tz; };
-  hold(1, slide(0.5, -0.75, 1.45)); hold(-1, slide(Math.PI - 0.5, Math.PI - 1.45, Math.PI + 0.75));
+  const hold = (s, a) => { const ca = Math.cos(a), sa = Math.sin(a), Q = _fP, sh = (s > 0 ? 5 : 8) * 3, at = [(wx + ca * R - DK.seat[0]) / S, (wy + sa * R * ct - DK.seat[1]) / S, (wz + sa * R * st - DK.seat[2]) / S], A = tubeAt(K, s, at, [-sa * s, ca * ct * s, ca * st * s], [at[0] - Q[sh] - s * 0.12, at[1] - Q[sh + 1] + 0.47, at[2] - Q[sh + 2]]); gripTo(J, s, A, A, 1, 1, s * 0.7, -0.9, -0.3); };
+  hold(1, slide(0.5, -0.75, 1.45)); hold(-1, slide(Math.PI - 0.5, Math.PI - 1.45, Math.PI + 0.75)); { const free = D.run > 0 && D.run < 1 ? 1 : rad; FOLK.hold[0] = 1.8; FOLK.hold[1] = 1.8 - 0.8 * smooth(0, 0.3, free); }   // closed round the rim
   if (D.run > 0 && D.run < 1) ioReach(J, -1, smooth(0, 0.16, D.run) * (1 - smooth(0.62, 0.95, D.run)), [0.17, 0.84, 0.25], S, -0.7, -0.8, -0.4, -0.5, 0.2);   // the key
   else if (rad > 0) radioArm(J, S, rad);
 }
@@ -207,11 +215,11 @@ function seatTurn(A, o0, x, y, z) {   // from the seat's own space into the worl
   const e = _dM.copy(DRIVE.mb).multiply(_dN.makeTranslation(x, y, z)).elements; for (let b = 0; b < 17; b++) { const o = o0 + b * 12, m = []; for (let i = 0; i < 12; i++) m.push(A[o + i]); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) A[o + r * 4 + c] = e[r] * m[c] + e[4 + r] * m[4 + c] + e[8 + r] * m[8 + c] + (c === 3 ? e[12 + r] : 0); }
 }
 function wadeAtWheel(t) {   // drawn among the others, then turned with the body of the car
-  riderDraw(t); const D = DRIVE, H = HERO, p = D.man; if (!p || !FOLK.on) return; FOLK.thin.value = H.view === 2 ? 0 : 1; const off = wrapA(CAM.yaw - Math.PI - D.yaw); D.manLook = lerp(D.manLook || 0, D.back && D.u < -0.4 ? -1.1 : H.view === 2 ? clamp(off, -1.2, 1.2) : clamp(off, -0.9, 0.9) * (Math.abs(off) < 1.7 ? 0.8 : 0) + 0.12 * Math.sin(t * 0.31) * Math.sin(t * 0.17), 1 - Math.exp(-H.dt * 5));
+  riderDraw(t); const D = DRIVE, H = HERO, p = D.man; if (!p || !FOLK.on) return; const eyes = H.view === 2 && !STORY.shot; FOLK.thin.value = eyes ? 0 : 1; const off = wrapA(CAM.yaw - Math.PI - D.yaw); D.manLook = lerp(D.manLook || 0, STORY.shot ? D.manTo ?? 0 : D.back && D.u < -0.4 ? -1.1 : H.view === 2 ? clamp(off, -1.2, 1.2) : clamp(off, -0.9, 0.9) * (Math.abs(off) < 1.7 ? 0.8 : 0) + 0.12 * Math.sin(t * 0.31) * Math.sin(t * 0.17), 1 - Math.exp(-H.dt * 5));
   if (D.act && !D.on) { const h = H.p; shadeSlope(h.x, h.z, h.y); layShade(h.x, h.y, h.z, H.yaw, 1.0, 0.9, 0.55); } carP(...DK.seat, p.pos); p.yaw = D.yaw; const row = D.row = FOLK.used; if (row >= FOLK.rows) return; drawFolk(p, t, p.pos.distanceToSquared(camera.position)); const K = FOLK.kinds[p.kind], A = FOLK.data, o0 = row * FOLK.W * 4; folkBones(A, K.J, o0, p.scale, 0, p.scale, 1, 0, 0, 0);
   seatTurn(A, o0, ...DK.seat); folkLegs(A, K, o0, p.scale);   // the folds of knees and elbows are read from the bones where they really are, so they come last
-  if (H.view === 2 && D.act) { const J = K.J, at = (b, r) => { const o = o0 + b * 12 + r * 4; return A[o] * J[b * 3] + A[o + 1] * J[b * 3 + 1] + A[o + 2] * J[b * 3 + 2] + A[o + 3]; }; for (let r = 0; r < 3; r++) { const l = at(6, r), q = at(9, r); for (let b = 0; b < 17; b++) { if (b === 6 || b === 7 || b === 9 || b === 10) continue; const o = o0 + b * 12 + r * 4; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = b === 8 ? q : l; } } }   // getting in or out: only his forearms; all the rest shrinks into the elbows, where nothing of it shows
-  else if (H.view === 2) for (let r = 0; r < 3; r++) { const o = o0 + 4 * 12 + r * 4, J = K.J; const x = A[o] * J[12] + A[o + 1] * J[13] + A[o + 2] * J[14] + A[o + 3]; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = x; }   // you look out of his head, so it is not in the way
+  if (eyes && D.act) { const J = K.J, at = (b, r) => { const o = o0 + b * 12 + r * 4; return A[o] * J[b * 3] + A[o + 1] * J[b * 3 + 1] + A[o + 2] * J[b * 3 + 2] + A[o + 3]; }; for (let r = 0; r < 3; r++) { const l = at(6, r), q = at(9, r); for (let b = 0; b < 17; b++) { if (b === 6 || b === 7 || b === 9 || b === 10) continue; const o = o0 + b * 12 + r * 4; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = b === 8 ? q : l; } } }   // getting in or out: only his forearms; all the rest shrinks into the elbows, where nothing of it shows
+  else if (eyes) for (let r = 0; r < 3; r++) { const o = o0 + 4 * 12 + r * 4, J = K.J; const x = A[o] * J[12] + A[o + 1] * J[13] + A[o + 2] * J[14] + A[o + 3]; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = x; }   // you look out of his head, so it is not in the way
 }
 
 // ---------------------------------------------------------------- the others make room for it

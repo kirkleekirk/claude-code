@@ -2,6 +2,7 @@
 // THE SOUNDS OF THE MISSIONS — storySound(what, place, k). Without a place it is right beside him. Anything longer than a moment returns { stop() }.
 //   'coin' a dime falls through a pay phone   'lift' the handset comes off its hook   'hang' and goes back   'wind' the wheel is wound (k: seconds)   'pulses' and runs back (k: how many)
 //   'ring' what he hears in the receiver while it rings elsewhere   'pick' a machine answers   'beep' and is ready   'gravel' one slow step   'pencil' on paper (k: seconds)
+//   'crank' a car window wound down   'squeak' small fingers on wet glass   'through' the car goes through her   'lampout' a street lamp's contactor lets go
 //   'tick' a tube going out   'relay' and coming on   'sway' the receiver on its cord   'cabdoor' the door of an old truck (k: 1 open, 0 shut)   'paper' the notebook closes   'breath' his
 // =====================================================================================
 function storySound(what, pos, k = 1) {
@@ -24,6 +25,10 @@ function storySound(what, pos, k = 1) {
   else if (what === 'sway') { hit(0, 1500 + 500 * r(), 7, 0.14 * k, 0.09, 'bandpass', 0.03); hit(0.05, 3000 + 600 * r(), 8, 0.07 * k, 0.06, 'bandpass', 0.02); }
   else if (what === 'cabdoor') { if (k) { hit(0, 1500, 2, 0.55, 0.03); hit(0.03, 420, 1, 0.8, 0.07); let at = 0.16; for (let i = 0; i < 22; i++) { at += 0.022 + 0.03 * r(); const f = 520 + 26 * i + 90 * r(); hit(at, f, 15, 0.7 * (1 - i / 30), 0.05); hit(at, f * 2.4, 10, 0.25, 0.03); } } else { hit(0, 190, 0.8, 1.6, 0.16); hit(0.004, 720, 0.8, 0.9, 0.1); hit(0.015, 2100, 1.2, 0.45, 0.05); hit(0.1, 1500, 4, 0.16, 0.1); tone(0, 92, 48, 0.5, 0.2); } }
   else if (what === 'paper') { for (let i = 0; i < 5; i++) hit(0.05 * i + 0.03 * r(), 2600 + 1600 * r(), 0.9, 0.12, 0.09, 'bandpass', 0.04); hit(0.3, 520, 0.9, 0.5, 0.05); }
+  else if (what === 'crank') { for (let i = 0; i < 9; i++) { const at = 0.02 + i * 0.115 + 0.02 * r(); hit(at, 640 + 90 * r(), 4, 0.5 * k, 0.05); hit(at + 0.05, 1500 + 300 * r(), 5, 0.2 * k, 0.03); tone(at, 330 + 40 * (i % 2), 300 + 40 * (i % 2), 0.018 * k, 0.1, 'triangle'); } hit(0.1, 2700, 1.4, 0.07 * k, 0.9, 'bandpass', 0.2); hit(1.1, 420, 1, 0.8 * k, 0.07); }
+  else if (what === 'squeak') { for (const [at, f, d] of [[0, 1150, 0.16], [0.2, 1420, 0.11], [0.36, 980, 0.2], [0.72, 1310, 0.09]]) { tone(at, f, f * 1.22, 0.03 * k, d, 'sawtooth', out, 0.03); hit(at, f * 2.1, 9, 0.16 * k, d, 'bandpass', 0.03); } }
+  else if (what === 'through') { hit(0, 210, 0.7, 2.4 * k, 1.0, 'lowpass', 0.03); tone(0, 74, 34, 0.75 * k, 1.1); hit(0.02, 3100, 0.5, 0.5 * k, 0.9, 'highpass', 0.05); hit(0.05, 900, 0.7, 0.5 * k, 1.5, 'bandpass', 0.25); for (let i = 0; i < 9; i++) hit(0.03 + 0.5 * r(), 4200 + 2600 * r(), 14, 0.16 * k, 0.05); }
+  else if (what === 'lampout') { hit(0, 240, 0.9, 1.9 * k, 0.13, 'lowpass', 0.002); hit(0.004, 1250, 2.2, 0.9 * k, 0.04); hit(0.03, 2900, 4, 0.35 * k, 0.03); tone(0, 118, 96, 0.4 * k, 0.32, 'triangle'); tone(0.02, 58, 40, 0.5 * k, 0.45); }
   else if (what === 'breath') { hit(0, 1350, 0.9, 0.12 * k, 0.75, 'bandpass', 0.35); hit(1.15, 820, 0.8, 0.17 * k, 1.1, 'bandpass', 0.22); hit(1.15, 2600, 0.8, 0.05 * k, 0.8, 'bandpass', 0.25); }
   return null;
 }

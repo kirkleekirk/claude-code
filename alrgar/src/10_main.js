@@ -59,7 +59,7 @@ function step(dt) {
   updateAudio(dt); clueStep(dt); nerveStep(dt); lawStep(dt); cardStep(); townStep(dt); strangerStep(dt); storyStep(dt); talkStep(dt); holdStep(dt); gameStep(dt);
 }
 function renderFrame(dt) {
-  renderReflection(); sightPicture();
+  renderReflection(); sightPicture(); rearDraw();
   composer.render(dt);
 }
 function loop(now) {

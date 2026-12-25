@@ -18,18 +18,29 @@ function wiperStep(dt) {
   const v = Math.max(0, D.u), k = smooth(9, 21, v); W.go = lerp(W.go, k, 1 - Math.exp(-dt * 1.5)); W.flow = (W.flow + dt * lerp(0.055, -0.3, W.go) * (0.35 + 0.65 * r)) % 1000; W.side = (W.side + dt * 0.02 * v) % 1000;   // water runs down the glass at rest and up it at speed
 }
 
-const DROPS = { on: false, rt: null, scene: null, mesh: null, u: null, warm: 2 };
+const DROPS = { on: false, rt: null, scene: null, mesh: null, u: null, warm: 2, print: null, open: false };   // print: a hand on the glass { pane, x, y, turn, size, k, run }: pane 0 windshield, 1 his window, -1 hers, 2 rear; k above 0 breath in the shape of a hand, below 0 a hand wiped out of the breath; run: how far the water has run down from it. open: his window is rolled down
 function buildDrops() {
   const Q = DASH.pane; if (!Q || DROPS.mesh) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Q.p, 3)); g.setAttribute('aG', new THREE.Float32BufferAttribute(Q.g, 2)); g.setAttribute('aK', new THREE.Float32BufferAttribute(Q.k, 1)); g.setIndex(Q.i);
   WIPES.tex = new THREE.DataTexture(WIPES.t, WIPES.N, 1, THREE.RedFormat, THREE.FloatType); WIPES.tex.minFilter = WIPES.tex.magFilter = THREE.NearestFilter; WIPES.tex.generateMipmaps = false; WIPES.tex.needsUpdate = true;
-  const u = DROPS.u = { tDepth: { value: null }, tWipe: { value: WIPES.tex }, uNoise: { value: TEX.noise }, uRes: { value: new THREE.Vector2(1, 1) }, uT: U.time, uRain: { value: 0 }, uWet: { value: 0 }, uFlow: { value: 0 }, uSide: { value: 0 }, uGo: { value: 0 }, uBreath: { value: 0 }, uNF: { value: new THREE.Vector2(0.1, 1000) } };
+  const u = DROPS.u = { tDepth: { value: null }, tWipe: { value: WIPES.tex }, uNoise: { value: TEX.noise }, uRes: { value: new THREE.Vector2(1, 1) }, uT: U.time, uRain: { value: 0 }, uWet: { value: 0 }, uFlow: { value: 0 }, uSide: { value: 0 }, uGo: { value: 0 }, uBreath: { value: 0 }, uHand: { value: new THREE.Vector4(0, 0, 0, 0.12) }, uHandK: { value: new THREE.Vector3(0, 0, 0) }, uOpen: { value: 0 }, uNF: { value: new THREE.Vector2(0.1, 1000) } };
   const P2 = WIPER.at.map((p) => `vec2( ${p[0].toFixed(4)}, ${p[1].toFixed(4)} )`), f = (x) => x.toFixed(4);
   const m = new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
     vertexShader: `attribute vec2 aG; attribute float aK; varying vec2 vG; varying float vK; varying vec4 vB;
       void main() { mat3 m = mat3( modelViewMatrix ); vec3 ax = abs( aK ) > 0.5 && aK < 1.5 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 ), ay = abs( aK ) < 0.5 ? vec3( 0.0, 0.54, - 0.84 ) : aK > 1.5 ? vec3( 0.0, 0.4, 0.92 ) : vec3( 0.0, 1.0, 0.0 );
         vB = vec4( ( m * ax ).xy, ( m * ay ).xy ); vG = aG; vK = aK; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
-    fragmentShader: `uniform sampler2D tDepth, tWipe, uNoise; uniform vec2 uRes, uNF; uniform float uT, uRain, uWet, uFlow, uSide, uGo, uBreath; varying vec2 vG; varying float vK; varying vec4 vB;
+    fragmentShader: `uniform sampler2D tDepth, tWipe, uNoise; uniform vec2 uRes, uNF; uniform float uT, uRain, uWet, uFlow, uSide, uGo, uBreath, uOpen; uniform vec4 uHand; uniform vec3 uHandK; varying vec2 vG; varying float vK; varying vec4 vB;
       vec2 off; float dark, since;
+      float seg( vec2 p, vec2 a, vec2 b, float r ) { vec2 q = p - a, d = b - a; return length( q - d * clamp( dot( q, d ) / dot( d, d ), 0.0, 1.0 ) ) - r; }
+      /* the print of a small hand: heel and pads touch, the hollow of the palm and the joints hardly do. Its height is 1 */
+      float handAt( vec2 g ) {
+        vec2 p = ( g - uHand.xy ) * vec2( vK > - 1.5 && vK < 0.5 ? - 1.0 : 1.0, 1.0 ); float c = cos( uHand.z ), s = sin( uHand.z ); p = vec2( c * p.x + s * p.y, c * p.y - s * p.x ) / uHand.w; if ( abs( p.x ) > 0.7 || p.y > 0.7 || p.y < - 2.6 ) return 0.0;
+        float n = texture2D( uNoise, p * 0.6 + 0.3 ).b - 0.5, fine = texture2D( uNoise, p * 3.1 ).g - 0.5, e = 0.03 + 0.03 * n;
+        float palm = min( seg( p, vec2( - 0.1, - 0.33 ), vec2( 0.11, - 0.32 ), 0.12 ), min( seg( p, vec2( - 0.17, - 0.02 ), vec2( 0.17, - 0.04 ), 0.085 ), seg( p, vec2( - 0.19, - 0.28 ), vec2( - 0.15, - 0.05 ), 0.085 ) ) ); palm = min( palm, seg( p, vec2( 0.17, - 0.28 ), vec2( 0.17, - 0.05 ), 0.07 ) );
+        float f = seg( p, vec2( - 0.2, 0.13 ), vec2( - 0.245, 0.37 ), 0.05 ); f = min( f, seg( p, vec2( - 0.07, 0.16 ), vec2( - 0.085, 0.48 ), 0.053 ) ); f = min( f, seg( p, vec2( 0.06, 0.15 ), vec2( 0.085, 0.43 ), 0.05 ) ); f = min( f, seg( p, vec2( 0.185, 0.09 ), vec2( 0.25, 0.3 ), 0.043 ) ); f = min( f, seg( p, vec2( - 0.3, - 0.17 ), vec2( - 0.45, 0.03 ), 0.055 ) );
+        float a = smoothstep( e, - 0.02, palm ) * ( 1.0 - 0.55 * smoothstep( 0.13, 0.0, length( ( p - vec2( 0.02, - 0.17 ) ) * vec2( 1.0, 0.9 ) ) ) ), b = smoothstep( e, - 0.02, f ) * ( 1.0 - 0.45 * smoothstep( 0.03, 0.0, abs( abs( p.y - 0.27 + 0.4 * abs( p.x ) ) - 0.06 ) ) );
+        float w = max( a, b ) * ( 0.86 + 0.5 * fine ), y = - 0.4 - p.y;   /* and the water that runs from it */
+        for ( int i = 0; i < 4; i ++ ) { float k = float( i ), x = - 0.17 + 0.115 * k + 0.02 * sin( p.y * 9.0 + k * 4.0 ), l = uHandK.z * ( 0.55 + 0.45 * fract( k * 0.618 + 0.4 ) ) * 2.0; if ( y > 0.0 && y < l ) w = max( w, 0.8 * smoothstep( 0.017, 0.006, abs( p.x - x ) ) * smoothstep( 0.0, 0.1, y ) ); if ( length( vec2( p.x - x, ( y - l ) * 0.7 ) ) < 0.022 * step( 0.02, l ) ) w = 1.0; }
+        return clamp( w, 0.0, 1.0 ); }
       vec3 h3( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yxz + 33.33 ); return fract( ( q.xxy + q.yzz ) * q.zyx ); }
       /* drops that fall, sit and shrink. One cell holds one drop at a time; each new one has its own place and size */
       void beads( vec2 g, float cell, float per, float dens, float bend, float s ) {
@@ -46,6 +57,7 @@ function buildDrops() {
         float x = clamp( ( a - ${f(WIPER.a0)} ) / ${f(WIPER.a1 - WIPER.a0)}, 0.0, 1.0 ) * 63.0, i = floor( x ); return max( 0.0, uT - max( texelFetch( tWipe, ivec2( int( i ), 0 ), 0 ).r, texelFetch( tWipe, ivec2( int( min( 63.0, i + 1.0 ) ), 0 ), 0 ).r ) ); }
       void main() {
         vec2 uv = gl_FragCoord.xy / uRes; float zs = texture2D( tDepth, uv ).r, zn = uNF.x, zf = uNF.y; if ( zs < gl_FragCoord.z - 2e-5 || zn * zf / ( zf - zs * ( zf - zn ) ) < zn * zf / ( zf - gl_FragCoord.z * ( zf - zn ) ) + ( abs( vK ) < 0.5 ? 0.075 : 0.0 ) ) discard;   /* the wheel, a hand, the dashboard are in front of the glass; the wipers lie on it */
+        if ( uOpen > 0.5 && vK > 0.5 && vK < 1.5 ) discard;
         off = vec2( 0.0 ); dark = 0.0; since = 1e3; bool front = abs( vK ) < 0.5; vec2 g = vG; float smear = 0.0, spd = mix( 0.055, 0.3, uGo );
         if ( front ) { float a = wiped( g, ${P2[0]} ), b = wiped( g, ${P2[1]} ); since = min( a, b ); vec2 c = a < b ? ${P2[0]} : ${P2[1]}; if ( since < 3.0 ) { float r = length( g - c ), t = atan( g.y - c.y, c.x - g.x ); smear = ( texture2D( uNoise, vec2( r * 9.0, t * 0.12 ) ).g - 0.5 ) * exp( - since * 3.5 ) + ( texture2D( uNoise, vec2( r * 31.0, t * 0.4 ) ).b - 0.5 ) * exp( - since * 5.0 ); } }
         float fresh = smoothstep( 0.0, 5.0, since ) * uWet, few = uWet * ( 0.25 + 0.75 * uRain );
@@ -55,15 +67,16 @@ function buildDrops() {
         else { runner( g, uFlow, 0.05, 1.0, 0.036, 0.4, 0.6 * dens * ( 1.0 - uGo ), 5.0 ); if ( uGo > 0.02 ) { off = off.yx; runner( vec2( g.y + g.x * 0.12, g.x ), uSide, 0.3, 1.0, 0.03, 0.4, 0.7 * dens * uGo, 9.0 ); off = off.yx; } }
         beads( g + 0.37, 0.0085, 2.6, 0.75 * few, 0.05, 11.0 ); beads( g, 0.0155, 3.4, 0.6 * few, 0.09, 1.0 ); beads( g + 0.71, 0.034, 5.0, 0.42 * few, 0.15, 7.0 );
         float br = uBreath * ( 0.75 + 0.5 * texture2D( uNoise, g * 1.7 ).b );
+        if ( abs( uHandK.y ) > 0.003 && abs( vK - uHandK.x ) < 0.5 ) { float w = handAt( g ); if ( uHandK.y > 0.0 ) { float veil = 0.24 * smoothstep( 1.25, 0.25, length( ( g - uHand.xy ) / uHand.w ) ); br = max( br, uHandK.y * max( w * 0.82, veil ) ); } else br *= 1.0 + uHandK.y * w * 0.94; }
         vec2 o = vec2( dot( off, vB.xz ), dot( off, vB.yw ) ); o = clamp( o / 0.16, - 1.0, 1.0 ); o = sign( o ) * sqrt( abs( o ) ); gl_FragColor = vec4( ( o * 127.0 + 128.0 ) / 255.0, clamp( dark, 0.0, 1.0 ), clamp( br, 0.0, 1.0 ) );
       }` });
   DROPS.mesh = new THREE.Mesh(g, m); DROPS.mesh.frustumCulled = false; DROPS.mesh.matrixAutoUpdate = false; DROPS.scene = new THREE.Scene(); DROPS.scene.matrixWorldAutoUpdate = false; DROPS.scene.add(DROPS.mesh); DROPS.rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 }
 const _drC = new THREE.Color();
 function dropsPass(r) {   // from FogLightPass, when the depth of the scene is known
-  const D = DRIVE, S = DROPS, u = gradePass?.uniforms; if (!u?.uDrops) return; if (!S.mesh) buildDrops(); const pane = STORY.cab > 0 ? STORY.pane : null, see = !!S.mesh && (D.inside || !!pane) && (WIPES.wet > 0.004 || S.u.uBreath.value > 0.004), on = see || (S.mesh && S.warm > 0); u.uDrops.value = see ? 1 : 0; u.tDrops.value = S.rt?.texture ?? null; if (!on) return;
+  const D = DRIVE, S = DROPS, u = gradePass?.uniforms; if (!u?.uDrops) return; if (!S.mesh) buildDrops(); const pane = STORY.cab > 0 ? STORY.pane : null, see = !!S.mesh && (D.inside || !!pane) && (WIPES.wet > 0.004 || S.u.uBreath.value > 0.004 || !!S.print), on = see || (S.mesh && S.warm > 0); u.uDrops.value = see ? 1 : 0; u.tDrops.value = S.rt?.texture ?? null; if (!on) return;
   const w = see ? sceneRT.width : 4, h = see ? sceneRT.height : 4; if (S.rt.width !== w || S.rt.height !== h) S.rt.setSize(w, h); if (!see) S.warm--;
-  const q = S.u; q.tDepth.value = sceneRT.depthTexture; q.uRes.value.set(w, h); q.uNF.value.set(camera.near, camera.far); q.uRain.value = STATE.rain; q.uWet.value = WIPES.wet; q.uFlow.value = WIPES.flow; q.uSide.value = WIPES.side; q.uGo.value = WIPES.go; S.geo ??= S.mesh.geometry; S.mesh.geometry = pane ? pane.geo : S.geo; S.mesh.matrixWorld.copy(pane ? pane.m : D.mb); u.uBreathC.value.setRGB(0.5, 0.53, 0.55).multiplyScalar(0.25 + 0.75 * (1 - LOOK.night));
+  const q = S.u; { const h = S.print; q.uOpen.value = S.open ? 1 : 0; if (h) { q.uHand.value.set(h.x, h.y, h.turn || 0, h.size || 0.12); q.uHandK.value.set(h.pane, h.k, h.run || 0); } else q.uHandK.value.y = 0; } q.tDepth.value = sceneRT.depthTexture; q.uRes.value.set(w, h); q.uNF.value.set(camera.near, camera.far); q.uRain.value = STATE.rain; q.uWet.value = WIPES.wet; q.uFlow.value = WIPES.flow; q.uSide.value = WIPES.side; q.uGo.value = WIPES.go; S.geo ??= S.mesh.geometry; S.mesh.geometry = pane ? pane.geo : S.geo; S.mesh.matrixWorld.copy(pane ? pane.m : D.mb); u.uBreathC.value.setRGB(0.5, 0.53, 0.55).multiplyScalar((0.25 + 0.75 * (1 - LOOK.night)) * (S.print?.lum ?? 1));
   const ac = r.autoClear, cc = r.getClearColor(_drC), ca = r.getClearAlpha(); r.autoClear = false; r.setRenderTarget(S.rt); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(S.scene, camera); r.setClearColor(cc, ca); r.autoClear = ac;
 }
 

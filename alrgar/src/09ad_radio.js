@@ -7,7 +7,7 @@
 // =====================================================================================
 const BANDS = [['Radio off', 0], ['88.1 The Hollow', 88.1], ['104.3 Clearwater', 104.3], ['Gus\u2019s tape', 0]];
 const ON_AIR = { dale: 'Dale Pruitt', merle: 'Merle', ruth: 'Caller', harold: 'Caller', carol: 'Caller', doris: 'Doris', announcer: 'Radio ad', shouter: 'Radio ad', cola: 'Radio ad', lorraine: 'Lorraine', olsen: 'Olsen', rook: 'Radio ad', june: 'June', realtor: 'Radio ad', joy: 'Clearwater', todd: 'Todd', girl: '\u2026', gus: 'Gus' };
-const RADIO = { band: 1, back: 1, tune: 88.1, fade: 0, sig: 1, hand: 0, deck: false, tape: 1, idle: 0, jolt: 0, st: [], raw: new Map(), bufs: new Map(), news: [], walk: 0, told: new Map(), heard: 0 };
+const RADIO = { band: 1, back: 1, tune: 88.1, fade: 0, sig: 1, hand: 0, deck: false, tape: 1, idle: 0, jolt: 0, st: [], raw: new Map(), bufs: new Map(), news: [], walk: 0, told: new Map(), heard: 0, show: [], cue: 0, duck: 0 };   // show: what a mission wants on the air next, before anything else. cue: where on Gus's tape it starts. duck 1: turned down while people talk
 const stationOf = (n) => (RADIO.st[n] ??= { n, cur: null, live: [], said: new Map(), step: 0, song: null, part: '', heard: false, off: -1 });
 
 // ---------------------------------------------------------------- what comes next
@@ -25,7 +25,11 @@ function hollowNews(st) {
   const h = STATE.hour, r = STATE.rain, L = [r > 0.8 ? 'K_W_STORM' : r > 0.12 ? 'K_W_RAIN' : 'K_W_DRY']; if (STATE.fogExtra > 0.35 && (h > 18 || h < 7)) L.push('K_W_FOG');
   if (h >= 5.5 && h < 23) L.push('K_N_BRIDGE', 'K_N_BECKY', 'K_N_FEST', 'K_N_TALL'); if (h >= 15 || h < 3) L.push('K_N_DOG'); if (h >= 9 && h < 15) L.push('K_SWAP'); return pickOld(st, L);
 }
+function radioNow(...items) {   // a mission's own programme, from this very moment
+  RADIO.show = items; const st = stationOf(1); if (AUDIO.ctx) stationOut(st); st.cur = null; st.hello = false; st.pos = 3; if (st.off >= 0) st.off = -1;
+}
 function hollowNext(st) {
+  if (RADIO.show.length) { st.part = dayPart(STATE.hour); return RADIO.show.shift(); }
   const h = STATE.hour, left = (h < 3 ? 3 - h : 27 - h) * (STATE.clockRun ? HOUR_SEC : 1e9), part = dayPart(h), c = st.cur; st.step += 0.01;
   if (h < 5.5 && (h >= 3 || st.off >= 0)) {   // off the air. A town that small has nobody to talk to at that hour, and still
     st.part = ''; if (st.off < 0) { st.off = 0; return talkOf('K_OFF'); } st.off++;
@@ -51,7 +55,7 @@ function clearNext(st) {   // they never sleep over there
   const h = STATE.hour; st.step += 0.01; if (!st.cur) { st.pos = 0; return talkOf(pickOld(st, ['F_BREATHE'])); } st.pos = (st.pos + 1) % 2; if (st.pos === 1) return { k: 'song', key: songAhead(st) };
   const L = ['F_BREATHE', 'F_LETGO', 'F_TODD', 'F_SPRINGS', 'F_MOUNTAIN', 'A_CLEAR']; if ((h > 11 && h < 14) || (h > 16.5 && h < 20)) L.push('F_CELERY'); if (h > 19.5 || h < 5) L.push('F_NAME'); return talkOf(pickOld(st, L));
 }
-function tapeNext(st) { st.pos = st.cur ? st.pos + 1 : 0; return [{ k: 'air', sec: 0.9 }, talkOf('T_GUS_03'), { k: 'steps', sec: 3.4 }, talkOf('T_GUS_04'), { k: 'air', sec: 1.6 }, { k: 'end', sec: 1 }][Math.min(5, st.pos)]; }
+function tapeNext(st) { st.pos = st.cur ? st.pos + 1 : RADIO.cue; RADIO.cue = 0; return [{ k: 'air', sec: 0.9 }, talkOf('T_GUS_03'), { k: 'steps', sec: 3.4 }, talkOf('T_GUS_04'), { k: 'air', sec: 1.6 }, { k: 'end', sec: 1 }][Math.min(5, st.pos)]; }
 const NEXT = [null, hollowNext, clearNext, tapeNext];
 function radioNews(ids, every = 0) { const t = RADIO.told.get(ids[0]) ?? -1e9, now = U.time.value; if (every && now - t < every) return; RADIO.told.set(ids[0], now); if (!RADIO.news.some((n) => n[0] === ids[0])) RADIO.news.push(ids); }
 
@@ -111,7 +115,7 @@ function radioSound(dt) {   // from updateAudio, about fifteen times a second
   const tape = R.band === 3, off = tape ? 0 : Math.abs(R.tune - BANDS[R.band][1]), there = tape ? R.tape < 0.02 : off < 0.12, st = stationOf(R.band), dead = R.band === 1 && st.off >= 0 && st.cur?.k === 'air'; if (there) stationStep(st, N, dt); else stationOut(st);
   R.jolt = Math.max(0, R.jolt - dt * 2.2); const sig = R.sig = tape ? 1 : radioReach() * (1 - R.fade), s = smooth(0.12, 0.72, sig) * (1 - 0.8 * R.jolt), crack = STATE.flash > 0.5 ? 0.5 : 0; R.heard = there && !dead ? s : 0;
   glide(N.sta.gain, there ? s : 0, 0.05); glide(N.top.frequency, lerp(1500, R.band === 2 ? 7200 : tape ? 4200 : 5200, sig), 0.1); glide(N.hiss.gain, tape ? (there ? 0.03 : 0) : there ? 0.012 * (R.band === 1 ? 1 : 0) + 0.3 * Math.pow(1 - sig, 1.5) + (dead ? 0.09 : 0) + crack * 0.4 : 0.3, 0.05); glide(N.spit.gain, tape ? 0 : there ? 0.5 * Math.pow(1 - sig, 1.2) * (0.5 + 0.5 * Math.sin(U.time.value * 2.3)) + crack + 0.4 * R.jolt : 0.25, 0.05);
-  glide(N.cone.frequency, D.inside ? 5200 : 3300, 0.1); glide(N.pwr.gain, LOUD_SET * (D.inside ? 1 : 0.72) * (D.horn ? 0.8 : 1), 0.08);
+  glide(N.cone.frequency, D.inside ? 5200 : 3300, 0.1); glide(N.pwr.gain, LOUD_SET * (D.inside ? 1 : 0.72) * (D.horn ? 0.8 : 1) * (1 - 0.86 * R.duck), 0.08);
 }
 function deckSound(goesIn) {   // a cassette pushed home, or thrown out again
   if (!audioOn()) return; const x = AUDIO.ctx, t = x.currentTime + 0.004, out = dsOut(0.5), puff = (at, f, q, a, len, type = 'bandpass') => { const z = tsNoise(x, len * 3), g = gn(0); g.gain.setValueAtTime(0.0001, t + at); g.gain.linearRampToValueAtTime(a, t + at + Math.min(0.02, len * 0.2)); g.gain.exponentialRampToValueAtTime(0.001, t + at + len); chain(z, bq(type, f, q), g, out); z.start(t + at); };

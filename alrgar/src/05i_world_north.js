@@ -334,7 +334,8 @@ function barricade(x, z, ang, w = 2.6, lamp = true) {
 function buildCheckpoint() {
   const M = northRoad('hwyMain'), q = M.S[Math.min(9, M.S.length - 1)], ang = Math.atan2(q.tx, q.tz), r = mulberry32(512);
   // sawhorses across both lanes, flares down the centre line toward the bridge, the cruiser angled across the eastbound lane
-  for (const off of [-2.5, 0.25, 3.0]) loosely(off < 0 ? 'shut' : 'stay', () => barricade(q.x - q.tz * off, q.z + q.tx * off, ang + (r() - 0.5) * 0.12));   // the one in the lane to the island goes away while the bridge is open
+  for (const off of [-2.5, 0.25, 3.0]) loosely(off < 1 ? 'shut' : 'stay', () => barricade(q.x - q.tz * off, q.z + q.tx * off, ang + (r() - 0.5) * 0.12));   // while the bridge is open the lane to the island is clear: the first is put away, the middle one pulled aside
+  loosely('lane', () => barricade(q.x - q.tz * 1.35 - q.tx * 1.7, q.z + q.tx * 1.35 - q.tz * 1.7, ang + 0.16));
   loosely('shut', () => { { const F = barricade(q.x - q.tz * 5.6 + q.tx * 1.2, q.z + q.tx * 5.6 + q.tz * 1.2, ang - 0.15, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('ROAD CLOSED', 'block', 3.8, '#f4f2ec', '#1a1a1a', 'BY ORDER OF THE SHERIFF')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
   { const F = barricade(q.x + q.tz * 5.4 + q.tx * 1.5, q.z - q.tx * 5.4 + q.tz * 1.5, ang + 0.12, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('BRIDGE CLOSED', 'block', 3.8, '#e07a20', '#1a1a1a', 'STORM · NO CROSSING')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
   });

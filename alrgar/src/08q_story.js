@@ -11,6 +11,7 @@
 //     { till: () => bool, sec }    wait for something, sec seconds at most
 //     { scene: [steps], end }      a cutscene: he stands still, no buttons, a second tap or Space skips it. end(skipped) sets the world to how it is afterwards, whichever way it ended
 //     { shot: { from, to, look, look2, lens, lens2, sec, ease, shake, tall } }   the camera, from here on (it does not wait). Places are [x, y, z], a Vector3 or a function; tall: other values for a phone held upright
+//       in: true   the camera is inside the Deacon (no glass in the way, rain on it, his whole head to be seen)   mirror: true   its rear-view mirror shows what is behind (08ed_mirror.js)
 //     { hand: sec }                the camera goes back to the player within sec seconds
 //     { black: 0 or 1, sec, go }   fade to black or out of it; go: true does not wait for it
 //     { card: [name, line], sec }  the name of the mission
@@ -26,7 +27,7 @@ const storyOnly = () => STORY.on && STORY.who !== 'wade';   // somebody else is 
 
 // ---------------------------------------------------------------- beginning, going on, leaving
 function storyClean() {   // nothing of the part before stays
-  const S = STORY; if (TALK.L) talkStop(); sceneOver(); S.run = []; S.cues = []; S.ticks = {}; S.wait = 0; S.hold = null; S.at = {}; S.shot = null; S.hushTo = S.hush = 0; S.cab = 0; S.cars = null; S.cast.length = 0; S.lamp = null; S.hide = false; S.wx = null; HERO.toward = null; goalSet(null); $('card').classList.remove('on'); for (const M of MISSIONS) M.clean?.();
+  const S = STORY; if (TALK.L) talkStop(); sceneOver(); S.run = []; S.cues = []; S.ticks = {}; S.wait = 0; S.hold = null; S.at = {}; S.shot = null; S.hushTo = S.hush = 0; S.cab = 0; S.cars = null; S.cast.length = 0; S.lamp = null; S.hide = false; S.wx = null; S.stay = ''; DRIVE.auto = null; DRIVE.manTo = 0; if (DRIVE.man) DRIVE.man.gaze = DRIVE.man.mood = null; creditOff(); HERO.toward = null; goalSet(null); $('card').classList.remove('on'); for (const M of MISSIONS) M.clean?.();
 }
 function storyGo(m, part = 0, flow = false) {   // flow: straight from the part before, so the world is already as it should be
   const S = STORY, M = MISSIONS[m]; if (!M) return storyHalt(true); if (!flow) { storyClean(); lookStop(); if (DRIVE.on || DRIVE.act) driveQuit(); if (HP.by) heldEnd(); drownClear(); }
@@ -42,7 +43,7 @@ function storyNext() {   // the part is over
   M.done?.(); GAME.story.done = Math.max(GAME.story.done, S.m + 1); if (S.m + 1 < MISSIONS.length) storyGo(S.m + 1, 0, !MISSIONS[S.m + 1].cut); else storyHalt(true);
 }
 function storyHalt(free = true) {   // out of the story, and the island is his
-  const S = STORY; if (!S.on && !S.scene) return; storyClean(); S.on = false; S.m = -1; S.blackTo = 0; S.blackV = 1; document.body.classList.remove('story', 'other'); playAs('wade'); S.who = 'wade'; LAW.hush = false; DROWN.wild = true; if (free) { GAME.story.at = -1; GAME.story.part = 0; STATE.clockRun = true; saveGame('check'); } syncUI();
+  const S = STORY; if (!S.on && !S.scene) return; storyClean(); S.on = false; S.m = -1; S.blackTo = 0; S.blackV = 1; document.body.classList.remove('story', 'other', 'away'); S.away = false; playAs('wade'); S.who = 'wade'; LAW.hush = false; DROWN.wild = true; if (free) { GAME.story.at = -1; GAME.story.part = 0; STATE.clockRun = true; saveGame('check'); } syncUI();
 }
 function storyRetry() { const S = STORY; if (!S.on || !S.snap) return false; const g = JSON.parse(S.snap); for (const k of Object.keys(GAME)) if (g[k] !== undefined) GAME[k] = g[k]; HP.out = 0; HP.fall = 0; gunGone(); takenAway(); ledgerStale(); storyGo(GAME.story.at, GAME.story.part); return true; }   // he went down: back to the checkpoint with what he had there
 function storyJump(m) {   // the debug menu: as if everything before it had been played
@@ -64,7 +65,7 @@ function playAs(who) { const b = HERO.body, c = CAST_ME[who]; if (!b || !c) retu
 function storyStep(dt) {   // from step, just before the talking
   blackStep(dt); const S = STORY; if (!S.on || TITLE.on) return; S.st += dt; hushStep(dt); if (S.skip > 0) { S.skip -= dt; if (S.skip <= 0) skipAway(); }
   if (S.drift && !S.scene) STATE.hour = Math.min(S.till, STATE.hour + S.drift * dt / 60); if (S.wx) { const w = S.wx, k = Math.min(1, dt / w.left); STATE.rain += (w.rain - STATE.rain) * k; STATE.fogExtra += (w.fog - STATE.fogExtra) * k; if ((w.left -= dt) <= 0) S.wx = null; }
-  for (const k of Object.keys(S.ticks)) S.ticks[k]?.(dt); if (!S.on) return;
+  for (const k of Object.keys(S.ticks)) S.ticks[k]?.(dt); if (!S.on) return; if (S.away !== !!S.stay) document.body.classList.toggle('away', S.away = !!S.stay);
   for (let i = 0; i < S.cues.length; i++) { const c = S.cues[i]; if ((c[0] -= dt) <= 0) { S.cues.splice(i--, 1); storyDo(c[1], true); if (!S.on) return; } }
   if (S.goal) goalStep(dt); if (S.wait > 0) { S.wait -= dt; if (S.wait > 0) return; } if (S.hold) { if (!S.hold(dt)) return; S.hold = null; }
   for (let n = 0; n < 60 && S.on; n++) {
@@ -115,7 +116,7 @@ function skipAway() { STORY.skip = 0; $('skip').classList.remove('on'); document
 function sceneKeys(e) {   // true: the key was meant for the scene
   if (!STORY.scene || e.type !== 'keydown') return false; if (e.code === 'Escape' || e.code === 'Backquote') return false; if (TALK.ask) return false; if (!e.repeat && ['Space', 'Enter', 'KeyE', 'NumpadEnter'].includes(e.code)) sceneSkip(); return true;
 }
-function handBack(sec = 0) { const S = STORY; if (!S.shot) return; S.shot = null; if (sec > 0) camFrom(sec); HERO.snap = true; }
+function handBack(sec = 0) { const S = STORY; if (!S.shot) return; if (DRIVE.on && (HERO.view === 2) !== !!S.shot.in) sec = 0; S.shot = null; if (sec > 0) camFrom(sec); HERO.snap = true; }
 
 // ---------------------------------------------------------------- the camera of a scene: laid over the player's own, which goes on working underneath
 const _syA = new THREE.Vector3(), _syB = new THREE.Vector3(), _syE = new THREE.Euler();
@@ -139,6 +140,9 @@ const actor = (o) => Object.assign({ kind: 'wade', pos: new THREE.Vector3(), yaw
 function blackPut(k) { const S = STORY; S.black = S.blackTo = k; $('black').style.opacity = k; $('black').style.display = k > 0 ? 'block' : 'none'; document.body.classList.toggle('blackout', k > 0.4); }
 function blackStep(dt) { const S = STORY; if (S.black === S.blackTo && S.blackSeen === S.black) return; const d = S.blackTo - S.black; S.black = Math.abs(d) <= S.blackV * dt ? S.blackTo : S.black + Math.sign(d) * S.blackV * dt; S.blackSeen = S.black; const el = $('black'); el.style.opacity = S.black.toFixed(3); el.style.display = S.black > 0 ? 'block' : 'none'; document.body.classList.toggle('blackout', S.black > 0.4); }
 function cardShow([name, line], sec) { const el = $('card'); $('cardName').textContent = name || ''; $('cardLine').textContent = line || ''; el.classList.toggle('bare', !name); el.classList.add('on'); STORY.cues.push([sec, () => $('card').classList.remove('on'), true]); }
+function creditShow(small, big, right = false, sec = 4.2) { const el = $('credit'); $('creditSmall').textContent = small; $('creditBig').textContent = big; el.classList.toggle('right', right); el.classList.add('on'); document.body.classList.add('credits'); clearTimeout(creditShow.t); creditShow.t = setTimeout(creditGone, sec * 1000); }   // the opening credits, over the drive
+function creditGone() { $('credit').classList.remove('on'); document.body.classList.remove('credits'); }
+function creditOff() { clearTimeout(creditShow.t); creditGone(); $('bigTitle').classList.remove('on'); }
 function hushStep(dt) { const S = STORY; S.hush += clamp(S.hushTo - S.hush, -dt / 1.6, dt / 0.12); }   // hush 1: everything but the rain has stopped. It goes at once and comes back slowly
 function buildStory() {   // the last of the building
   MARKS.list.push({ id: 'story', get sign() { return STORY.goal?.sign || 'A'; }, at: goalPlace, on: () => !!STORY.goal?.at && !STORY.scene, get up() { return STORY.goal?.up ?? 2.15; }, goal: true }); for (const M of MISSIONS) M.build?.();
