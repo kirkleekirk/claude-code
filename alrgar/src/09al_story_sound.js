@@ -3,10 +3,11 @@
 //   'coin' a dime falls through a pay phone   'lift' the handset comes off its hook   'hang' and goes back   'wind' the wheel is wound (k: seconds)   'pulses' and runs back (k: how many)
 //   'ring' what he hears in the receiver while it rings elsewhere   'pick' a machine answers   'beep' and is ready   'gravel' one slow step   'pencil' on paper (k: seconds)
 //   'crank' a car window wound down   'squeak' small fingers on wet glass   'through' the car goes through her   'lampout' a street lamp's contactor lets go
+//   'crunch' a bite of celery   'pour' coffee into a cup (k: seconds)   'slide' something pushed over formica (k: seconds)   'fork' on a plate   'boot' one step in a silent room   'bills' laid on the counter   'set' a cup put down   'sip'
 //   'tick' a tube going out   'relay' and coming on   'sway' the receiver on its cord   'cabdoor' the door of an old truck (k: 1 open, 0 shut)   'paper' the notebook closes   'breath' his
 // =====================================================================================
 function storySound(what, pos, k = 1) {
-  if (!audioOn()) return null; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.004, r = Math.random, out = pos ? voiceAt(pos, 1.5) : nearOut(1);
+  if (!audioOn()) return null; const ctx = AUDIO.ctx, t = ctx.currentTime + 0.004, r = Math.random, near = { pour: 3.4, crunch: 3, slide: 2.6, fork: 2.6, boot: 2.2, bills: 2.4, set: 2, relay: 1 }[what] || 1, out = pos ? voiceAt(pos, 1.5 * near) : nearOut(near);
   const hit = (at, f, q, v, d, type = 'bandpass', up = 0.002, to = out) => { const z = tsNoise(ctx, d + up + 0.03), g = gn(0); g.gain.setValueAtTime(0.0001, t + at); g.gain.linearRampToValueAtTime(v, t + at + up); g.gain.exponentialRampToValueAtTime(0.0008, t + at + up + d); chain(z, bq(type, f, q), g, to); z.start(t + at); };
   const tone = (at, f0, f1, v, d, type = 'sine', to = out, up = 0.003) => { const o = ctx.createOscillator(), g = gn(0); o.type = type; o.frequency.setValueAtTime(f0, t + at); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + at + d); g.gain.setValueAtTime(0.0001, t + at); g.gain.linearRampToValueAtTime(v, t + at + up); g.gain.exponentialRampToValueAtTime(0.0006, t + at + d); chain(o, g, to); o.start(t + at); o.stop(t + at + d + 0.03); return o; };
   const line = () => { const a = bq('highpass', 380, 0.7), b = bq('lowpass', 2900, 0.8), g = gn(0.5); chain(a, b, g, out); return a; };   // through the receiver
@@ -29,6 +30,14 @@ function storySound(what, pos, k = 1) {
   else if (what === 'squeak') { for (const [at, f, d] of [[0, 1150, 0.16], [0.2, 1420, 0.11], [0.36, 980, 0.2], [0.72, 1310, 0.09]]) { tone(at, f, f * 1.22, 0.03 * k, d, 'sawtooth', out, 0.03); hit(at, f * 2.1, 9, 0.16 * k, d, 'bandpass', 0.03); } }
   else if (what === 'through') { hit(0, 210, 0.7, 2.4 * k, 1.0, 'lowpass', 0.03); tone(0, 74, 34, 0.75 * k, 1.1); hit(0.02, 3100, 0.5, 0.5 * k, 0.9, 'highpass', 0.05); hit(0.05, 900, 0.7, 0.5 * k, 1.5, 'bandpass', 0.25); for (let i = 0; i < 9; i++) hit(0.03 + 0.5 * r(), 4200 + 2600 * r(), 14, 0.16 * k, 0.05); }
   else if (what === 'lampout') { hit(0, 240, 0.9, 1.9 * k, 0.13, 'lowpass', 0.002); hit(0.004, 1250, 2.2, 0.9 * k, 0.04); hit(0.03, 2900, 4, 0.35 * k, 0.03); tone(0, 118, 96, 0.4 * k, 0.32, 'triangle'); tone(0.02, 58, 40, 0.5 * k, 0.45); }
+  else if (what === 'crunch') { for (let i = 0; i < 9; i++) { const at = i < 3 ? 0.007 * i : 0.05 + 0.26 * r(); hit(at, 1700 + 2600 * r(), 1.6 + 2 * r(), (i < 3 ? 1.5 : 0.5 * r() + 0.2) * k, 0.012 + 0.02 * r()); } hit(0, 480, 1, 0.9 * k, 0.05); hit(0.006, 5200, 0.8, 0.7 * k, 0.03, 'highpass'); for (let i = 0; i < 3; i++) hit(0.62 + 0.36 * i, 1300 + 500 * r(), 1.2, 0.22 * k, 0.05); }
+  else if (what === 'pour') { hit(0, 900, 0.9, 0.16, k, 'bandpass', 0.12); const n = Math.round(k * 22); for (let i = 0; i < n; i++) { const u = i / n, at = u * k + 0.03 * r(); tone(at, 420 + 560 * u + 160 * r(), 560 + 640 * u + 200 * r(), 0.035 + 0.03 * r(), 0.035 + 0.02 * r()); } hit(0.05, 2600, 0.7, 0.07, k * 0.9, 'bandpass', 0.2); }
+  else if (what === 'slide') { hit(0, 1250, 0.7, 0.2, k, 'bandpass', k * 0.4); hit(0, 3600, 1, 0.08, k * 0.9, 'bandpass', k * 0.4); for (let i = 0; i < 5; i++) hit(k * r(), 2300 + 900 * r(), 6, 0.06, 0.02); hit(k, 900, 1.4, 0.16, 0.03); }
+  else if (what === 'fork') { for (const [at, v] of [[0, 1], [0.12, 0.45]]) { for (const [f, a] of [[2380, 0.09], [4120, 0.06], [6350, 0.03]]) tone(at, f, f * 0.998, a * v * k, 0.3); hit(at, 3300, 3, 0.3 * v * k, 0.02); } hit(0.2, 700, 1.2, 0.18 * k, 0.09, 'bandpass', 0.03); }
+  else if (what === 'boot') { hit(0, 105, 0.8, 1.5 * k, 0.09, 'lowpass', 0.004); hit(0, 620, 0.9, 0.5 * k, 0.045); hit(0.075 + 0.02 * r(), 1500, 1, 0.22 * k, 0.05); if (r() < 0.45) hit(0.05, 900 + 300 * r(), 9, 0.12 * k, 0.1, 'bandpass', 0.03); hit(0.03, 4300, 7, 0.035 * k, 0.09); }   // leather, a loose tile, and the keys on his belt
+  else if (what === 'bills') { for (let i = 0; i < 6; i++) hit(0.045 * i + 0.03 * r(), 3400 + 1800 * r(), 0.8, 0.15 * k, 0.05, 'bandpass', 0.015); hit(0.34, 640, 0.9, 0.35 * k, 0.05); }
+  else if (what === 'set') { hit(0, 1600, 1.4, 0.45 * k, 0.03); tone(0, 1240, 1236, 0.09 * k, 0.14); tone(0, 2890, 2880, 0.045 * k, 0.08); hit(0.002, 300, 1, 0.4 * k, 0.04); }
+  else if (what === 'sip') sipSound();
   else if (what === 'breath') { hit(0, 1350, 0.9, 0.12 * k, 0.75, 'bandpass', 0.35); hit(1.15, 820, 0.8, 0.17 * k, 1.1, 'bandpass', 0.22); hit(1.15, 2600, 0.8, 0.05 * k, 0.8, 'bandpass', 0.25); }
   return null;
 }

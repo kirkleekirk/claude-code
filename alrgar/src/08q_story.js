@@ -16,10 +16,10 @@
 //     { black: 0 or 1, sec, go }   fade to black or out of it; go: true does not wait for it
 //     { card: [name, line], sec }  the name of the mission
 //     { cue: [[sec, step], …] }    things that happen meanwhile, counted from now
-//     { check: 'part' }            not needed inside a part: parts save by themselves
+//     { mark: (skipped) => { … } } a place inside a scene where skipping stops: whoever skips lands here, mark(true) sets the stage for it (a choice nobody may miss)
 //   storyGo(m, part) starts anywhere, storyRetry() goes back to the last checkpoint, storyHalt() leaves the story.
 // =====================================================================================
-const STORY = { on: false, m: -1, part: 0, who: 'wade', run: [], wait: 0, hold: null, cues: [], ticks: {}, at: {}, goal: null, scene: null, shot: null, st: 0, kept: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 55, view: 0, black: 0, blackTo: 0, blackV: 1, hush: 0, hushTo: 0, cab: 0, cars: null, cast: [], snap: null, skip: 0, drift: 0, till: 24, wx: null, name: '' };
+const STORY = { on: false, m: -1, part: 0, who: 'wade', run: [], wait: 0, hold: null, cues: [], ticks: {}, at: {}, goal: null, scene: null, shot: null, st: 0, kept: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 55, view: 0, black: 0, blackTo: 0, blackV: 1, hush: 0, hushTo: 0, cab: 0, cars: null, cast: [], things: {}, snap: null, skip: 0, drift: 0, till: 24, wx: null, name: '' };
 const MISSIONS = [];
 function newStory() { return { at: -1, part: 0, done: 0, picks: {} }; }   // at: the mission that is on, -1: none. done: how many are behind him. picks: what he answered
 const missionNow = () => (STORY.on ? MISSIONS[STORY.m] : null), storyPast = (id) => GAME.story.done > MISSIONS.findIndex((m) => m.id === id);
@@ -27,7 +27,7 @@ const storyOnly = () => STORY.on && STORY.who !== 'wade';   // somebody else is 
 
 // ---------------------------------------------------------------- beginning, going on, leaving
 function storyClean() {   // nothing of the part before stays
-  const S = STORY; if (TALK.L) talkStop(); sceneOver(); S.run = []; S.cues = []; S.ticks = {}; S.wait = 0; S.hold = null; S.at = {}; S.shot = null; S.hushTo = S.hush = 0; S.cab = 0; S.cars = null; S.cast.length = 0; S.lamp = null; S.hide = false; S.wx = null; S.stay = ''; DRIVE.auto = null; DRIVE.manTo = 0; if (DRIVE.man) DRIVE.man.gaze = DRIVE.man.mood = null; creditOff(); if (SCORE.id) scoreOut(0.8); HERO.toward = null; goalSet(null); $('card').classList.remove('on'); for (const M of MISSIONS) M.clean?.();
+  const S = STORY; if (TALK.L) talkStop(); sceneOver(); S.run = []; S.cues = []; S.ticks = {}; S.wait = 0; S.hold = null; S.at = {}; S.shot = null; S.hushTo = S.hush = 0; S.cab = 0; S.cars = null; S.cast.length = 0; S.things = {}; S.lamp = null; S.hide = false; S.wx = null; S.stay = ''; DRIVE.auto = null; DRIVE.manTo = 0; if (DRIVE.man) DRIVE.man.gaze = DRIVE.man.mood = null; creditOff(); if (SCORE.id) scoreOut(0.8); HERO.toward = null; goalSet(null); $('card').classList.remove('on'); for (const M of MISSIONS) M.clean?.();
 }
 function storyGo(m, part = 0, flow = false) {   // flow: straight from the part before, so the world is already as it should be
   const S = STORY, M = MISSIONS[m]; if (!M) return storyHalt(true); if (!flow) { storyClean(); lookStop(); if (DRIVE.on || DRIVE.act) driveQuit(); if (HP.by) heldEnd(); drownClear(); }
@@ -65,7 +65,7 @@ function playAs(who) { const b = HERO.body, c = CAST_ME[who]; if (!b || !c) retu
 function storyStep(dt) {   // from step, just before the talking
   blackStep(dt); const S = STORY; if (!S.on || TITLE.on) return; S.st += dt; hushStep(dt); if (S.skip > 0) { S.skip -= dt; if (S.skip <= 0) skipAway(); }
   if (S.drift && !S.scene) STATE.hour = Math.min(S.till, STATE.hour + S.drift * dt / 60); if (S.wx) { const w = S.wx, k = Math.min(1, dt / w.left); STATE.rain += (w.rain - STATE.rain) * k; STATE.fogExtra += (w.fog - STATE.fogExtra) * k; if ((w.left -= dt) <= 0) S.wx = null; }
-  for (const k of Object.keys(S.ticks)) S.ticks[k]?.(dt); if (!S.on) return; if (S.away !== !!S.stay) document.body.classList.toggle('away', S.away = !!S.stay);
+  for (const k of Object.keys(S.ticks)) S.ticks[k]?.(dt); if (!S.on) return; for (const a of S.cast) if (a.way) wayGo(a, dt); if (S.away !== !!S.stay) document.body.classList.toggle('away', S.away = !!S.stay);
   for (let i = 0; i < S.cues.length; i++) { const c = S.cues[i]; if ((c[0] -= dt) <= 0) { S.cues.splice(i--, 1); storyDo(c[1], true); if (!S.on) return; } }
   if (S.goal) goalStep(dt); if (S.wait > 0) { S.wait -= dt; if (S.wait > 0) return; } if (S.hold) { if (!S.hold(dt)) return; S.hold = null; }
   for (let n = 0; n < 60 && S.on; n++) {
@@ -79,6 +79,7 @@ function storyDo(s, aside = false, F = null) {   // aside: a cue, which must not
   if (typeof s === 'function') { const q = s(); if (Array.isArray(q) && F) F.L.splice(F.i + 1, 0, ...q); return; }
   if (spoken(s)) { const L = [s]; while (F && F.i + 1 < F.L.length && (spoken(F.L[F.i + 1]) || typeof F.L[F.i + 1] === 'number')) L.push(F.L[++F.i]); let over = false; talk(L, { at: S.at, end: () => { over = true; } }); if (!aside) S.hold = () => over || !TALK.L; return; }
   if (s.at && !s.goal && s.goal !== '') Object.assign(S.at, s.at);
+  if (s.mark) { s.mark(false); return; }
   if (s.goal !== undefined) { goalSet(s.goal ? s : null); if (s.till && !aside) { let t = s.sec ?? 1e9; S.hold = (dt) => { if (!s.till() && (t -= dt) > 0) return false; if (!s.keep) goalSet(null); return true; }; } return; }
   if (s.till) { let t = s.sec ?? 1e9; S.hold = (dt) => s.till() || (t -= dt) <= 0; return; }
   if (s.scene) { sceneBegin(s); S.run.push({ L: s.scene.slice(), i: -1, scene: s }); return; }
@@ -110,7 +111,9 @@ function sceneOver() {   // back in the player's hands
 }
 function sceneSkip() {   // the first tap asks, the second does it
   const S = STORY; if (!S.scene || S.scene.noskip || S.st < 0.6) return false; if (S.skip <= 0) { S.skip = 3.2; $('skip').textContent = IS_TOUCH ? 'Tap again to skip' : PAD.on ? 'Press again to skip' : 'Space again to skip'; $('skip').classList.add('on'); document.body.classList.add('skipping'); return true; }
-  const at = S.run.findIndex((f) => f.scene); if (at < 0) return false; const s = S.run[at].scene; S.run.length = at; S.cues = []; S.wait = 0; S.hold = null; if (TALK.L) talkStop(); blackPut(1); S.shot = null; S.hushTo = 0; sceneOver(); s.end?.(true); if (S.on && S.blackTo === 1 && !s.dark) { S.blackTo = 0; S.blackV = 1 / 0.7; } return true;
+  const at = S.run.findIndex((f) => f.scene); if (at < 0) return false; const f = S.run[at], s = f.scene, m = f.L.findIndex((q, i) => i > f.i && q && q.mark);
+  if (m >= 0) { S.run.length = at + 1; f.i = m; S.cues = []; S.wait = 0; S.hold = null; if (TALK.L) talkStop(); blackPut(1); $('card').classList.remove('on'); S.hush = S.hushTo = 0; S.st = 0; skipAway(); f.L[m].mark(true); S.blackTo = 0; S.blackV = 1 / 0.6; return true; }
+  S.run.length = at; S.cues = []; S.wait = 0; S.hold = null; if (TALK.L) talkStop(); blackPut(1); S.shot = null; S.hushTo = 0; sceneOver(); s.end?.(true); if (S.on && S.blackTo === 1 && !s.dark) { S.blackTo = 0; S.blackV = 1 / 0.7; } return true;
 }
 function skipAway() { STORY.skip = 0; $('skip').classList.remove('on'); document.body.classList.remove('skipping'); }
 function sceneKeys(e) {   // true: the key was meant for the scene
@@ -129,10 +132,11 @@ function storyShot(dt) {   // after everything has moved
   spot3(s.from, _syA); if (s.to) _syA.lerp(spot3(s.to, _syB), e); camera.position.copy(_syA); spot3(s.look, _syB); if (s.look2) { const x = _syB.x, y = _syB.y, z = _syB.z; spot3(s.look2, _syB); _syB.set(lerp(x, _syB.x, e), lerp(y, _syB.y, e), lerp(z, _syB.z, e)); }
   const y = lookAtYP(camera.position, _syB), h = s.shake ?? 1, w = (n, o) => Math.sin(t * n + o) * 0.6 + Math.sin(t * n * 2.17 + o * 1.7) * 0.4; camera.rotation.copy(_syE.set(y.pitch + 0.0016 * h * w(0.71, 1), y.yaw + 0.0019 * h * w(0.53, 4), (s.roll || 0) + 0.001 * h * w(0.43, 2), 'YXZ')); camera.fov = lensFor(lerp(s.lens ?? 40, s.lens2 ?? s.lens ?? 40, e)); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); s.with?.(s.t, dt); if (S.lamp) { HERO.hand.copy(S.lamp.p); HERO.beam.copy(S.lamp.d); } if (flashOn) { torchFrom(); if (S.lamp) flashlight.intensity *= S.lamp.k ?? 1; }
 }
-// whoever only plays in a scene: { kind, pos, yaw, scale, tint, pose, hatKind, hat, gaze, mood, on }. Put them into STORY.cast; they are gone with the part
+// whoever only plays in a scene: { kind, pos, yaw, scale, tint, pose, hatKind, hat, gaze, mood, on, after(row, t) }. Things that lie about in it: STORY.things (08qc_acting.js). Put them into STORY.cast; they are gone with the part
 function storyDraw(t) {   // from updatePeople
   const S = STORY; if (S.shot) { FOLK.thin.value = 0; S.thin = true; } else if (S.thin) { FOLK.thin.value = 1; S.thin = false; }
-  for (const a of S.cast) { if (a.on === false || typeof a.on === 'function' && !a.on()) continue; drawFolk(a, t, a.pos.distanceToSquared(camera.position)); a.after?.(FOLK.used - 1, t); }
+  for (const a of S.cast) { if (a.on === false || typeof a.on === 'function' && !a.on()) continue; drawFolk(a, t, a.pos.distanceToSquared(camera.position)); }
+  for (const k in S.things) { const q = S.things[k]; if (q) FOLK.prop(q.name, q.m); }
 }
 const actor = (o) => Object.assign({ kind: 'wade', pos: new THREE.Vector3(), yaw: 0, scale: 1, phase: 0, seedA: 0.5, still: true, mode: 'idle', look: 0, hat: null, hatKind: null }, o);
 

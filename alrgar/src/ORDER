@@ -111,6 +111,8 @@
 08q_story.js
 08qa_p0.js
 08qb_p1.js
+08qc_acting.js
+08qd_p2.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js
@@ -126,6 +128,7 @@
 09ak_salt_sound.js
 09al_story_sound.js
 09am_score.js
+09an_jukebox.js
 09b_audit.js
 10_main.js
 99_tail.html

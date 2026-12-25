@@ -10,7 +10,7 @@ ALRGAR is a third-person open-world horror survival game, pitched as "what if Ro
 - **Deliverable:** one self-contained HTML file, `dist/alrgar.html`. Three.js **0.187.0** is pinned in an import map and loaded from jsDelivr; the fonts come from `@fontsource` on jsDelivr. Geometry and sound are made in code. Textures, people and the rooms behind windows come from free scans (`assets/`, credits in `assets/CREDITS.md`) that `build.sh` packs into the file at the `@assets` line of `src/ORDER`; every one has a procedural fallback.
 - **Design bible:** `docs/MASTER_PROMPT.md` has the full plan: map, story, prologue missions P0 to P5, audio list, technical rules and quality gates. Read it before any story or mission work.
 - **The look is priority one.** Match the three images in `docs/reference/`: the neon diner at night, the rainy main street and the highway under bare trees.
-- **Phase:** D ("Prologue"). Phase C ("Systems") is built. Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel), the Drowned with health and breath, Second Sight, the menu with its settings, the debug menu, the Deacon's trunk with everything he can take against the dead, Rook's counter where he buys more, Suspicion (deputy Haskett in the cruiser, Sheriff Tallman at three stars, talking with answers to choose, breaking into Rook's at night), Trust with three strangers' cases, chance meetings, sightings, and salt lines. Phase D: the frame for missions (`08q_story.js`) and P0 Long Distance (`08qa_p0.js`) are built; next P1 to P5 in the order of `docs/MASTER_PROMPT.md`.
+- **Phase:** D ("Prologue"). Phase C ("Systems") is built. Phase A ("World Look") is built and praised, phase B ("Player and car") is done. You play as Wade Calloway in third person (`08a_player.js`) and drive his 1967 Marlowe Deacon (`08e_deacon.js`). Its cabin, wipers, rain on the glass, tyre spray, sounds, door, dents, radio and tape deck are in. Phase C has the Ledger with its clues, the map, the things he carries, sleeping and saves, Nerve with the flashlight battery, coffee and cigarettes, and the guns (Gus's double from the footlocker in his cabin, revolver, flare gun, machete, weapon wheel), the Drowned with health and breath, Second Sight, the menu with its settings, the debug menu, the Deacon's trunk with everything he can take against the dead, Rook's counter where he buys more, Suspicion (deputy Haskett in the cruiser, Sheriff Tallman at three stars, talking with answers to choose, breaking into Rook's at night), Trust with three strangers' cases, chance meetings, sightings, and salt lines. Phase D: the frame for missions (`08q_story.js`) P0 Long Distance (`08qa_p0.js`), P1 Coast Road (`08qb_p1.js`) and P2 Bottomless Cup (`08qd_p2.js`) are built; next P3 to P5 in the order of `docs/MASTER_PROMPT.md`.
 
 ## Working with Shneegle (important)
 
@@ -236,6 +236,12 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `08og_salt.js` | **Salt lines.** `SALT.L` are the lines there are, `SALTAT` doors and sills (`GAME.salted[id]`), `saltAll()`: the cabin is shut. `saltBar(…)` is the line somebody would step over, `saltWay(…)` the way round it. `SALT.want = true` offers a line anywhere (missions). `GAME.have.sack` counts lines |
 | `08q_story.js` | **The missions as data, and what plays them.** `MISSIONS.push({ id, name, who, day, hour, rain, fog, parts: [{ id, set, steps }], done, build, clean })`; its header lists every kind of step (words, objective, scene, camera shot, black, card, cues). A part is a checkpoint: `set()` puts the world right when somebody starts exactly there. `STORY.cast` are people who only play in a scene (`actor({…})`), `tickOn(id, f)` runs every step until `tickOff`, `playAs('gus')` changes who is played, `storyJump(m)` is the debug menu's way in, `storyRetry()` the last checkpoint. While a mission runs: clock slowed to `drift`, no deputies, no wild Drowned, no strangers |
 | `08qa_p0.js` | P0 Long Distance |
+| `08qb_p1.js` | P1 Coast Road: the drive in (`P1S.rt` is its route, `P1S.sign` where the town sign stands), the radio's scenes, the opening credits, the girl on the bridge (`P1S.girlS`; three ways past her: stop, past, through), the handprint, Eli at the checkpoint |
+| `08qc_acting.js` | **Acting.** `acts(p, { sit, seat, desk, lean, side, look, nod, tilt… })` gives somebody a body that plays a scene, `actTo(p, {…}, sec)` changes it smoothly, `handTo(p, ±1, name, sec, arc)` moves a hand from one of `HOLDS` (rest, mug, sip, pot, tips, hat, fork, stalk, lap) to another, `actNow` ends it at once. `eyesOn(p)` is a gaze at somebody's eyes, `walkAlong(p, [[x, z]…], v, then)` a walk with real steps. An elbow that would go through the table (`desk`) is lifted. `heldM` is where a held thing is, `headAt`/`headV` a point and a direction of the head as it was really drawn |
+| `08qd_p2.js` | P2 Bottomless Cup. `dn(x, y, z)` is a point in the diner's own space, `CUTS` the camera places, `P2S` its state. The answer lies in `GAME.story.picks.p2` (`defuse`, `antagonize`) |
+| `08ed_mirror.js` | The Deacon's rear mirror in scenes (`mirror: true` in a shot) |
+| `09am_score.js` | **Music for the story**, made like the radio's: `scorePlay('title' \| 'sign')`, `scoreHalt()` |
+| `09an_jukebox.js` | The diner's jukebox (`JUKE`): plays "lantern" while the diner is open, stops with `STORY.hush`. A recording `assets/music/MUS_JUKEBOX` would be used instead |
 | `09al_story_sound.js` | `storySound(what, pos, k)`: coin, receiver, dial, ring, beep, gravel, pencil, relay… |
 | `09aj_folk_sound.js`, `09ak_salt_sound.js` | The spade, a coffin lid, a starter; grains, the sack, the hiss when something wet comes too close |
 | `09ai_law_sound.js` | Siren, loudspeaker click, spotlight, the lock |
@@ -451,6 +457,13 @@ These are learned the hard way. Follow them.
 - `tall: { … }` in a shot holds other values for a phone held upright. Look at every shot in 960×540, 800×380 and 412×800.
 - A scene's `end(skipped)` must leave the world the same way whether it was watched or skipped. `clean()` runs whenever a part is entered from outside, so it must work twice in a row.
 - The gravel lot of the diner lies 5 cm above `drawnHeight`; a decal there needs +0.064.
+- `{ mark: true }` in a scene is where a skip stops: the player still gets to choose. `test/story.js` plays that too (`half`), with the other answer.
+- `STORY.things[id] = { name, m }` is a loose thing of a scene (cup, plate, key) drawn with the hand props of `handyProps`; `clean()` empties it. `p.after(row, t)` runs when somebody's bones are final: things in hands go there.
+- **Silence:** `STORY.hushTo = 1` takes everything away but the rain, `STORY.hush = STORY.hushTo = 0` gives it back at once. Silence only works against a loud room: diner about −25 LUFS, hush −38 dB, hands and plates (`storySound`) well above that.
+- `DRIVE.auto = { rt, v }` lets the Deacon follow a route by itself, `STORY.stay` keeps him from getting out. `DINER.hold` keeps the diner's door open, `room9Shut()` says whether Room 9 is locked (from P0 until June hands him the key).
+- A collider with `car: true` stops only cars (guardrails: `RAILS`, `railWalls`).
+- A car that stands **beside** another (`gap < -0.9` in `deaconInWay`) must drive on, or both wait for ever.
+- In `test/sound.py` never call `bandFor` before the take: the notes would be worked out for a sound card that is not there yet.
 - A film in a test counts the time really played (`HT.el`), or words seem to stand still.
 - **Voices:** `tools/make_voices.py ID,ID`; the fourth field of a line picks the filter (`near`, `phone`, `machine`). A voice for a tape is its own speaker (`tapewade`).
 - **People for close-ups** (`tools/make_people.py`): `cell: 1280` gives somebody four times the picture (two of them share a column, keep the number even), `roots_d` how dense the hair grows at the hairline, `weave` the cloth. Lids, lips and mouth seam have their shade baked in, because no lamp reaches a brow's shadow. Beards get their fine strands in the shader (`vDq` in `07e_folk.js`).
@@ -577,7 +590,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Missions P1 to P5.
+- Missions P3 to P5.
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
@@ -594,7 +607,7 @@ Done: all landmarks, the insides of the diner, the motel office and Room 9, the 
    - The pickup model's bed is short, so the tarp is subtle.
 2. **Loop Road and Hollow Pine Woods.** Built as checkpoint 8 (`docs/checkpoints/checkpoint-8`): a 244 m spur up to Gus Fairweather's cabin. Waiting for Shneegle's verdict.
 3. **Edges and Mount Kettle.** Built (`04b_kettle.js`, `08c_edge.js`), pictures in `docs/checkpoints/checkpoint-8`. Waiting for Shneegle's verdict.
-4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. The guns, the Drowned, health, Second Sight, the menus, the Deacon's trunk and Rook's counter are in too. So are Suspicion, Trust, the strangers, chance meetings, sightings and salt lines. Next: phase D (missions P0 to P5).
+4. **Phase B onward,** per `docs/MASTER_PROMPT.md`. Shneegle asked to go straight down the plan without waiting for a verdict between pieces. Wade is done; the Deacon drives, gets wet, sounds, opens its door, takes dents, is mended by Olsen and has its radio; the Ledger, clues, map, things and saves are in, and so are Nerve, the flashlight battery, coffee and cigarettes. The guns, the Drowned, health, Second Sight, the menus, the Deacon's trunk and Rook's counter are in too. So are Suspicion, Trust, the strangers, chance meetings, sightings and salt lines. Phase D: P0 to P2 are in. Next: P3 to P5.
 
 ## Known issues
 

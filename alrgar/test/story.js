@@ -6,18 +6,36 @@
   const said = []; TALK.spy = said; const label = () => { findUse(); const a = USE.a; return a ? (typeof a.label === 'function' ? a.label() : a.label) : ''; }, keys = (o) => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'Space']) CAM.keys[k] = !!o[k]; };
   const go = (x, z, run) => { const dx = x - H.p.x, dz = z - H.p.z, d = Math.hypot(dx, dz); CAM.yaw = Math.atan2(dx, dz) + Math.PI; keys(d > 0.35 ? { KeyW: 1, ShiftLeft: run } : {}); return d; };
   const steer = (rt, v, off = 1.75) => {   // drives the Deacon with the keys: along the lane, off metres right of the middle, about this fast
-    const D = DRIVE, s = routeNear(rt, D.p.x, D.p.z).s, q = routeAt(rt, s + 7 + D.u * 0.55, {}), x = q.x - q.dz * off, z = q.z + q.dx * off, e = wrapA(Math.atan2(x - D.p.x, z - D.p.z) - D.yaw); keys({ KeyW: D.u < v, KeyS: D.u > v + 1.5 || (v === 0 && D.u > 0.3), KeyA: e > 0.025, KeyD: e < -0.025 }); return s; };
+    const D = DRIVE, s = routeNear(rt, D.p.x, D.p.z).s, q = routeAt(rt, s + 7 + D.u * 0.55, {}), x = q.x - q.dz * off, z = q.z + q.dx * off, e = wrapA(Math.atan2(x - D.p.x, z - D.p.z) - D.yaw); if (Math.abs(e) > 0.5) v = Math.min(v, 4); keys({ KeyW: D.u < v, KeyS: D.u > v + 1.5 || (v === 0 && D.u > 0.3), KeyA: e > 0.025, KeyD: e < -0.025 }); return s; };
+  const nose = { t: 0, back: 0 };   // stuck with the nose against something: back up with the wheel the other way, as anybody would
+  const aim = (x, z, v) => { const D = DRIVE, e = wrapA(Math.atan2(x - D.p.x, z - D.p.z) - D.yaw); nose.t = Math.abs(D.u) < 0.3 ? nose.t + 0.05 : 0; if (nose.t > 1.5) { nose.back = 2.2; nose.t = 0; } if (nose.back > 0) { nose.back -= 0.05; nose.t = 0; return keys({ KeyS: D.u > -3, KeyA: e < 0, KeyD: e >= 0 }); } keys({ KeyW: D.u < v, KeyS: D.u > v + 1.5, KeyA: e > 0.04, KeyD: e < -0.04 }); };   // straight at a point
+  const path = (m, L) => { m.leg = m.leg || 0; if (m.legs !== L.length) { m.legs = L.length; m.leg = 0; } if (go(...L[m.leg], m.fast) < 0.55 && m.leg < L.length - 1) m.leg++; return m.leg === L.length - 1 && Math.hypot(L[m.leg][0] - H.p.x, L[m.leg][1] - H.p.z) < 0.7; };   // on foot from point to point
   // what somebody at the controls would do, part by part. Each is called every step while he has the controls; it keeps what it needs in m
   const HANDS = {
     P0: { cab(m) { go(P0AT.phone.x - 0.5, P0AT.phone.z, m.fast); }, call(m) { if (go(P0AT.phone.x - 0.55, P0AT.phone.z, m.fast) < 1.3 && label() === 'Use the payphone') { keys({}); useIt(); } } },
+    P2: {
+      drive(m) {
+        if (DRIVE.on) { const D = DRIVE, d = Math.hypot(D.p.x + 13, D.p.z + 321); if (D.p.z < -338 || D.p.x > 6) steer(P1S.rt, D.p.z < -380 ? (m.fast ? 22 : 16) : 7); else if (d > 3) aim(-13, -321, 5); else { keys({ Space: 1 }); if (Math.abs(D.u) < 0.3 && !D.act) driveOut(); } m.leg = 0; return; }
+        if (DRIVE.act) return keys({}); m.leg = m.leg || 0; path(m, [[-12.4, -316.9], [-16.6, -317.7], [-24.6, -318.1], [-28.4, -318]]);
+      },
+      ask(m) {   // watched: everybody is asked first. Skipped: straight to the stool
+        const w = (x, z) => { const q = dn(x, 0, z); return [q.x, q.z]; }, A = [[w(-6.4, -3.3), 'Ask the loggers about Gus'], [w(-3.3, -2.9), 'Say good evening'], [w(-4.2, -6.9), 'Ask him about Gus']]; if (TALK.L) return keys({}); m.k = m.k || 0; const a = !m.fast && A[m.k];
+        if (a) { const d = go(a[0][0], a[0][1]); m.lt = (m.lt || 0) + 1; if (label() === a[1]) { keys({}); useIt(); m.k++; m.lt = 0; } else if (d < 0.5 && m.lt > 500) { m.k++; m.lt = 0; } return; }
+        if (path(m, [w(-3.6, -6.4), w(-1.85, -7.05)]) && label() === 'Sit down at the counter') { keys({}); useIt(); }
+      },
+      go(m) {
+        const w = (x, z) => { const q = dn(x, 0, z); return [q.x, q.z]; }, D = DRIVE; if (D.act) return keys({}); if (!D.on) { if (path(m, [w(-3.2, -6.3), w(-4.05, -4), w(-4.05, 1.6), [-16, -318.4], [D.p.x + 2.2, D.p.z + 4.5], [D.p.x + 1.9 * Math.cos(D.yaw), D.p.z - 1.9 * Math.sin(D.yaw)]]) && !m.in) { m.in = 1; driveEnter(); } return; }
+        m.rt = m.rt || routeFrom([['hwyN', true, { from: [1, -300] }], ['main', true], ['hwyS', false]], 14, 'test'); if (D.p.x < -3.4 && D.p.z < -290) aim(...(D.p.z > -316 ? [-13, -330] : [0, -319]), 4); else if (D.p.z < 344) steer(m.rt, m.fast ? 20 : 14); else aim(MOTEL.doorPos.x, MOTEL.doorPos.z, 5);
+      },
+    },
     P1: { road(m, r) { steer(P1S.rt, m.fast ? 24 : 17); r.off = Math.max(r.off || 0, routeNear(P1S.rt, DRIVE.p.x, DRIVE.p.z).d); }, span(m, r) { const s = carS(), g = P1S.girlS, how = m.one ? 'past' : m.fast ? 'through' : 'stop'; r.way = how; steer(P1S.rt, how === 'stop' && s > g - 48 ? 0 : 15, how === 'past' && s > g - 70 ? -1.75 : 1.75); if (P1S.out && P1S.out !== how) r.wrong = P1S.out; } },
   };
   // plays from a part to the end of the mission, or of that part
-  const play = async (i, part, { skip = false, one = false, fast = false } = {}) => {
-    const M = MISSIONS[i], r = { t: 0, low: 0, nan: 0, stuck: '', shots: 0, seen: [], ends: [] }, m = { fast, one }, dt = 1 / 20; let same = 0, was = '', n = 0, shot = null, p0 = null; said.length = 0;
+  const play = async (i, part, { skip = false, one = false, fast = false, half = false, pick = 0 } = {}) => {
+    const M = MISSIONS[i], r = { t: 0, low: 0, nan: 0, stuck: '', shots: 0, seen: [], ends: [] }, m = { fast, one, pick }, dt = 1 / 20; let same = 0, was = '', n = 0, shot = null, p0 = null; said.length = 0;
     while (S.on && S.m === i && !(one && S.part !== part)) {
       if (performance.now() - t00 > 540000) throw new Error('too slow'); if (S.part !== p0) { p0 = S.part; r.seen.push(M.parts[p0].id); m.t = 0; }
-      if (skip && S.scene && !S.scene.noskip && S.st > 0.8) { sceneSkip(); sceneSkip(); }
+      if (skip && S.scene && !S.scene.noskip && S.st > 0.8 && !(half && m.cut === S.scene)) { m.cut = S.scene; sceneSkip(); sceneSkip(); }
       if (TALK.ask && !m.ask) { m.ask = 1; m.askT = 0; } if (m.ask) { m.askT += dt; if (!TALK.ask) m.ask = 0; else if (m.askT > 0.6) { askPick(m.pick ?? 0); m.ask = 0; } }
       if (!S.scene && !H.locked && !TALK.ask) HANDS[M.id]?.[M.parts[S.part].id]?.(m, r); else keys({});
       stepReal(dt); TIPS.on = false; r.t += dt; m.t += dt; if (H.locked && !S.scene || ++n % 400 === 0) await wait(2);
@@ -33,6 +51,7 @@
       const M = MISSIONS[i]; if (only && !only.split(',').includes(M.id)) continue; say(`${M.id} ${M.name}`); const lines = Object.keys(LINES).filter((k) => k.startsWith(M.id + '_') && !(M.maybe || []).includes(k));
       storyJump(i); want('it begins', yes(S.on && S.m === i && S.part === 0), 1, 1); let r = await play(i, 0); want(`watched, seconds (${r.seen.join(', ')})`, r.t, 20, 1500); want('stuck' + (r.stuck ? ' at ' + r.stuck : ''), yes(r.stuck), 0, 0); want('ended the way it was driven' + (r.wrong ? ', not ' + r.wrong : ''), yes(r.wrong), 0, 0); want('furthest from the middle of the road', r.off || 0, 0, 6); want('every part', r.seen.length, M.parts.length, M.parts.length); const miss = lines.filter((k) => !r.said.includes(k)); want('lines not heard' + (miss.length ? ' ' + miss.join(' ') : ''), miss.length, 0, 0); want('shots', r.shots, 1, 200); want('camera under the ground', r.low, 0, 0); want('camera nowhere', r.nan, 0, 0); want('behind him', GAME.story.done, i + 1, i + 1); const end = r.pos, took = JSON.stringify(GAME.took) + JSON.stringify(GAME.have); if (!S.on) { for (let k = 0; k < 60; k++) stepReal(0.05); tidy(); }
       say('... every scene skipped'); storyJump(i); r = await play(i, 0, { skip: true, fast: true }); want('seconds', r.t, 5, 900); want('stuck' + (r.stuck ? ' at ' + r.stuck : ''), yes(r.stuck), 0, 0); want('ends at the same place (m)', Math.hypot(end[0] - r.pos[0], end[1] - r.pos[1]), 0, DRIVE.on ? 45 : 3); want('with the same things', yes(JSON.stringify(GAME.took) + JSON.stringify(GAME.have) === took), 1, 1); if (!S.on) { for (let k = 0; k < 60; k++) stepReal(0.05); tidy(); }
+      say('... skipped only as far as a choice, and the other answer'); storyJump(i); r = await play(i, 0, { skip: true, half: true, fast: true, pick: 1 }); want('stuck' + (r.stuck ? ' at ' + r.stuck : ''), yes(r.stuck), 0, 0); want('done', GAME.story.done, i + 1, i + 1); want('ends at the same place (m)', Math.hypot(end[0] - r.pos[0], end[1] - r.pos[1]), 0, DRIVE.on ? 45 : 3); if (!S.on) { for (let k = 0; k < 60; k++) stepReal(0.05); tidy(); }
       for (let p = 0; p < M.parts.length; p++) {
         say(`... saved at '${M.parts[p].id}' and opened again`); storyJump(i); if (p) storyGo(i, p); stepReal(0.05); const text = JSON.stringify({ v: SAVE.v, game: JSON.parse(S.snap) }); localStorage.setItem('storytest', text); storyHalt(false); Object.assign(GAME, newGame()); const d = readSave('storytest'), g = d?.game || d; localStorage.removeItem('storytest'); want('the save reads', yes(g?.story?.at === i && g?.story?.part === p), 1, 1); Object.assign(GAME, g); want('and goes on', yes(storyResume() && S.m === i && S.part === p), 1, 1);
         r = await play(i, p, { skip: true, fast: true, one: true }); want('that part plays' + (r.stuck ? ', stuck at ' + r.stuck : ''), r.stuck ? -1 : r.t, 0.5, 900); if (S.on && S.m === i) { const q = S.part; for (let k = 0; k < 40; k++) stepReal(0.05); want('try again', yes(storyRetry() && S.m === i && S.part === q), 1, 1); for (let k = 0; k < 40; k++) stepReal(0.05); }

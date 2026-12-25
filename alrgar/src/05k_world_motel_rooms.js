@@ -131,7 +131,7 @@ function updateMotel(dt) {
     M.doorAng = lerp(M.doorAng, want, 1 - Math.exp(-dt * (want > 0 ? 5 : 2.5))); M.door.rotation.y = M.F.ry + M.doorAng; }
   // ---- Room 9
   if (R) {
-    const near = ME.distanceTo(R.doorPos), want = near < 3.2 ? -1.55 : -0.34;
+    const near = ME.distanceTo(R.doorPos), shut = room9Shut(), want = shut ? 0 : near < 3.2 ? -1.55 : -0.34; if (shut) R.doorAng = 0;
     R.doorAng = lerp(R.doorAng, want, 1 - Math.exp(-dt * (want < -1 ? 2.2 : 0.9))); R.door.rotation.y = R.F.ry + R.doorAng;
     // the porch light over this door: it dies, and comes back, on its own time
     const pOn = lamps > 0.3 && isOnHours(h, [17.4, 30.9]) ? 1 : 0, ph = t * 0.37; let f = 1;

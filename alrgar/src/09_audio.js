@@ -86,7 +86,7 @@ function updateAudio(dt) {
   const dead = smooth(2.96, 3.02, h) * (1 - smooth(3.9, 4.05, h));   // three in the morning: the town's own sounds drop out, and what is left is the hum
   // rain: a drizzle is thin and high, a downpour has a body; under a roof you hear it drum overhead
   const w = Math.pow(r, 0.62); vol('rain', w * 0.62 * lerp(1, 0.5, dead), 1); { const L = AUDIO.L.rain; if (L) { glide(L.fx[0].frequency, lerp(1100, 70, Math.min(1, r * 1.5))); glide(L.fx[1].gain, lerp(-1, 3, r)); } }
-  vol('roof', w * (shed ? 0.95 : room ? 0.6 : seat ? 0.66 : DRIVE.on ? 0.2 : 0.1)); if (AUDIO.L.roof) glide(AUDIO.L.roof.fx[0].frequency, shed ? 2600 : seat ? 1500 : 520);   // on the Deacon's roof it drums
+  vol('roof', w * (shed ? 0.95 : diner ? 0.3 : room ? 0.6 : seat ? 0.66 : DRIVE.on ? 0.2 : 0.1)); if (AUDIO.L.roof) glide(AUDIO.L.roof.fx[0].frequency, shed ? 2600 : seat ? 1500 : 520);   // on the Deacon's roof it drums
   if ((AUDIO.eaveT = (AUDIO.eaveT || 0) - ddt) < 0) { AUDIO.eaveT = 0.4; let d = Math.max(0, Math.abs(Math.abs(c.x) - 9.5) - 1.5) + (core < 1 ? 40 : 0); for (const q of HOUSES) { const e = Math.hypot(q.x - c.x, q.z - c.z) - 7; if (e < d) d = e; } AUDIO.eave = clamp(1 - d / 13, 0, 1); }
   vol('gutter', (r > 0.04 ? 0.05 + 0.2 * w : STATE.wet > 0.5 ? 0.03 : 0) * AUDIO.eave * (shed ? 0.4 : 1), 0.8);
   // wind in long breaths; the firs answer a moment later
@@ -104,7 +104,7 @@ function updateAudio(dt) {
   // the diner: talk, plates and coffee inside, a murmur through the glass outside
   if (AUDIO.L.diner && D.doorPos) { const d = c.distanceTo(D.doorPos), open = D.open ? 1 : 0, L = AUDIO.L.diner; vol('diner', open * (diner ? 0.34 : room ? 0 : 0.09 * clamp(1 - d / 16, 0, 1) * (D.doorAng < -0.25 ? 2 : 1)), 0.35); glide(L.fx[0].frequency, diner ? 7000 : D.doorAng < -0.25 ? 2600 : 620, 0.2); if (L.p) glide(L.p.pan, diner ? 0 : clamp(tsPan(D.doorPos) * 0.8, -0.8, 0.8), 0.15); }
   vol('tone', room ? 0.12 : shed ? 0.2 : 0);
-  carSounds(ddt); deaconSound(ddt); radioSound(ddt); scoreSound(ddt);
+  carSounds(ddt); deaconSound(ddt); radioSound(ddt); scoreSound(ddt); jukeSound(ddt);
 }
 const _aR = new THREE.Vector3(), _aV = new THREE.Vector3();
 

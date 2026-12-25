@@ -392,7 +392,7 @@ function updateNorth(dt) {
   if (DINER.mercMat) DINER.mercMat.emissiveIntensity = (LOOK.lamps ?? 0) * 9;
   if (DINER.phoneMat) DINER.phoneMat.emissiveIntensity = (LOOK.lamps ?? 0) * 2.2;
   if (DINER.welcomeMat) DINER.welcomeMat.emissiveIntensity = (LOOK.lamps ?? 0) * 0.32;
-  if (DINER.door) { const d = ME.distanceTo(DINER.doorPos), want = DINER.open && d < 2.7 ? -1.35 : 0;
+  if (DINER.door) { const d = ME.distanceTo(DINER.doorPos), want = DINER.open && (d < 2.7 || DINER.hold) ? -1.35 : 0;
     if (want < 0 && DINER.doorAng > -0.05 && DINER.bell <= 0) { doorBell(0.5); DINER.bell = 1.5; } DINER.bell -= dt;
     DINER.doorAng = lerp(DINER.doorAng, want, 1 - Math.exp(-dt * (want < 0 ? 5 : 2.5))); DINER.door.rotation.y = DINER.F.ry + DINER.doorAng; }
   const I = DINER.inside; STATE.indoor = !!I && cam.x > I.x0 && cam.x < I.x1 && cam.z > I.z0 && cam.z < I.z1 && cam.y < DINER.floorY + 3.8;

@@ -55,5 +55,5 @@ const THINGS = {   // what he carries: name, a remark
   ticket: ['A ferry ticket', 'One way. October 31, 1959. It won’t dry.'], pamphlet: ['YOUR BEST SELF IS WAITING', 'Twelve pages, coated. It floats.'],
   sack: ['Salt', (n) => (n > 1 ? `Enough for ${n} lines. Doors, then windows.` : n ? 'Enough for one more line.' : 'An empty sack. Rook has more.')],
   teeth: ['Harold’s teeth', 'Eleven hundred dollars. Uppers and lowers.'],
-  key: ['Key, LOOP RD SPUR 4', 'Gus’s cabin'], tape: ['Tape', 'DON’T PLAY AFTER DARK. It’s dark a lot here.'],
+  nine: ['Key, Room 9', 'The Driftwood. June had it.'], key: ['Key, LOOP RD SPUR 4', 'Gus’s cabin'], tape: ['Tape', 'DON’T PLAY AFTER DARK. It’s dark a lot here.'],
 };

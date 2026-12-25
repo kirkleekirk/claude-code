@@ -7,7 +7,7 @@
 //   talkStop() ends it at once. TALK.who is who is speaking right now. A line without a recording still shows its subtitle for as long as it takes to say.
 // =====================================================================================
 const TALK = { L: null, i: 0, t: 0, id: null, who: null, at: {}, ask: null, sel: 0, bufs: new Map(), node: null, pan: null, vol: null, far: 1, end: null };
-const TALKERS = { wade: 'Wade', tapewade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman', june: 'June', rook: 'Rook', gus: 'Gus', lorraine: 'Lorraine', molly: 'Molly', dale: 'Dale Pruitt', arne: 'Arne', lois: 'Lois Finch', harold: 'Harold', lyle: 'Lyle', curtis: 'Curtis', lottie: 'Lottie', brenda: 'Brenda', man: 'Man', oldtimer: 'Old man', lady: 'Woman', gran: 'Old woman' };
+const TALKERS = { wade: 'Wade', tapewade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman', june: 'June', rook: 'Rook', gus: 'Gus', lorraine: 'Lorraine', molly: 'Molly', dale: 'Dale Pruitt', arne: 'Arne', lois: 'Lois Finch', harold: 'Harold', lyle: 'Lyle', curtis: 'Curtis', lottie: 'Lottie', brenda: 'Brenda', celery: 'Man in the sweater', man: 'Man', oldtimer: 'Old man', lady: 'Woman', gran: 'Old woman' };
 const talkLen = (id) => RADIO_TIMES[id]?.[0] ?? Math.max(1.1, (LINES[id]?.[1].length ?? 20) / 14.5);
 function talk(steps, o = {}) { if (TALK.L) talkStop(); const T = TALK; T.L = steps.slice(); T.i = -1; T.t = o.wait || 0; T.at = o.at || {}; T.end = o.end || null; T.face = null; for (const s of steps) { const id = Array.isArray(s) ? s[0] : s; if (typeof id === 'string') { lineReady(id); break; } } return true; }
 function talkStop(over = false) {   // over: it came to its end by itself
@@ -17,7 +17,7 @@ function lineReady(id, then) {   // unpacks a recording a moment before it is ne
   const T = TALK; if (T.bufs.has(id) || !AUDIO.ctx) return then?.(T.bufs.get(id) || null); const raw = packBytes('voice/' + id); if (!raw) { T.bufs.set(id, null); return then?.(null); }
   AUDIO.ctx.decodeAudioData(raw.slice().buffer).then((b) => { T.bufs.set(id, b); if (T.bufs.size > 24) T.bufs.delete(T.bufs.keys().next().value); then?.(b); }, () => { T.bufs.set(id, null); then?.(null); });
 }
-const talkBody = (who) => { if (who === 'wade') return DRIVE.on && DRIVE.man || HERO.body; const a = TALK.at[who], q = typeof a === 'function' ? a() : a; return q && q.pos && FOLK.kinds[q.kind] ? q : null; };   // whose mouth moves
+const talkBody = (who) => { if (who === 'wade' && !(STORY.scene && TALK.at.wade)) return DRIVE.on && DRIVE.man || HERO.body; const a = TALK.at[who], q = typeof a === 'function' ? a() : a; return q && q.pos && FOLK.kinds[q.kind] ? q : null; };   // whose mouth moves
 const talkPlace = (who) => { const a = TALK.at[who]; if (!a) return null; const q = typeof a === 'function' ? a() : a; return q ? q.pos || q : null; };
 function lineSay(id) {   // one line: its subtitle, its voice from where the speaker stands; returns how long it takes
   const T = TALK, W = LINES[id]; if (!W) { console.warn('no line ' + id); return 0.1; } T.spy?.push(id); if (who_(W) && T.at[W[0]]) T.face = W[0]; const len = talkLen(id), who = W[0], q = who !== 'wade' && !STORY.scene && talkBody(who) !== HERO.body && !DRIVE.on && HERO.speed < 0.3 && !HERO.goal && !HOLD.a ? talkPlace(who) : null; if (q && Math.abs(wrapA(Math.atan2(q.x - HERO.p.x, q.z - HERO.p.z) - HERO.yaw)) > 0.5) HERO.toward = Math.atan2(q.x - HERO.p.x, q.z - HERO.p.z);   // he turns to whoever speaks to him
