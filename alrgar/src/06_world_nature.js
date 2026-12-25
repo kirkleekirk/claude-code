@@ -162,7 +162,7 @@ function alphaMipFix(mat, maxMip = 4.0) {
 }
 const FOREST = { list: null, hi: null, imp: null, last: new THREE.Vector3(1e9, 0, 0), timer: 0 };
 const CLEARINGS = [];   // ground claimed after the town was laid out: { x, z, r } or a test f(x, z, s). The forest leaves it open without changing any other tree
-const lateClaim = (x, z, s) => { const n = nearestRoad(x, z); return (!!n && !!n.road.spec.was && n.d < n.half + 1.5 + 1.4 * s) || CLEARINGS.some((c) => (c.f ? c.f(x, z, s) : Math.hypot(c.x - x, c.z - z) < c.r + 1.3 * s)); };
+const lateClaim = (x, z, s) => { const n = nearestRoad(x, z); return (!!n && !!n.road.spec.was && n.d < n.half + 1.5 + 1.4 * s) || (!!n && !!n.road.spec.late && n.d < n.half + 6.4 + 1.4 * s) || CLEARINGS.some((c) => (c.f ? c.f(x, z, s) : Math.hypot(c.x - x, c.z - z) < c.r + 1.3 * s)); };
 function footOf(x, z, s) { // a trunk stands in the slope, not on it: its lower side must still reach the ground
   let lo = 1e9; const R = 0.95 * s, h = drawnHeight(x, z); for (let k = 0; k < 6; k++) lo = Math.min(lo, drawnHeight(x + Math.cos(k * 1.0472) * R, z + Math.sin(k * 1.0472) * R)); return Math.min(h - 0.12, lo + 0.62 * s);
 }
@@ -205,7 +205,7 @@ function layFallen(geos, tex) {
   const wood = wetMat({ tex: TEX.bark, vcol: true, wetDark: 0.72, wetRough: 0.7, wetReflect: 0.05, wetScale: 0.6, normalScale: 1.2 }), leaf = foliageMat({ map: tex, vcol: true, fold: 0.5, under: 0.62, sheen: 0.22, rough: 0.8, color: FIRLOOK.color, env: FIRLOOK.env, thin: 0.3, spread: 0.52 }), soil = wetMat({ tex: SCAN.duff || TEX.ground, vcol: true, roughness: 1, wetDark: 0.7, wetRough: 0.92, wetReflect: 0, wetScale: 0.8, normalScale: 2.6 });
   const top = (x, z) => Math.max(groundHeight(x, z), drawnHeight(x, z)), v = new THREE.Vector3(), nv = new THREE.Vector3();
   const low = P().tex < 1024; ROADFIRS.forEach((f, fi) => {
-    const r = mulberry32(5150 + fi), ki = fi % 2, K = FIR_KINDS[ki], s = f.len / K.H, dir = f.b.clone().sub(f.a).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.28)), g = geos[ki].clone(), P = g.attributes.position, N = g.attributes.normal, cut = g.groups[0].count;
+    const n0 = scene.children.length, r = mulberry32(5150 + fi), ki = fi % 2, K = FIR_KINDS[ki], s = f.len / K.H, dir = f.b.clone().sub(f.a).normalize(), q = new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.28)), g = geos[ki].clone(), P = g.attributes.position, N = g.attributes.normal, cut = g.groups[0].count;
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i); if (i < cut) v.y = Math.max(v.y, -0.1); v.multiplyScalar(s).applyQuaternion(q).add(f.a); nv.fromBufferAttribute(N, i).applyQuaternion(q); const gy = top(v.x, v.z), leafy = i >= cut;
       if (leafy) { nv.multiplyScalar(0.45); nv.y += 0.75; nv.normalize(); const lift = v.y - gy; if (lift < 0.35) v.y = gy + 0.03 + 0.32 * Math.exp((lift - 0.35) * 0.8) * (0.55 + 0.45 * Math.sin(v.x * 3.1 + v.z * 2.3)); else v.y -= 0.12 * (lift - 0.35); } else if (v.y < gy - 0.25) v.y = gy - 0.25;
@@ -238,7 +238,7 @@ function layFallen(geos, tex) {
     for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + (r() - 0.5) * 0.35, big = k % 3 !== 1; run(a, 0.1, 0.95 + r() * 0.42, big ? 0.13 + r() * 0.05 : 0.08, 0.02 + r() * 0.02, 0.5 * (r() - 0.5)); if (big) run(a + (r() < 0.5 ? -1 : 1) * (0.16 + r() * 0.12), 0.45, 1.0 + r() * 0.35, 0.05, 0.012, 0.5 * (r() - 0.5)); }
     for (let k = 0, n = low ? 26 : 60; k < n; k++) { const u = 0.2 + r() * 0.6; run(r() * 6.283, u, u + 0.25 + r() * 0.45, 0.008 + r() * 0.016, 0.003, 1.6 * (r() - 0.5)); }   // a net of finer ones between
     for (let k = 0; k < 64; k++) root(r() * 6.283, 0.86 + r() * 0.14, 0.25 + r() * 0.75, 0.006 + r() * 0.012, (r() - 0.3) * 0.5, (r() - 0.5) * 1.4);
-    const rt = new THREE.Mesh(bufGeo(T), wood); wood.side = THREE.DoubleSide; rt.castShadow = rt.receiveShadow = true; scene.add(rt);
+    const rt = new THREE.Mesh(bufGeo(T), wood); wood.side = THREE.DoubleSide; rt.castShadow = rt.receiveShadow = true; scene.add(rt); if (f.gate) for (const m of scene.children.slice(n0)) gateOf(f.gate).group.add(m);
   });
 }
 function buildForest() {

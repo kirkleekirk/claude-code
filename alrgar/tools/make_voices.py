@@ -10,7 +10,7 @@ K = os.environ['ALRGAR_VOICE']; ROOT = pathlib.Path(__file__).resolve().parent.p
 # who: voices and their shares, speed, pitch (1 = as recorded; the mouth grows or shrinks with it), what the line went through
 WHO = {
     'dale': ('am_onyx*0.6+am_michael*0.4', 0.98, 0.98, 'mic'), 'merle': ('am_fenrir*0.7+am_puck*0.3', 1.02, 1.03, 'phone'), 'ruth': ('af_sarah*0.5+af_nicole*0.5', 0.94, 1.0, 'phone'),
-    'harold': ('am_santa*0.6+am_adam*0.4', 0.84, 0.93, 'phone'), 'carol': ('af_nova', 1.04, 1.0, 'phone'), 'announcer': ('am_fenrir*0.45+am_onyx*0.55', 0.9, 0.98, 'mic'),
+    'harold': ('am_santa*0.6+am_adam*0.4', 0.84, 0.93, 'phone'), 'carol': ('af_nova', 1.04, 1.0, 'phone'), 'doris': ('af_kore*0.55+af_alloy*0.45', 0.94, 0.95, 'phone'), 'announcer': ('am_fenrir*0.45+am_onyx*0.55', 0.9, 0.98, 'mic'),
     'shouter': ('am_puck*0.6+am_adam*0.4', 1.08, 1.02, 'hot'), 'cola': ('af_bella*0.8+af_jessica*0.2', 1.06, 1.03, 'hot'), 'lorraine': ('af_alloy*0.5+af_kore*0.5', 0.94, 0.88, 'mic'),
     'olsen': ('am_echo*0.7+am_onyx*0.3', 0.92, 0.94, 'mic'), 'rook': ('am_adam*0.7+am_michael*0.3', 0.95, 0.99, 'mic'), 'june': ('af_sarah*0.6+af_sky*0.4', 1.1, 1.0, 'mic'),
     'realtor': ('af_jessica*0.6+af_aoede*0.4', 1.0, 1.02, 'mic'), 'joy': ('af_heart', 0.82, 1.0, 'mic'), 'todd': ('am_liam', 0.98, 1.05, 'mic'), 'girl': ('af_nicole*0.35+af_sky*0.65', 0.74, 1.2, 'mic'),

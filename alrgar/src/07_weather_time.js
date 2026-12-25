@@ -91,6 +91,7 @@ function applyTimeAndWeather(dt) {
     else if (a.group === 'gas') t = lampsOn;
     else if (a.group === 'diner') { if (DINER.blink !== null) a.level = DINER.blink; else t = isOnHours(h, [6, 22]) ? 1 : 0.1; }
     else if (a.group === 'porch') t = lampsOn > 0.3 && isOnHours(h, a.onRange || [17.5, 30.5]) ? 1 : 0;
+    if (a.mute) { if (t !== null) t = 0; else a.level = 0; }   // put away or dead
     if (t !== null) { a.level += (t - a.level) * ease; if (t === 0 && a.level < 0.004) a.level = 0; }   // lamps warm up and go out over a second or so, they do not snap
   }
   for (const n of NEONS) {

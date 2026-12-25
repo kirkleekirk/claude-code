@@ -64,5 +64,13 @@ const RADIO_LINES = /*JSON*/{
 "F_NAME": ["joy", "It's night now. If you hear your name from between the trees, that isn't us. We only call on Sundays.", "It's night now. | If you hear your name, from between the trees, [0.3] that isn't us. [0.5] We only call on Sundays."],
 "X_COUNT": ["girl", "One. Two. Three. ...Who's driving?", "One, two, three, [2.2] Who's driving?"],
 "T_GUS_03": ["gus", "Kid. It's me. Listen. You were right about the fishermen, and I was wrong about the rest. This island's paying on something old. I count four, every thirty-seven years, and this is the year.", "Kid. It's me. | Listen. | You were right about the fishermen, and I was wrong about the rest. | This island's paying on something old. [0.4] I count four, every thirty seven years, [0.4] and this is the year."],
-"T_GUS_04": ["gus", "Whatever you hear about me... don't you come out here. ...Ah, hell. You're gonna come anyway. Bring salt.", "Whatever you hear about me, [0.6] don't you come out here. [1.9] Ah, hell. | You're gonna come anyway. [0.7] Bring salt."]
+"T_GUS_04": ["gus", "Whatever you hear about me... don't you come out here. ...Ah, hell. You're gonna come anyway. Bring salt.", "Whatever you hear about me, [0.6] don't you come out here. [1.9] Ah, hell. | You're gonna come anyway. [0.7] Bring salt."],
+"P1_DALE_01": ["dale", "You're on Afternoon Drive."],
+"P1_CALLER_01": ["doris", "Dale, my husband went into the woods last Tuesday and the woods took him.", "Dale, [0.25] my husband went into the woods last Tuesday, [0.2] and the woods took him."],
+"P1_DALE_02": ["dale", "Did he take the truck, Doris?"],
+"P1_CALLER_02": ["doris", "...Yes.", "[0.7] Yes."],
+"P1_DALE_02B": ["dale", "Then the woods didn't take him, honey. Next caller.", "Then the woods didn't take him, honey. [0.45] Next caller."],
+"P1_DALE_03": ["dale", "Storm warning for Hollow Sound tonight. County says the Widow's Span may close at five. If you're on the island, you're staying on the island. Sleep tight.", "Storm warning for Hollow Sound tonight. | County says the Widow's Span may close at five. | If you're on the island, you're staying on the island. [0.5] Sleep tight."],
+"P1_AD_01": ["joy", "...the Clearwater Fellowship. Your best self is waiting. Bring cash.", "the Clearwater Fellowship. | Your best self is waiting. [0.5] Bring cash."],
+"P1_DALE_04": ["dale", "Just in, folks, the Widow's Span is closed until further notice.", "Just in, folks. [0.25] The Widow's Span is closed, until further notice."]
 }/*JSON*/;

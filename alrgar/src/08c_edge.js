@@ -6,7 +6,7 @@
 const EDGE = { k: 0, depth: -99, back: null, turn: 0, turned: 0, on: true, D: null, x0: -1100, z0: -1300, cs: 20, nx: 112, nz: 130, begin: 58, deep: 46 };
 function buildEdge() {   // for every 20 m square: how far it is to the nearest road or building, but 0 wherever the sea or the town lies all round
   const E = EDGE, src = new Map(), add = (x, z) => src.set(Math.round(x / 14) + ',' + Math.round(z / 14), [x, z]);
-  for (const r of ROADS) for (const p of r.S) add(p.x, p.z); for (const c of COLLIDERS) if (!c.on) add(c.cx ?? (c.x0 + c.x1) / 2, c.cz ?? (c.z0 + c.z1) / 2);
+  for (const r of ROADS) for (const p of r.S) if (!r.spec.late || p.s > 74) add(p.x, p.z); for (const c of COLLIDERS) if (!c.on) add(c.cx ?? (c.x0 + c.x1) / 2, c.cz ?? (c.z0 + c.z1) / 2);
   const L = [...src.values()], n = E.nx * E.nz, D = E.D = new Float32Array(n), out = new Uint8Array(n);
   for (let j = 0; j < E.nz; j++) for (let i = 0; i < E.nx; i++) { const x = E.x0 + i * E.cs, z = E.z0 + j * E.cs; let m = 1e12; for (let q = 0; q < L.length; q++) { const dx = L[q][0] - x, dz = L[q][1] - z, d = dx * dx + dz * dz; if (d < m) m = d; } D[j * E.nx + i] = Math.sqrt(m); }
   const st = []; for (let i = 0; i < E.nx; i++) st.push(i, (E.nz - 1) * E.nx + i); for (let j = 0; j < E.nz; j++) st.push(j * E.nx, j * E.nx + E.nx - 1);   // from the rim inwards: a pocket of deep wood in the middle of the island is not the edge of it

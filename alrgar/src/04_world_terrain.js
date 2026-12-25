@@ -148,6 +148,8 @@ const ROAD_SPECS = [
   { id: 'gus', name: 'Logging Spur 4', style: 'gravel', half: 2.2, bulb: 6, pts: [[-371.6, -6], [-381, 14], [-398, 34], [-418, 51], [-436, 69], [-451, 88], [-462.5, 110], [-468, 134], [-467.5, 160], [-469, 184], [-476, 203]],
     was: [[-371, -42], [-420, -38], [-470, -20], [-515, -8]] },   // was: where it ran before. The forest draws its trees from one long row of random numbers, so it still counts along the old line (occSettle puts things right afterwards)
   { id: 'hwyMain', name: 'Highway 9', style: 'hwy', half: 3.7, pts: [[545, -503], [600, -502.5], [662, -497], [740, -486]] },
+  // late: laid after the town was finished. It counts for the ground, for walking and driving, but nothing in town rolls its dice again because of it (05ic_coast.js dresses it). joins: end to end with that road, one surface
+  { id: 'coast', name: 'Highway 9', style: 'hwy', half: 3.7, late: true, joins: 'hwyMain', pts: [[556, -1236], [549, -1180], [560, -1112], [592, -1044], [612, -972], [600, -900], [570, -836], [560, -768], [582, -706], [632, -664], [694, -644], [750, -620], [794, -584], [818, -540], [812, -501], [780, -482.4], [740, -486]] },
 ];
 const ROADS = []; // {spec, S: [{x,y,z,s,tx,tz}], len}
 const ROAD_HASH = new Map(); const RH = 24;
@@ -190,6 +192,7 @@ function syncJunctions() { // roads meet at one height: minor roads bend their p
     }
     for (let i = 0; i < S.length; i++) S[i].y += out[i];
   }
+  for (const r of ROADS) { const o = r.spec.joins && ROADS.find((q) => q.spec.id === r.spec.joins); if (!o) continue; const L = o.S, e = L[L.length - 1], g = (e.y - L[L.length - 9].y) / (e.s - L[L.length - 9].s); for (const q of r.S) { const d = r.len - q.s; q.y = lerp(e.y + g * d, q.y, smooth(4, 80, d)); } Object.assign(r.S[r.S.length - 1], { x: e.x, z: e.z, y: e.y, tx: -e.tx, tz: -e.tz }); }   // end to end: the same height and the same slope
 }
 function buildRoadIndex() {
   ROADS.length = 0; ROAD_HASH.clear();
@@ -224,7 +227,7 @@ function bulbAt(r, x, z) {   // the turning circle at a road's end: level, but d
 }
 function otherRoad(x, z, road, above = false) {   // metres to the edge of the nearest road that is not this one (negative: inside it); above: only roads that lie on top of it
   const list = ROAD_HASH.get(rkey(Math.floor(x / RH), Math.floor(z / RH))); let best = 99; if (!list) return best;
-  for (let k = 0; k < list.length; k += 2) { const r = ROADS[list[k]], i = list[k + 1]; if (r === road || (above && (roadRank(r) < roadRank(road) || (roadRank(r) === roadRank(road) && ROADS.indexOf(r) > ROADS.indexOf(road))))) continue; const a = r.S[i], b = r.S[i + 1], vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); best = Math.min(best, Math.hypot(x - a.x - vx * t, z - a.z - vz * t) - r.spec.half); }
+  for (let k = 0; k < list.length; k += 2) { const r = ROADS[list[k]], i = list[k + 1]; if (r === road || (r.spec.joins && r.spec.joins === road?.spec.id) || (road?.spec.joins && road.spec.joins === r.spec.id) || (above && (roadRank(r) < roadRank(road) || (roadRank(r) === roadRank(road) && ROADS.indexOf(r) > ROADS.indexOf(road))))) continue; const a = r.S[i], b = r.S[i + 1], vx = b.x - a.x, vz = b.z - a.z, t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1); best = Math.min(best, Math.hypot(x - a.x - vx * t, z - a.z - vz * t) - r.spec.half); }
   return best;
 }
 function terrainHeight(x, z) {
@@ -297,12 +300,12 @@ function occRect(cx, cz, w, d, ang, v, test = false) { // oriented rectangle, an
 const oldLine = (spec) => { const c = new THREE.CatmullRomCurve3(spec.was.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.max(2, Math.ceil(c.getLength() / 2)); return c.getSpacedPoints(n); };
 const offRoads = (x, z, m) => ROADS.every((r) => r.S.every((o) => Math.hypot(o.x - x, o.z - z) > r.spec.half + m));
 function occSettle() {   // once the forest stands: free the old line, mark the new one
-  occRuin();
+  occRuin(); for (const r of ROADS) if (r.spec.late) for (const q of r.S) occDisk(q.x, q.z, r.spec.half + 2.2, 1);
   for (const r of ROADS) { if (!r.spec.was) continue; const m = r.spec.half + 1.5; for (const q of oldLine(r.spec)) for (let u = -m; u <= m; u += 1) for (let v = -m; v <= m; v += 1) { const i = occIdx(q.x + u, q.z + v), n = nearestRoad(q.x + u, q.z + v); if (i >= 0 && OCC.a[i] === 1 && (!n || n.d > n.half + 2.2)) OCC.a[i] = 0; } for (const q of r.S) occDisk(q.x, q.z, m, 1); if (r.spec.bulb) { const e = r.S[r.S.length - 1]; occDisk(e.x, e.z, r.spec.bulb + 1.5, 1); } }
   if (CABIN.F) { const s = SITES.find((o) => o.name === 'cabin'); occRect(s.cx, s.cz, s.hx * 2, s.hz * 2, s.ry, 2); for (const c of CABIN.keep) if (!nearestRoad(c.cx, c.cz) || nearestRoad(c.cx, c.cz).d > 4) occRect(c.cx, c.cz, c.hx * 2, c.hz * 2, c.ry, 2); for (const p of CABIN.path) occDisk(p.x, p.z, 1.2, 4); }
 }
 function occMarkRoads() {
-  for (const r of ROADS) { const m = r.spec.half + (r.spec.style === 'gravel' ? 1.5 : 2.2); for (const q of r.spec.was ? oldLine(r.spec) : r.S) occDisk(q.x, q.z, m, 1); if (r.spec.bulb && !r.spec.was) { const e = r.S[r.S.length - 1]; occDisk(e.x, e.z, r.spec.bulb + 2.2, 1); } }
+  for (const r of ROADS) { if (r.spec.late) continue; const m = r.spec.half + (r.spec.style === 'gravel' ? 1.5 : 2.2); for (const q of r.spec.was ? oldLine(r.spec) : r.S) occDisk(q.x, q.z, m, 1); if (r.spec.bulb && !r.spec.was) { const e = r.S[r.S.length - 1]; occDisk(e.x, e.z, r.spec.bulb + 2.2, 1); } }
   // Main Street with sidewalks
   occRect(0, 0, 20, 420, 0, 1);
   // water
@@ -310,8 +313,8 @@ function occMarkRoads() {
 }
 
 // The ground mesh only knows its corners, so between them it can bulge up through a road or a floor (most of all on phones, with their wider cells): press those cells down until everything lies clear on top
-function pressGround(pos, seg, x0, z0, cs) {
-  const at = (i, j) => j * (seg + 1) + i, x1 = x0 + seg * cs, z1 = z0 + seg * cs, P3 = [], add = (x, z, y) => { if (x > x0 && z > z0 && x < x1 && z < z1) P3.push(x, z, y); };
+function pressGround(pos, seg, x0, z0, cs, rows = seg) {
+  const at = (i, j) => j * (seg + 1) + i, x1 = x0 + seg * cs, z1 = z0 + rows * cs, P3 = [], add = (x, z, y) => { if (x > x0 && z > z0 && x < x1 && z < z1) P3.push(x, z, y); };
   for (const r of ROADS) { for (let k = 0; k < r.S.length; k++) { const a = r.S[k], b = r.S[Math.min(k + 1, r.S.length - 1)]; for (const t of [0, 0.5]) for (let l = -1.06; l < 1.07; l += 0.265) add(lerp(a.x, b.x, t) - a.tz * l * r.spec.half, lerp(a.z, b.z, t) + a.tx * l * r.spec.half, lerp(a.y, b.y, t) - 0.05); }
     if (r.spec.bulb) { const e = r.S[r.S.length - 1], R = r.spec.bulb + 0.3; for (let u = -R; u <= R; u += 0.8) for (let v = -R; v <= R; v += 0.8) if (u * u + v * v < R * R) add(e.x + u, e.z + v, bulbAt(r, e.x + u, e.z + v).y - 0.05); } }
   const roads = P3.length;
@@ -322,15 +325,15 @@ function pressGround(pos, seg, x0, z0, cs) {
       const q = (d + 0.004) / (wa * wa + wb * wb + wc * wc); pos.setY(A, pos.getY(A) - q * wa); pos.setY(B, pos.getY(B) - q * wb); pos.setY(C, pos.getY(C) - q * wc); n++; }
     if (!n) break; }
 }
-function terrainGrid(size, seg, cx, cz, holeFn, colorFn) {
-  const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
+function terrainGrid(size, seg, cx, cz, holeFn, colorFn, rows = seg) {   // rows: another number of cells from north to south
+  const deep = size * rows / seg, g = new THREE.PlaneGeometry(size, deep, seg, rows); g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
   for (let i = 0; i < n; i++) {
     const x = pos.getX(i) + cx, z = pos.getZ(i) + cz; let h = terrainHeight(x, z);
     if (holeFn && holeFn(x, z)) h -= 14;
     pos.setXYZ(i, x, h, z); uv.setXY(i, x / 6, z / 6);
   }
-  if (!holeFn) pressGround(pos, seg, cx - size / 2, cz - size / 2, size / seg);
+  if (!holeFn) pressGround(pos, seg, cx - size / 2, cz - deep / 2, size / seg, rows);
   g.computeVertexNormals();
   const nor = g.attributes.normal, colArr = new Float32Array(n * 3), c = new THREE.Color(), mix = SCAN.grass ? new Uint8Array(n * 4) : null, w = [0, 0, 0, 0];
   for (let i = 0; i < n; i++) { colorFn(pos.getX(i), pos.getY(i), pos.getZ(i), 1 - nor.getY(i), c, w); colArr[i * 3] = c.r; colArr[i * 3 + 1] = c.g; colArr[i * 3 + 2] = c.b; if (mix) for (let k = 0; k < 4; k++) mix[i * 4 + k] = clamp(w[k], 0, 1) * 255; }
@@ -350,18 +353,19 @@ function edgeStrip(g, half) { const p = g.attributes.position, a = new Float32Ar
 const TERRA = { mix: null, grid: null, land: null, south: null, base: { x0: -2100, z0: -1920, cs: 12.5, n: 288, p: null } };
 // the ground as it is drawn: the height on the detailed terrain mesh (its cells are 3 m, 4.5 m on phones), which is what verges, plants and litter have to lie on
 function gridNode(G, i, j) {   // before the mesh exists its corners are worked out one by one and remembered, until another pad is graded
-  if (!G.memo || G.pads !== FLATS.length) { G.memo ||= new Float64Array((G.n + 1) * (G.n + 1)); G.memo.fill(NaN); G.pads = FLATS.length; }
+  if (!G.memo || G.pads !== FLATS.length) { G.memo ||= new Float64Array((G.n + 1) * ((G.m ?? G.n) + 1)); G.memo.fill(NaN); G.pads = FLATS.length; }
   const k = j * (G.n + 1) + i, h = G.memo[k]; return h === h ? h : (G.memo[k] = terrainHeight(G.x0 + i * G.cs, G.z0 + j * G.cs));
 }
 function gridHeight(G, x, z) {   // the height of one ground mesh at a point, exactly as its triangles run; null outside it
-  const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= G.n) return null;
+  const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= (G.m ?? G.n)) return null;
   const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : gridNode(G, i, j)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
 }
 function southPatch() { const cs = P().tex >= 1024 ? 3 : 4.5; return { x0: -750 + cs * Math.round(528 / cs), z0: 560, cs, n: 324 / cs, p: null }; }   // the last of Highway 9, south of the town grid and flush with its edge
+function landPatch() { const big = P().tex >= 1024, cs = big ? 3 : 300 / 72, k = big ? 230 : 166, n = big ? 116 : 84; return { x0: 512, z0: -650 - k * cs, cs, n, m: k + n, p: null }; }   // the mainland: the landing of the bridge and the coast road north of it
 function drawnHeight(x, z) {   // the town grid, then the mainland patch, then the coarse grid around both; where two overlap, the one on top
   const G = TERRA.grid || (TERRA.grid = { x0: -750, z0: -700, cs: P().tex >= 1024 ? 3 : 4.5, n: P().tex >= 1024 ? 420 : 280, p: null }); let h = gridHeight(G, x, z);
   if (h !== null && (!TERRA.base.p || (x > G.x0 + 22 && z > G.z0 + 22 && x < G.x0 + G.n * G.cs - 22 && z < G.z0 + G.n * G.cs - 22))) return h;
-  if (!TERRA.land) { const n = P().tex >= 1024 ? 100 : 72; TERRA.land = { x0: 512, z0: -650, cs: 300 / n, n, p: null }; }
+  if (!TERRA.land) TERRA.land = landPatch();
   if (!TERRA.south) TERRA.south = southPatch();
   for (const L of [TERRA.land, TERRA.south, TERRA.base]) { const g = gridHeight(L, x, z); if (g === null) continue; if (h === null || g > h) h = g; if (!TERRA.base.p) break; }
   return h === null ? terrainHeight(x, z) : h;
@@ -395,7 +399,7 @@ function buildTerrain() {
     if (wet > 0) c.multiplyScalar(1 - 0.42 * wet);
     const canopy = smooth(0.35, 0.75, 1 - lawn) * (nr ? smooth(nr.half + 3, nr.half + 13, nr.d) : 1) * (1 - smooth(-16, -5, s)); if (spur > 0) w[3] *= 1 - 0.6 * spur; c.multiplyScalar(1 - 0.46 * Math.max(canopy, spur * 0.7));   // it is dark under the firs
     const bank = smooth(-19, -14, s) * (1 - smooth(-5.5, -2.5, s)); if (bank > 0) { w[0] = lerp(w[0], smooth(0.4, 0.62, fbm(x * 0.21, z * 0.21 + h * 0.3, 2, 27)), bank); w[3] = lerp(w[3], smooth(0.56, 0.7, fbm(x * 0.11 + 5, z * 0.11, 2, 28)), bank * 0.85); c.multiplyScalar(lerp(1, 0.8, bank)); }   // the cut bank above the beach: grass, bare earth and rock in patches
-    const far = x - mainlandX(z), out = Math.max(far > 20 ? Math.max(smooth(985, 1040, x) * smooth(20, 40, far), smooth(30, 90, far) * smooth(66, 110, Math.abs(z + 495))) : 0, smooth(-1480, -1530, x), smooth(-1580, -1630, z), smooth(1080, 1130, z)); if (out > 0) { w[0] = lerp(w[0], 0, out); w[3] *= 1 - out; c.r = lerp(c.r, 0.2, out); c.g = lerp(c.g, 0.27, out); c.b = lerp(c.b, 0.2, out); }   // past the last tree the hills are still wooded: seen from up here, all crowns
+    const far = x - mainlandX(z), out = Math.max(far > 20 ? Math.max(smooth(985, 1040, x) * smooth(20, 40, far), smooth(30, 90, far) * smooth(66, 110, Math.abs(z + 495))) : 0, smooth(-1480, -1530, x), smooth(-1580, -1630, z), smooth(1080, 1130, z)) * coastFar(x, z); if (out > 0) { w[0] = lerp(w[0], 0, out); w[3] *= 1 - out; c.r = lerp(c.r, 0.2, out); c.g = lerp(c.g, 0.27, out); c.b = lerp(c.b, 0.2, out); }   // past the last tree the hills are still wooded: seen from up here, all crowns
     const u = underShade(x, z, h); if (u < 1) { c.multiplyScalar(u); w[0] = Math.max(w[0], Math.min(1, 1.6 * (1 - u)) * (1 - w[2])); }   // and bare under a floor
   };
   TERRA.mix = mixFn;
@@ -418,8 +422,8 @@ function buildTerrain() {
   const inD = (x, z) => Math.abs(x - dcx) < dS / 2 - 8 && Math.abs(z - dcz) < dS / 2 - 8;
   { const g = terrainGrid(dS, dSeg, dcx, dcz, null, colorFn); TERRA.grid = { x0: dcx - dS / 2, z0: dcz - dS / 2, cs: dS / dSeg, n: dSeg, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 45, { name: 'terrain' }); buildShoulders(); }
   // the mainland landing across the Widow's Span gets its own fine patch
-  const mS = 300, mcx = 662, mcz = -500, inM = (x, z) => Math.abs(x - mcx) < mS / 2 - 8 && Math.abs(z - mcz) < mS / 2 - 8;
-  { const n = P().tex >= 1024 ? 100 : 72, g = terrainGrid(mS, n, mcx, mcz, null, colorFn); TERRA.land = { x0: mcx - mS / 2, z0: mcz - mS / 2, cs: mS / n, n, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 100, { name: 'terrain' }); }
+  const la = landPatch(), inM = (x, z) => x > la.x0 + 8 && x < la.x0 + la.n * la.cs - 8 && z > la.z0 + 8 && z < la.z0 + la.m * la.cs - 8;
+  { const g = terrainGrid(la.n * la.cs, la.n, la.x0 + la.n * la.cs / 2, la.z0 + la.m * la.cs / 2, null, colorFn, la.m); TERRA.land = { ...la, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 100, { name: 'terrain' }); }
   const so = southPatch(), sS = so.cs * so.n, inS = (x, z) => x > so.x0 + 8 && x < so.x0 + sS - 8 && z > so.z0 - 12 && z < so.z0 + sS - 8;
   { const g = terrainGrid(sS, so.n, so.x0 + sS / 2, so.z0 + sS / 2, null, colorFn); TERRA.south = { ...so, p: g.attributes.position.array.slice() }; chunkIndexed(g, mat, 100, { name: 'terrain' }); }
   const bS = 3600, bcx = -300, bcz = -120;

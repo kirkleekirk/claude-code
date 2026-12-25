@@ -196,8 +196,9 @@ function buildGreenery() {
   // deciduous trees: yard trees plus alders along the water and road edges
   const r = mulberry32(2468);
   for (let z = -480; z < 420; z += 9) { if (r() < 0.45) continue; const x = shoreX(z) - 14 - r() * 18; if (occDiskFree(x, z, 3)) { YARD_TREES.push({ x, z, s: 0.7 + r() * 0.5, kind: 1 }); occDisk(x, z, 3, 5); } }
-  for (const rd of ROADS) { if (!['hwy', 'rural'].includes(rd.spec.style)) continue; for (let i = 0; i < rd.S.length; i += 6) { if (r() < 0.55) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half + 5.5 + r() * 4; const x = q.x - q.tz * sd * off, z = q.z + q.tx * sd * off; if (occDiskFree(x, z, 3) && coreMask(x, z) < 0.3) { YARD_TREES.push({ x, z, s: 0.75 + r() * 0.5, kind: r() < 0.7 ? 1 : 0 }); occDisk(x, z, 3, 5); } } }
+  for (const rd of ROADS) { if (!['hwy', 'rural'].includes(rd.spec.style) || rd.spec.late) continue; for (let i = 0; i < rd.S.length; i += 6) { if (r() < 0.55) continue; const q = rd.S[i], sd = r() < 0.5 ? 1 : -1, off = rd.spec.half + 5.5 + r() * 4; const x = q.x - q.tz * sd * off, z = q.z + q.tx * sd * off; if (occDiskFree(x, z, 3) && coreMask(x, z) < 0.3) { YARD_TREES.push({ x, z, s: 0.75 + r() * 0.5, kind: r() < 0.7 ? 1 : 0 }); occDisk(x, z, 3, 5); } } }
   YARD_TREES.push(...SCHOOL.trees); for (const t of SCHOOL.trees) occDisk(t.x, t.z, 1.2, 2);   // last, so that every other tree keeps its shape
+  coastDress();   // the coast road across the water, after everything in town
   buildDecid();
   // garden shrubs: rhododendrons and box mostly, a burning bush gone red here and there, hydrangeas dried on the stem
   const shrubMat = windify(foliageMat({ map: bushTex(), vcol: true, fold: 2, sheen: 0.2, rough: 0.64, cut: 0.4, bias: 0.7, thin: 0.22, spread: 0.5 }), 0.3), kindOf = (t) => { const h = Math.abs(Math.sin(t.x * 12.9 + t.z * 4.7)); return h > 0.9 ? 2 : h > 0.76 ? 3 : h > 0.4 ? 0 : 1; }, near = P().tex < 1024 ? 170 : 320;

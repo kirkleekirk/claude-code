@@ -1,5 +1,5 @@
 // The strangers: Trust, prices, saying hello, the marks, and the three cases from the first word to the money, with every way they can go wrong.   python3 test/run_js.py test/folk.js [low|medium]
-// Only some of it: put the names into __ONLY__ (trust,arne,lois,lyle,save), for example  sed 's/__ONLY__/lyle/' test/folk.js > /tmp/x.js
+// Only some of it: put the names into __ONLY__ (trust,arne,lois,lyle,save), for example  sed 's/__ONLY__/lyle/g' test/folk.js > /tmp/x.js
 (async () => {
   const G = GAME, H = HERO, N = NIGHT, W = LAW, out = [], bad = [], T = window.ALRGAR, only = '__ONLY__'.startsWith('__') ? '' : '__ONLY__', part = (n) => !only || only.split(',').includes(n); TITLE.on = false; H.view = 0; H.snap = true; DROWN.wild = false; const yes = (b) => (b ? 1 : 0), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const want = (name, v, a, b) => { const ok = v >= a && v <= b; out.push(`  ${ok ? 'ok ' : 'BAD'} ${name}: ${+(+v).toFixed(2)}${ok ? '' : `  (should be ${a} to ${b})`}`); if (!ok) bad.push(name); }, say = (s) => out.push(s), t00 = performance.now();

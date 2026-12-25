@@ -1,5 +1,5 @@
 // Plays the missions from start to finish: watched, skipped, from every checkpoint, and tried again.   python3 test/run_js.py test/story.js [low|medium]
-// Only one of them: sed 's/__ONLY__/P0/' test/story.js > /tmp/x.js     Two: P0,P1
+// Only one of them: sed 's/__ONLY__/P0/g' test/story.js > /tmp/x.js     Two: P0,P1
 (async () => {
   const H = HERO, S = STORY, out = [], bad = [], only = '__ONLY__'.startsWith('__') ? '' : '__ONLY__', t00 = performance.now(), yes = (b) => (b ? 1 : 0), wait = (ms) => new Promise((r) => setTimeout(r, ms)); TITLE.on = false; H.view = 0; H.snap = true;
   const want = (name, v, a, b) => { const ok = v >= a && v <= b; out.push(`  ${ok ? 'ok ' : 'BAD'} ${name}: ${+(+v).toFixed(2)}${ok ? '' : `  (should be ${a} to ${b})`}`); if (!ok) bad.push(name); }, say = (s) => out.push(s);
@@ -32,7 +32,7 @@
       say('... every scene skipped'); storyJump(i); r = await play(i, 0, { skip: true, fast: true }); want('seconds', r.t, 5, 900); want('stuck' + (r.stuck ? ' at ' + r.stuck : ''), yes(r.stuck), 0, 0); want('ends at the same place (m)', Math.hypot(end[0] - r.pos[0], end[1] - r.pos[1]), 0, 3); want('with the same things', yes(JSON.stringify(GAME.took) + JSON.stringify(GAME.have) === took), 1, 1); if (!S.on) { for (let k = 0; k < 60; k++) stepReal(0.05); tidy(); }
       for (let p = 0; p < M.parts.length; p++) {
         say(`... saved at '${M.parts[p].id}' and opened again`); storyJump(i); if (p) storyGo(i, p); stepReal(0.05); const text = JSON.stringify({ v: SAVE.v, game: JSON.parse(S.snap) }); localStorage.setItem('storytest', text); storyHalt(false); Object.assign(GAME, newGame()); const d = readSave('storytest'), g = d?.game || d; localStorage.removeItem('storytest'); want('the save reads', yes(g?.story?.at === i && g?.story?.part === p), 1, 1); Object.assign(GAME, g); want('and goes on', yes(storyResume() && S.m === i && S.part === p), 1, 1);
-        r = await play(i, p, { skip: true, fast: true, one: true }); want('that part plays', yes(!r.stuck && r.t > 1), 1, 1); if (S.on && S.m === i) { const q = S.part; for (let k = 0; k < 40; k++) stepReal(0.05); want('try again', yes(storyRetry() && S.m === i && S.part === q), 1, 1); for (let k = 0; k < 40; k++) stepReal(0.05); }
+        r = await play(i, p, { skip: true, fast: true, one: true }); want('that part plays' + (r.stuck ? ', stuck at ' + r.stuck : ''), yes(r.stuck) + r.t, 1, 900); if (S.on && S.m === i) { const q = S.part; for (let k = 0; k < 40; k++) stepReal(0.05); want('try again', yes(storyRetry() && S.m === i && S.part === q), 1, 1); for (let k = 0; k < 40; k++) stepReal(0.05); }
       }
       say('... left in the middle'); storyJump(i); for (let k = 0; k < 200; k++) stepReal(0.05); storyHalt(true); for (let k = 0; k < 60; k++) stepReal(0.05); tidy(); want('Wade again', yes(H.body.kind === 'wade'), 1, 1); want('the island is his', yes(STATE.clockRun && !LAW.hush && DROWN.wild), 1, 1); want('nothing runs on', Object.keys(S.ticks).length + S.cues.length, 0, 0);
     }

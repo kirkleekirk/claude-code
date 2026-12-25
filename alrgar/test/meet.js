@@ -1,5 +1,5 @@
 // Chance meetings and sightings: the hitchhiker, the girl who is not there any more, the car that will not start, the dog at the woods; the ferry at 3:12, the dancers, the man across the street.   python3 test/run_js.py test/meet.js [low|medium]
-// Only some of it: put the names into __ONLY__ (places,curtis,lottie,brenda,dog,ferry,dance,self,save), for example  sed 's/__ONLY__/dog/' test/meet.js > /tmp/x.js
+// Only some of it: put the names into __ONLY__ (places,curtis,lottie,brenda,dog,ferry,dance,self,save), for example  sed 's/__ONLY__/dog/g' test/meet.js > /tmp/x.js
 (async () => {
   const G = GAME, H = HERO, M = MEET, R = RIDE, D = DRIVE, E = SEEN, out = [], bad = [], T = window.ALRGAR, only = '__ONLY__'.startsWith('__') ? '' : '__ONLY__', part = (n) => !only || only.split(',').includes(n); TITLE.on = false; H.view = 0; H.snap = true; DROWN.wild = false; LAW.hush = true; HP.god = true; const yes = (b) => (b ? 1 : 0), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const want = (name, v, a, b) => { const ok = v >= a && v <= b; out.push(`  ${ok ? 'ok ' : 'BAD'} ${name}: ${+(+v).toFixed(2)}${ok ? '' : `  (should be ${a} to ${b})`}`); if (!ok) bad.push(name); }, say = (s) => out.push(s), t00 = performance.now();

@@ -227,16 +227,16 @@ function wBeam(P, head, tail) {   // corrugated highway rail through the points 
   // cut into 24 m lengths so the batches stay local
   const per = (WPROF.length - 1) * 12, n = pos.length / 3; for (let s = 0; s < n; s += per * 12) { const e = Math.min(n, s + per * 12), h = new THREE.BufferGeometry(); for (const [k, z2] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) h.setAttribute(k, new THREE.BufferAttribute(g.attributes[k].array.slice(s * z2, e * z2), z2)); h.userData.cls = 2; TOWN.b.paintedMetal.addMatrix(h, new THREE.Matrix4(), null, true); }
 }
-function roadsideDress(R, s0, s1, seed, bridge = 0) {   // bridge: the end (1 last, -1 first) where the rail is bolted to the bridge's end posts
+function roadsideDress(R, s0, s1, seed, bridge = 0, o = {}) {   // bridge: the end (1 last, -1 first) where the rail is bolted to the bridge's end posts. o.late: after the town was finished; o.rail(side, s), o.tree(side, s): only there
   // mossy guardrails, white delineators and bare maples leaning in over the lanes
   const B = TOWN.b, S = R.S, half = R.spec.half, r = mulberry32(seed), at = (s) => S[clamp(Math.round(s / 2), 0, S.length - 1)];
-  const otherRoad = (x, z, m = 6) => { const n = nearestRoad(x, z); return n && n.road !== R && n.d < n.half + m; };
+  const otherRoad = (x, z, m = 6) => { const n = nearestRoad(x, z); return n && n.road !== R && n.road.spec.id !== R.spec.joins && n.d < n.half + m; };
   for (const sd of [-1, 1]) { let run = [];
     const bolt = () => { const e = bridge > 0 ? BRIDGE.a : BRIDGE.b, at = (u) => ({ x: e.x + bridge * u, y: e.y + 0.68, z: e.z + sd * (5.1 - (u < 0 ? 0.03 : 0)), nx: 0, nz: -sd, old: false }); return bridge > 0 ? [at(-0.1), at(0.78)] : [at(0.78), at(-0.1)]; };
     const flush = (last) => { if (run.length > 2) wBeam(run, bridge < 0 && run[0].s === s0 ? bolt() : null, bridge > 0 && last ? bolt() : null); run = []; };
     for (let s = s0; s <= s1; s += 2) {
       const q = at(s), px = q.x - q.tz * sd * (half + 1.15), pz = q.z + q.tx * sd * (half + 1.15), oc = occGet(px, pz);
-      if (otherRoad(px, pz) || oc === 2 || oc === 4 || terrainHeight(px, pz) < WORLD.waterLevel + 0.5) { flush(); continue; }
+      if (otherRoad(px, pz) || oc === 2 || oc === 4 || (o.rail && !o.rail(sd, s)) || terrainHeight(px, pz) < WORLD.waterLevel + 0.5) { flush(); continue; }
       const py = drawnHeight(px, pz), ang = Math.atan2(q.tx, q.tz), nx = q.tz * sd, nz = -q.tx * sd, pc = r() < 0.55 ? C(0x6c7258) : C(0x74644f);
       B.wood.add(boxGeo(0.16, 1.0, 0.2, 1), px, py + 0.38, pz, ang, pc); B.wood.add(boxGeo(0.15, 0.34, 0.16, 1), px + nx * 0.155, py + 0.66, pz + nz * 0.155, ang, pc);
       run.push({ s, x: px + nx * 0.235, y: py + 0.66, z: pz + nz * 0.235, nx, nz, old: run.length ? r() < 0.4 : false });
@@ -244,9 +244,9 @@ function roadsideDress(R, s0, s1, seed, bridge = 0) {   // bridge: the end (1 la
   for (let s = s0; s < s1; s += 44) for (const sd of [-1, 1]) { const q = at(s), px = q.x - q.tz * sd * (half + 2.0), pz = q.z + q.tx * sd * (half + 2.0); if (otherRoad(px, pz) || occGet(px, pz) === 2) continue; const py = drawnHeight(px, pz), ang = Math.atan2(q.tx, q.tz);
     B.paintedMetal.add(boxGeo(0.1, 1.5, 0.06, 1), px, py + 0.395, pz, ang, C(0xe8e8e2)); B.paintedMetal.add(boxGeo(0.08, 0.16, 0.07, 1), px, py + 1.0, pz, ang, C(sd > 0 ? 0xd89020 : 0xe8e8e2)); }
   for (let s = s0; s < s1; s += 7 + r() * 5) for (const sd of [-1, 1]) {
-    if (r() < 0.16) continue; const q = at(s), off = half + 4.6 + r() * 2.4, px = q.x - q.tz * sd * off, pz = q.z + q.tx * sd * off;
+    if (r() < 0.16 || (o.tree && !o.tree(sd, s))) continue; const q = at(s), off = half + 4.6 + r() * 2.4, px = q.x - q.tz * sd * off, pz = q.z + q.tx * sd * off;
     if (otherRoad(px, pz, 9) || !occDiskFree(px, pz, 1.4) || terrainHeight(px, pz) < WORLD.waterLevel + 1.5) continue;
-    YARD_TREES.push({ x: px, z: pz, s: 0.92 + r() * 0.34, kind: 2, lx: q.tz * sd, lz: -q.tx * sd }); occDisk(px, pz, 1.2, 2);
+    YARD_TREES.push({ x: px, z: pz, s: 0.92 + r() * 0.34, kind: 2, lx: q.tz * sd, lz: -q.tx * sd, ...(o.late ? { late: true } : null) }); if (!o.late) occDisk(px, pz, 1.2, 2);
   }
 }
 function buildHighway9() {
@@ -302,7 +302,7 @@ function buildBridge() {
     // lamps on the verticals, alternating sides, hanging out over the lanes
     for (const i of [2, 5, 8]) { const sd = (i === 5) ? 1 : -1, p = node(i, sd, 0), y = p.y + 7.2;
       segBox('metal', new THREE.Vector3(p.x, y, p.z - sd * 0.2), new THREE.Vector3(p.x, y + 0.25, p.z - sd * 2.0), 0.08, 0.08, C(0x5a5e5a));
-      B.metal.add(boxGeo(0.34, 0.18, 0.6), p.x, y + 0.2, p.z - sd * 2.15, 0, C(0x8d9094)); B.emissive.add(boxGeo(0.26, 0.05, 0.46), p.x, y + 0.1, p.z - sd * 2.15, 0, C(0xffffff));
+      B.metal.add(boxGeo(0.34, 0.18, 0.6), p.x, y + 0.2, p.z - sd * 2.15, 0, C(0x8d9094)); loosely('bulbs', () => B.emissive.add(boxGeo(0.26, 0.05, 0.46), p.x, y + 0.1, p.z - sd * 2.15, 0, C(0xffffff)));   // from the island to the mainland, so that the far ones can go out first (spanLamps)
       BRIDGE.lamps.push(addAnchor({ pos: new THREE.Vector3(p.x, y + 0.02, p.z - sd * 2.15), dir: new THREE.Vector3(0, -1, sd * 0.25).normalize(), color: new THREE.Color(1.0, 0.56, 0.24), power: 340, angle: 1.0, penumbra: 0.6, distance: 30, glow: 0.42, kind: 'sodium', group: 'street' })); }
     // piers between spans: twin columns on a footing with cutwaters both sides, and a cap
     if (si < 2) { const px = sb, ty = yAt(px) - 1.05;
@@ -334,22 +334,25 @@ function barricade(x, z, ang, w = 2.6, lamp = true) {
 function buildCheckpoint() {
   const M = northRoad('hwyMain'), q = M.S[Math.min(9, M.S.length - 1)], ang = Math.atan2(q.tx, q.tz), r = mulberry32(512);
   // sawhorses across both lanes, flares down the centre line toward the bridge, the cruiser angled across the eastbound lane
-  for (const off of [-2.5, 0.25, 3.0]) barricade(q.x - q.tz * off, q.z + q.tx * off, ang + (r() - 0.5) * 0.12);
-  { const F = barricade(q.x - q.tz * 5.6 + q.tx * 1.2, q.z + q.tx * 5.6 + q.tz * 1.2, ang - 0.15, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('ROAD CLOSED', 'block', 3.8, '#f4f2ec', '#1a1a1a', 'BY ORDER OF THE SHERIFF')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
+  for (const off of [-2.5, 0.25, 3.0]) loosely(off < 0 ? 'shut' : 'stay', () => barricade(q.x - q.tz * off, q.z + q.tx * off, ang + (r() - 0.5) * 0.12));   // the one in the lane to the island goes away while the bridge is open
+  loosely('shut', () => { { const F = barricade(q.x - q.tz * 5.6 + q.tx * 1.2, q.z + q.tx * 5.6 + q.tz * 1.2, ang - 0.15, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('ROAD CLOSED', 'block', 3.8, '#f4f2ec', '#1a1a1a', 'BY ORDER OF THE SHERIFF')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
   { const F = barricade(q.x + q.tz * 5.4 + q.tx * 1.5, q.z - q.tx * 5.4 + q.tz * 1.5, ang + 0.12, 2.2, false); F.sign(0, 1.58, 0.04, 2.1, 0.55, signUV('BRIDGE CLOSED', 'block', 3.8, '#e07a20', '#1a1a1a', 'STORM · NO CROSSING')); for (const sx of [-0.8, 0.8]) F.box('wood', sx, 1.36, -0.025, 0.06, 0.8, 0.05, C(0xe8e4da), 1); F.box('paintedMetal', 0, 1.58, 0.017, 2.14, 0.59, 0.034, C(0xd8d4c8), 1); }
+  });
   const fg = []; for (let k = 0; k < 5; k++) { const d = -4 - k * 4.4, x = q.x + q.tx * d + q.tz * (k % 2 ? 0.35 : -0.35), z = q.z + q.tz * d - q.tx * (k % 2 ? 0.35 : -0.35), y = groundHeight(x, z);
     const g = new THREE.CylinderGeometry(0.025, 0.025, 0.24, 6); g.rotateZ(Math.PI / 2); g.rotateY(r() * 3); g.translate(x, y + 0.03, z); fg.push(g);
     if (k % 2 === 0) addAnchor({ pos: new THREE.Vector3(x, y + 0.3, z), color: new THREE.Color(1.0, 0.16, 0.05), power: 7, distance: 9, glow: 0.07, kind: 'flare', group: 'always', flicker: 0.55 }); }
   { const m = new THREE.Mesh(BGU.mergeGeometries(fg, false), new THREE.MeshStandardMaterial({ color: 0x400808, emissive: 0xff3010, emissiveIntensity: 6 })); scene.add(m); }
-  const cp = new THREE.Vector3(q.x + q.tx * 7.5 + q.tz * 1.9, 0, q.z + q.tz * 7.5 - q.tx * 1.9), cry = ang + Math.PI + 0.55; placeCar('sedan', cp.x, cp.z, cry, 0xd8d8d2, { slope: true, kind: 'cruiser' }); COLLIDERS[COLLIDERS.length - 1].onRoad = true; // parked across the lane on purpose
-  { const y = groundHeight(cp.x, cp.z), F = new Frame(cp.x, y, cp.z, cry); F.box('metal', 0, 1.42, -0.2, 1.35, 0.06, 0.24, C(0x2a2a2a), 1);
+  const cp = new THREE.Vector3(q.x + q.tx * 7.5 + q.tz * 1.9, 0, q.z + q.tz * 7.5 - q.tx * 1.9), cry = ang + Math.PI + 0.55; placeCar('sedan', cp.x, cp.z, cry, 0xd8d8d2, { slope: true, kind: 'cruiser', on: () => !COAST.open }); { const c = COLLIDERS[COLLIDERS.length - 1]; c.onRoad = true; c.on = () => !COAST.open; } // parked across the lane on purpose
+  // while the bridge is open he stands across the other lane, on the bridge side of the sawhorses
+  { const x = q.x - q.tx * 5.6 - q.tz * 2.2, z = q.z - q.tz * 5.6 + q.tx * 2.2, ry = ang - 0.42; placeCar('sedan', x, z, ry, 0xd8d8d2, { slope: true, prop: true, kind: 'cruiser', on: () => COAST.open }); COLLIDERS.push({ cx: x, cz: z, hx: 1.0, hz: 2.65, ry, x0: x - 2.7, x1: x + 2.7, z0: z - 2.7, z1: z + 2.7, onRoad: true, top: groundHeight(x, z) + 1.45, high: groundHeight(x, z) + 1.45, on: () => COAST.open }); BARAT.open = new Frame(x, groundHeight(x, z), z, ry); }
+  { const y = groundHeight(cp.x, cp.z), F = BARAT.shut = new Frame(cp.x, y, cp.z, cry); loosely('shut', () => F.box('metal', 0, 1.42, -0.2, 1.35, 0.06, 0.24, C(0x2a2a2a), 1)); loosely('lane', () => BARAT.open.box('metal', 0, 1.42, -0.2, 1.35, 0.06, 0.24, C(0x2a2a2a), 1)); GATES.lane.show = false;
     CHECK.red = blinkMesh(new THREE.BoxGeometry(0.5, 0.12, 0.22), 0xff2010, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(-0.32, 1.52, -0.2))); CHECK.blue = blinkMesh(new THREE.BoxGeometry(0.5, 0.12, 0.22), 0x1040ff, F.m.clone().multiply(new THREE.Matrix4().makeTranslation(0.32, 1.52, -0.2)));
     CHECK.redA = addAnchor({ pos: F.P(-0.35, 1.8, -0.2), color: new THREE.Color(1, 0.08, 0.05), power: 24, distance: 18, glow: 0.09, kind: 'siren', group: 'blink' });
     CHECK.blueA = addAnchor({ pos: F.P(0.35, 1.8, -0.2), color: new THREE.Color(0.1, 0.25, 1), power: 26, distance: 18, glow: 0.09, kind: 'siren', group: 'blink' });
  }
   CHECK.pos.set(q.x, q.y, q.z);
   CHECK.eli.set(q.x - q.tx * 3.2 - q.tz * 1.6, 0, q.z - q.tz * 3.2 + q.tx * 1.6); CHECK.eli.y = groundHeight(CHECK.eli.x, CHECK.eli.z); CHECK.eliYaw = Math.atan2(-q.tx, -q.tz) + 0.25;
-  edgeBlock(M, M.S.length - 7, 1);
+  loosely('slide', () => edgeBlock(M, M.S.length - 7, 1)); ROADFIRS[ROADFIRS.length - 1].gate = 'slide';   // came down that night
 }
 const ROADFIRS = [];   // laid down with the forest (layFallen in 06_world_nature), which owns the trees
 function fallenTree(x, z, ang, len = 24) { // a fir across the road, roots torn up on one side
@@ -371,8 +374,9 @@ function finishNorth() {
   if (DINER.welcomeMat) { DINER.welcomeMat.map = SIGNA.tex; DINER.welcomeMat.emissiveMap = SIGNA.tex; DINER.welcomeMat.needsUpdate = true; }
 }
 // ---------------------------------------------------------------- per frame: the door, the lights, the checkpoint, rain indoors
+function spanLamps(dark = 0) { const m = GATES.bulbs?.mesh?.emissive; BRIDGE.lamps.forEach((a, i) => { a.mute = i >= BRIDGE.lamps.length - dark; }); if (m) m.geometry.setDrawRange(0, 36 * (BRIDGE.lamps.length - dark)); }   // so many of the bridge's lamps are out, counted from the mainland
 function updateNorth(dt) {
-  const h = STATE.hour, t = U.time.value, cam = camera.position;
+  const h = STATE.hour, t = U.time.value, cam = camera.position; gateStep();
   DINER.open = isOnHours(h, [6, 22]); DINER.cars = isOnHours(h, [6.5, 21.6]);
   if (DINER.lightMat) DINER.lightMat.emissiveIntensity = DINER.blink !== null ? 0.02 + 2.4 * DINER.blink : DINER.open ? 2.4 : 0.25;
   if (DINER.strip) { const on = isOnHours(h, [16.4, 31.2]) ? DINER.tubes * 0.97 + 0.03 * DINER.tubes * Math.sin(t * 43) : 0; DINER.stripOn = on; DINER.stripMat.emissiveIntensity = on * 5.5; for (const a of DINER.strip) a.level = on; DINER.washMat.color.setRGB(1.0, 0.7, 0.25).multiplyScalar(on * 0.5 * Math.exp(-DINER.F.P(-4, 2, 0).distanceTo(cam) * 0.012)); DINER.wash.visible = on > 0; }

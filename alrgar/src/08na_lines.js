@@ -144,5 +144,15 @@ const LINES = /*JSON*/{
 "P0_GUS_02": ["gus", "Nope. Not tonight.", "Nope. [0.6] Not tonight.", "near"],
 "P0_WADE_01": ["tapewade", "It's Wade. If it's about a job, leave the job. If it's about money, I don't have it."],
 "P0_GUS_03": ["gus", "Kid. It's me. Listen. You were right about the fishermen, and I was wrong about the rest. This island's paying on something old. I count four, every thirty-seven years, and this is the year.", "Kid. [0.45] It's me. [0.5] Listen. [0.4] You were right about the fishermen, and I was wrong about the rest. [0.5] This island's paying on something old. [0.45] I count four, every thirty seven years, [0.3] and this is the year.", "near"],
-"P0_GUS_04": ["gus", "Whatever you hear about me... don't you come out here. Ah, hell. You're gonna come anyway. Bring salt.", "Whatever you hear about me, [0.6] don't you come out here. [2.2] Ah, hell. [0.6] You're gonna come anyway. [0.8] Bring salt.", "near"]
+"P0_GUS_04": ["gus", "Whatever you hear about me... don't you come out here. Ah, hell. You're gonna come anyway. Bring salt.", "Whatever you hear about me, [0.6] don't you come out here. [2.2] Ah, hell. [0.6] You're gonna come anyway. [0.8] Bring salt.", "near"],
+"P1_WADE_01": ["wade", "Easy, girl. One more bridge.", "Easy, girl. [0.5] One more bridge."],
+"P1_ELI_01": ["eli", "Evening! Bridge closes at five, storm's coming in. Business on the island?", "Evening! | Bridge closes at five, storm's coming in. | Business on the island?"],
+"P1_WADE_02": ["wade", "Visiting family."],
+"P1_ELI_02": ["eli", "Oh, nice! Who?", "Oh, nice! [0.15] Who?"],
+"P1_WADE_03": ["wade", "...Everybody.", "[0.9] Everybody."],
+"P1_ELI_03": ["eli", "Ha! ...Okay. Welcome to Alrgar. Uh, just don't stop on the bridge.", "Ha! [0.7] Okay. | Welcome to Alrgar. [0.6] Uh, just don't stop on the bridge."],
+"P1_WADE_04": ["wade", "Why?"],
+"P1_ELI_04": ["eli", "No reason! It's a bridge rule. Like a... general bridge rule.", "No reason! | It's a bridge rule. [0.3] Like a, [0.55] general bridge rule."],
+"P1_WADE_05": ["wade", "Nope."],
+"P1_WADE_06": ["wade", "'Course it is.", "Course it is."]
 }/*JSON*/;
