@@ -21,6 +21,7 @@
 05la_deacon_inside.js
 05lb_deacon_door.js
 05lc_deacon_trunk.js
+05ld_gus_truck.js
 05c_world_houses.js
 05o_houses.js
 05p_civic.js
@@ -30,6 +31,7 @@
 05s_cemetery.js
 05t_ferry.js
 05u_park.js
+05ua_phone.js
 05ub_backs.js
 05cb_yards.js
 05v_rooms.js
@@ -104,6 +106,8 @@
 08oe_meetings.js
 08of_sightings.js
 08og_salt.js
+08q_story.js
+08qa_p0.js
 09_audio.js
 09a_deacon_sound.js
 09aa_radio_music.js
@@ -117,6 +121,7 @@
 09ai_law_sound.js
 09aj_folk_sound.js
 09ak_salt_sound.js
+09al_story_sound.js
 09b_audit.js
 10_main.js
 99_tail.html

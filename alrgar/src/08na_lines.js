@@ -139,5 +139,10 @@ const LINES = /*JSON*/{
 "R_BREN_04": ["brenda", "That's what the last one said."],
 "D_WADE_01": ["wade", "What do you see, buddy?"],
 "D_WADE_02": ["wade", "Yeah. I see it, too.", "Yeah. [0.7] I see it, too."],
-"D_WADE_03": ["wade", "Good dog."]
+"D_WADE_03": ["wade", "Good dog."],
+"P0_GUS_01": ["gus", "Take your time, Boyd. I'm an old man. I got nowhere to be.", "Take your time, Boyd. [0.5] I'm an old man. [0.35] I got nowhere to be.", "near"],
+"P0_GUS_02": ["gus", "Nope. Not tonight.", "Nope. [0.6] Not tonight.", "near"],
+"P0_WADE_01": ["tapewade", "It's Wade. If it's about a job, leave the job. If it's about money, I don't have it."],
+"P0_GUS_03": ["gus", "Kid. It's me. Listen. You were right about the fishermen, and I was wrong about the rest. This island's paying on something old. I count four, every thirty-seven years, and this is the year.", "Kid. [0.45] It's me. [0.5] Listen. [0.4] You were right about the fishermen, and I was wrong about the rest. [0.5] This island's paying on something old. [0.45] I count four, every thirty seven years, [0.3] and this is the year.", "near"],
+"P0_GUS_04": ["gus", "Whatever you hear about me... don't you come out here. Ah, hell. You're gonna come anyway. Bring salt.", "Whatever you hear about me, [0.6] don't you come out here. [2.2] Ah, hell. [0.6] You're gonna come anyway. [0.8] Bring salt.", "near"]
 }/*JSON*/;

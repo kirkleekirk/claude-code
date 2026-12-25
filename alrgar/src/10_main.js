@@ -20,7 +20,7 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildSight(); buildShops(); buildEdge(); buildLaw(); buildBreakIn(); buildHello(); buildStrangers(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildSight(); buildShops(); buildEdge(); buildLaw(); buildBreakIn(); buildHello(); buildStrangers(); buildStory(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);
@@ -43,7 +43,7 @@ async function boot() {
 let lastT = performance.now();
 function step(dt) {
   U.time.value += dt;
-  if (TITLE.on) titleStep(); else { lookBack(); const me = dt * SECOND.hand; updateCamera(me); bootStep(dt); lookOver(dt); bootMark(); gunStep(me); emptiesStep(dt); flareStep(dt); } drownStep(dt); healthStep(dt); sightStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
+  if (TITLE.on) titleStep(); else { storyBack(); lookBack(); const me = dt * SECOND.hand; updateCamera(me); bootStep(dt); lookOver(dt); bootMark(); gunStep(me); emptiesStep(dt); flareStep(dt); storyShot(dt); } drownStep(dt); healthStep(dt); sightStep(dt); if (TITLE.on || CAM.mode !== 'walk') ME.copy(camera.position); updateEdge(dt); readSight();
   { const p = camera.position, n = nearestRoad(p.x, p.z); // the mirror plane for wet-ground reflections follows the ground the camera stands on
     U.reflY.value = Math.abs(p.x) < 14 && Math.abs(p.z) < 205 ? 0 : n && n.d < n.half + 6 ? n.y : terrainHeight(p.x, p.z); }
   applyTimeAndWeather(dt);
@@ -56,7 +56,7 @@ function step(dt) {
   if (gradePass) gradePass.uniforms.uTime.value = U.time.value;
   updateLife(dt);
   updateDeacon(dt); sprayStep(dt); updateFleet(); updateProps(); updateCivic();
-  updateAudio(dt); clueStep(dt); nerveStep(dt); lawStep(dt); cardStep(); townStep(dt); strangerStep(dt); talkStep(dt); holdStep(dt); gameStep(dt);
+  updateAudio(dt); clueStep(dt); nerveStep(dt); lawStep(dt); cardStep(); townStep(dt); strangerStep(dt); storyStep(dt); talkStep(dt); holdStep(dt); gameStep(dt);
 }
 function renderFrame(dt) {
   renderReflection(); sightPicture();

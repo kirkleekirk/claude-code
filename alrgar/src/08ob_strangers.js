@@ -10,7 +10,7 @@ const caseAt = (id) => GAME.folk[id] || 0;
 function caseSet(id, n) { GAME.folk[id] = n; ledgerStale(); saveGame(); }
 function earn(c) { pay(-c); NERVE.cashShow = 5; $('mCash').textContent = cashText(GAME.cash); setTimeout(() => showToast('+ ' + cashText(c)), 700); }
 function stranger(id, o) {   // o: { person, voice, on, run, label, mark }
-  const p = person({ still: true, mode: 'idle', cast: true, scale: 1, hours: [0, 24], hat: null, ...o.person }); if (FOLK.on) castFolk(p); p.when = () => o.on() && NIGHT.gone !== id; CASES[id] = { ...o, p };
+  const p = person({ still: true, mode: 'idle', cast: true, scale: 1, hours: [0, 24], hat: null, ...o.person }); if (FOLK.on) castFolk(p); p.when = () => !STORY.on && o.on() && NIGHT.gone !== id; CASES[id] = { ...o, p };
   ACTIONS.push({ at: () => _stA.set(p.pos.x, ME.y, p.pos.z), r: 2.5, label: o.label || 'Talk', on: () => p.active && !TALK.L && !NIGHT.id && Math.abs(p.pos.y + 1.6 - ME.y) < 1.2 && (!o.may || o.may()), run: () => { p.meet = 60; o.run(); }, later: () => -0.7 });
   MARKS.list.push({ id, sign: '?', at: () => p.pos, on: () => p.active && o.mark() && !NIGHT.id }); return p;
 }
@@ -76,7 +76,7 @@ function buildStrangers() {
   buildArne(); buildLois(); buildLyle(); buildMeetings(); buildSightings(); buildSalt(); if (CASES.dock) CASES.lamp = addAnchor({ pos: new THREE.Vector3(CASES.dock.x + 0.75, CASES.dock.y + 0.6, CASES.dock.z - 1.5), color: new THREE.Color(1, 0.58, 0.22), power: 13, distance: 9, glow: 0.05, kind: 'lamp', group: 'blink', level: 0, flicker: 0.12 });
 }
 function strangerStep(dt) {
-  saltStep(dt);
+  saltStep(dt); if (STORY.on) return;   // in a mission nobody turns up who does not belong in it
   meetStep(dt);
   const N = NIGHT; loisStep(dt); lyleStep(dt); if (CASES.lamp) CASES.lamp.level = caseAt('arne') === 3 ? LOOK.night : 0;
   if (N.id) { if (N.id === 'arne') arneNight(dt); return; } if (TALK.L || HERO.locked || DRIVE.on || HP.out || TITLE.on) return;

@@ -165,7 +165,7 @@ function updatePeople(dt) {
   }
   drownDraw(t); updateDogs(dt);
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  drawHero(t); if (FOLK.on) strangerDraw(); sightDraw(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
+  drawHero(t); if (FOLK.on) { strangerDraw(); storyDraw(t); } sightDraw(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
 }
 // ---------- manners: walkers step round you, and give you a look as they pass ----------

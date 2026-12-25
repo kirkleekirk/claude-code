@@ -26,7 +26,7 @@ function buildMystery() {
 // ---------- town sounds: when things are heard; how they sound is in 09_audio.js ----------
 const TS = { next: { dog: 6, crow: 4, owl: 20, chime: 3 }, lastHour: -1 };
 function updateTownSounds(dt) {
-  if (!audioOn()) return;
+  if (!audioOn() || STORY.hush > 0.3) return;
   const h = STATE.hour % 24, cam = camera.position, day = isOnHours(h, [6.5, 18.5]), N = TS.next;
   if (STATE.rain > 0.4 && (N.roll = (N.roll ?? 25) - dt) < 0) { N.roll = 45 + Math.random() * 80; thunder(4.7); }   // far off, no flash
   if (h > 3 && h < 4) { for (const k of ['dog', 'owl', 'chime']) N[k] = Math.max(N[k], 4); }   // the dead hour: nothing calls
@@ -38,6 +38,6 @@ function updateTownSounds(dt) {
   if ((N.chime -= dt) < 0) { N.chime = 5 + Math.random() * 12; if (nd < 60 && STATE.rain < 0.8) chime(0.05 + STATE.rain * 0.04); }
   const hr = Math.floor(STATE.hour) % 24; if (hr !== TS.lastHour) { if (TS.lastHour >= 0 && (hr === 12 || hr === 18 || hr === 7)) churchBell(hr === 12 ? 12 : hr === 18 ? 6 : 7, 0.3 * clamp(1 - Math.hypot(cam.x + 21, cam.z + 120) / 900, 0.2, 1)); TS.lastHour = hr; }
   // the payphone outside Olsen's, sometime after midnight, for anyone close enough to hear
-  const bd = cam.distanceTo(MYST.booth); if (isOnHours(h, [0.2, 4.5]) && bd < 70) { MYST.nextRing -= dt; if (MYST.nextRing < 0) { MYST.ring = 6; MYST.nextRing = 90 + Math.random() * 120; }
+  const bd = cam.distanceTo(MYST.booth); if (!STORY.on && isOnHours(h, [0.2, 4.5]) && bd < 70) { MYST.nextRing -= dt; if (MYST.nextRing < 0) { MYST.ring = 6; MYST.nextRing = 90 + Math.random() * 120; }
     if (MYST.ring > 0) { MYST.ring -= dt; if ((MYST.ringT = (MYST.ringT || 0) - dt) < 0) { MYST.ringT = 4; phoneRing(0.35 * clamp(1 - bd / 70, 0, 1)); } } }
 }

@@ -14,10 +14,12 @@
 #   cside:name,n,dt,px,py,pz,ax,ay,az   n pictures dt apart from a point beside the Deacon toward another (its own space: x left, y up, z nose)
 #   who:<js>                         from here on side: looks at this one instead of Wade (who:DROWN.list[0]; who: alone is Wade again)
 #   run:<js>                         prints the answer
+#   mission:P0[,part]                begins a mission (part 0, 1, …) the way a save does
+#   film:name,n,dt                   n pictures dt apart of whatever the player sees, bars and subtitles too
 import os, sys, asyncio, time, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
-SETUP = '''window.HT = { play(s) { const n = Math.max(1, Math.round(s * 60)); for (let i = 0; i < n; i++) step(1 / 60); return 1; },
+SETUP = '''window.HT = { play(s) { HT.el = (HT.el || 0) + s; const n = Math.max(1, Math.round(s * 60)); for (let i = 0; i < n; i++) step(1 / 60); return 1; },
   put(x, y, z, yaw) { CAM.mode = 'walk'; HERO.view = HT.v ?? 0; CAM.yaw = yaw; CAM.pitch = -0.08; const g = y ?? groundHeight(x, z) ; camera.position.set(x, g + CAM.eye, z); camera.rotation.set(CAM.pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); FOREST.last.set(1e9, 0, 0); HERO.snap = true; updateUnder?.(true); return 1; },
   car(x, z, yaw) { if (DRIVE.on) driveQuit(); HT.put(x, null, z, yaw + Math.PI); HT.play(0.05); deaconPut(x, z, yaw); DRIVE.moved = true; HERO.view = HT.v ?? 0; driveEnter(true); return 1; },
   draw() { renderFrame(1 / 60); return 1; },
@@ -58,6 +60,11 @@ async def main():
             elif k == 'side':
                 q = v.split(','); n, c, d, a, r = q[0], int(q[1]), q[2], q[3], q[4]; hh = q[5] if len(q) > 5 else '1.1'; yl = ', null, ' + ', '.join(q[6:8]) if len(q) > 6 else ''
                 for i in range(c): await ev(f'HT.out({a},{r},{hh}{yl})'); await shot(f'{n}{i:02d}'); await ev(f'HT.play({d})')
+            elif k == 'mission': m, _, pt = v.partition(','); await ev(f"(HT.put(-20, null, -250, 0), HT.play(0.1), storyJump(MISSIONS.findIndex((m) => m.id === '{m}')), {pt or 0} && storyGo(STORY.m, {pt or 0}), HT.play(0.05), 1)")
+            elif k == 'film':
+                n, c, d = v.split(','); await ev("document.body.classList.remove('photo')")
+                for i in range(int(c)): await ev('(HT.draw(), updateHUD(Math.max(0.05, HT.el || 0)), HT.el = 0, updateHUD(0.01), 1)'); await asyncio.sleep(0.25); await shot(f'{n}{i:02d}'); await ev(f'HT.play({d})')
+                await ev("document.body.classList.add('photo')")
             elif k == 'run': print('run ->', (await ev(v))[:1500], flush=True)
             if time.time() - t1 > 6: print(k, v[:30], round(time.time() - t1, 1), 's', flush=True)
         print('\n'.join([l for l in logs if 'error' in l.lower() or 'warn' in l.lower()][:12])); await b.close()

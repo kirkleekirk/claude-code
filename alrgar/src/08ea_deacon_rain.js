@@ -61,9 +61,9 @@ function buildDrops() {
 }
 const _drC = new THREE.Color();
 function dropsPass(r) {   // from FogLightPass, when the depth of the scene is known
-  const D = DRIVE, S = DROPS, u = gradePass?.uniforms; if (!u?.uDrops) return; if (!S.mesh) buildDrops(); const see = !!S.mesh && D.inside && (WIPES.wet > 0.004 || S.u.uBreath.value > 0.004), on = see || (S.mesh && S.warm > 0); u.uDrops.value = see ? 1 : 0; u.tDrops.value = S.rt?.texture ?? null; if (!on) return;
+  const D = DRIVE, S = DROPS, u = gradePass?.uniforms; if (!u?.uDrops) return; if (!S.mesh) buildDrops(); const pane = STORY.cab > 0 ? STORY.pane : null, see = !!S.mesh && (D.inside || !!pane) && (WIPES.wet > 0.004 || S.u.uBreath.value > 0.004), on = see || (S.mesh && S.warm > 0); u.uDrops.value = see ? 1 : 0; u.tDrops.value = S.rt?.texture ?? null; if (!on) return;
   const w = see ? sceneRT.width : 4, h = see ? sceneRT.height : 4; if (S.rt.width !== w || S.rt.height !== h) S.rt.setSize(w, h); if (!see) S.warm--;
-  const q = S.u; q.tDepth.value = sceneRT.depthTexture; q.uRes.value.set(w, h); q.uNF.value.set(camera.near, camera.far); q.uRain.value = STATE.rain; q.uWet.value = WIPES.wet; q.uFlow.value = WIPES.flow; q.uSide.value = WIPES.side; q.uGo.value = WIPES.go; S.mesh.matrixWorld.copy(D.mb); u.uBreathC.value.setRGB(0.5, 0.53, 0.55).multiplyScalar(0.25 + 0.75 * (1 - LOOK.night));
+  const q = S.u; q.tDepth.value = sceneRT.depthTexture; q.uRes.value.set(w, h); q.uNF.value.set(camera.near, camera.far); q.uRain.value = STATE.rain; q.uWet.value = WIPES.wet; q.uFlow.value = WIPES.flow; q.uSide.value = WIPES.side; q.uGo.value = WIPES.go; S.geo ??= S.mesh.geometry; S.mesh.geometry = pane ? pane.geo : S.geo; S.mesh.matrixWorld.copy(pane ? pane.m : D.mb); u.uBreathC.value.setRGB(0.5, 0.53, 0.55).multiplyScalar(0.25 + 0.75 * (1 - LOOK.night));
   const ac = r.autoClear, cc = r.getClearColor(_drC), ca = r.getClearAlpha(); r.autoClear = false; r.setRenderTarget(S.rt); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(S.scene, camera); r.setClearColor(cc, ca); r.autoClear = ac;
 }
 

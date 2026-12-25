@@ -5,7 +5,7 @@
 // =====================================================================================
 const _hdA = new THREE.Vector3(), _hdB = new THREE.Vector3(), _hdM = new THREE.Matrix4(), _hdQ = new THREE.Matrix4();
 const HANDY = { kind: null, seq: [], i: 0, t: 0, k: 0, item: null, lit: false, lips: false, give: 0, at: new THREE.Vector3(), glow: 0, wisp: 0, fly: null, lamp: null, tip: new THREE.Vector3(), jit: 0 };
-const smokable = () => GAME.have.smokes > 0 && !HANDY.kind && CAM.mode === 'walk' && !TITLE.on && !DRIVE.on && !DRIVE.act && !HERO.locked && !LOOKC.on;
+const smokable = () => GAME.have.smokes > 0 && !HANDY.kind && CAM.mode === 'walk' && !TITLE.on && !DRIVE.on && !DRIVE.act && !HERO.locked && !LOOKC.on && !storyOnly();
 
 function smokeKey() {
   if (HANDY.kind || !smokable()) return; if (GUN.id || GUN.want) return gunAway(smokeKey); const wet = STATE.rain > 0.25 && !STATE.indoor, tries = 1 + Math.floor(Math.random() * (wet ? 3.4 : 1.8)), S = [['pocket', 0.5], ['fish', 0.4], ['tomouth', 0.5], ['lips', 0.25], ['pocket2', 0.42], ['fish2', 0.32], ['tolight', 0.45]]; for (let i = 0; i < tries; i++) S.push([i === tries - 1 ? 'strike' : 'flick', 0.5]);   // Danny's lighter. Works when it wants to
@@ -130,5 +130,5 @@ function metersHUD(dt) {   // from updateHUD
   hudShow('mNerve', on); $('mNerve').classList.toggle('low', n < 34); $('mNerveR').style.strokeDashoffset = (119.4 * (1 - n / 100)).toFixed(1); $('mFlame').style.transform = `scale(${(0.62 + 0.38 * n / 100).toFixed(3)}, ${(0.3 + 0.7 * n / 100).toFixed(3)})`; hudShow('mCell', cell); $('mCell').classList.toggle('low', G.cell < 0.15 && N.fresh <= 0); $('mCellR').setAttribute('width', (22 * G.cell).toFixed(1)); $('mSpare').textContent = G.have.cells > 0 ? '+' + G.have.cells : ''; hudShow('mCash', N.cashShow > 0);
 }
 function hudShow(id, on) { const e = $(id), was = e.classList.contains('has'); if (on) { if (!was) { e.classList.add('has'); e.offsetWidth; } e.classList.add('on'); clearTimeout(e.off); e.off = 0; } else if (was && !e.off) { e.classList.remove('on'); e.off = setTimeout(() => { e.off = 0; e.classList.remove('has'); }, 750); } }   // it fades, then makes room for the next one
-function tip(id, head, text) { if (GAME.tips[id]) return; if (TIPS.on) return; GAME.tips[id] = 1; $('tipH').textContent = head; $('tipT').textContent = text; TIPS.on = true; $('tip').classList.add('on'); document.body.classList.add('tipped'); clearTimeout(TIPS.t); TIPS.t = setTimeout(() => { TIPS.on = false; $('tip').classList.remove('on'); setTimeout(() => { if (!TIPS.on) document.body.classList.remove('tipped'); }, 650); }, 5200 + text.length * 45); }
+function tip(id, head, text) { if (GAME.tips[id] || storyOnly() || STORY.scene) return; if (TIPS.on) return; GAME.tips[id] = 1; $('tipH').textContent = head; $('tipT').textContent = text; TIPS.on = true; $('tip').classList.add('on'); document.body.classList.add('tipped'); clearTimeout(TIPS.t); TIPS.t = setTimeout(() => { TIPS.on = false; $('tip').classList.remove('on'); setTimeout(() => { if (!TIPS.on) document.body.classList.remove('tipped'); }, 650); }, 5200 + text.length * 45); }
 const TIPS = { on: false, t: 0 };

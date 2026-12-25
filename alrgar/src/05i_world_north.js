@@ -5,7 +5,7 @@
 // bridge itself, the storm checkpoint on the mainland side, and the Old Ferry Dock reached by a
 // muddy path under the first span
 // =====================================================================================
-const DINER = { F: null, pos: new THREE.Vector3(), phone: new THREE.Vector3(), lightMat: null, tubeMat: null, lotMat: null, glassMat: null, seats: {}, cars: true, door: null, doorAng: 0, doorPos: new THREE.Vector3(), open: true, floorY: 0, inside: null, buzz: null, bell: 0 };
+const DINER = { F: null, pos: new THREE.Vector3(), phone: new THREE.Vector3(), lightMat: null, tubeMat: null, lotMat: null, glassMat: null, seats: {}, cars: true, door: null, doorAng: 0, doorPos: new THREE.Vector3(), open: true, floorY: 0, inside: null, buzz: null, bell: 0, tubes: 1, blink: null };
 const BRIDGE = { lamps: [], a: new THREE.Vector3(), b: new THREE.Vector3(), yAt: null, zc: 0 };
 const CHECK = { pos: new THREE.Vector3(), eli: new THREE.Vector3(), eliYaw: 0, amber: [], red: null, blue: null, redA: null, blueA: null };
 const northRoad = (id) => ROADS.find((r) => r.spec.id === id);
@@ -374,9 +374,9 @@ function finishNorth() {
 function updateNorth(dt) {
   const h = STATE.hour, t = U.time.value, cam = camera.position;
   DINER.open = isOnHours(h, [6, 22]); DINER.cars = isOnHours(h, [6.5, 21.6]);
-  if (DINER.lightMat) DINER.lightMat.emissiveIntensity = DINER.open ? 2.4 : 0.25;
-  if (DINER.strip) { const on = isOnHours(h, [16.4, 31.2]) ? 0.97 + 0.03 * Math.sin(t * 43) : 0; DINER.stripOn = on; DINER.stripMat.emissiveIntensity = on * 5.5; for (const a of DINER.strip) a.level = on; DINER.washMat.color.setRGB(1.0, 0.7, 0.25).multiplyScalar(on * 0.5 * Math.exp(-DINER.F.P(-4, 2, 0).distanceTo(cam) * 0.012)); DINER.wash.visible = on > 0; }
-  for (const R of [DINE.room, DINE.kitchen]) if (R) { const want = DINER.open ? 1 : R === DINE.kitchen ? 0.05 : 0.015; R.level += (want - R.level) * (dt > 0 ? 1 - Math.exp(-dt * 3) : 1); }
+  if (DINER.lightMat) DINER.lightMat.emissiveIntensity = DINER.blink !== null ? 0.02 + 2.4 * DINER.blink : DINER.open ? 2.4 : 0.25;
+  if (DINER.strip) { const on = isOnHours(h, [16.4, 31.2]) ? DINER.tubes * 0.97 + 0.03 * DINER.tubes * Math.sin(t * 43) : 0; DINER.stripOn = on; DINER.stripMat.emissiveIntensity = on * 5.5; for (const a of DINER.strip) a.level = on; DINER.washMat.color.setRGB(1.0, 0.7, 0.25).multiplyScalar(on * 0.5 * Math.exp(-DINER.F.P(-4, 2, 0).distanceTo(cam) * 0.012)); DINER.wash.visible = on > 0; }
+  for (const R of [DINE.room, DINE.kitchen]) if (R) { const want = DINER.open ? 1 : R === DINE.kitchen ? 0.05 : 0.015; R.level += (want - R.level) * (dt > 0 ? 1 - Math.exp(-dt * 3) : 1); if (DINER.blink !== null && R === DINE.room) R.level = Math.max(0.004, DINER.blink); }
   if (DINER.glassMat) DINER.glassMat.emissiveIntensity = DINER.open && !STATE.indoor ? 0.05 * (LOOK.night ?? 0) : 0; // the windows read warm from the lot after dark
   if (DINER.mercMat) DINER.mercMat.emissiveIntensity = (LOOK.lamps ?? 0) * 9;
   if (DINER.phoneMat) DINER.phoneMat.emissiveIntensity = (LOOK.lamps ?? 0) * 2.2;
@@ -391,5 +391,5 @@ function updateNorth(dt) {
   // a faint neon buzz near the sign at night
   if (audioOn() && DINER.F) {
     if (!DINER.buzz || DINER.buzz.context !== AUDIO.ctx) DINER.buzz = neonHum(120);
-    const sign = DINER.F.P(-4, 5, 0.5), d = cam.distanceTo(sign), on = isOnHours(h, [16.4, 31.2]) ? 1 : 0; DINER.buzz.gain.setTargetAtTime(on * 0.05 * Math.pow(clamp(1 - d / 26, 0, 1), 1.6), AUDIO.ctx.currentTime, 0.3); }
+    const sign = DINER.F.P(-4, 5, 0.5), d = cam.distanceTo(sign), on = isOnHours(h, [16.4, 31.2]) ? DINER.tubes * (1 - STORY.hush) : 0; DINER.buzz.gain.setTargetAtTime(on * 0.05 * Math.pow(clamp(1 - d / 26, 0, 1), 1.6) * (STORY.buzz ?? 1), AUDIO.ctx.currentTime, on ? 0.3 : 0.015); }
 }

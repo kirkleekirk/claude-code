@@ -54,7 +54,7 @@ function cellStep(dt, walk) {
 
 // ---------------------------------------------------------------- every picture
 function nerveStep(dt) {
-  const N = NERVE, G = GAME, walk = CAM.mode === 'walk' && !TITLE.on, calm = 1 - LOOKC.k; if (N.on && walk && (N.acc += dt) > 0.2) { const d = N.acc; N.acc = 0; if (!LOOKC.on && !HERO.locked && !LEDG.on) nerveFlow(d); }
+  const N = NERVE, G = GAME, walk = CAM.mode === 'walk' && !TITLE.on, calm = 1 - LOOKC.k; if (N.on && walk && (N.acc += dt) > 0.2) { const d = N.acc; N.acc = 0; if (!LOOKC.on && !HERO.locked && !LEDG.on && !storyOnly()) nerveFlow(d); }
   if (N.give > 0) { const g = Math.min(N.give, dt * 6.5); N.give -= g; G.nerve = Math.min(100, G.nerve + g); } cellStep(dt, walk);
   const low = N.on && walk ? smooth(56, 6, G.nerve) : 0; N.low = Math.abs(low - N.low) < 0.0005 ? low : lerp(N.low, low, 1 - Math.exp(-dt * 0.9)); N.jolt = N.jolt < 0.004 ? 0 : N.jolt * Math.exp(-dt / 1.7);
   const loud = Math.max(smooth(0.2, 0.7, N.low), N.jolt * 0.9); if ((N.beat += dt * (58 + 62 * N.low + 34 * N.jolt) / 60) >= 1) { N.beat %= 1; if (loud > 0.03) heartSound(loud); } N.pulse = loud * (Math.exp(-N.beat * 9) + (N.beat > 0.26 ? 0.55 * Math.exp(-(N.beat - 0.26) * 10) : 0));

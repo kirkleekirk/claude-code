@@ -54,7 +54,7 @@ function aheadOf(c, i) {   // how fast this car may go behind whoever is in its 
 function updateTraffic(dt) {
   if (!TRAFFIC.cars.length) return;
   const k = LOOK, lit = (k.lamps ?? 0) > 0.12 || STATE.rain > 0.5 || STATE.fogExtra > 0.4;
-  const h = STATE.hour, want = Math.round(isOnHours(h, [7, 19]) ? 12 : isOnHours(h, [19, 23.5]) ? 7 : isOnHours(h, [5, 7]) ? 5 : 3);
+  const h = STATE.hour, want = STORY.cars ?? Math.round(isOnHours(h, [7, 19]) ? 12 : isOnHours(h, [19, 23.5]) ? 7 : isOnHours(h, [5, 7]) ? 5 : 3);
   const cam = ME;   // the player, not the camera behind him
   const siren = LAW.car?.law?.siren && LAW.car.mesh.visible ? LAW.car : null;
   TRAFFIC.cars.forEach((c, i) => {

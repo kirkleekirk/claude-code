@@ -89,13 +89,13 @@ function applyTimeAndWeather(dt) {
     else if (a.group === 'shop') t = win > 0.3 && isOnHours(h, [16, 23.5]) ? 1 : 0;
     else if (a.group === 'always') t = 1;
     else if (a.group === 'gas') t = lampsOn;
-    else if (a.group === 'diner') t = isOnHours(h, [6, 22]) ? 1 : 0.1;
+    else if (a.group === 'diner') { if (DINER.blink !== null) a.level = DINER.blink; else t = isOnHours(h, [6, 22]) ? 1 : 0.1; }
     else if (a.group === 'porch') t = lampsOn > 0.3 && isOnHours(h, a.onRange || [17.5, 30.5]) ? 1 : 0;
     if (t !== null) { a.level += (t - a.level) * ease; if (t === 0 && a.level < 0.004) a.level = 0; }   // lamps warm up and go out over a second or so, they do not snap
   }
   for (const n of NEONS) {
     if (n.manual) continue; // a sign with a fault of its own (the motel's VACANCY) is driven by its owner
-    n.onSm = (n.onSm ?? 0) + ((isOnHours(h, n.on) ? 1 : 0) - (n.onSm ?? 0)) * ease; const on = n.onSm; let f = 1;
+    n.onSm = (n.onSm ?? 0) + ((isOnHours(h, n.on) ? 1 : 0) - (n.onSm ?? 0)) * ease; const on = n.onSm * (n.dim ? n.dim() : 1); let f = 1;
     if (n.flicker > 0) { const t = U.time.value * 1.0 + n.phase; f = (Math.sin(t * 11.0) * Math.sin(t * 6.1 + 2.0) > 0.82) ? 0.08 : 1.0; f = lerp(1, f, n.flicker); }
     const day = 1 - k.night * 0.0; n.mat.uniforms.uOn.value = on * f * lerp(0.55, 1, Math.min(1, k.night + 0.3)) * day;
     if (n.anchor) n.anchor.level = on * f * lerp(0.25, 1, smooth(0, 0.45, k.night));   // daylight drowns most of a tube's light
@@ -133,7 +133,7 @@ const RAIN = { mesh: null, mat: null, box: new THREE.Vector3(36, 24, 36), splash
 const DRY = { list: [], near: [], at: new THREE.Vector3(1e9, 0, 0), a: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, b: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, n: { value: 0 } };
 function dryBox(F, x0, x1, z0, z1, y) { const c = F.P((x0 + x1) / 2, y, (z0 + z1) / 2); DRY.list.push({ cx: c.x, cz: c.z, y: c.y, hx: Math.abs(x1 - x0) / 2, hz: Math.abs(z1 - z0) / 2, c: Math.cos(F.ry), s: Math.sin(F.ry) }); }   // y: underside of the roof, in the frame's own height
 function updateDry(p) {   // the eight nearest go to the rain shader
-  if (DRIVE.inside) { const D = DRIVE, i = Math.min(7, DRY.near.length); DRY.a.value[i].set(D.p.x - Math.sin(D.yaw) * 0.45, D.p.z - Math.cos(D.yaw) * 0.45, 0.8, 1.15); DRY.b.value[i].set(Math.cos(D.yaw), Math.sin(D.yaw), D.p.y + 1.32, 0); DRY.n.value = i + 1; DRY.car = true; } else if (DRY.car) { DRY.car = false; DRY.at.set(1e9, 0, 0); }   // it does not rain inside the Deacon
+  if (STORY.cab > 0 && STORY.dry) { const q = STORY.dry, i = Math.min(7, DRY.near.length); DRY.a.value[i].set(q[0], q[1], q[2], q[3]); DRY.b.value[i].set(q[4], q[5], q[6], 0); DRY.n.value = i + 1; DRY.car = true; } else if (DRIVE.inside) { const D = DRIVE, i = Math.min(7, DRY.near.length); DRY.a.value[i].set(D.p.x - Math.sin(D.yaw) * 0.45, D.p.z - Math.cos(D.yaw) * 0.45, 0.8, 1.15); DRY.b.value[i].set(Math.cos(D.yaw), Math.sin(D.yaw), D.p.y + 1.32, 0); DRY.n.value = i + 1; DRY.car = true; } else if (DRY.car) { DRY.car = false; DRY.at.set(1e9, 0, 0); }   // it does not rain inside the Deacon
   if (p.distanceToSquared(DRY.at) < 0.4) return; DRY.at.copy(p); const far = (o) => { const r = Math.max(o.hx, o.hz); return Math.hypot(Math.max(0, Math.abs(o.cx - p.x) - r), Math.max(0, Math.abs(o.cz - p.z) - r)); };
   DRY.near = DRY.list.map((o) => [o, far(o)]).filter((q) => q[1] < 20).sort((u, v) => u[1] - v[1]).slice(0, 8).map((q) => q[0]); DRY.near.forEach((o, i) => { DRY.a.value[i].set(o.cx, o.cz, o.hx, o.hz); DRY.b.value[i].set(o.c, o.s, o.y, 0); }); DRY.n.value = Math.max(DRY.near.length, DRY.car ? DRY.n.value : 0);
 }

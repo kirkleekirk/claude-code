@@ -11,7 +11,7 @@ const PLACES = {   // name, where, how near is "been there", how the name lies n
   ruin: ['Cascade House', () => [-19, 190], 20, -12, 12, 1], park: ['memorial', () => [25, 118], 22, 12, 7, 0], ferry: ['old ferry dock', () => [225, -534], 40, -84, -14, 0], block: ['closed', () => [563, -503], 34, 10, -14, 1], span: ['the Span', () => [375, -503], 120, -52, 26, 0], tower: ['water tower', () => [WATER_TOWER.pos.x, WATER_TOWER.pos.z], 26, 0, -14, 0],
   library: ['library', () => shopAt('library'), 14, 0, 0, 0], sheriff: ['sheriff', () => shopAt('sheriff'), 14, 0, 0, 0], hardware: ['hardware', () => shopAt('hardware'), 14, 0, 0, 0],
 };
-function placesSeen() { for (const [id, P] of Object.entries(PLACES)) { if (GAME.zones[id]) continue; const q = P[1](); if (q && Math.hypot(q[0] - ME.x, q[1] - ME.z) < P[2]) GAME.zones[id] = 1; } }
+function placesSeen() { if (storyOnly()) return; for (const [id, P] of Object.entries(PLACES)) { if (GAME.zones[id]) continue; const q = P[1](); if (q && Math.hypot(q[0] - ME.x, q[1] - ME.z) < P[2]) GAME.zones[id] = 1; } }
 let _map = null;
 // where each name goes: the wish in PLACES first, else the freest side of its dot. Worked out for every place at once, so a name never jumps when the next one is written
 const MNAME = `25px ${HAND}`, MKEEP = [[100, 26, 98, 40], [168, 78, 58, 44], [506, 318, 46, 210], [28, 812, 190, 84], [536, 640, 42, 104]];

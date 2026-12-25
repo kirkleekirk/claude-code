@@ -51,7 +51,7 @@ function clearNext(st) {   // they never sleep over there
   const h = STATE.hour; st.step += 0.01; if (!st.cur) { st.pos = 0; return talkOf(pickOld(st, ['F_BREATHE'])); } st.pos = (st.pos + 1) % 2; if (st.pos === 1) return { k: 'song', key: songAhead(st) };
   const L = ['F_BREATHE', 'F_LETGO', 'F_TODD', 'F_SPRINGS', 'F_MOUNTAIN', 'A_CLEAR']; if ((h > 11 && h < 14) || (h > 16.5 && h < 20)) L.push('F_CELERY'); if (h > 19.5 || h < 5) L.push('F_NAME'); return talkOf(pickOld(st, L));
 }
-function tapeNext(st) { st.pos = st.cur ? st.pos + 1 : 0; return [{ k: 'air', sec: 0.9 }, talkOf('P0_GUS_03'), { k: 'steps', sec: 3.4 }, talkOf('P0_GUS_04'), { k: 'air', sec: 1.6 }, { k: 'end', sec: 1 }][Math.min(5, st.pos)]; }
+function tapeNext(st) { st.pos = st.cur ? st.pos + 1 : 0; return [{ k: 'air', sec: 0.9 }, talkOf('T_GUS_03'), { k: 'steps', sec: 3.4 }, talkOf('T_GUS_04'), { k: 'air', sec: 1.6 }, { k: 'end', sec: 1 }][Math.min(5, st.pos)]; }
 const NEXT = [null, hollowNext, clearNext, tapeNext];
 function radioNews(ids, every = 0) { const t = RADIO.told.get(ids[0]) ?? -1e9, now = U.time.value; if (every && now - t < every) return; RADIO.told.set(ids[0], now); if (!RADIO.news.some((n) => n[0] === ids[0])) RADIO.news.push(ids); }
 

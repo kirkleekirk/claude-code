@@ -87,7 +87,7 @@ function sightDraw(t) {   // from updatePeople, once everybody has been posed
 }
 
 // ---------------------------------------------------------------- in and out
-const sightFree = () => CAM.mode === 'walk' && !TITLE.on && !HERO.locked && !LOOKC.on && !LEDG.on && !HP.out && !DRIVE.on && !DRIVE.act;
+const sightFree = () => CAM.mode === 'walk' && !TITLE.on && !HERO.locked && !LOOKC.on && !LEDG.on && !HP.out && !DRIVE.on && !DRIVE.act && !storyOnly();
 function sightKey() {
   const S = SECOND; if (S.on) { sightEnd(); return; } if (!sightFree() || WHEEL.on) return; if (GAME.nerve < 14 && !HP.god) { sightSound('no'); NERVE.show = 5; NERVE.jolt = Math.min(1, NERVE.jolt + 0.25); tip('sightno', 'Not enough Nerve', 'Second Sight is paid for with Nerve. Light, coffee or a smoke bring it back.'); return; }
   S.on = true; S.t = 0; sightSound('in'); try { if (IS_TOUCH) navigator.vibrate?.(18); } catch (e) { }

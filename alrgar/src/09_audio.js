@@ -37,7 +37,8 @@ function layer(key, buf, { rate = 1, at = 0, fx = [], pan = false, to = AUDIO.ou
   if (!buf) return null; const ctx = AUDIO.ctx, s = ctx.createBufferSource(), g = gn(0); s.buffer = buf; s.loop = true; s.playbackRate.value = rate;
   const p = pan && ctx.createStereoPanner ? ctx.createStereoPanner() : null; chain(s, ...fx, g, ...(p ? [p] : []), to); s.start(0, at % buf.duration); return AUDIO.L[key] = { s, g, p, fx, k, v: 0 };
 }
-const vol = (key, v, tc = 0.5) => { const l = AUDIO.L[key]; if (l && Math.abs(l.v - v) > 1e-4) { l.v = v; l.g.gain.setTargetAtTime(v * l.k, AUDIO.ctx.currentTime, tc); } };
+const HUSHED = { rain: 0, roof: 0, gutter: 0 };   // in a scene that falls silent only the rain goes on (STORY.hush)
+const vol = (key, v, tc = 0.5) => { const l = AUDIO.L[key]; if (STORY.hush > 0 && !(key in HUSHED)) { v *= 1 - STORY.hush; tc = Math.min(tc, 0.05); } if (l && Math.abs(l.v - v) > 1e-4) { l.v = v; l.g.gain.setTargetAtTime(v * l.k, AUDIO.ctx.currentTime, tc); } };
 const glide = (param, v, tc = 0.4) => param.setTargetAtTime(v, AUDIO.ctx.currentTime, tc);
 
 function startAudio(given = null) {
@@ -81,7 +82,7 @@ function updateAudio(dt) {
   const r = STATE.rain, h = STATE.hour % 24, c = camera.position, I = MILL.inside, shed = !!I && c.x > I.x0 && c.x < I.x1 && c.z > I.z0 && c.z < I.z1 && c.y < I.y + 11, room = !!STATE.indoor, D = DINER, diner = room && !!D.inside && c.x > D.inside.x0 && c.x < D.inside.x1 && c.z > D.inside.z0 && c.z < D.inside.z1;
   const t = U.time.value, core = coreMask(c.x, c.z), wild = 1 - core, right = _aR.set(1, 0, 0).applyQuaternion(camera.quaternion), night = LOOK.night ?? 0;
   const door = diner && D.doorAng < -0.25 ? clamp(1 - c.distanceTo(D.doorPos) / 5, 0, 1) : 0;
-  const seat = DRIVE.inside; glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : seat ? 1500 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : seat ? 0.6 : 1 - 0.8 * EDGE.k, 0.18);
+  const seat = DRIVE.inside || STORY.cab > 0; glide(AUDIO.wall.frequency, room ? lerp(560, 5200, door) : shed ? 7000 : seat ? 1500 : AUDIO.open, 0.18); glide(AUDIO.out.gain, room ? lerp(0.5, 0.85, door) : shed ? 0.7 : seat ? 0.6 : 1 - 0.8 * EDGE.k, 0.18);
   const dead = smooth(2.96, 3.02, h) * (1 - smooth(3.9, 4.05, h));   // three in the morning: the town's own sounds drop out, and what is left is the hum
   // rain: a drizzle is thin and high, a downpour has a body; under a roof you hear it drum overhead
   const w = Math.pow(r, 0.62); vol('rain', w * 0.62 * lerp(1, 0.5, dead), 1); { const L = AUDIO.L.rain; if (L) { glide(L.fx[0].frequency, lerp(1100, 70, Math.min(1, r * 1.5))); glide(L.fx[1].gain, lerp(-1, 3, r)); } }

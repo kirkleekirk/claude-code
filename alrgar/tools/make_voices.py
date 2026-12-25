@@ -15,6 +15,7 @@ WHO = {
     'olsen': ('am_echo*0.7+am_onyx*0.3', 0.92, 0.94, 'mic'), 'rook': ('am_adam*0.7+am_michael*0.3', 0.95, 0.99, 'mic'), 'june': ('af_sarah*0.6+af_sky*0.4', 1.1, 1.0, 'mic'),
     'realtor': ('af_jessica*0.6+af_aoede*0.4', 1.0, 1.02, 'mic'), 'joy': ('af_heart', 0.82, 1.0, 'mic'), 'todd': ('am_liam', 0.98, 1.05, 'mic'), 'girl': ('af_nicole*0.35+af_sky*0.65', 0.74, 1.2, 'mic'),
     'gus': ('am_santa*0.45+am_adam*0.55', 0.92, 0.9, 'tape'),
+    'tapewade': ('am_michael*0.55+am_echo*0.45', 1.0, 0.94, 'machine'),   # Wade on his own answering machine, heard down the line
     'breath': ('af_nicole*0.8+af_sky*0.2', 0.8, 1.0, 'whisper'), 'danny': ('am_liam*0.7+am_puck*0.3', 0.84, 1.04, 'whisper'), 'low': ('am_onyx*0.6+am_adam*0.4', 0.78, 0.94, 'whisper'),   # nobody is there
     'wade': ('am_michael*0.55+am_echo*0.45', 0.96, 0.94, 'near'), 'eli': ('am_puck*0.65+am_liam*0.35', 1.1, 1.06, 'near'), 'tallman': ('am_onyx*0.72+am_adam*0.28', 0.86, 0.93, 'near'),   # whoever stands in front of you
     'man': ('am_fenrir*0.5+am_eric*0.5', 0.98, 0.97, 'near'), 'oldtimer': ('am_santa*0.55+am_onyx*0.45', 0.88, 0.95, 'near'), 'lady': ('af_kore*0.5+af_sarah*0.5', 1.0, 0.98, 'near'), 'gran': ('af_bella*0.5+af_nicole*0.5', 0.86, 0.9, 'near'),   # people in the street
@@ -27,6 +28,7 @@ FX = {
     'mic': 'highpass=f=70,equalizer=f=190:t=q:w=0.9:g=2.5,equalizer=f=3400:t=q:w=0.9:g=2,acompressor=threshold=-24dB:ratio=3.5:attack=6:release=120:makeup=6dB',
     'hot': 'highpass=f=90,equalizer=f=2600:t=q:w=0.8:g=4,acompressor=threshold=-30dB:ratio=7:attack=3:release=70:makeup=12dB',
     'phone': 'highpass=f=330:p=2,lowpass=f=3300:p=2,equalizer=f=1500:t=q:w=0.8:g=4,acompressor=threshold=-26dB:ratio=5:attack=4:release=90:makeup=8dB,volume=0.86',
+    'machine': 'highpass=f=360:p=2,lowpass=f=2900:p=2,equalizer=f=1300:t=q:w=0.8:g=4,vibrato=f=3.1:d=0.03,acompressor=threshold=-26dB:ratio=6:attack=4:release=90:makeup=9dB,asoftclip=type=tanh:threshold=0.7,volume=0.85',
     'whisper': 'highpass=f=420:p=2,equalizer=f=2700:t=q:w=0.9:g=4,equalizer=f=5200:t=q:w=0.9:g=3,acompressor=threshold=-28dB:ratio=3:attack=4:release=90:makeup=8dB',
     'tape': 'highpass=f=240:p=2,lowpass=f=3700:p=2,equalizer=f=900:t=q:w=0.9:g=3,vibrato=f=4.5:d=0.02,acompressor=threshold=-26dB:ratio=4:attack=5:release=110:makeup=7dB',
 }

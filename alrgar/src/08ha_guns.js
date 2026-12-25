@@ -16,7 +16,7 @@ function readArms(a) {   // from a save: only what makes sense
 }
 
 // ---------------------------------------------------------------- what he wants to hold
-function gunWant(id, then = null) { const S = GUN; if (id && (!GAME.arms.has[id] || !gunFree() || HANDY.kind)) return false; if (id && HERO.view === 2) { S.back = true; nextView(); } else if (!id && S.back) { S.back = false; if (HERO.view === 0 && !then) S.eyes = true; } if (S.want !== id) { S.want = id; S.seq = null; S.trig = 0; if (id) GAME.arms.on = id; } S.then = then; return true; }
+function gunWant(id, then = null) { const S = GUN; if (id && storyOnly()) return false; if (id && (!GAME.arms.has[id] || !gunFree() || HANDY.kind)) return false; if (id && HERO.view === 2) { S.back = true; nextView(); } else if (!id && S.back) { S.back = false; if (HERO.view === 0 && !then) S.eyes = true; } if (S.want !== id) { S.want = id; S.seq = null; S.trig = 0; if (id) GAME.arms.on = id; } S.then = then; return true; }
 function gunKey() { const A = GAME.arms; if (GUN.want) return gunWant(''); const id = A.has[A.on] ? A.on : Object.keys(A.has)[0]; if (id) gunWant(id); }   // out, or away again
 function gunAway(then) { if (!GUN.id && !GUN.want) return then(); gunWant('', then); }   // put it away first, then do this
 function gunGone() { Object.assign(GUN, { id: '', want: '', k: 0, seq: null, then: null, trig: 0, auto: 0, open: 0, rl: 0, aim: 0, low: 0, cut: 0 }); }   // at once: he sits down in the car, a save was read

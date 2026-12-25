@@ -152,7 +152,7 @@ function applyShot(id) {
 // ---------- input ----------
 const isTyping = () => document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
 addEventListener('keydown', (e) => {
-  if (isTyping() || menuKeys(e) || ledgerKeys(e)) return;
+  if (isTyping() || menuKeys(e) || ledgerKeys(e) || sceneKeys(e)) return;
   CAM.keys[e.code] = true; if (!e.repeat && heldPull()) return;
   if (askKeys(e)) return;
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) wheelOpen(); }
@@ -173,9 +173,9 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { CAM.keys[e.code] = false; if (e.code === 'Tab') wheelClose(); });
 canvasEl.addEventListener('click', () => { if (!IS_TOUCH && !CAM.locked && !LEDG.on && !MENU.on) canvasEl.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { const was = CAM.locked; CAM.locked = document.pointerLockElement === canvasEl; if (was && !CAM.locked && !$('panel').classList.contains('open') && menuMay() && !TITLE.on) { menuOpen(); MENU.lock = true; } });   // Escape gives the mouse back to the browser, and that is all the page hears of it
-const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on || MENU.on) return; const k = (1 - 0.45 * HERO.aim) * lerp(SETTINGS.look, SETTINGS.aimLook, HERO.aim); if (SETTINGS.invY) dy = -dy; const far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
+const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on || MENU.on || STORY.shot) return; const k = (1 - 0.45 * HERO.aim) * lerp(SETTINGS.look, SETTINGS.aimLook, HERO.aim); if (SETTINGS.invY) dy = -dy; const far = CAM.mode === 'walk' && HERO.view !== 2 ? 1.15 : 1.45; CAM.yaw -= dx * k; CAM.pitch = clamp(CAM.pitch - dy * k, -far, far); HERO.quiet = 0; };
 addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; if (WHEEL.on) { wheelMove(e.movementX, e.movementY); return; } lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
-addEventListener('mousedown', (e) => { if (CAM.locked && e.button === 2) { GUN.auto = 0; HERO.aimOn = true; } if (CAM.locked && e.button === 0 && !WHEEL.on) fireKey(true); }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; if (e.button === 0) fireKey(false); }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
+addEventListener('mousedown', (e) => { if (CAM.locked && STORY.scene) { if (e.button === 0 && !TALK.ask) sceneSkip(); return; } if (CAM.locked && e.button === 2) { GUN.auto = 0; HERO.aimOn = true; } if (CAM.locked && e.button === 0 && !WHEEL.on) fireKey(true); }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; if (e.button === 0) fireKey(false); }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
 addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = false; wheelClose(false); });
 // touch: left thumb stick, right thumb look
 (function touchControls() {

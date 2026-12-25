@@ -42,7 +42,7 @@ const MPAGES = [
     <p><i>Recordings from freesound.org.</i> Under CC BY 4.0, cut and mixed for the game: rain by Alex (alex36917), thunder by Digifish Music, surf by Luftrum. Free of any rights: wind by Felix Blume, running water by Gluckose, birds by Kevin Garlic, crickets by Lisa Redfern, the diner by stephan, the crow by davidworksonline, neon hum by kaligari.</p>
     <p><i>Radio voices.</i> Kokoro, an open speech model. The radio hosts do not exist.</p><p><i>People.</i> Built with MakeHuman. <i>Scanned surfaces.</i> Poly Haven and ambientCG. <i>Drawn with</i> three.js.</p></div>` }]],
   ['debug', () => 'Debug menu', null, () => !TITLE.on],
-  ['quit', () => (MENU.sure ? 'Sure? It is saved' : 'Quit to the title'), null, () => !TITLE.on],
+  ['quit', () => (MENU.sure ? (STORY.on ? 'Sure? The last checkpoint is saved' : 'Sure? It is saved') : 'Quit to the title'), null, () => !TITLE.on],
 ];
 const MKEYS = {   // a button of the touch screen shows its own picture
   touch: [['Left thumb', 'Walk. Pull it far out to run'], ['Right thumb', 'Look round'], ['#tRun', 'Keep running'], ['#tFlash', 'Flashlight. In the car: headlights'], ['#tView', 'Camera: close, further back, his eyes'], ['#tSight', 'Second Sight. Costs Nerve'], ['#tGun', 'Gun out or away. Held: choose another'], ['#tAim', 'Aim'], ['#tFire', 'Fire. Hold and slide to aim'], ['The shells', 'Tap them to load'], ['#tSmoke', 'A cigarette, when it would help'], ['#bookBtn', 'The Ledger, with the map'], ['A word below', 'Tap it to use, open, take or look'], ['Something has him', 'Hammer the screen'],
@@ -57,7 +57,7 @@ const menuList = () => (ROOK.on ? ROOKPAGES : MPAGES).filter((p) => !p[3] || p[3
 const mEl = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; };
 
 // ---------------------------------------------------------------- open and shut
-const menuMay = () => !MENU.on && !GONE.on && !LEDG.on && !LOOKC.on && !(HERO.locked && !HP.by) && !HP.out && !(TITLE.on && TITLE.leave);
+const menuMay = () => !MENU.on && !GONE.on && !LEDG.on && !LOOKC.on && !(HERO.locked && !HP.by && !STORY.scene) && !HP.out && !(TITLE.on && TITLE.leave);
 function menuOpen(page = '') {
   const M = MENU; if (!menuMay()) return false; M.on = true; M.want = null; M.sure = 0; M.row = -1; M.keys = M.keys || (IS_TOUCH ? 'touch' : PAD.on ? 'pad' : 'keys'); CAM.keys = {}; CAM.stick.x = CAM.stick.y = 0; CAM.push = false; HERO.aimOn = false; GUN.held = false; wheelClose(false); DRIVE.horn = false; Object.assign(DRIVE.touch, { gas: 0, brk: 0, hand: false });
   M.lock = CAM.locked; if (document.pointerLockElement) document.exitPointerLock(); togglePanel(false); document.body.classList.add('paused'); const el = $('pause'); el.classList.remove('hidden'); $('pDate').textContent = TITLE.on ? '' : `${dateLine(GAME.day, true)}, ${fmtHour(STATE.hour)}`; M.at = 0; M.page = ''; M.in = false;
