@@ -164,6 +164,11 @@
   #panel .tog { display:flex; align-items:center; justify-content:space-between; font-size:13px; color:#c9c2b3; padding:6px 0; border-bottom:1px solid #15191b; }
   #panel .tog input { width:18px; height:18px; accent-color:#d9b36a; }
   #panel .close { position:absolute; top:12px; right:14px; background:none; border:none; color:#9a958a; font-size:24px; cursor:pointer; }
+  #lab { position:fixed; inset:0; z-index:28; color:#ddd6c7; font:13px Georgia, serif; } #lab.hidden { display:none; } #labView { position:absolute; inset:0; touch-action:none; }
+  #labTop { position:absolute; top:0; left:0; right:0; padding:calc(10px + env(safe-area-inset-top)) 14px 14px; background:linear-gradient(rgba(6,8,9,.82), rgba(6,8,9,0)); pointer-events:none; } #labTop b { font-weight:400; font-size:17px; } #labSay { margin-top:5px; line-height:1.4; color:#b9b2a3; min-height:2.8em; max-width:36em; padding-right:44px; }
+  #labX { position:absolute; top:calc(4px + env(safe-area-inset-top)); right:6px; width:48px; height:48px; background:none; border:none; color:#ddd6c7; font-size:28px; pointer-events:auto; cursor:pointer; }
+  #labBar { position:absolute; left:50%; bottom:calc(10px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(440px, calc(100vw - 16px)); display:grid; gap:6px; } #labBar > div { display:flex; gap:6px; } #labBar button, #labBar select { min-height:44px; background:rgba(14,18,20,.88); color:#ddd6c7; border:1px solid #343a3d; font:14px Georgia, serif; border-radius:3px; } #labBar select { flex:1; min-width:0; padding:0 10px; } #labBar button { flex:1; padding:0 6px; cursor:pointer; } #labWho0, #labWho1, #labDo0, #labDo1 { flex:0 0 48px !important; font-size:22px !important; }
+  @media (max-height:470px) { #labBar { width:min(760px, calc(100vw - 16px)); grid-template-columns:1fr 1fr; } #labBar > div:last-child { grid-column:1 / 3; } #labBar button, #labBar select { min-height:38px; } }
   #panel .note { font-size:12px; color:#7d786d; line-height:1.45; margin-top:8px; }
 
   #touch { position:fixed; inset:0; z-index:5; pointer-events:none; }
@@ -340,8 +345,19 @@
   <div class="row"><button id="viewBtn">Change view (V)</button><button id="modeBtn">Free camera (N)</button><button id="photoBtn">Hide interface (P)</button></div>
   <div class="tog">Flashlight (F) <input type="checkbox" id="flashTog"></div>
   <div class="tog">Frame rate and draw calls <input type="checkbox" id="dFps"></div>
+  <h3>Bodies</h3>
+  <div class="row"><button id="dLab">Animation lab</button></div>
   <h3>Reference shots</h3>
   <div class="shots" id="shotList"></div>
+</div>
+<div id="lab" class="hidden">
+  <div id="labView"></div>
+  <div id="labTop"><b>Animation lab</b><button id="labX" aria-label="Close the lab">&times;</button><div id="labSay"></div></div>
+  <div id="labBar">
+    <div><button id="labWho0" aria-label="Body before">&lsaquo;</button><select id="labWho" aria-label="Body"></select><button id="labWho1" aria-label="Next body">&rsaquo;</button></div>
+    <div><button id="labDo0" aria-label="Movement before">&lsaquo;</button><select id="labDo" aria-label="Movement"></select><button id="labDo1" aria-label="Next movement">&rsaquo;</button></div>
+    <div><button id="labStop">Pause</button><button id="labOne">One step</button><button id="labRate">Full speed</button><button id="labRed">Red: on</button></div>
+  </div>
 </div>
 <div id="pause" class="hidden">
   <div class="pLeft"><div class="pTop"><b>ALRGAR</b><span id="pDate"></span></div><div id="pList"></div></div>

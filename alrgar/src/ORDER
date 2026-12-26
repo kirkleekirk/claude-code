@@ -62,6 +62,8 @@
 07ea_hats.js
 07eb_walk.js
 07ec_faces.js
+07ed_clear.js
+07ee_moves.js
 07f_animals.js
 07g_animals_live.js
 07h_deer.js
@@ -96,6 +98,7 @@
 08j_sight.js
 08k_menu.js
 08ka_debug.js
+08kb_lab.js
 08l_trunk.js
 08m_rook.js
 08n_talk.js

@@ -75,7 +75,7 @@ function closeFist(g, K) {
 function thighOf(K) {   // the middle and the thickness of his left thigh in its trouser leg, at rest
   if (K.leg2) return K.leg2; const A = K.meshes[0].geometry.attributes, V = A.position.array, N = A.aNr.array, B = A.aBone.array, J = K.J, h = [J[33], J[34], J[35]], d = [J[36] - h[0], J[37] - h[1], J[38] - h[2]], L = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
   const at = (t0) => { const Q = []; for (let i = 0; i < V.length / 3; i++) { if (N[i * 4 + 3] !== 2 || B[i * 4] !== 11) continue; const x = V[i * 3] - h[0], y = V[i * 3 + 1] - h[1], z = V[i * 3 + 2] - h[2], t = (x * d[0] + y * d[1] + z * d[2]) / L; if (Math.abs(t - t0) < 0.09) Q.push([V[i * 3], V[i * 3 + 2]]); } if (Q.length < 8) return null; const m = (k) => { const s = Q.map((q) => q[k]).sort((a, b) => a - b), n = s.length - 1; return (s[Math.round(n * 0.03)] + s[Math.round(n * 0.97)]) / 2; }, cx = m(0), cz = m(1), r = Q.map((q) => Math.hypot(q[0] - cx, q[1] - cz)).sort((a, b) => a - b); return { p: [cx, h[1] + d[1] * t0, cz], r: r[Math.round((r.length - 1) * 0.9)] }; };
-  const a = at(0.2), b = at(0.55); return K.leg2 = a && b ? { a: a.p, b: b.p, r: Math.max(a.r, b.r / 0.9), hip: h[1] } : { a: h, b: [J[36], J[37], J[38]], r: 0, hip: h[1] };
+  const a = at(0.2), b = at(0.55); return K.leg2 = a && b ? { a: a.p, b: b.p, r: Math.max(a.r, b.r / 0.9), hip: h[1] } : { a: h, b: [J[36], J[37], J[38]], r: 0.066 * K.h / 1.75, hip: h[1] };
 }
 function folkLegs(D, K, o0, s) {
   const T = thighOf(K), put = (c, b, p, m, w) => { const o = o0 + b * 12, q = o0 + c * 4, x = p[0] * m; D[q] = D[o] * x + D[o + 1] * p[1] + D[o + 2] * p[2] + D[o + 3]; D[q + 1] = D[o + 4] * x + D[o + 5] * p[1] + D[o + 6] * p[2] + D[o + 7]; D[q + 2] = D[o + 8] * x + D[o + 9] * p[1] + D[o + 10] * p[2] + D[o + 11]; D[q + 3] = w; };
@@ -113,8 +113,8 @@ function buildFolk() {
   const mat = roomFill(folkPatch(new THREE.MeshStandardMaterial({ map: FOLK.map, roughness: 0.82, alphaTest: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.9 }))), dm = folkPatch(new THREE.MeshDepthMaterial({ map: FOLK.map, alphaTest: 0.45, side: THREE.DoubleSide }), true);
   for (const p of FOLK.head.people) {
     const K = { id: p.id, h: p.height, J: Float32Array.from(p.joints.flat()), ends: p.ends, meshes: [], n: [0, 0, 0], leg: 0 };
-    K.meshes = p.lods.map((l) => { const g = folkGeo(l); if (p.id === 'wade') trimCuffs(g, K.J); if (p.id === 'wade' || p.id === 'gus') closeFist(g, K); g.setAttribute('aNr', g.attributes.normal); const row = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', row); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.customDepthMaterial = dm; m.frustumCulled = false; m.castShadow = !P().stillShadow; m.receiveShadow = true; m.visible = false; scene.add(m); return m; });   // where the shadow map stands still, a walker would leave his shadow behind
-    const J = K.J, y = (b) => J[FB[b] * 3 + 1]; K.leg = y('thighL') - y('footL'); K.ankle = y('footL'); K.thigh = y('thighL') - y('shinL'); K.girth = p.girth; K.head = p.head; FOLK.kinds[p.id] = K;
+    K.meshes = p.lods.map((l) => { const g = folkGeo(l); slimBody(g, K); if (p.id === 'wade') trimCuffs(g, K.J); if (p.id === 'wade' || p.id === 'gus') closeFist(g, K); g.setAttribute('aNr', g.attributes.normal); const row = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', row); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.customDepthMaterial = dm; m.frustumCulled = false; m.castShadow = !P().stillShadow; m.receiveShadow = true; m.visible = false; scene.add(m); return m; });   // where the shadow map stands still, a walker would leave his shadow behind
+    const J = K.J, y = (b) => J[FB[b] * 3 + 1]; K.leg = y('thighL') - y('footL'); K.ankle = y('footL'); K.thigh = y('thighL') - y('shinL'); K.girth = p.girth; K.head = p.head; bodyShape(K); FOLK.kinds[p.id] = K;
   }
   const hm = roomFill(new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true, side: THREE.DoubleSide })), mk = (g, n = N) => { const m = new THREE.InstancedMesh(g, hm, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.setColorAt(0, _white); scene.add(m); return m; };
   FOLK.hats = buildHats(N);
@@ -153,7 +153,7 @@ function fSolve(J, hx, hy, hz) { // chain the bones; hips' joint at (hx, hy, hz)
     for (let i = 0; i < 3; i++) { const r0 = R[a + i * 3], r1 = R[a + i * 3 + 1], r2 = R[a + i * 3 + 2]; Q[b * 3 + i] = Q[p * 3 + i] + r0 * dx + r1 * dy + r2 * dz; R[o + i * 3] = r0 * L[o] + r1 * L[o + 3] + r2 * L[o + 6]; R[o + i * 3 + 1] = r0 * L[o + 1] + r1 * L[o + 4] + r2 * L[o + 7]; R[o + i * 3 + 2] = r0 * L[o + 2] + r1 * L[o + 5] + r2 * L[o + 8]; } }
 }
 function fIK(J, a, tx, ty, tz, px, py, pz) { // bend bones a and a+1 so that a+2 sits at (tx, ty, tz); the joint between them points toward (px, py, pz)
-  const b = a + 1, h = a + 2, Q = _fP, R = _fR, n0 = a > 10 ? 1 : -1, sx = Q[a * 3], sy = Q[a * 3 + 1], sz = Q[a * 3 + 2];
+  if (a < 10) ARMS.fix[a > 6 ? 1 : 0] = 1; const b = a + 1, h = a + 2, Q = _fP, R = _fR, n0 = a > 10 ? 1 : -1, sx = Q[a * 3], sy = Q[a * 3 + 1], sz = Q[a * 3 + 2];
   const a0 = [J[b * 3] - J[a * 3], J[b * 3 + 1] - J[a * 3 + 1], J[b * 3 + 2] - J[a * 3 + 2]], b0 = [J[h * 3] - J[b * 3], J[h * 3 + 1] - J[b * 3 + 1], J[h * 3 + 2] - J[b * 3 + 2]], L1 = Math.hypot(...a0), L2 = Math.hypot(...b0);
   let ux = tx - sx, uy = ty - sy, uz = tz - sz; const l = Math.hypot(ux, uy, uz) || 1e-4; ux /= l; uy /= l; uz /= l; const d = clamp(l, Math.abs(L1 - L2) + 0.03, (L1 + L2) * 0.997), k = px * ux + py * uy + pz * uz;
   let vx = px - k * ux, vy = py - k * uy, vz = pz - k * uz; const vl = Math.hypot(vx, vy, vz) || 1e-4; vx /= vl; vy /= vl; vz /= vl;
@@ -173,28 +173,26 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
   const J = K.J, g = K.girth, u = K.h / 1.75, ph = p.phase / 6.2832, k = p.seedA ?? (p.seedA = Math.abs(Math.sin(p.pos.x * 12.9898 + p.pos.z * 78.233 + p.yaw * 37.7 + p.scale * 991) * 43758.5) % 1), mode = p.mode, breathe = Math.sin(t * 1.25 + k * 20) * 0.012, look = p.look || 0; let hx = 0, hy = J[1], hz = J[2], lift = 0;
   const arms = (s, ux, uy, uz, f, fy = 0, hd = 0) => { const L = s > 0; fRot(L ? 5 : 8, ux, uy * s, uz * s, true); fRot(L ? 6 : 9, f, fy * s, 0, true); fRot(L ? 7 : 10, hd, 0, 0, true); }, legs = (s, th, kn, an, tw = 0, sp = 0) => { const L = s > 0; fRot(L ? 11 : 14, th, tw * s, sp * s, true); fRot(L ? 12 : 15, kn, 0, 0, true); fRot(L ? 13 : 16, an, 0, 0, true); };
   const hand = (s, on, x, y, z, ex, ey, ez, rx = 0, ry = 0, rz = 0) => { const q = fOn(J, on, x * s, y, z), a = s > 0 ? 5 : 8; fIK(J, a, q[0], q[1], q[2], ex * s, ey, ez); fFollow(a + 2, rx, ry * s, rz * s); };
-  const pocket = (s) => hand(s, 0, g.hipX * 0.74, J[1] + 0.02 * u, g.hipZ * 0.3, 0.35, 0, -1, 0.45, -0.2, -0.3);   // the wrist at the opening, the hand inside the cloth: laid beside it, the arms stand out like a gunslinger's
   const foot = (s, x, z, y = 0, turn = 0.05) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x * s, K.ankle + y, z, 0.12 * s, 0.1, 1); fRot(h, 0, turn * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; };
   if (mode === 'sit') {
     const sh = p.seatH ?? 0.45, low = sh < 0.2, desk = p.desk; hy = sh + 0.085 * u; hz = J[2]; const lean = p.drive ? -0.2 : desk ? 0.16 : 0.04 + 0.05 * Math.sin(t * 0.13 + k * 6);
     fRot(0, desk ? 0.02 : -0.14, 0, 0); fRot(1, 0.1, 0, 0); fRot(2, 0.08 + lean + breathe, Math.sin(t * 0.17 + k * 4) * 0.05, 0); fRot(3, 0.05, 0, 0); fRot(4, (desk ? 0.1 : -0.06) + 0.1 * Math.sin(t * 0.23 + k * 9), look * 0.7 + Math.sin(t * 0.31 + k * 7) * 0.45, 0.04 * Math.sin(t * 0.2));
-    for (const s of [1, -1]) { legs(s, -1.5, 1.4, 0, 0, 0); arms(s, 0, 0, 0, 0); } fSolve(J, 0, hy, hz); const knee = K.thigh, rail = sh > 0.65 ? sh - 0.52 : 0;
+    for (const s of [1, -1]) { legs(s, -1.5, 1.4, 0, 0, 0); arms(s, 0, 0, 0, 0); } fSolve(J, 0, hy, hz); if (MOVES.on) { moveIdle(p, FOLK.dt || 0, IDLES_CALM); moveOn(K, p.drive ? 0.3 : 0.8, 0, false); } const knee = K.thigh, rail = sh > 0.65 ? sh - 0.52 : 0;
     for (const s of [1, -1]) { if (low) foot(s, 0.13 * u, hz + K.leg * 0.93, 0, 0.2); else foot(s, (0.1 + 0.05 * k) * u, hz + knee * 0.96 + (s * (k - 0.5) > 0 ? 0.1 : -0.02) - (rail ? 0.12 : 0), rail);
       if (desk) { const f = _fP, q = s > 0 ? 5 : 8; fIK(J, q, s * (0.13 + 0.04 * k) * u, desk + 0.035, hz + (p.reach ?? 0.42) * u, s * 0.9, -0.6, -0.5); fFollow(q + 2, -0.25, -0.5 * s, 0); }
       else { const q = s > 0 ? 5 : 8, y = hy + (low ? 0.02 : 0.105 * u), z = hz + knee * (low ? 0.55 : 0.62); fIK(J, q, s * (k > 0.55 && !low ? 0.045 : 0.1) * u, y, z, s, -0.2, -0.8); fFollow(q + 2, 0.12, (k > 0.55 ? -0.9 : -0.3) * s, 0); } }
     return;
   }
-  const w = Math.sin(t * 0.11 + k * 30) > (k - 0.5) ? 1 : -1; p.shift = lerp(p.shift ?? w, w, 1 - Math.exp(-(FOLK.dt || 0.016) * 1.3)); const still = mode === 'watch', q = still ? 0 : p.shift, st = p.stance ?? (p.stance = p.pocket ? 1 : Math.floor(k * 3.99)), up = mode === 'smoke' ? (() => { const c = (t * 0.13 + k) % 1; return smooth(0.0, 0.1, c) * (1 - smooth(0.3, 0.42, c)); })() : 0; hx = 0.04 * q; hy = J[1] - 0.012;
-  fRot(0, 0, 0.05 * q, 0.05 * q); fRot(1, 0.02, 0, -0.045 * q); fRot(2, 0.03 + breathe, 0, -0.025 * q); fRot(3, 0.02, 0, 0); fRot(4, still ? 0.08 : -0.02 + 0.06 * Math.sin(t * 0.21 + k * 12) - 0.12 * up, still ? 0 : look * 0.8 + Math.sin(t * 0.29 + k * 7) * 0.5 * (1 - up), still ? 0.24 : 0.02 * q);
-  for (const s of [1, -1]) { legs(s, 0, 0, 0); arms(s, 0.03, 0, still ? -0.07 : -0.02, still ? 0.12 : -0.1 - 0.08 * k, -0.1); } fSolve(J, hx, hy, hz);
+  const w = Math.sin(t * 0.11 + k * 30) > (k - 0.5) ? 1 : -1; p.shift = lerp(p.shift ?? w, w, 1 - Math.exp(-(FOLK.dt || 0.016) * 1.3)); const still = mode === 'watch', real = MOVES.on && !still; let mx = 0, my = 0, mz = 0; if (real) { moveIdle(p, FOLK.dt || 0, p.lame ? IDLES_CALM : IDLES); const h = MOVES.h; mx = clamp(h[0] * K.leg, -0.06, 0.06); my = clamp(h[1] * K.leg, -0.03, 0); mz = clamp(h[2] * K.leg, -0.035, 0.035); p.shift = clamp(mx / 0.04, -1, 1); } const q = still ? 0 : p.shift, st = p.stance ?? (p.stance = p.pocket ? 1 : Math.floor(k * 3.99)), up = mode === 'smoke' ? (() => { const c = (t * 0.13 + k) % 1; return smooth(0.0, 0.1, c) * (1 - smooth(0.3, 0.42, c)); })() : 0; hx = real ? mx : 0.04 * q; hy = J[1] - 0.012 + my; hz += mz; const age = FOLKAGE[p.kind] || 0;
+  if (real) { fRot(0, 0.01 * age, 0, 0); fRot(1, 0.02 + 0.03 * age, 0, 0); fRot(2, 0.03 + 0.045 * age + breathe, 0, 0); fRot(3, 0.02 - 0.04 * age, look * 0.25, 0); fRot(4, -0.02 - 0.05 * age - 0.12 * up, look * 0.55, 0); }
+  else { fRot(0, 0, 0.05 * q, 0.05 * q); fRot(1, 0.02, 0, -0.045 * q); fRot(2, 0.03 + breathe, 0, -0.025 * q); fRot(3, 0.02, 0, 0); fRot(4, still ? 0.08 : -0.02 + 0.06 * Math.sin(t * 0.21 + k * 12) - 0.12 * up, still ? 0 : look * 0.8 + Math.sin(t * 0.29 + k * 7) * 0.5 * (1 - up), still ? 0.24 : 0.02 * q); }
+  for (const s of [1, -1]) { legs(s, 0, 0, 0); arms(s, 0.03, 0, still ? -0.07 : -0.02, still ? 0.12 : -0.1 - 0.08 * k, -0.1); } fSolve(J, hx, hy, hz); if (real) moveOn(K, 1 - 0.6 * up);
   for (const s of [1, -1]) { const free = clamp(-q * s, 0, 1); foot(s, Math.abs(J[13 * 3]) * 0.74 + 0.012 + 0.03 * free, J[13 * 3 + 2] + 0.05 * free, 0, 0.06 + 0.16 * free); }
-  if (mode === 'smoke') { pocket(1); gripTo(J, -1, cigLow(K, -1), cigAtLips(K, -1), up, 1, -0.8, -0.85, -0.25); }   // the cigarette sits between his fingers and meets his lips: 08gc_handy.js
+  if (mode === 'smoke') { gripTo(J, -1, cigLow(K, -1), cigAtLips(K, -1), up, 1, -0.8, -0.85, -0.25); }   // the cigarette sits between his fingers and meets his lips: 08gc_handy.js
   else if (mode === 'fish') { const r = [0.1, 0.6, 0.79], b = fOn(J, 2, -0.07 * u, g.waistY + 0.05 * u, g.bellyZ + 0.11 * u).slice(), at = (q) => b.map((v, i) => v + r[i] * q), R = tubeAt(K, -1, at(0.07), r, [0.1, -0.75, 0.6]), L = tubeAt(K, 1, at(0.225), r, [-0.25, -0.7, 0.62]); gripTo(J, -1, R, R, 1, 1, -0.7, -0.4, -0.7); gripTo(J, 1, L, L, 1, 1, 0.75, -0.7, -0.3); }
-  else if (mode === 'flash') { torchHold(K, J, 1, _fP[24] - 0.03 * u, _fP[25] - 0.4 * u, _fP[26] + 0.3 * u, [0.05, -0.3, 0.95]); pocket(1); }
+  else if (mode === 'flash') { torchHold(K, J, 1, _fP[24] - 0.03 * u, _fP[25] - 0.4 * u, _fP[26] + 0.3 * u, [0.05, -0.3, 0.95]); }
   else if (still) { /* arms hang */ }
-  else if (st === 1) { pocket(1); pocket(-1); }
   else if (st === 2) { /* arms folded: one hand on the other arm, one tucked under */ const y = lerp(g.waistY, g.chestY, 0.42), z = Math.max(g.bellyZ, g.chestZ) + 0.035; hand(1, 2, -0.09 * u, y + 0.03, z + 0.02, 0.6, -0.8, -0.1, -0.5, 0.45); hand(-1, 2, -0.07 * u, y - 0.012, z - 0.09, 0.6, -0.8, -0.1); }
-  else if (st === 3) { pocket(q > 0 ? 1 : -1); }
 }
 const _fc = new THREE.Color();
 const WEAR = {
@@ -216,7 +214,8 @@ function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so 
     D[o + 3] = cy * tx * thin + sy * tz * thin + px; D[o + 7] = s * ty + py; D[o + 11] = -sy * tx * thin + cy * tz * thin + pz; }
 }
 function drawFolk(p, t, d2) {
-  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0; G[1] = p.drive ? 1 : 0; (p.pose || townPose)(p, K, t); headStep(p, K);
+  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0.3; G[1] = p.drive ? 1 : 0.3;   // a hand at rest is never flat
+   ARMS.fix[0] = ARMS.fix[1] = 0; (p.pose || townPose)(p, K, t); if (d2 < 2500) armsClear(K, p, d2 < 400 ? 5 : 2); headStep(p, K);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z); folkLegs(D, K, o0, s);
   const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; { const q = o0 + 55 * 4; D[q] = p.wet || -(p.roof || 0); D[q + 1] = p.melt || 0; D[q + 2] = K.ends[3][1]; D[q + 3] = K.ends[3][2]; } D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; D[o + 15] = p.seedA || 0; }

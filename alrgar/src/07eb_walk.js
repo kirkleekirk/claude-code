@@ -16,15 +16,15 @@ const onLine = (L, x) => { const q = clamp(x, 0, 1) * 64, i = Math.min(63, q | 0
 // how the shoe is pitched, in degrees, heel up counting positive: while it carries (0 lands, 1 leaves) and in the air (0 leaves, 1 lands)
 const ROLL = {
   walk: [glide1([[0, -19], [0.07, -9], [0.16, 0], [0.5, 0], [0.66, 6], [0.82, 22], [1, 50]]), glide1([[0, 50], [0.1, 57], [0.25, 45], [0.42, 19], [0.6, -2], [0.8, -15], [1, -19]])],
-  run: [glide1([[0, -5], [0.12, 0], [0.4, 0], [0.6, 9], [0.8, 30], [1, 56]]), glide1([[0, 56], [0.15, 80], [0.3, 84], [0.5, 48], [0.7, 7], [0.86, -8], [1, -5]])],
+  run: [glide1([[0, -5], [0.12, 0], [0.4, 0], [0.6, 11], [0.8, 32], [1, 56]]), glide1([[0, 56], [0.16, 76], [0.32, 82], [0.5, 48], [0.7, 7], [0.86, -8], [1, -5]])],
   back: [glide1([[0, 26], [0.2, 0], [0.8, 0], [1, -7]]), glide1([[0, -7], [0.3, 8], [0.7, 24], [1, 26]])],
 };
-const KICK = glide1([[0, 0], [0.16, 0.55], [0.34, 1], [0.52, 0.72], [0.74, 0.2], [0.9, 0.03], [1, 0]]);   // how a runner's foot is thrown up behind and comes down in front
+const KICK = glide1([[0, 0], [0.02, 0.01], [0.08, 0.16], [0.19, 0.58], [0.35, 1], [0.52, 0.74], [0.74, 0.2], [0.9, 0.03], [1, 0]]), STEPUP = glide1([[0, 0], [0.02, 0.015], [0.09, 0.24], [0.24, 0.88], [0.4, 1], [0.62, 0.72], [0.82, 0.3], [0.97, 0.02], [1, 0]]);   // how a runner's foot is thrown up behind and comes down in front
 const HEELZ = -0.055, TOEZ = 0.15;   // the two edges a shoe rolls over, measured from the ankle
 const _G = { n: 2, len: 1.4, duty: 0.6, con: 0.85, xf: 0.35, run: 0, spr: 0, lift: 0.03 };
 function gaitAt(v, L, age = 0) {   // the stride of somebody with legs of L metres at v metres a second
   const l = L / 0.87, R = smooth(2.1, 2.75, v), G = _G; G.run = R; G.spr = smooth(3.2, 4.8, v); G.n = lerp(Math.max(0.95, 1.68 * Math.sqrt(v)) * Math.pow(l, -0.75) * (1 + 0.12 * age), (2.6 + 0.1 * v) / Math.sqrt(l), R); G.len = Math.max(0.3 * l, 2 * v / G.n);
-  G.con = Math.min(lerp(G.len * (0.66 - 0.05 * v + 0.03 * age), (0.6 + 0.048 * v) * l, R), G.len * 0.72); G.duty = G.con / G.len; G.xf = G.con * lerp(0.375, 0.3, R); G.lift = lerp(0.022 + 0.008 * v, 0.115 + 0.1 * G.spr, R) * l; return G;
+  G.con = Math.min(lerp(G.len * (0.66 - 0.05 * v + 0.03 * age), (0.55 + 0.04 * v) * l, R), G.len * 0.72); G.duty = G.con / G.len; G.xf = G.con * lerp(0.375, 0.29, R); G.lift = lerp(0.022 + 0.008 * v, 0.115 + 0.1 * G.spr, R) * l; return G;
 }
 const FOLKAGE = { granny: 1, oldman: 0.7, elder: 0.35, gus: 0.45 };   // shorter steps, both feet longer on the ground
 const PACEOF = { granny: 0.62, oldman: 0.72, elder: 0.86, lady: 0.94, kid: 0.9 };
@@ -67,8 +67,8 @@ function walkStep(p, K, dt) {   // p.lame: his right leg hurts, so he is off it 
       else { restSpot(p, K, i, p.yaw + clamp(g.yr * 0.22, -0.45, 0.45), S, _rs); tx = _rs[0]; tz = _rs[1]; ta = _rs[2]; }
       if (leave) g.bx[i] = g.bz[i] = 0; else { tx += g.bx[i]; tz += g.bz[i]; } if (leave) { g.tx[i] = tx; g.tz[i] = tz; g.ta[i] = g.a[i] + wrapA(ta - g.a[i]); } else { const k = 1 - Math.exp(-dt * 20); g.tx[i] += (tx - g.tx[i]) * k; g.tz[i] += (tz - g.tz[i]) * k; g.ta[i] += wrapA(ta - g.ta[i]) * k; }
       if (land || w > g.seen[i]) { walkGround(g, i, g.tx[i] - g.bx[i], g.tz[i] - g.bz[i], g.ta[i], y); g.seen[i] = w + 0.34; }
-      const E = swingEase(Math.min(1, w / lerp(0.97, 0.92, g.on ? G.run : 0)), g.on ? 0.48 : 0.2), up = g.ty[i] > g.fy[i]; g.x[i] = g.fx[i] + (g.tx[i] - g.fx[i]) * E; g.z[i] = g.fz[i] + (g.tz[i] - g.fz[i]) * E; g.a[i] = g.fa[i] + (g.ta[i] - g.fa[i]) * smooth(0, 0.9, w); g.y[i] = lerp(g.fy[i], g.ty[i], up ? smooth(0, 0.38, w) : smooth(0.3, 1, w)); g.s[i] = lerp(g.fs[i], g.ts[i], w); if (Math.abs(g.ty[i] - g.fy[i]) > 0.04) { const t = 0.12 * S; for (const q of [-0.5, 1]) { const h = groundHeight(g.x[i] + Math.sin(g.a[i]) * t * q, g.z[i] + Math.cos(g.a[i]) * t * q, y + 0.35); if (h > g.y[i] && h < g.y[i] + 0.4) g.y[i] += (h - g.y[i]) * smooth(0, 0.2, w) * (1 - smooth(0.6, 1, w)); } }   // over the edge of a curb, not through it
-      g.l[i] = lerp(Math.sin(Math.PI * Math.pow(w, 0.72)), onLine(KICK, w), g.on ? G.run : 0) * (g.on ? G.lift / S : 0.035) + (up ? 0.3 * (g.ty[i] - g.fy[i]) * Math.sin(Math.PI * w) : 0);
+      const E = swingEase(Math.min(1, w / lerp(0.97, 0.92, g.on ? G.run : 0)), g.on ? lerp(0.17, 0.12, G.run) : 0.12), up = g.ty[i] > g.fy[i]; g.x[i] = g.fx[i] + (g.tx[i] - g.fx[i]) * E; g.z[i] = g.fz[i] + (g.tz[i] - g.fz[i]) * E; g.a[i] = g.fa[i] + (g.ta[i] - g.fa[i]) * smooth(0, 0.9, w); g.y[i] = lerp(g.fy[i], g.ty[i], up ? smooth(0, 0.38, w) : smooth(0.3, 1, w)); g.s[i] = lerp(g.fs[i], g.ts[i], w); if (Math.abs(g.ty[i] - g.fy[i]) > 0.04) { const t = 0.12 * S; for (const q of [-0.5, 1]) { const h = groundHeight(g.x[i] + Math.sin(g.a[i]) * t * q, g.z[i] + Math.cos(g.a[i]) * t * q, y + 0.35); if (h > g.y[i] && h < g.y[i] + 0.4) g.y[i] += (h - g.y[i]) * smooth(0, 0.2, w) * (1 - smooth(0.6, 1, w)); } }   // over the edge of a curb, not through it
+      g.l[i] = lerp(onLine(STEPUP, w), onLine(KICK, w), g.on ? G.run : 0) * (g.on ? G.lift / S : 0.035) + (up ? 0.3 * (g.ty[i] - g.fy[i]) * Math.sin(Math.PI * w) : 0);
       if (land) { g.pl[i] = true; g.l[i] = 0; g.last = i; g.lands++; }
     }
     if (g.pl[i]) {   // ---- it carries: only a sharp turn or a push drags it along
@@ -99,14 +99,16 @@ function walkRise(p, gy, y, went, dt) {   // p.rise = { g: the ground last time,
 }
 // ---------------------------------------------------------------- hips over the feet, then the legs
 function walkHips(g, K) {   // height of the hips' joint at this moment of the stride, over flat ground
-  const J = K.J, B = heroBones(K), L = B.a + B.b, st = J[34] - 0.012, lo = K.ankle * 1.1 + Math.sqrt(Math.max(0.2, (L * 0.991) ** 2 - (g.xf - 0.03) ** 2)), hi = Math.min(st, lo + 0.056), walk = (lo + hi) / 2 - (hi - lo) / 2 * Math.cos((g.ph - 0.035) * 12.566), l = L / 0.87, run = K.ankle + 0.943 * L - (0.034 - 0.006 * g.spr) * l * Math.cos((g.ph - g.duty / 2) * 12.566);
+  const J = K.J, B = heroBones(K), L = B.a + B.b, st = J[34] - 0.012, lo = K.ankle * 1.1 + Math.sqrt(Math.max(0.2, (L * 0.991) ** 2 - (g.xf - 0.03) ** 2)), hi = Math.min(st, lo + 0.056), walk = (lo + hi) / 2 - (hi - lo) / 2 * Math.cos((g.ph - 0.035) * 12.566), l = L / 0.87, run = K.ankle + 0.93 * L - (0.034 - 0.006 * g.spr) * l * Math.cos((g.ph - g.duty / 2) * 12.566);
   return lerp(walk, run, g.run) + B.up;
 }
 const _wl = [[0, 0, 0], [0, 0, 0]];
 function walkLegs(p, K, g) {   // the body is posed and stands at _fP[0..2]; the feet say where the legs go, and pull the hips down if they cannot reach
   const J = K.J, S = p.scale * (p.kscale || 1), cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), L = legOf(K), Q = _fP; let down = 0;
   for (let i = 0; i < 2; i++) { const dx = (g.x[i] - p.pos.x) / S, dz = (g.z[i] - p.pos.z) / S, h = wrapA(g.a[i] - p.yaw), q = g.q[i], c = Math.cos(q), n = Math.sin(q), e = q > 0 ? TOEZ : HEELZ, off = e + K.ankle * n - e * c, T = _wl[i], a = i ? 14 : 11; T[0] = dx * cy - dz * sy + off * Math.sin(h); T[1] = (g.y[i] - p.pos.y) / S + g.l[i] + K.ankle * c + e * n; T[2] = dx * sy + dz * cy + off * Math.cos(h);
-    const hold = g.pl[i] ? 1 : smooth(0.75, 1, g.w[i]); if (hold > 0) { const ex = T[0] - Q[a * 3], ez = T[2] - Q[a * 3 + 2], top = T[1] + Math.sqrt(Math.max(0.12, (L * 0.9955) ** 2 - ex * ex - ez * ez)); down = Math.max(down, (Q[a * 3 + 1] - top) * hold); } }
+    const hold = g.pl[i] ? 1 : smooth(0.75, 1, g.w[i]); if (!g.pl[i]) {   // a foot in the air never pulls its knee quite straight: the last few centimetres come softer and softer
+      const X = T[0] - Q[a * 3], Y = T[1] - Q[a * 3 + 1], Z = T[2] - Q[a * 3 + 2], d = Math.hypot(X, Y, Z), A = L * 0.93, m = L * 0.05; if (d > A) { const k = lerp(1, (A + m * (1 - Math.exp((A - d) / m))) / d, smooth(0, 0.1, g.w[i]) * (1 - smooth(0.88, 1, g.w[i]))); T[0] = Q[a * 3] + X * k; T[1] = Q[a * 3 + 1] + Y * k; T[2] = Q[a * 3 + 2] + Z * k; } }
+    if (hold > 0) { const ex = T[0] - Q[a * 3], ez = T[2] - Q[a * 3 + 2], top = T[1] + Math.sqrt(Math.max(0.12, (L * 0.9955) ** 2 - ex * ex - ez * ez)); down = Math.max(down, (Q[a * 3 + 1] - top) * hold); } }
   { const w = down > g.down ? 30 : 11, e = Math.exp(-w * g.dt), o = g.down - down, j = (g.dv + w * o) * g.dt; g.dv = (g.dv - w * j) * e; g.down = Math.max(0, down + (o + j) * e); } g.dt = 0; down = Math.min(g.down, 0.34); if (down > 1e-4) for (let b = 0; b < 17; b++) Q[b * 3 + 1] -= down;   // down fast, up again gently
   for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, a = i ? 14 : 11, b = a + 2, T = _wl[i], h = wrapA(g.a[i] - p.yaw); fIK(J, a, T[0], T[1], T[2], Math.sin(h * 0.75) + 0.09 * s * (1 - g.run), 0.08, Math.cos(h * 0.75)); fRot(b, g.q[i] - g.s[i], h, 0); for (let n = 0; n < 9; n++) _fR[b * 9 + n] = _fL[b * 9 + n]; }
 }
@@ -119,12 +121,15 @@ function poseMix(J, k) {   // from the kept pose (0) to the one in _fR (1): body
   for (let i = 0; i < 3; i++) Q[i] = lerp(_hA[i], Q[i], k); for (let b = 1; b < 15; b++) { if (b > 11 && b < 14) continue; const a = FPAR[b] * 9, q = FPAR[b] * 3, dx = J[b * 3] - J[q], dy = J[b * 3 + 1] - J[q + 1], dz = J[b * 3 + 2] - J[q + 2]; for (let i = 0; i < 3; i++) Q[b * 3 + i] = Q[q + i] + R[a + i * 3] * dx + R[a + i * 3 + 1] * dy + R[a + i * 3 + 2] * dz; }
 }
 function strollPose(p, K, t, g) {   // the upper body of somebody walking or jogging, and the hips
-  const J = K.J, u = K.h / 1.75, G = K.girth, ph = g.ph * 6.2832, c = Math.cos(ph), s1 = Math.sin(ph), R = g.run, age = FOLKAGE[p.kind] || 0, A = clamp(0.3 + 0.5 * g.v, 0.35, 1.15) * (1 - 0.35 * age), k = p.seedA || 0, look = p.look || 0, carry = p.pocket ? 0.35 : 1, own = 0.85 + 0.3 * ((k * 7.7) % 1), b = Math.sin(t * 1.25 + k * 20) * 0.012;
+  const J = K.J, u = K.h / 1.75, G = K.girth, ph = g.ph * 6.2832, c = Math.cos(ph), s1 = Math.sin(ph), R = g.run, age = FOLKAGE[p.kind] || 0, A = clamp(0.3 + 0.5 * g.v, 0.35, 1.15) * (1 - 0.35 * age), k = p.seedA || 0, look = p.look || 0, carry = 1, own = 0.85 + 0.3 * ((k * 7.7) % 1), b = Math.sin(t * 1.25 + k * 20) * 0.012;
+  if (MOVES.on) {   // recorded walkers above the hips: 07ee_moves.js
+    fRot(0, 0.015 + 0.05 * R + 0.02 * age, 0, 0); fRot(1, 0.015 + 0.035 * age, 0, 0); fRot(2, 0.02 + 0.06 * R + 0.045 * age + b, 0, 0); fRot(3, -0.02 - 0.05 * age, look * 0.2, 0); fRot(4, -0.03 - 0.07 * R - 0.06 * age, look * 0.5 + Math.sin(t * 0.37 + k * 9) * 0.13, 0); for (let q = 5; q < 17; q++) fRot(q, 0, 0, 0, true);
+    moveStride(movePhase(p, g, FOLK.dt || 0), g.v * own * (1 - 0.3 * age) * 0.87 / (legOf(K) * (p.scale || 1) * (p.kscale || 1)), R); fSolve(J, clamp(MOVES.h[0] * K.leg, -0.035, 0.035), walkHips(g, K) + g.drop, J[2]); moveOn(K);
+    if (p.dogRef) { const q = fOn(J, 0, K.shape.hip + 0.1, J[1] + 0.06, G.hipZ + 0.16); fIK(J, 5, q[0], q[1], q[2], 0.4, -0.2, -1); fFollow(7, 0, 0, 0); } return; }
   fRot(0, lerp(0.02, 0.08, R) + 0.02 * age, -0.085 * A * c, 0.032 * A * s1); fRot(1, 0.015 + 0.035 * age, 0.07 * A * c, -0.03 * A * s1); fRot(2, lerp(0.025, 0.08, R) + 0.045 * age + b, 0.12 * A * c * own, -0.018 * A * s1); fRot(3, -0.02 - 0.05 * age, -0.05 * A * c + look * 0.2, 0); fRot(4, lerp(-0.04, -0.1, R) - 0.06 * age + 0.012 * Math.cos(ph * 2 + 0.6), -0.05 * A * c + look * 0.5 + Math.sin(t * 0.37 + k * 9) * 0.13, 0);
   for (const s of [1, -1]) { const L = s > 0, lag = Math.cos(ph + (L ? 0 : Math.PI) - 0.25), sw = Math.cos(ph + (L ? 0 : Math.PI)); fRot(L ? 5 : 8, (lerp(0.29, 0.5, R) * A * sw * own + 0.05) * carry + 0.02, -0.12 * s, (-0.045 - 0.03 * R) * s, true); fRot(L ? 6 : 9, lerp(-0.24 - 0.27 * A * (0.5 - 0.5 * lag), -1.55 + 0.16 * lag, R), -0.16 * s, 0, true); fRot(L ? 7 : 10, -0.05 + 0.06 * A * lag, 0, 0, true); for (const q of L ? [11, 12, 13] : [14, 15, 16]) fRot(q, 0, 0, 0, true); }
   fSolve(J, 0.02 * A * Math.sin(ph) * (1 - 0.5 * R), walkHips(g, K) + g.drop, J[2]);
-  if (p.pocket) for (const s of [1, -1]) { const q = fOn(J, 0, G.hipX * 0.93 * s, J[1] + 0.035 * u, G.hipZ * 0.42), a = s > 0 ? 5 : 8; fIK(J, a, q[0], q[1], q[2], 0.75 * s, 0, -1); fFollow(a + 2, 0.1, -0.2 * s, 0); }
-  else if (p.dogRef) { const q = fOn(J, 0, G.hipX * 1.25, J[1] + 0.06, G.hipZ + 0.18); fIK(J, 5, q[0], q[1], q[2], 0.4, -0.2, -1); fFollow(7, 0, 0, 0); }
+  if (p.dogRef) { const q = fOn(J, 0, G.hipX * 1.25, J[1] + 0.06, G.hipZ + 0.18); fIK(J, 5, q[0], q[1], q[2], 0.4, -0.2, -1); fFollow(7, 0, 0, 0); }
 }
 function townPose(p, K, t) {
   if (p.mode === 'sit' || !(p.path || p.dg)) { folkPose(p, K, t); return; } if (p.seedA === undefined) folkPose(p, K, t); const g = walkStep(p, K, FOLK.dt), go = g.go;

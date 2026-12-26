@@ -74,7 +74,7 @@ function cigAtLips(K, s) { const J = K.J, m = LIPS(K), at = fOn(J, 4, m[0] * s, 
 function cigLow(K, s) { const u = K.h / 1.75, g = K.girth, at = fOn(K.J, 2, 0.17 * u * s, g.waistY + 0.03 * u, g.bellyZ + 0.17 * u).slice(); return gripAt(K, s, GRIP.cig, GRIP.cigD, GRIP.tips, at, [0.1 * s, -0.45, 0.85], [-0.75 * s, 0.1, 0.4]); }   // between two drags, standing about
 function handyPose(K, u) {   // from heroPose, in Wade's own space
   const S = HANDY; if (!S.seq[S.i]) return; const J = K.J, g = K.girth, k = smooth(0, 1, S.k), w0 = S.seq[S.i][0], on = (b, x, y, z) => fOn(J, b, x, y, z).slice(), m = LIPS(K);
-  const G = { pocket: () => gripAt(K, 1, [0, 0, 0], GRIP.out, GRIP.curl, on(2, 0.045 * u, g.chestY - 0.115 * u, g.chestZ + 0.012), [-0.86, 0.02, -0.38], [-0.3, 0, -1]), lips: () => cigAtLips(K, 1),
+  const G = { pocket: () => gripAt(K, 1, [0, 0, 0], GRIP.out, GRIP.curl, on(2, 0.045 * u, g.chestY - 0.115 * u, g.chestZ + 0.05), [-0.86, 0.02, -0.38], [-0.3, 0, -1]), lips: () => cigAtLips(K, 1),
     light: () => { const p = on(4, m[0] + 0.076 * LIPDIR[0], m[1] + 0.076 * LIPDIR[1] - 0.012, m[2] + 0.076 * LIPDIR[2] + 0.004), c = GRIP.zip; return gripAt(K, 1, [c[0], c[1], c[2] + 0.058 / u], GRIP.up, GRIP.out, p, [0, 1, 0], [-0.8, 0.05, 0.6]); },
     table: () => { const t = tableAt(K); return gripAt(K, 1, GRIP[S.can ? 'can' : 'cup'], GRIP.up, GRIP.out, t, [0, 1, 0], [-0.25, -0.1, 0.96]); },
     hold: () => gripAt(K, 1, GRIP[S.can ? 'can' : 'cup'], GRIP.up, GRIP.out, on(2, 0.085 * u, g.waistY + 0.1 * u, g.bellyZ + 0.2 * u), [0, 1, 0], [-0.45, 0.1, 0.88]),

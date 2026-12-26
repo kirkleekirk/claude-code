@@ -145,8 +145,8 @@ function drawPerson(p, t) {
 function updatePeople(dt) {
   if (!PEOPLE.meshes.hips) return; FOLK.dt = dt;
   const t = U.time.value, h = STATE.hour, cam = ME; pcReset(); if (SHADES.m) SHADES.m.count = 0; if (FOLK.on) folkBegin();
-  for (const p of PEOPLE.list) {
-    if (p.drive) { p.active = false; continue; }   // drivers are drawn with their cars
+  for (const p of LAB.on ? LAB.list : PEOPLE.list) {   // the animation lab shows one body and nobody else: 08kb_lab.js
+    if (p.drive && !LAB.on) { p.active = false; continue; }   // drivers are drawn with their cars
     let on = isOnHours(h, p.hours) && (!p.night || STATE.rain < 0.9) && (p.still || STATE.rain < 0.85 || p.browse) && (!p.when || p.when());
     if (p.mode === 'watch') on = on && updateWatcher(p, dt);
     p.active = on; if (!on) continue;
@@ -156,16 +156,16 @@ function updatePeople(dt) {
       // getting going, slowing down before the end of the way, and no step before he faces it
       const left = p.dir > 0 ? p.path.len - p.s : p.s, face = p.face ?? 0, go = p.wait > 0 || p.blocked || Math.abs(face) > 1 ? 0 : Math.min(p.flee > 0 ? 3.5 * (PACEOF[p.kind] || 1) : p.speed * (PACEOF[p.kind] || 1), Math.max(0.42, Math.sqrt(1.7 * Math.max(0, left)))) * Math.max(0.3, Math.cos(face)) * p.dir; const pull = dt * (p.blocked ? 5 : p.flee > 0 ? 3.4 : 2.1); p.vs = (p.vs ?? go) + clamp(go - (p.vs ?? go), -pull, pull);
       p.s = clamp(p.s + p.vs * dt, 0, p.path.len); p.v = Math.abs(p.vs); p.moving = p.v > 0.12; if (!FOLK.on) p.phase += p.vs * dt * 4.4; if (left < 0.06 && p.wait <= 0) { p.dir *= -1; p.wait = 1.2 + Math.random() * 4 + Math.max(0, p.flee || 0); }
-      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (!DRIVE.on && Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; { const way = yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), to = p.meet > 0 ? meetTurn(p, dt) : way; if (p.yr === undefined) { p.yaw = to; p.yr = 0; } p.face = wrapA(to - p.yaw); p.yr += (clamp(p.face * 4, -2.6, 2.6) - p.yr) * (1 - Math.exp(-dt * 7)); p.yaw = wrapA(p.yaw + p.yr * dt); }   // he turns, with steps, at a pace a person can
+      const yaw = p.walkYaw = pathAt(p.path, p.s, p.pos); if (!DRIVE.on && !LAB.on && Math.abs(p.pos.x - cam.x) < 9 && Math.abs(p.pos.z - cam.z) < 9) stepRound(p, cam, dt); else p.o = p.os = 0, p.blocked = false; { const way = yaw + (p.dir < 0 ? Math.PI : 0) + (p.wait > 0 && p.browse ? Math.sign(p.pos.x) * Math.PI / 2 : 0), to = p.meet > 0 ? meetTurn(p, dt) : way; if (p.yr === undefined) { p.yaw = to; p.yr = 0; } p.face = wrapA(to - p.yaw); p.yr += (clamp(p.face * 4, -2.6, 2.6) - p.yr) * (1 - Math.exp(-dt * 7)); p.yaw = wrapA(p.yaw + p.yr * dt); }   // he turns, with steps, at a pace a person can
       { const y = groundHeight(p.pos.x, p.pos.z); p.ys = p.ys === undefined || Math.abs(y - p.ys) > 0.7 ? y : walkRise(p, y, p.ys, Math.abs(p.vs || 0) * dt, dt); p.pos.y = p.ys; }
     } else { if (p.meet > 0) meetTurn(p, dt); if (!p.still) p.pos.y = groundHeight(p.pos.x, p.pos.z); }
     if (DRIVE.moved && p.mode !== 'sit' && p.mode !== 'watch') carDodge(p, dt);
     const d2 = p.pos.distanceToSquared(cam); if (d2 > 260 * 260 || (d2 > 150 && !inSight(p.pos.x, p.pos.y + 1, p.pos.z, p.dogRef ? 4 : 1.7))) continue;
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
-  drownDraw(t); updateDogs(dt);
+  if (!LAB.on) { drownDraw(t); updateDogs(dt); }
   for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  drawHero(t); if (FOLK.on) { strangerDraw(); storyDraw(t); } sightDraw(t); if (FOLK.on) { drawDrivers(t); folkEnd(); } sendShades();
+  drawHero(t); if (FOLK.on && !LAB.on) { strangerDraw(); storyDraw(t); } sightDraw(t); if (FOLK.on) { if (!LAB.on) drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
 }
 // ---------- manners: walkers step round you, and give you a look as they pass ----------

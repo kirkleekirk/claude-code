@@ -13,7 +13,7 @@ async function boot() {
   try {
     setLoad(0.03, 'Setting the type'); await loadFonts(); await nextFrame();
     setLoad(0.1, 'Mixing the paint'); initNoise(); U.noise.value = TEX.noise; FOGU.uFogNoise.value = TEX.noise; TEX.noise.clone = function () { return this; };   /* three.js copies the fog's settings for every material; a copy of the texture would send it to the chip again each time */ await nextFrame();
-    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); await loadRooms(); await loadFolk(); buildTextures(); await nextFrame();
+    setLoad(0.12, 'Unpacking the photographs'); await loadScans((f) => setLoad(0.12 + 0.12 * f)); await loadRooms(); await loadFolk(); await loadMoves(); buildTextures(); await nextFrame();
     setLoad(0.26, 'Pouring the roads'); buildMaterials(); occInit(); buildRoadIndex(); occMarkRoads(); await nextFrame();
     setLoad(0.32, 'Shaping the land'); buildWater(); buildRoadNetwork(); await nextFrame();
     setLoad(0.42, 'Raising Main Street'); buildTown(); occMarkColliders(); await nextFrame();
@@ -63,7 +63,7 @@ function renderFrame(dt) {
   composer.render(dt);
 }
 function loop(now) {
-  if (GONE.on) return; if (LEDG.on || (MENU.on && !TITLE.on)) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (LEDG.on) ledgerFrame(dt); else menuFrame(dt); subStep(dt); stillFrame(); requestAnimationFrame(loop); return; }
+  if (GONE.on) return; if (LAB.on) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; labFrame(dt); requestAnimationFrame(loop); return; } if (LEDG.on || (MENU.on && !TITLE.on)) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (LEDG.on) ledgerFrame(dt); else menuFrame(dt); subStep(dt); stillFrame(); requestAnimationFrame(loop); return; }
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); if (ms < 10 && P().stillShadow) { requestAnimationFrame(loop); return; }   // a 120 Hz phone screen gets 60 pictures: the rest would only make it hot, and a hot phone slows down
   lastT = now; updateDres(ms, now);
   stepReal(dt); renderFrame(dt); updateHUD(dt);
