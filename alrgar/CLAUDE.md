@@ -86,7 +86,7 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/people.py` | Draws the cached people of `tools/make_people.py`, front and back or hands only; holes show red. Look at it after every rebuild of the people. |
 | `test/heads.py CACHE OUT.png name,name [lod]` | The same for heads only: front, side, back, three-quarter. `lod` 0 is up close, 1 beyond 13 m (phones) or 24 m, 2 beyond 3.3 times that. |
 | `test/proportions.py CACHE [names]` | Crotch, knee, shoulders, head, coat hem and arm as a share of the height, beside the normal range. Run it after touching `TUNE`: hips above 0.53 of the height look lanky at once. |
-| `test/phone.py [play] [drive] [save] [trunk] [menu] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, goes through the radio (upright and sideways, waiting for subtitles), uses the pedals, steers, brakes and gets out; it takes about seven minutes. `save` reads a note, takes the key, turns pages, sleeps, reloads, continues, meets a broken save and starts over; every line must end in "ok". Test mode never saves unless the address has `&save=1`. `trunk` opens the Deacon's trunk and buys at Rook's, `menu` goes through the menu, the debug menu, Second Sight and the Drowned by finger; both also check that no shader has to be built on the way. `lost` also takes the picture away and checks the way back. |
+| `test/phone.py [play] [drive] [save] [trunk] [menu] [story] [lost]` | Opens the build like an Android phone would, under the strict rules of a hosted page, and prints every error. `play` also walks, runs, turns and taps every button with made-up fingers. `drive` gets into the Deacon, goes through the radio (upright and sideways, waiting for subtitles), uses the pedals, steers, brakes and gets out; it takes about seven minutes. `save` reads a note, takes the key, turns pages, sleeps, reloads, continues, meets a broken save and starts over; every line must end in "ok". Test mode never saves unless the address has `&save=1`. `trunk` opens the Deacon's trunk and buys at Rook's, `menu` goes through the menu, the debug menu, Second Sight and the Drowned by finger; both also check that no shader has to be built on the way. `story` begins the story from the title and goes through the first scenes. `lost` also takes the picture away and checks the way back. |
 | `test/hero.py out w h preset step…` | **Plays as Wade** with made-up keys and takes pictures. Its header lists the steps (`at:`, `car:`, `hold:`, `go:`, `aim:`, `strip:`, `run:`…). `mission:P0[,part]` starts a mission there, `film:name,n,dt` takes n pictures dt seconds apart with the scene, its words and the bars. `hud:name` is a picture with everything written on the screen, `raw:name` one of the camera as a `run:` step left it. `car0:` parks the empty Deacon with Wade beside it (then `run:driveEnter()`), `cside:` films from a point in the car's own space. `who:<js>` makes `side:` film somebody else, for instance `who:DROWN.list[0]`; `who:` alone is Wade again. |
 | `test/drive.js`, `test/laps.js`, `test/crash.js`, `test/traffic.js`, `test/sidewalk.js` | With `run_js.py`: the Deacon's speed, brakes and turning circle; a robot driver along every road both ways; rough treatment at 22 places (never inside a wall, never under the ground); do the other cars and the people make room (`touching` and `people touched` must be about 0). Run them after changes to the car, colliders, traffic or walkers. |
 | `test/inout.js` | With `run_js.py`: getting in and out from three places. Prints the top speed and hardest jerk of every joint (below 100 m/s²) and where he ends up. |
@@ -109,11 +109,14 @@ sh build.sh              # or: python build.py  -> dist/alrgar.html (concatenate
 | `test/faces.py CACHE OUT.png names [mouth\|eyes]` | The faces of the cached people with open mouths or closed lids. |
 | `test/names.sh` | Reads the whole game for names used before they exist and names nobody knows. Such a slip only shows when that very line runs (the gun shook with low Nerve and the picture stopped). Must say "0 faults". Run it after every build. |
 | `test/arms.js` | With `run_js.py`: which share of the forearms disappears in the coat while Wade stands, walks and runs. Up to about 40 % is a sleeve lying against the coat; more looks like an arm growing out of a pocket. |
+| `test/lab.js` | With `run_js.py`: the lab without pictures, every body in every movement. `ALRGAR_Q='&lab=wade:0:99,vest:0:99&sec=5'` picks bodies, first and last movement, seconds. Prints how much of either arm is in the body, how deep, and jumps. |
+| `test/labfilm.py out.png who "Name;Name" times [yaws [far [red [w h]]]]` | **Films a movement in the lab** from several sides as one contact sheet. Look at this after every change to a pose: numbers do not see what looks silly. |
 | `test/broken.js` | With `run_js.py`, on `low` **and** `medium`: looks for numbers that are none (0/0) in the lists of lamps from 3,759 places and in finished pictures. Every count must be 0. |
 | `test/ledger.py out w h preset what…` | **Pictures of the Ledger and of the closer looks**: page ids, `turn:0.4`, `few`, `new`, `all`, `look:<clue>:<seconds>`, `hour:<h>`, `run:<js>`. Look at a changed clue by day and at 21:00, upright and wide. |
 | `test/ledger.js` | With `run_js.py`: draws every page and lists words that overlap or leave the paper, and names on the map that touch. Must end with "0 faults". |
 | `tools/make_page.py FOLDER/index.html [esbuild]` | Makes the copy for the hosted page: a small `index.html` with the squeezed code and `alrgar-1.txt` to `alrgar-4.txt` beside it with everything else, fetched with a progress line and three tries each. All five files go up together. Run `test/phone.py` on it with `ALRGAR_HTML` first; it serves the text files from the same folder |
 | `tools/pack92.py` | Packs `assets/` into the page; both builders call it. Without Python `build.sh` falls back to base64, a megabyte longer (too long for the page limit by now) |
+| `tools/make_moves.py cmu.h5 OUT/moves.bin tools/moves.json` | Makes `assets/people/moves.bin` from the free CMU recordings (which takes, in `tools/moves.json`). Needs numpy and h5py; the 477 MB source is not in the repository (address in its header). |
 | `tools/make_sketches.py shoot DIR [ids]`, then `draw DIR [ids]` | Makes the pencil sketches (`assets/ink/*.webp`): photographs the clue through its own `look`, then draws it. Run both for a clue whenever its look or the thing itself changes. |
 | `ALRGAR_HTML=old.html` | Before any test: runs it on another build, to compare old and new. `ALRGAR_TOUCH=1` opens it like a phone, with the thumb buttons; `ALRGAR_Q='&hide=0'` adds to the address. |
 
@@ -189,6 +192,8 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `07ea_hats.js` | The hats: one cloth sheet (`hatSheet`), one shape per kind (`hatGeo(kind, fine)`), near and far versions. Half-clear parts of the sheet (the mill's badge) keep their own colour |
 | `07eb_walk.js` | **How everybody walks and runs, Wade included.** A foot that carries is locked to one spot of the ground (`p.g.x/z`) until it lifts; step length and pace come from speed and leg length (`gaitAt`), the shoe rolls heel to toe (`ROLL`), turns, starts and stops are made of steps (`walkStep`), standing and walking flow into each other (`townPose`, `poseMix`) |
 | `07ec_faces.js` | **Living faces**: blinking, eyes that look at `p.gaze` (a place, a person or a function), `p.mood = { smile, brow, lids, mouth, nod, tilt }`, `p.headK` (how much of the look the head does), a mouth that follows the voice. Column 68 of the people's data picture; `aGrip.w` above 0 moves with the mouth, below 0 with lids and brows |
+| `07ed_clear.js` | **Arms beside the body.** `bodyShape(K)` feels once how far the clothes of a body reach at every height; `armsClear(K, p)` runs after every pose and lays both arms beside whatever they went into; `armsInside(K)` measures what is left. `slimBody` makes hips and padded sleeves a little narrower when a body is unpacked. A hand that holds something sets `ARMS.fix` (`gripTo` and `fIK` do it) and keeps its place while the elbow looks for room |
+| `07ee_moves.js` | **Real movement.** Hips, spine, shoulders, head and arms of recorded people, by speed (`moveStride`), and people standing about (`moveIdle`); `moveOn` lays it on the pose. The feet stay with `07eb_walk.js`. Data: `assets/people/moves.bin` |
 | `07f_animals.js` | Bodies of the dogs (four breeds, five coats), crows and gulls: smooth flesh from rounded shapes (`Flesh`), skeleton and gaits (`dogRig`, `poseDog`), fur in shells, the feather sheet |
 | `07g_animals_live.js` | What they do: birds on `PERCH` places (flush, fly, land again), the dusk stream of crows, walked dogs and leads, porch dogs, dog houses and chained dogs (`KENNELS`), wing and gull sounds |
 | `07h_deer.js` | Black-tailed does. `deerHere([{ x, z, yaw, size, out, hold }])` puts them somewhere (missions), `deerGone()` takes them away; they graze, look up, leave in bounds, and their eyes shine green in headlights and flashlight |
@@ -251,6 +256,7 @@ All the files in `src/` are concatenated into one `<script type="module">` (see 
 | `09ai_law_sound.js` | Siren, loudspeaker click, spotlight, the lock |
 | `09ah_trunk_sound.js` | `bootSound('open' \| 'shut' \| 'metal' \| 'blade' \| 'shells' \| 'tick')` |
 | `08ka_debug.js` | **The debug menu** (`#panel`). `SPOTS`: places to stand, with hour and weather (`jumpTo(name)`). Missions add `{ name, run }` to `JUMPS` and appear above them. `deaconHere()`, `debugArm()`, `DBG.full` |
+| `08kb_lab.js` | **The animation lab** (Menu, Debug menu, Animation lab). One body on open ground, one movement: any body, all that anybody does, all that only Wade does, the Drowned; turn it with a finger, slower, stopped, picture by picture. What of an arm is inside the body glows red. A new movement needs one line in `LABDO`, `LABWADE` or `LABWET`. It moves people with the game's own code only |
 | `09_audio.js` | All sound. Recorded loops from `assets/snd` (`recording`, `layer`, `vol`) mixed in `updateAudio` by rain, wind, hour and place; the outdoor bus closes indoors (`AUDIO.wall`), far sounds get an echo (`AUDIO.send`). Voices (`bark`, `caw`, `owl`, `gullCry`, `churchBell`, …) go through `voiceAt(pos, volume)`. Baked footsteps by surface (`footing`), tyres and engines for the three nearest cars, thunder by distance, `neonHum`, foghorn and buoy. Crickets stop now and then (`AUDIO.hush`), and the town's sounds drop out from 3 to 4 AM. Use `audioOn()` before making a sound. |
 | `09a_deacon_sound.js` | **What the Deacon sounds like.** `engineLoop` works out a V8 (and the straight six of the other cars) cylinder by cylinder at six speeds (`REVS`) as loops of whole working cycles; `deaconSound` blends them by rpm and load and adds starter, overrun, gears, road, gravel, wind, skids, wipers and horn. `deaconBake(true)` runs behind the loading screen (it takes too long while playing). `dsCrash`, `dsDoor`, `dsClick`, `dsHonk` are single sounds. At the wheel the town is heard through the glass (`seat` in `updateAudio`) |
 | `09aa_radio_music.js` | **The music on the radio**, all ours: `SONGS` holds chords and tunes as short text, `songNotes(key)` turns one into a list of notes, `radioBand()` plays the instruments (guitar, organ, vibraphone, voices, drums) note by note. The notes of the next song are worked out in a worker (`bandFor`, `bandReady`) |
@@ -378,6 +384,14 @@ These are learned the hard way. Follow them.
 - `st(pos, yaw, hours, mode, extra)` places a still person. Modes are `idle`, `sit` (with `seatH`), `smoke`, `fish` and `flash`.
 - Walkers follow paths; the Watcher moves between spots.
 
+#### Arms, hands and real movement
+
+- Order for everybody, every frame: pose (`townPose`, `actPose`, `heroPose`…), recorded movement on top (`moveOn`), hands to what they hold (`gripTo`), then `armsClear`. Nothing may move an arm after `armsClear`.
+- To make a hand hold something use `gripTo` with a grip from `GRIP`; to lay it flat **on** somebody or something use `palmAt(K, s, at, into, up)`: `at` is the point on the cloth, `into` the way it presses, `up` where the fingers point. Never aim a hand at a bone: a bone lies inside the body.
+- Who is drawn in this frame keeps his row of bones: `p.row` (true when `p.rowT === FOLK.now`), read a bone with `boneM(p.row, bone, out)`.
+- Something that comes close to his own eyes dissolves so it does not block the view (`FOLK.thin`). While one of the Drowned holds him that is off.
+- `test/lab.js` and `test/labfilm.py` after every change to poses, bodies or movements, then `gait.js`, `arms.js`, `curb.js`.
+
 ### Traffic
 
 - Two closed circuits:
@@ -395,6 +409,15 @@ These are learned the hard way. Follow them.
 
 - Under 2 million triangles and under 300 draw calls.
 - Build and test with the low preset too: phones get it automatically.
+
+#### Every frame on a phone
+
+- No litter: no `[a, b] = f()`, no arrow functions that catch changing numbers, no new arrays or objects in anything that runs every frame for every person, car or tree. Hand results over in a fixed array (`_rd`, `_bq`, `_ft`). Garbage collection is what makes a phone stutter. `Math.hypot` is replaced by a plain one in `01_config.js`.
+- `scene.updateMatrixWorld` (03) is ours: a hidden top-level object is not worked out again, and children only when their parent moved or they did. An object placed by hand has `matrixAutoUpdate = false` and gets **both** `matrix` and `matrixWorld`, or the next frame puts it back.
+- Instance lists are sent with `sendRows(M)` or `sendPart(attribute, n)`: only the rows in use go to the graphics chip, and an empty list is not drawn. Do not set `needsUpdate` on them yourself.
+- Solids near a point come from `solidsNear(x, z)` (a grid of 8 m; it picks up new `COLLIDERS` by itself). The road under a point comes from `roadScan(x, z)`.
+- A texture that is painted on during play needs `tex.userData.live = true`, or a phone throws its picture away after the first upload.
+- **Menu, Picture, Show the frame rate:** pictures a second, how long the game works on one, the longest wait, and the sharpness it has settled on. Ask Shneegle for a screenshot of it before guessing what is slow.
 
 ### The player (phase B)
 
@@ -454,6 +477,11 @@ These are learned the hard way. Follow them.
 - An `ACTIONS` entry with `hold` may bring its own progress (`prog: () => 0..1`) and a way he walks meanwhile (`SALT.way`, `saltStride`): that is how he walks along a line while he pours it.
 - A lamp in a `Room` is `R.lamp(…)`; people in it need an ordinary anchor beside it (kind `lamp`, group `blink`) or they stay black while the walls glow.
 - Test places: the long pier of the marina is free from (238, 118) to (276, 118), 2.6 m wide, floor −3.85. Its end float is full of nets.
+
+#### Spoken voices
+
+- Shneegle on the generated voices: they "sound like robots. It takes from the immersion." So `SETTINGS.speech` is **off** by default (Menu, Sound, Spoken voices). Off: lips move, subtitles stand long enough to be read (`talkLen`), the radio and the whispers murmur without words (`mutter`). Songs, jingle and all other sounds stay.
+- A real recording would be used as soon as a file with the line's ID exists. Ask before spending anybody's credits on a voice service.
 
 ### Missions and faces (phase D)
 
@@ -604,7 +632,7 @@ Checkpoint 5 contains:
 
 Not built yet:
 
-- Mission P5.
+- Mission P5 (**paused**: Shneegle wants the animations perfect and the game light on phones before the story goes on).
 - The voices and music of the missions (see the list in `docs/MASTER_PROMPT.md`). The radio's are done.
 
 ## Left to do in the big redo
