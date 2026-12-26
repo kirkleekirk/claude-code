@@ -138,7 +138,8 @@ function buildShades() {
 }
 const _shN = new THREE.Vector3(), _shX = new THREE.Vector3(), _shZ = new THREE.Vector3(), _shM = new THREE.Matrix4();
 function shadeSlope(x, z, y) { const e = 0.35, a = groundHeight(x + e, z, y) - groundHeight(x - e, z, y), b = groundHeight(x, z + e, y) - groundHeight(x, z - e, y); return Math.abs(a) > 0.4 || Math.abs(b) > 0.4 || Math.abs(a) + Math.abs(b) < 0.004 ? _shN.set(0, 1, 0) : _shN.set(-a, 2 * e, -b).normalize(); }   // call once per body; the patches below reuse it
-function sendShades() { const m = SHADES.m; if (!m) return; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aK.needsUpdate = true; }
+const SHADES_ROWS = ['aK'];
+function sendShades() { const m = SHADES.m; if (!m) return; sendRows(m, SHADES_ROWS); }
 function layShade(x, y, z, yaw, w, l, k) { const S = SHADES, i = S.m ? S.m.count : S.N; if (i >= S.N || k < 0.02) return; _shZ.set(Math.sin(yaw), 0, Math.cos(yaw)); _shX.crossVectors(_shN, _shZ).normalize(); _shZ.crossVectors(_shX, _shN); _shM.makeBasis(_shX.multiplyScalar(w), _shN, _shZ.multiplyScalar(l)).setPosition(x, y + 0.012, z); _shX.set(0, 0, 0); S.m.setMatrixAt(i, _shM); S.m.geometry.attributes.aK.array[i] = k; S.m.count++; }
 // ---------- the skeleton ----------
 const _fR = new Float32Array(17 * 9), _fP = new Float32Array(17 * 3), _fL = new Float32Array(17 * 9);
@@ -221,7 +222,7 @@ function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so 
     D[o + 3] = cy * tx * thin + sy * tz * thin + px; D[o + 7] = s * ty + py; D[o + 11] = -sy * tx * thin + cy * tz * thin + pz; }
 }
 function drawFolk(p, t, d2) {
-  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0.3; G[1] = p.drive ? 1 : 0.3;   // a hand at rest is never flat
+  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; p.row = row; p.rowT = FOLK.now; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0.3; G[1] = p.drive ? 1 : 0.3;   // a hand at rest is never flat
    ARMS.fix[0] = ARMS.fix[1] = 0; (p.pose || townPose)(p, K, t); if (d2 < 2500) armsClear(K, p, d2 < 400 ? 5 : 2); headStep(p, K);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z); folkLegs(D, K, o0, s);
@@ -235,10 +236,10 @@ function drawFolk(p, t, d2) {
   if (d2 < 1600 && p.mode !== 'sit' && !p.drive && !p.ghost) { const f = 1 - smooth(900, 1600, d2), y = p.pos.y; shadeSlope(p.pos.x, p.pos.z, y); layShade(p.pos.x, y, p.pos.z, p.yaw, 1.05 * s, 0.9 * s, 0.6 * f); if (d2 < 400) for (const b of [13, 16]) { at(b, J[b * 3], J[b * 3 + 1], J[b * 3 + 2] + 0.05, _V); const up = Math.max(0, _V.y - y - K.ankle * s - 0.01); layShade(_V.x, y - (_shN.x * (_V.x - p.pos.x) + _shN.z * (_V.z - p.pos.z)) / _shN.y, _V.z, p.yaw, 0.24 * s, 0.46 * s, 0.82 * f * clamp(1 - up * 7, 0, 1)); } }
   if (p.dogRef) at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], p.hand || (p.hand = new THREE.Vector3())); if (p.ac) p.headM = boneM(row, 4, p.headM || new THREE.Matrix4()); p.after?.(row, t);   // what somebody holds is drawn once his bones are known
 }
-function folkBegin() { FOLK.used = 0; FOLK.now = U.time.value; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) FOLK.kinds[k].n = [0, 0, 0]; for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
+function folkBegin() { FOLK.used = 0; FOLK.now = U.time.value; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) { const n = FOLK.kinds[k].n; n[0] = n[1] = n[2] = 0; } for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
 function folkEnd() {
-  FOLK.tex.needsUpdate = true; for (const k in FOLK.kinds) { const K = FOLK.kinds[k]; K.meshes.forEach((m, i) => { m.visible = K.n[i] > 0; m.geometry.instanceCount = K.n[i]; if (K.n[i]) m.geometry.attributes.aRow.needsUpdate = true; }); }
-  for (const H of [...Object.values(FOLK.hats).flat(), ...Object.values(FOLK.props)]) { H.visible = H.count > 0; H.instanceMatrix.needsUpdate = true; if (H.instanceColor) H.instanceColor.needsUpdate = true; }
+  FOLK.tex.needsUpdate = true; for (const k in FOLK.kinds) { const K = FOLK.kinds[k]; for (let i = 0; i < K.meshes.length; i++) { const m = K.meshes[i], n = K.n[i]; m.visible = n > 0; m.geometry.instanceCount = n; if (n) sendPart(m.geometry.attributes.aRow, n); } }
+  for (const k in FOLK.hats) for (const H of FOLK.hats[k]) sendRows(H); for (const k in FOLK.props) sendRows(FOLK.props[k]);
 }
 function castFolk(p) { // which body suits this part
   const r = Math.abs(Math.sin(p.scale * 733.1 + (p.pos.x + p.pos.z) * 0.37 + p.phase * 17.3)) * 0.9999, men = ['logger', 'vest', 'overall', 'coat', 'oldman', 'young', 'elder', 'clear'], women = ['mia', 'student', 'lady', 'mia', 'student', 'lady', 'granny'];

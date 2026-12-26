@@ -138,7 +138,7 @@ function updateSmoke(dt) {
   const base = lerp(1.0, 0.7, LOOK.night ?? 0); SMOKE.mat.color.copy(scene.fog.color); let n = 0;
   for (const src of SMOKE.srcs) { const big = src.big || 1, fade = 1 - smooth(130, 220, src.distanceTo(cp) / big); if (fade <= 0) continue;
     SMOKE.mesh.setMatrixAt(n, _sm.makeTranslation(src.x, src.y, src.z)); SMOKE.a.setXYZW(n++, (src.steam ? 1 : 0.92) * base * fade, Math.abs(src.x * 7.31 + src.z * 3.17) % 1, src.steam ? 1 : 0, big); }
-  SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; SMOKE.a.needsUpdate = true;
+  SMOKE.mesh.count = n; sendRows(SMOKE.mesh); if (n) sendPart(SMOKE.a, n);
 }
 // ---------- zone names from where you stand ----------
 function zoneFromRoads(p) {

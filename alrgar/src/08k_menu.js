@@ -28,7 +28,7 @@ const MPAGES = [
     flip('bloom', 'Glow', 'Bright things spill a little, as in a camera.', () => { bloomPass.enabled = SETTINGS.bloom; again(); }),
     ...(P().ao ? [flip('ao', 'Fine corner shadows', 'Costs a lot. For strong machines.', () => { buildComposer(); again(); })] : []),
     flip('grain', 'Film grain', '', again),
-    flip('showFps', 'Show the frame rate', 'With draw calls and triangles.', () => { $('fps').textContent = ''; })]],
+    flip('showFps', 'Show the frame rate', 'Pictures a second, how long the game works on one, the longest wait, and the sharpness.', () => { $('fps').textContent = ''; })]],
   ['controls', () => 'Controls', () => [
     slide('look', 'Look speed', 'How far the view turns for a move of the mouse, the thumb or the stick.', { lo: 0.2, hi: 3, step: 0.1, show: (v) => v.toFixed(1) }),
     slide('aimLook', 'Look speed, aiming', 'The same while he looks down the barrel.', { lo: 0.2, hi: 3, step: 0.1, show: (v) => v.toFixed(1) }),

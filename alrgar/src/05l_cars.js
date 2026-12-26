@@ -412,6 +412,7 @@ function underCar(m, K) {   // how far the ground lies above or below the plane 
 const _kwA = new THREE.Matrix4(), _kwB = new THREE.Matrix4(), _kwQ = new THREE.Quaternion(), _kwE = new THREE.Euler(), _kwP = new THREE.Vector3(), _kwS = new THREE.Vector3(), _kwF = new THREE.Frustum(), _kwM = new THREE.Matrix4(), _kwC = new THREE.Sphere(new THREE.Vector3(), 3.2);
 const _hmA = new THREE.Matrix4(), _hmB = new THREE.Matrix4(), _hmX = new THREE.Vector3();
 function helmTurn(a) { const [x, y, z] = HELM.c; _hmX.set(0, Math.sin(HELM.t), -Math.cos(HELM.t)); return _hmA.makeTranslation(x, y, z).multiply(_hmB.makeRotationAxis(_hmX, a)).multiply(_hmB.makeTranslation(-x, -y, -z)); }   // about its own column
+const SHADE_ROWS = ['iHa', 'iHb', 'iHc'], CAR_ROWS = ['iPaint', 'iPaint2', 'iLamp'];
 function updateFleet() {   // phones: first the cars in the picture, then the ones close by that only throw their shadow into it
   const S = CARSYS; if (!S.ready) return; const cam = camera.position, big = P().tex >= 1024, d0 = big ? 24 : 13, d1 = big ? 85 : 42; for (const m of S.meshes) m.count = 0;
   S.shade.count = 0;
@@ -424,8 +425,8 @@ function updateFleet() {   // phones: first the cars in the picture, then the on
     if (!pass && d2 < 19600 && S.shade.count < S.N) { _kwB.makeScale(K.sp.W + 0.55, 1, K.sp.L + 0.75); _kwB.setPosition(0, 0.006, 0); if (!c.obj && !c.hs) c.hs = underCar(m, K); const h = c.hs || NOHS, a = S.shade.geometry.attributes, o = S.shade.count * 3; a.iHa.array.set(h[0], o); a.iHb.array.set(h[1], o); a.iHc.array.set(h[2], o); S.shade.setMatrixAt(S.shade.count++, _kwA.multiplyMatrices(m, _kwB)); }
     if (lod < 2) for (let k = 0; k < 4; k++) { const w = K.wheels[k >> 1], s = k & 1 ? -1 : 1, R = K.sp.wr; _kwE.set(c.spin * s * -1, s > 0 ? (k < 2 ? c.steer : 0) : Math.PI + (k < 2 ? c.steer : 0), 0, 'YXZ'); _kwQ.setFromEuler(_kwE); _kwB.compose(_kwP.set(s * w.x, R + (c.wy ? c.wy[k] : 0), w.z), _kwQ, _kwS.set(1, R, R)); put(S.wheels[c.wheel][lod], _kwA.multiplyMatrices(m, _kwB), c); }
   } }
-  S.shade.instanceMatrix.needsUpdate = true; for (const k of ['iHa', 'iHb', 'iHc']) S.shade.geometry.attributes[k].needsUpdate = true;
-  for (const M of S.meshes) { M.visible = M.count > 0; if (!M.count) continue; if (still) { M.userData.all = M.count; M.count = M.userData.seen; } else M.userData.all = M.userData.seen = M.count; M.instanceMatrix.needsUpdate = true; for (const k of ['iPaint', 'iPaint2', 'iLamp']) M.geometry.attributes[k].needsUpdate = true; }
+  sendRows(S.shade, SHADE_ROWS);
+  for (const M of S.meshes) { M.visible = M.count > 0; if (!M.count) continue; if (still) { M.userData.all = M.count; M.count = M.userData.seen; } else M.userData.all = M.userData.seen = M.count; sendRows(M, CAR_ROWS, M.userData.all); M.visible = true; }
 }
 // somebody at the wheel of every car that drives past
 function drawDrivers(t) {

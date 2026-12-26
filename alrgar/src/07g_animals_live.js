@@ -75,7 +75,7 @@ function updateBirds(dt = 0.016) {
   }
   // the evening flight
   if (isOnHours(h, [16.9, 18.75]) && STATE.rain < 0.93) for (const q of WILD.stream) { const s = (q.s + t * 9.2 * q.f) % 620 - 300, x = 170 - s * 0.94, z = -78 + s * 0.3 + q.w + Math.sin(t * 0.2 + q.seed) * 4, y = q.h + Math.sin(t * 0.31 + q.seed * 2) * 2.4 + smooth(60, -200, x) * 12, ds = Math.hypot(x - cam.x, y - cam.y, z - cam.z), K = BIRD.kinds.crow[ds > 34 ? 'dot' : 'fly']; _bmp.set(x, y, z); if (ds > 300 || K.n >= K.max || !inSight(x, y, z, 1.2)) continue; const gl = Math.sin(t * 0.5 + q.seed * 3) > 0.82 ? 0.08 : 0.62; _bme.set(0, Math.atan2(-0.94, 0.3) + Math.cos(t * 0.2 + q.seed) * 0.08, Math.sin(t * 0.7 + q.seed) * 0.12, 'YXZ'); K.pose.setXYZW(K.n, (t * 3.3 * q.f + q.ph) * Math.PI * 2, gl, 0.1, 0); _bmq.setFromEuler(_bme); _bms.setScalar(1); _bm.compose(_bmp, _bmq, _bms); K.m.setMatrixAt(K.n++, _bm); }
-  for (const K of Object.values(BIRD.kinds)) for (const s of BIRD.sets) { const S = K[s]; S.m.visible = S.n > 0; if (S.n || S.m.count) { S.m.count = S.n; S.m.instanceMatrix.needsUpdate = true; S.pose.needsUpdate = true; } }
+  for (const K of Object.values(BIRD.kinds)) for (const s of BIRD.sets) { const S = K[s]; S.m.count = S.n; sendRows(S.m); if (S.n) sendPart(S.pose, S.n); }
 }
 const nearestBird = (kind, max) => { let best = null, bd = max; for (const g of WILD.groups) { if (g.kind !== kind || g.c.distanceTo(camera.position) > max + 50) continue; for (const b of g.birds) { const d = (b.st ? b.pos : b.home).distanceTo(camera.position) * (0.7 + Math.random() * 0.6); if (d < bd) { bd = d; best = b; } } } return best && { b: best, p: best.st ? best.pos : best.home, d: bd }; };
 // =====================================================================================

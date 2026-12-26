@@ -16,6 +16,15 @@ MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 RectAreaLightUniformsLib.init();
 
 const scene = new THREE.Scene();
+// The scene itself never moves, so whatever stands in it stands where its own matrix says. Only what can be seen and has moved is worked out again; three.js would do all of the 1,900 for every picture.
+scene.updateMatrixWorld = function (force = false) {
+  const C = this.children, plain = THREE.Object3D.prototype.updateMatrixWorld;
+  for (let i = 0; i < C.length; i++) {
+    const c = C[i]; if (!c.visible && !force && c.placed) continue; c.placed = true; if (c.updateMatrixWorld !== plain) { c.updateMatrixWorld(true); continue; }
+    if (c.matrixAutoUpdate) c.updateMatrix(); const a = c.matrix.elements, b = c.matrixWorld.elements; let moved = force; for (let k = 0; k < 16; k++) if (a[k] !== b[k]) { b[k] = a[k]; moved = true; } c.matrixWorldNeedsUpdate = false;
+    const D = c.children; for (let k = 0; k < D.length; k++) D[k].updateMatrixWorld(moved);
+  }
+};
 scene.fog = new THREE.FogExp2(0x9aa3a2, 0.0005);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 16000);
 camera.layers.enable(1); camera.layers.enable(2); camera.layers.enable(3);
@@ -491,6 +500,10 @@ function updateSunShadow(dt = 0.016) {
   if (still && tx === SHAD.x && tz === SHAD.z && SHAD.d.distanceToSquared(dir) < 1e-4 && !(TEST_MODE || SHAD.t > 20)) return;   // on phones the map is redrawn when you have walked 9 m, not every frame
   SHAD.x = tx; SHAD.z = tz; SHAD.d.copy(dir); SHAD.t = 0; renderer.shadowMap.needsUpdate = true;
 }
+
+// What is drawn many times over (cars, hats, smoke, birds) keeps a place for every copy. Only the places in use go to the graphics chip, and nothing at all when there are none.
+function sendPart(a, n) { const R = a.updateRanges; if (R.length === 1) { R[0].start = 0; R[0].count = n * a.itemSize; } else { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); } a.needsUpdate = true; }
+function sendRows(M, more, n = M.count) { n = Math.min(n, M.instanceMatrix.count); M.visible = n > 0; if (!n) return; sendPart(M.instanceMatrix, n); if (M.instanceColor) sendPart(M.instanceColor, n); if (more) for (let i = 0; i < more.length; i++) sendPart(M.geometry.attributes[more[i]], n); }
 
 // ---------- light anchors and the dynamic light pool ----------
 const LIGHTS = { anchors: [], spots: [], points: [], rects: [], timer: 0 };

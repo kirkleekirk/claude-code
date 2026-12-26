@@ -125,8 +125,12 @@ function drownPose(p, K, t) {
   if (p.st === 'drop') dropLegs(p, K, u); else if (C) climbLegs(p, K, u, C); else walkLegs(p, K, g);
   // ---- the arms go up to him
   const S = p.scale, cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), into = (w) => { const x = (w.x - p.pos.x) / S, z = (w.z - p.pos.z) / S; return [x * cy - z * sy, (w.y - p.pos.y) / S, x * sy + z * cy]; };
-  if (rch > 0.02) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, one = s > 0 ? p.arm : 1 - p.arm; let T; if (p.st === 'grab' && HERO.row >= 0) { const b = s > 0 ? 8 : 5, W = FOLK.kinds.wade; heroBone(b, W.J[b * 3] * 1.05, W.J[b * 3 + 1] - 0.03, W.J[b * 3 + 2] + 0.02, _dwB); T = into(_dwB); T[2] -= 0.05; } else { const q = fOn(J, 2, (0.13 + 0.05 * one) * s * u, J[a * 3 + 1] - (0.02 + 0.17 * one) * u, (0.5 - 0.09 * one + 0.02 * sway2) * u); T = [q[0], q[1], q[2]]; }
+  if (rch > 0.02) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, one = s > 0 ? p.arm : 1 - p.arm; const T = fOn(J, 2, (0.13 + 0.05 * one) * s * u, J[a * 3 + 1] - (0.02 + 0.17 * one) * u, (0.5 - 0.09 * one + 0.02 * sway2) * u);
     const e = smooth(0.12 * one, 1, rch), x = lerp(_fP[h * 3], T[0], e), y = lerp(_fP[h * 3 + 1], T[1], e), z = lerp(_fP[h * 3 + 2], T[2], e); fIK(J, a, x, y, z, 0.55 * s, -0.75, -0.45); fFollow(h, -0.55 * e, -0.5 * s * e, 0); }
+  p.gk = (p.gk || 0) + ((p.st === 'grab' && DROWN.held === p ? 1 : 0) - (p.gk || 0)) * (1 - Math.exp(-(FOLK.dt || 0.016) * (p.st === 'grab' ? 13 : 7)));
+  if (p.gk > 0.01 && HERO.row >= 0) for (const s of [1, -1]) {   // a hand on each of his shoulders, on the cloth and not in it, the fingers over the top
+    const b = s > 0 ? 8 : 5, o = s > 0 ? -1 : 1, W = FOLK.kinds[HERO.body.kind], j = b * 3, k1 = 0.2, x = lerp(W.J[j], W.J[j + 3], k1), y = lerp(W.J[j + 1], W.J[j + 4], k1), z = lerp(W.J[j + 2], W.J[j + 5], k1), r = W.shape.up + 0.012; heroBone(b, x, y, z, _dwB); const A = into(_dwB); heroBone(b, x + 0.5 * o * r, y, z + 0.866 * r, _dwC); const B = into(_dwC);
+    const G = palmAt(K, s, B, [A[0] - B[0], A[1] - B[1], A[2] - B[2]], [0.15 * s, 0.5, 0.85]); gripTo(J, s, G, G, 1, p.gk, 0.6 * s, -0.7, -0.4); }
   if (C) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, E = p.edge, w = smooth(s > 0 ? 0 : 0.22, s > 0 ? 0.5 : 0.75, C) * (1 - smooth(s > 0 ? 2.5 : 2.9, CLIMB, C)); if (w <= 0) continue; const o = 0.23 * s * S, inn = 0.07; _dwC.set(E.x + E.c * o + E.s * inn, E.y + 0.045, E.z - E.s * o + E.c * inn); const T = into(_dwC); fIK(J, a, lerp(_fP[h * 3], T[0], w), lerp(_fP[h * 3 + 1], T[1], w), lerp(_fP[h * 3 + 2], T[2], w), 0.8 * s, 0.15, -0.5); fFollow(h, -0.9 * w * smooth(1.2, 2.2, C), 0, 0); }
 }
 function climbLegs(p, K, u, C) {   // they hang, one knee comes up over the edge, then the other foot

@@ -38,12 +38,12 @@ const LABWADE = [
 ];
 const labMoves = () => (LAB.who === 'wade' ? LABWADE : LAB.who === 'drowned' ? LABWET : LABDO);
 const labWet = (st, o = {}) => (p) => Object.assign(p, { mode: 'drown', pose: drownPose, wet: 1, melt: 0, st, sp: 0, rec: 0, kn: 0, rch: 0, tilt: 0.2, pace: 0.8, arm: 0.6, tw: 0 }, o);
-const LABWET = [['Standing', labWet('come')], ['Coming', (p) => { labWalks(0.8)(p); labWet('come')(p); }], ['Lunging', (p) => { labWalks(2.2)(p); labWet('lunge', { rch: 1 })(p); }], ['Reaching', labWet('grab', { rch: 1 })], ['Hit', (p) => { labWet('come')(p); LAB.tick = (q) => { q.rec = Math.max(0, 1 - LAB.t % 2 * 1.4); }; }], ['Going down', (p) => { labWet('fall')(p); LAB.tick = (q) => { q.kn = Math.min(1.6, LAB.t % 3); q.melt = smooth(1.4, 3, LAB.t % 3); }; }]];
+const LABWET = [['Standing', labWet('come')], ['Coming', (p) => { labWalks(0.8)(p); labWet('come')(p); }], ['Lunging', (p) => { labWalks(2.2)(p); labWet('lunge', { rch: 1 })(p); }], ['Reaching', labWet('lunge', { rch: 1 })], ['Hit', (p) => { labWet('come')(p); LAB.tick = (q) => { q.rec = Math.max(0, 1 - LAB.t % 2 * 1.4); }; }], ['Going down', (p) => { labWet('fall')(p); LAB.tick = (q) => { q.kn = Math.min(1.6, LAB.t % 3); q.melt = smooth(1.4, 3, LAB.t % 3); }; }]];
 // ---------------------------------------------------------------- in, out, and what plays
 function labOpen() {
   if (LAB.on || !FOLK.on) return; if (DRIVE.on || DRIVE.act) driveQuit(); handyEnd(); gunGone(); sightEnd(); const H = HERO, L = LAB, S = STATE; L.on = true;
   L.keep = { p: [H.p.x, ME.y, H.p.z], yaw: H.yaw, cy: CAM.yaw, cp: CAM.pitch, view: H.view, show: H.show, lame: H.lame, old: H.old, game: JSON.stringify(GAME), st: { hour: S.hour, rain: S.rain, fogExtra: S.fogExtra, fogScale: S.fogScale, wet: S.wet, clockRun: S.clockRun }, kind: H.body?.kind, flash: flashOn, fov: camera.fov, mode: CAM.mode };
-  Object.assign(S, { hour: 13, rain: 0, fogExtra: 0, fogScale: 1, wet: 0.35, clockRun: false }); L.base.set(110, 0, 120); L.base.y = groundHeight(110, 120); H.view = 0; CAM.mode = 'walk'; document.body.classList.add('photo', 'lab'); $('lab').classList.remove('hidden'); FOREST.last.set(1e9, 0, 0); LIGHTS.timer = 0;
+  Object.assign(S, { hour: 13, rain: 0, fogExtra: 0, fogScale: 1, wet: 0.35, clockRun: false }); L.base.set(112, 0, 104); L.base.y = groundHeight(112, 104); H.view = 0; CAM.mode = 'walk'; document.body.classList.add('photo', 'lab'); $('lab').classList.remove('hidden'); FOREST.last.set(1e9, 0, 0); LIGHTS.timer = 0;
   if (!L.m) labMake(); labPick(L.who, L.act); for (let i = 0; i < 8; i++) labStep(0.4, true); labPick(L.who, L.act);
 }
 function labClose() {
@@ -68,9 +68,10 @@ function labStep(dt, blind = false) {   // one moment; blind: no picture is want
   else { L.tick?.(p); if (p.path) { const lap = p.path.lap; if (lap && p.s > lap * 1.3) p.s -= lap; } }
   // the camera goes round him and with him
   const e = 1 - Math.exp(-dt * (9 + 9 * (L.who === 'wade' ? HERO.speed : p.path ? p.v || 0 : 0))), back = p.path?.lap || L.who === 'wade' && labMoves()[L.act][1].round; L.eye.x += (p.pos.x - L.eye.x) * e; L.eye.z += (p.pos.z - L.eye.z) * e; L.eye.y = p.pos.y; if (back) L.turn += wrapA((L.who === 'wade' ? HERO.yaw : p.yaw) - L.turn) * (1 - Math.exp(-dt * 4)); labCamera();
-  if (!blind || L.t < 0.01) { applyTimeAndWeather(dt); updateEnvironment(false); updateLightPool(dt); updateForest(false, dt); updateChunks(dt); updateRain(dt); updateSunShadow(dt); if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt); if (gradePass) gradePass.uniforms.uTime.value = U.time.value; U.reflY.value = L.base.y; }
+  if (!blind || L.t < 0.01) labWorld(dt);
   updatePeople(dt); labLook(dt, !blind || Math.round(L.t * 60) % 5 === 0);
 }
+function labWorld(dt) { applyTimeAndWeather(dt); updateEnvironment(false); updateLightPool(dt); updateForest(false, dt); updateChunks(dt); updateRain(dt); updateSunShadow(dt); if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt); if (gradePass) gradePass.uniforms.uTime.value = U.time.value; U.reflY.value = LAB.base.y; }   // the land round the camera, also while he stands still
 function labCamera() { const L = LAB, y = (0.95 + 0.42 * clamp((2.4 - L.far) / 1.4, 0, 1)) * (L.p.scale || 1) * Math.min(1, (FOLK.kinds[L.p.kind]?.h || 1.75) / 1.7), a = L.yaw + L.turn, c = Math.cos(L.pitch); camera.position.set(L.eye.x + Math.sin(a) * c * L.far, Math.max(L.base.y + 0.12, L.eye.y + y + Math.sin(L.pitch) * L.far), L.eye.z + Math.cos(a) * c * L.far); if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); } camera.lookAt(L.eye.x, L.eye.y + y, L.eye.z); camera.updateMatrixWorld(); ME.copy(camera.position); readSight(); }
 // ---------------------------------------------------------------- what is wrong with it: the last pose is still in _fR and _fP
 function labArm(K) {   // the corners of both arms from below the shoulder to the fingers
@@ -89,7 +90,7 @@ function labLook(dt, skin = true) {
 const LABJ = [...Object.keys(FB), 'left fingers', 'right fingers', 'face'];
 function labScan(who, name, sec = 4, dt = 1 / 60) { const L = LAB; if (!L.on) labOpen(); L.who = who; const M = labMoves(), i = typeof name === 'number' ? name : M.findIndex((q) => q[0] === name); if (i < 0) return null; labPick(who, i); for (let t = 0; t < sec; t += dt) labStep(dt, true); return { who, what: M[i][0], ...L.worst }; }
 // ---------------------------------------------------------------- what is written on the screen, and the fingers
-function labFrame(dt) { const L = LAB; if (!L.stop) labStep(dt * L.rate); else if (L.one > 0) { L.one--; labStep(1 / 30); } else { labCamera(); updatePeople(1e-6); } renderFrame(dt); if ((L.said = (L.said || 0) - dt) < 0) { L.said = 0.2; labSay(); } }
+function labFrame(dt) { const L = LAB; if (!L.stop) labStep(dt * L.rate); else if (L.one > 0) { L.one--; labStep(1 / 30); } else { labCamera(); labWorld(dt); updatePeople(1e-6); } renderFrame(dt); if ((L.said = (L.said || 0) - dt) < 0) { L.said = 0.2; labSay(); } }
 function labSay() { const L = LAB, w = L.worst, q = L.now || [0, 0], f = (v) => v.toFixed(0); $('labSay').textContent = `In the body now: left ${f(q[0])} %, right ${f(q[1])} %  ·  most so far: ${f(Math.max(w.inL, w.inR))} %, ${w.deep.toFixed(1)} cm deep  ·  jumps: ${w.jumps}`; }
 function labUI() {
   const L = LAB, M = labMoves(), opt = (n, v) => { const o = document.createElement('option'); o.textContent = n; o.value = v; return o; }, a = $('labWho'), b = $('labDo'); if (!a.options.length) for (const k of LABWHO()) a.add(opt(LABNAMES[k], k)); a.value = L.who; if (b.dataset.of !== L.who) { b.dataset.of = L.who; b.length = 0; M.forEach((q, i) => b.add(opt(q[0], i))); } b.value = L.act; $('labStop').textContent = L.stop ? 'Play' : 'Pause'; $('labRate').textContent = { 1: 'Full speed', 0.5: 'Half speed', 0.2: 'Very slow' }[L.rate]; $('labRed').textContent = L.red ? 'Red: on' : 'Red: off';

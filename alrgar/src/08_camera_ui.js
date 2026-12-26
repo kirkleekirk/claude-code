@@ -255,12 +255,12 @@ function updateZone(dt) {
   if (z && (!zoneNow || z.name !== zoneNow.name)) { zoneNow = z; $('zone1').textContent = z.name; $('zone2').textContent = z.sub; $('zone').classList.add('show'); zoneTimer = 4.5; }
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
 }
-let fpsAcc = 0, fpsN = 0, fpsT = 0;
+const SPEED = { n: 0, ms: 0, js: 0, top: 0 };   // measured by the loop: pictures, the time they took, how much of it was the game's own calculating, the longest wait
+function speedLine() { const S = SPEED, d = renderer.domElement; if (S.ms < 700) return; if (SETTINGS.showFps) $('fps').textContent = `${Math.round(1000 * S.n / S.ms)} fps · work ${(S.js / S.n).toFixed(0)} ms · longest ${S.top.toFixed(0)} ms · ${d.width}×${d.height}`; S.n = S.ms = S.js = S.top = 0; }
 function updateHUD(dt) { gunHUD(); marksHUD();
   $('clock').textContent = `${dateLine(GAME.day)}  ·  ${fmtHour(STATE.hour)}`;
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
-  fpsAcc += dt; fpsN++; fpsT += dt;
-  if (SETTINGS.showFps && fpsT > 0.5) { const i = renderer.info; $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${i.render.calls} calls · ${(i.render.triangles / 1000).toFixed(0)}k tris`; fpsAcc = 0; fpsN = 0; fpsT = 0; }
+  speedLine();
   updateZone(dt); findUse(); subStep(dt); metersHUD(dt);
 }
 // film grain overlay for the loading screen

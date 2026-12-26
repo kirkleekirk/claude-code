@@ -113,7 +113,7 @@ function sheriffize() {
 }
 // ---------- animation ----------
 const _M = new THREE.Matrix4(), _P = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _V = new THREE.Vector3(), _S = new THREE.Vector3(), _C = new THREE.Color(), _Z = new THREE.Matrix4().makeScale(0, 0, 0);
-const PC = {}; function pcReset() { for (const k of Object.keys(PEOPLE.meshes)) PC[k] = 0; }
+const PC = {}; function pcReset() { for (const k in PEOPLE.meshes) PC[k] = 0; }
 function put(k, m, col) { const mesh = PEOPLE.meshes[k], i = PC[k]++; if (i >= mesh.instanceMatrix.count) return; mesh.setMatrixAt(i, m); if (col !== undefined) mesh.setColorAt(i, _C.setHex(col)); }
 function rel(base, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { _E.set(rx, ry, rz, 'YXZ'); _Q.setFromEuler(_E); _P.compose(_V.set(x, y, z), _Q, _S.set(sx, sy, sz)); return base.clone().multiply(_P); }
 function drawPerson(p, t) {
@@ -164,7 +164,7 @@ function updatePeople(dt) {
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
   if (!LAB.on) { drownDraw(t); updateDogs(dt); }
-  for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  for (const k in PEOPLE.meshes) { const m = PEOPLE.meshes[k]; m.count = Math.min(PC[k], m.instanceMatrix.count); sendRows(m); }
   drawHero(t); if (FOLK.on && !LAB.on) { strangerDraw(); storyDraw(t); } sightDraw(t); if (FOLK.on) { if (!LAB.on) drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
 }

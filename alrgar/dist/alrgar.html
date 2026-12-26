@@ -60,7 +60,7 @@
   #hud { position:fixed; inset:0; pointer-events:none; z-index:10; }
   #clock { position:absolute; top:max(14px,env(safe-area-inset-top)); left:16px; max-width:calc(100vw - 128px); font-size:15px; color:#d8d2c4;
     text-shadow:0 1px 3px #000; letter-spacing:0.03em; opacity:.85; }
-  #fps { position:absolute; top:max(14px,env(safe-area-inset-top)); right:116px; font: 11px/1.3 ui-monospace, Menlo, monospace; color:#9fe29a; text-shadow:0 1px 2px #000; text-align:right; }
+  #fps { position:absolute; top:calc(max(14px,env(safe-area-inset-top)) + 46px); right:16px; pointer-events:none; font: 11px/1.3 ui-monospace, Menlo, monospace; color:#9fe29a; text-shadow:0 1px 2px #000; text-align:right; }
   #zone { position:absolute; right:22px; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:right; opacity:0;
     transition:opacity 1.4s ease; text-shadow:0 2px 8px rgba(0,0,0,.9); }
   #zone.show { opacity:1; }
@@ -1230,6 +1230,15 @@ MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 RectAreaLightUniformsLib.init();
 
 const scene = new THREE.Scene();
+// The scene itself never moves, so whatever stands in it stands where its own matrix says. Only what can be seen and has moved is worked out again; three.js would do all of the 1,900 for every picture.
+scene.updateMatrixWorld = function (force = false) {
+  const C = this.children, plain = THREE.Object3D.prototype.updateMatrixWorld;
+  for (let i = 0; i < C.length; i++) {
+    const c = C[i]; if (!c.visible && !force && c.placed) continue; c.placed = true; if (c.updateMatrixWorld !== plain) { c.updateMatrixWorld(true); continue; }
+    if (c.matrixAutoUpdate) c.updateMatrix(); const a = c.matrix.elements, b = c.matrixWorld.elements; let moved = force; for (let k = 0; k < 16; k++) if (a[k] !== b[k]) { b[k] = a[k]; moved = true; } c.matrixWorldNeedsUpdate = false;
+    const D = c.children; for (let k = 0; k < D.length; k++) D[k].updateMatrixWorld(moved);
+  }
+};
 scene.fog = new THREE.FogExp2(0x9aa3a2, 0.0005);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 16000);
 camera.layers.enable(1); camera.layers.enable(2); camera.layers.enable(3);
@@ -1705,6 +1714,10 @@ function updateSunShadow(dt = 0.016) {
   if (still && tx === SHAD.x && tz === SHAD.z && SHAD.d.distanceToSquared(dir) < 1e-4 && !(TEST_MODE || SHAD.t > 20)) return;   // on phones the map is redrawn when you have walked 9 m, not every frame
   SHAD.x = tx; SHAD.z = tz; SHAD.d.copy(dir); SHAD.t = 0; renderer.shadowMap.needsUpdate = true;
 }
+
+// What is drawn many times over (cars, hats, smoke, birds) keeps a place for every copy. Only the places in use go to the graphics chip, and nothing at all when there are none.
+function sendPart(a, n) { const R = a.updateRanges; if (R.length === 1) { R[0].start = 0; R[0].count = n * a.itemSize; } else { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); } a.needsUpdate = true; }
+function sendRows(M, more, n = M.count) { n = Math.min(n, M.instanceMatrix.count); M.visible = n > 0; if (!n) return; sendPart(M.instanceMatrix, n); if (M.instanceColor) sendPart(M.instanceColor, n); if (more) for (let i = 0; i < more.length; i++) sendPart(M.geometry.attributes[more[i]], n); }
 
 // ---------- light anchors and the dynamic light pool ----------
 const LIGHTS = { anchors: [], spots: [], points: [], rects: [], timer: 0 };
@@ -4550,6 +4563,7 @@ function underCar(m, K) {   // how far the ground lies above or below the plane 
 const _kwA = new THREE.Matrix4(), _kwB = new THREE.Matrix4(), _kwQ = new THREE.Quaternion(), _kwE = new THREE.Euler(), _kwP = new THREE.Vector3(), _kwS = new THREE.Vector3(), _kwF = new THREE.Frustum(), _kwM = new THREE.Matrix4(), _kwC = new THREE.Sphere(new THREE.Vector3(), 3.2);
 const _hmA = new THREE.Matrix4(), _hmB = new THREE.Matrix4(), _hmX = new THREE.Vector3();
 function helmTurn(a) { const [x, y, z] = HELM.c; _hmX.set(0, Math.sin(HELM.t), -Math.cos(HELM.t)); return _hmA.makeTranslation(x, y, z).multiply(_hmB.makeRotationAxis(_hmX, a)).multiply(_hmB.makeTranslation(-x, -y, -z)); }   // about its own column
+const SHADE_ROWS = ['iHa', 'iHb', 'iHc'], CAR_ROWS = ['iPaint', 'iPaint2', 'iLamp'];
 function updateFleet() {   // phones: first the cars in the picture, then the ones close by that only throw their shadow into it
   const S = CARSYS; if (!S.ready) return; const cam = camera.position, big = P().tex >= 1024, d0 = big ? 24 : 13, d1 = big ? 85 : 42; for (const m of S.meshes) m.count = 0;
   S.shade.count = 0;
@@ -4562,8 +4576,8 @@ function updateFleet() {   // phones: first the cars in the picture, then the on
     if (!pass && d2 < 19600 && S.shade.count < S.N) { _kwB.makeScale(K.sp.W + 0.55, 1, K.sp.L + 0.75); _kwB.setPosition(0, 0.006, 0); if (!c.obj && !c.hs) c.hs = underCar(m, K); const h = c.hs || NOHS, a = S.shade.geometry.attributes, o = S.shade.count * 3; a.iHa.array.set(h[0], o); a.iHb.array.set(h[1], o); a.iHc.array.set(h[2], o); S.shade.setMatrixAt(S.shade.count++, _kwA.multiplyMatrices(m, _kwB)); }
     if (lod < 2) for (let k = 0; k < 4; k++) { const w = K.wheels[k >> 1], s = k & 1 ? -1 : 1, R = K.sp.wr; _kwE.set(c.spin * s * -1, s > 0 ? (k < 2 ? c.steer : 0) : Math.PI + (k < 2 ? c.steer : 0), 0, 'YXZ'); _kwQ.setFromEuler(_kwE); _kwB.compose(_kwP.set(s * w.x, R + (c.wy ? c.wy[k] : 0), w.z), _kwQ, _kwS.set(1, R, R)); put(S.wheels[c.wheel][lod], _kwA.multiplyMatrices(m, _kwB), c); }
   } }
-  S.shade.instanceMatrix.needsUpdate = true; for (const k of ['iHa', 'iHb', 'iHc']) S.shade.geometry.attributes[k].needsUpdate = true;
-  for (const M of S.meshes) { M.visible = M.count > 0; if (!M.count) continue; if (still) { M.userData.all = M.count; M.count = M.userData.seen; } else M.userData.all = M.userData.seen = M.count; M.instanceMatrix.needsUpdate = true; for (const k of ['iPaint', 'iPaint2', 'iLamp']) M.geometry.attributes[k].needsUpdate = true; }
+  sendRows(S.shade, SHADE_ROWS);
+  for (const M of S.meshes) { M.visible = M.count > 0; if (!M.count) continue; if (still) { M.userData.all = M.count; M.count = M.userData.seen; } else M.userData.all = M.userData.seen = M.count; sendRows(M, CAR_ROWS, M.userData.all); M.visible = true; }
 }
 // somebody at the wheel of every car that drives past
 function drawDrivers(t) {
@@ -11335,7 +11349,7 @@ function updateSmoke(dt) {
   const base = lerp(1.0, 0.7, LOOK.night ?? 0); SMOKE.mat.color.copy(scene.fog.color); let n = 0;
   for (const src of SMOKE.srcs) { const big = src.big || 1, fade = 1 - smooth(130, 220, src.distanceTo(cp) / big); if (fade <= 0) continue;
     SMOKE.mesh.setMatrixAt(n, _sm.makeTranslation(src.x, src.y, src.z)); SMOKE.a.setXYZW(n++, (src.steam ? 1 : 0.92) * base * fade, Math.abs(src.x * 7.31 + src.z * 3.17) % 1, src.steam ? 1 : 0, big); }
-  SMOKE.mesh.count = n; SMOKE.mesh.instanceMatrix.needsUpdate = true; SMOKE.a.needsUpdate = true;
+  SMOKE.mesh.count = n; sendRows(SMOKE.mesh); if (n) sendPart(SMOKE.a, n);
 }
 // ---------- zone names from where you stand ----------
 function zoneFromRoads(p) {
@@ -11481,7 +11495,7 @@ function sheriffize() {
 }
 // ---------- animation ----------
 const _M = new THREE.Matrix4(), _P = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _V = new THREE.Vector3(), _S = new THREE.Vector3(), _C = new THREE.Color(), _Z = new THREE.Matrix4().makeScale(0, 0, 0);
-const PC = {}; function pcReset() { for (const k of Object.keys(PEOPLE.meshes)) PC[k] = 0; }
+const PC = {}; function pcReset() { for (const k in PEOPLE.meshes) PC[k] = 0; }
 function put(k, m, col) { const mesh = PEOPLE.meshes[k], i = PC[k]++; if (i >= mesh.instanceMatrix.count) return; mesh.setMatrixAt(i, m); if (col !== undefined) mesh.setColorAt(i, _C.setHex(col)); }
 function rel(base, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { _E.set(rx, ry, rz, 'YXZ'); _Q.setFromEuler(_E); _P.compose(_V.set(x, y, z), _Q, _S.set(sx, sy, sz)); return base.clone().multiply(_P); }
 function drawPerson(p, t) {
@@ -11532,7 +11546,7 @@ function updatePeople(dt) {
     if (FOLK.on) drawFolk(p, t, d2); else drawPerson(p, t);
   }
   if (!LAB.on) { drownDraw(t); updateDogs(dt); }
-  for (const [k, m] of Object.entries(PEOPLE.meshes)) { m.count = PC[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  for (const k in PEOPLE.meshes) { const m = PEOPLE.meshes[k]; m.count = Math.min(PC[k], m.instanceMatrix.count); sendRows(m); }
   drawHero(t); if (FOLK.on && !LAB.on) { strangerDraw(); storyDraw(t); } sightDraw(t); if (FOLK.on) { if (!LAB.on) drawDrivers(t); folkEnd(); } sendShades();
   PEOPLE.meshes.ember.material.color.setRGB(1.5, 0.2 + 0.1 * Math.sin(t * 3), 0.05);
 }
@@ -11698,7 +11712,8 @@ function buildShades() {
 }
 const _shN = new THREE.Vector3(), _shX = new THREE.Vector3(), _shZ = new THREE.Vector3(), _shM = new THREE.Matrix4();
 function shadeSlope(x, z, y) { const e = 0.35, a = groundHeight(x + e, z, y) - groundHeight(x - e, z, y), b = groundHeight(x, z + e, y) - groundHeight(x, z - e, y); return Math.abs(a) > 0.4 || Math.abs(b) > 0.4 || Math.abs(a) + Math.abs(b) < 0.004 ? _shN.set(0, 1, 0) : _shN.set(-a, 2 * e, -b).normalize(); }   // call once per body; the patches below reuse it
-function sendShades() { const m = SHADES.m; if (!m) return; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aK.needsUpdate = true; }
+const SHADES_ROWS = ['aK'];
+function sendShades() { const m = SHADES.m; if (!m) return; sendRows(m, SHADES_ROWS); }
 function layShade(x, y, z, yaw, w, l, k) { const S = SHADES, i = S.m ? S.m.count : S.N; if (i >= S.N || k < 0.02) return; _shZ.set(Math.sin(yaw), 0, Math.cos(yaw)); _shX.crossVectors(_shN, _shZ).normalize(); _shZ.crossVectors(_shX, _shN); _shM.makeBasis(_shX.multiplyScalar(w), _shN, _shZ.multiplyScalar(l)).setPosition(x, y + 0.012, z); _shX.set(0, 0, 0); S.m.setMatrixAt(i, _shM); S.m.geometry.attributes.aK.array[i] = k; S.m.count++; }
 // ---------- the skeleton ----------
 const _fR = new Float32Array(17 * 9), _fP = new Float32Array(17 * 3), _fL = new Float32Array(17 * 9);
@@ -11781,7 +11796,7 @@ function folkBones(D, J, o0, cy, sy, s, thin, px, py, pz) {   // on its own, so 
     D[o + 3] = cy * tx * thin + sy * tz * thin + px; D[o + 7] = s * ty + py; D[o + 11] = -sy * tx * thin + cy * tz * thin + pz; }
 }
 function drawFolk(p, t, d2) {
-  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0.3; G[1] = p.drive ? 1 : 0.3;   // a hand at rest is never flat
+  const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; p.row = row; p.rowT = FOLK.now; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0.3; G[1] = p.drive ? 1 : 0.3;   // a hand at rest is never flat
    ARMS.fix[0] = ARMS.fix[1] = 0; (p.pose || townPose)(p, K, t); if (d2 < 2500) armsClear(K, p, d2 < 400 ? 5 : 2); headStep(p, K);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z); folkLegs(D, K, o0, s);
@@ -11795,10 +11810,10 @@ function drawFolk(p, t, d2) {
   if (d2 < 1600 && p.mode !== 'sit' && !p.drive && !p.ghost) { const f = 1 - smooth(900, 1600, d2), y = p.pos.y; shadeSlope(p.pos.x, p.pos.z, y); layShade(p.pos.x, y, p.pos.z, p.yaw, 1.05 * s, 0.9 * s, 0.6 * f); if (d2 < 400) for (const b of [13, 16]) { at(b, J[b * 3], J[b * 3 + 1], J[b * 3 + 2] + 0.05, _V); const up = Math.max(0, _V.y - y - K.ankle * s - 0.01); layShade(_V.x, y - (_shN.x * (_V.x - p.pos.x) + _shN.z * (_V.z - p.pos.z)) / _shN.y, _V.z, p.yaw, 0.24 * s, 0.46 * s, 0.82 * f * clamp(1 - up * 7, 0, 1)); } }
   if (p.dogRef) at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], p.hand || (p.hand = new THREE.Vector3())); if (p.ac) p.headM = boneM(row, 4, p.headM || new THREE.Matrix4()); p.after?.(row, t);   // what somebody holds is drawn once his bones are known
 }
-function folkBegin() { FOLK.used = 0; FOLK.now = U.time.value; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) FOLK.kinds[k].n = [0, 0, 0]; for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
+function folkBegin() { FOLK.used = 0; FOLK.now = U.time.value; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) { const n = FOLK.kinds[k].n; n[0] = n[1] = n[2] = 0; } for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
 function folkEnd() {
-  FOLK.tex.needsUpdate = true; for (const k in FOLK.kinds) { const K = FOLK.kinds[k]; K.meshes.forEach((m, i) => { m.visible = K.n[i] > 0; m.geometry.instanceCount = K.n[i]; if (K.n[i]) m.geometry.attributes.aRow.needsUpdate = true; }); }
-  for (const H of [...Object.values(FOLK.hats).flat(), ...Object.values(FOLK.props)]) { H.visible = H.count > 0; H.instanceMatrix.needsUpdate = true; if (H.instanceColor) H.instanceColor.needsUpdate = true; }
+  FOLK.tex.needsUpdate = true; for (const k in FOLK.kinds) { const K = FOLK.kinds[k]; for (let i = 0; i < K.meshes.length; i++) { const m = K.meshes[i], n = K.n[i]; m.visible = n > 0; m.geometry.instanceCount = n; if (n) sendPart(m.geometry.attributes.aRow, n); } }
+  for (const k in FOLK.hats) for (const H of FOLK.hats[k]) sendRows(H); for (const k in FOLK.props) sendRows(FOLK.props[k]);
 }
 function castFolk(p) { // which body suits this part
   const r = Math.abs(Math.sin(p.scale * 733.1 + (p.pos.x + p.pos.z) * 0.37 + p.phase * 17.3)) * 0.9999, men = ['logger', 'vest', 'overall', 'coat', 'oldman', 'young', 'elder', 'clear'], women = ['mia', 'student', 'lady', 'mia', 'student', 'lady', 'granny'];
@@ -12643,7 +12658,7 @@ function updateBirds(dt = 0.016) {
   }
   // the evening flight
   if (isOnHours(h, [16.9, 18.75]) && STATE.rain < 0.93) for (const q of WILD.stream) { const s = (q.s + t * 9.2 * q.f) % 620 - 300, x = 170 - s * 0.94, z = -78 + s * 0.3 + q.w + Math.sin(t * 0.2 + q.seed) * 4, y = q.h + Math.sin(t * 0.31 + q.seed * 2) * 2.4 + smooth(60, -200, x) * 12, ds = Math.hypot(x - cam.x, y - cam.y, z - cam.z), K = BIRD.kinds.crow[ds > 34 ? 'dot' : 'fly']; _bmp.set(x, y, z); if (ds > 300 || K.n >= K.max || !inSight(x, y, z, 1.2)) continue; const gl = Math.sin(t * 0.5 + q.seed * 3) > 0.82 ? 0.08 : 0.62; _bme.set(0, Math.atan2(-0.94, 0.3) + Math.cos(t * 0.2 + q.seed) * 0.08, Math.sin(t * 0.7 + q.seed) * 0.12, 'YXZ'); K.pose.setXYZW(K.n, (t * 3.3 * q.f + q.ph) * Math.PI * 2, gl, 0.1, 0); _bmq.setFromEuler(_bme); _bms.setScalar(1); _bm.compose(_bmp, _bmq, _bms); K.m.setMatrixAt(K.n++, _bm); }
-  for (const K of Object.values(BIRD.kinds)) for (const s of BIRD.sets) { const S = K[s]; S.m.visible = S.n > 0; if (S.n || S.m.count) { S.m.count = S.n; S.m.instanceMatrix.needsUpdate = true; S.pose.needsUpdate = true; } }
+  for (const K of Object.values(BIRD.kinds)) for (const s of BIRD.sets) { const S = K[s]; S.m.count = S.n; sendRows(S.m); if (S.n) sendPart(S.pose, S.n); }
 }
 const nearestBird = (kind, max) => { let best = null, bd = max; for (const g of WILD.groups) { if (g.kind !== kind || g.c.distanceTo(camera.position) > max + 50) continue; for (const b of g.birds) { const d = (b.st ? b.pos : b.home).distanceTo(camera.position) * (0.7 + Math.random() * 0.6); if (d < bd) { bd = d; best = b; } } } return best && { b: best, p: best.st ? best.pos : best.home, d: bd }; };
 // =====================================================================================
@@ -13123,12 +13138,12 @@ function updateZone(dt) {
   if (z && (!zoneNow || z.name !== zoneNow.name)) { zoneNow = z; $('zone1').textContent = z.name; $('zone2').textContent = z.sub; $('zone').classList.add('show'); zoneTimer = 4.5; }
   if (zoneTimer > 0) { zoneTimer -= dt; if (zoneTimer <= 0) $('zone').classList.remove('show'); }
 }
-let fpsAcc = 0, fpsN = 0, fpsT = 0;
+const SPEED = { n: 0, ms: 0, js: 0, top: 0 };   // measured by the loop: pictures, the time they took, how much of it was the game's own calculating, the longest wait
+function speedLine() { const S = SPEED, d = renderer.domElement; if (S.ms < 700) return; if (SETTINGS.showFps) $('fps').textContent = `${Math.round(1000 * S.n / S.ms)} fps · work ${(S.js / S.n).toFixed(0)} ms · longest ${S.top.toFixed(0)} ms · ${d.width}×${d.height}`; S.n = S.ms = S.js = S.top = 0; }
 function updateHUD(dt) { gunHUD(); marksHUD();
   $('clock').textContent = `${dateLine(GAME.day)}  ·  ${fmtHour(STATE.hour)}`;
   if (STATE.clockRun) { $('timeSlider').value = STATE.hour; $('timeVal').textContent = fmtHour(STATE.hour); }
-  fpsAcc += dt; fpsN++; fpsT += dt;
-  if (SETTINGS.showFps && fpsT > 0.5) { const i = renderer.info; $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${i.render.calls} calls · ${(i.render.triangles / 1000).toFixed(0)}k tris`; fpsAcc = 0; fpsN = 0; fpsT = 0; }
+  speedLine();
   updateZone(dt); findUse(); subStep(dt); metersHUD(dt);
 }
 // film grain overlay for the loading screen
@@ -14693,6 +14708,8 @@ const _gA = new THREE.Vector3(), _gB = new THREE.Vector3(), _gC = new THREE.Vect
 const gripBasis = (m, d, e, mx = 1) => { _gA.set(d[0] * mx, d[1], d[2]).normalize(); _gC.set(e[0] * mx, e[1], e[2]); _gC.crossVectors(_gA, _gC).normalize(); _gB.crossVectors(_gC, _gA); return m.makeBasis(_gA, _gB, _gC); };
 function gripAt(K, s, held, d, e, at, dt, et) { const u = K.h / 1.75; gripBasis(_gN, d, e, s).transpose(); gripBasis(_gM, dt, et).multiply(_gN); const q = new THREE.Quaternion().setFromRotationMatrix(_gM); _gA.set(held[0] * s * u, held[1] * u, held[2] * u).applyQuaternion(q); return { q, x: at[0] - _gA.x, y: at[1] - _gA.y, z: at[2] - _gA.z }; }
 // a flashlight or a fishing rod lies through the fist, its far end on the side of the thumb. tubeAt: the fist's middle at "at", the thing pointing along dir, the arm coming down along arm; tubeIn: where that thing is drawn, back metres behind the fist
+// a flat hand laid on something: its palm touches at "at" and presses along into, the fingers point along up
+const PALM = [-0.027, -0.082, 0.004], palmAt = (K, s, at, into, up) => gripAt(K, s, PALM, GRIP.curl, GRIP.out, at, into, up);
 const tubeAt = (K, s, at, dir, arm) => gripAt(K, s, GRIP.tube, GRIP.tubeD, GRIP.out, at, dir, arm);
 function tubeIn(K, s, m, back) { const u = K.h / 1.75, j = (s > 0 ? 7 : 10) * 3, c = GRIP.tube, d = GRIP.tubeD; _hdZ.set(d[0] * s, d[1], d[2]).normalize(); _hdX.set(1, 0, 0); _hdY.crossVectors(_hdZ, _hdX); return m.multiply(_hdQ.makeBasis(_hdX, _hdY, _hdZ).setPosition(K.J[j] + c[0] * s * u - _hdZ.x * back, K.J[j + 1] + c[1] * u - _hdZ.y * back, K.J[j + 2] + c[2] * u - _hdZ.z * back)); }
 function torchHold(K, J, w, x, y, z, d) { const l = Math.hypot(d[0], d[2]) || 1, A = tubeAt(K, -1, [x, y, z], d, [d[0] / l * 0.6, -0.8, d[2] / l * 0.6]); gripTo(J, -1, A, A, 1, w, -0.45, -0.5, -0.8); }   // his right fist round a flashlight that shines along d
@@ -15181,8 +15198,12 @@ function drownPose(p, K, t) {
   if (p.st === 'drop') dropLegs(p, K, u); else if (C) climbLegs(p, K, u, C); else walkLegs(p, K, g);
   // ---- the arms go up to him
   const S = p.scale, cy = Math.cos(p.yaw), sy = Math.sin(p.yaw), into = (w) => { const x = (w.x - p.pos.x) / S, z = (w.z - p.pos.z) / S; return [x * cy - z * sy, (w.y - p.pos.y) / S, x * sy + z * cy]; };
-  if (rch > 0.02) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, one = s > 0 ? p.arm : 1 - p.arm; let T; if (p.st === 'grab' && HERO.row >= 0) { const b = s > 0 ? 8 : 5, W = FOLK.kinds.wade; heroBone(b, W.J[b * 3] * 1.05, W.J[b * 3 + 1] - 0.03, W.J[b * 3 + 2] + 0.02, _dwB); T = into(_dwB); T[2] -= 0.05; } else { const q = fOn(J, 2, (0.13 + 0.05 * one) * s * u, J[a * 3 + 1] - (0.02 + 0.17 * one) * u, (0.5 - 0.09 * one + 0.02 * sway2) * u); T = [q[0], q[1], q[2]]; }
+  if (rch > 0.02) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, one = s > 0 ? p.arm : 1 - p.arm; const T = fOn(J, 2, (0.13 + 0.05 * one) * s * u, J[a * 3 + 1] - (0.02 + 0.17 * one) * u, (0.5 - 0.09 * one + 0.02 * sway2) * u);
     const e = smooth(0.12 * one, 1, rch), x = lerp(_fP[h * 3], T[0], e), y = lerp(_fP[h * 3 + 1], T[1], e), z = lerp(_fP[h * 3 + 2], T[2], e); fIK(J, a, x, y, z, 0.55 * s, -0.75, -0.45); fFollow(h, -0.55 * e, -0.5 * s * e, 0); }
+  p.gk = (p.gk || 0) + ((p.st === 'grab' && DROWN.held === p ? 1 : 0) - (p.gk || 0)) * (1 - Math.exp(-(FOLK.dt || 0.016) * (p.st === 'grab' ? 13 : 7)));
+  if (p.gk > 0.01 && HERO.row >= 0) for (const s of [1, -1]) {   // a hand on each of his shoulders, on the cloth and not in it, the fingers over the top
+    const b = s > 0 ? 8 : 5, o = s > 0 ? -1 : 1, W = FOLK.kinds[HERO.body.kind], j = b * 3, k1 = 0.2, x = lerp(W.J[j], W.J[j + 3], k1), y = lerp(W.J[j + 1], W.J[j + 4], k1), z = lerp(W.J[j + 2], W.J[j + 5], k1), r = W.shape.up + 0.012; heroBone(b, x, y, z, _dwB); const A = into(_dwB); heroBone(b, x + 0.5 * o * r, y, z + 0.866 * r, _dwC); const B = into(_dwC);
+    const G = palmAt(K, s, B, [A[0] - B[0], A[1] - B[1], A[2] - B[2]], [0.15 * s, 0.5, 0.85]); gripTo(J, s, G, G, 1, p.gk, 0.6 * s, -0.7, -0.4); }
   if (C) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, E = p.edge, w = smooth(s > 0 ? 0 : 0.22, s > 0 ? 0.5 : 0.75, C) * (1 - smooth(s > 0 ? 2.5 : 2.9, CLIMB, C)); if (w <= 0) continue; const o = 0.23 * s * S, inn = 0.07; _dwC.set(E.x + E.c * o + E.s * inn, E.y + 0.045, E.z - E.s * o + E.c * inn); const T = into(_dwC); fIK(J, a, lerp(_fP[h * 3], T[0], w), lerp(_fP[h * 3 + 1], T[1], w), lerp(_fP[h * 3 + 2], T[2], w), 0.8 * s, 0.15, -0.5); fFollow(h, -0.9 * w * smooth(1.2, 2.2, C), 0, 0); }
 }
 function climbLegs(p, K, u, C) {   // they hang, one knee comes up over the edge, then the other foot
@@ -15229,7 +15250,8 @@ function heldStep(dt) {
 }
 // ---------------------------------------------------------------- every picture
 function healthStep(dt) {
-  const G = GAME, H = HERO, walk = CAM.mode === 'walk' && !TITLE.on; heldStep(dt); HP.calm += dt; if (walk && HP.calm > 7 && G.health < 50 && !HP.out) G.health = Math.min(50, G.health + dt * 1.5); HP.red *= Math.exp(-dt * 1.5);
+  const G = GAME, H = HERO, walk = CAM.mode === 'walk' && !TITLE.on; heldStep(dt); if (HP.k > 0.15 && H.view === 2 && !DRIVE.on && !STORY.shot) { FOLK.thin.value = 0; HP.thin = true; } else if (HP.thin) { FOLK.thin.value = 1; HP.thin = false; }   // whoever stands in the way of the camera thins out, but not the thing that has hold of him
+  HP.calm += dt; if (walk && HP.calm > 7 && G.health < 50 && !HP.out) G.health = Math.min(50, G.health + dt * 1.5); HP.red *= Math.exp(-dt * 1.5);
   if (H.wind >= 0.995) HP.blown = true; else if (H.wind < 0.5) HP.blown = false; HP.slow += ((HP.blown ? 1 : 0) - HP.slow) * (1 - Math.exp(-dt * 1.6)); if (H.wind > 0.55 && walk && !DRIVE.on && (HP.pant -= dt * (0.8 + 0.6 * H.wind)) < 0) { HP.pant = 1.15; pantSound(smooth(0.5, 1, H.wind)); }
   if (HP.fall > 0 && HP.fall < 1) HP.fall = Math.min(1, HP.fall + dt / 0.9);
   const o = walk ? clamp(HP.red * 0.85 + 0.42 * smooth(42, 5, G.health) * (0.85 + 0.15 * Math.sin(U.time.value * 2.2)), 0, 1) : 0, q = Math.round(o * 50) / 50; if (q !== HP.op) { HP.op = q; const e = $('hurt'); e.style.opacity = q; e.style.display = q > 0 ? 'block' : 'none'; }
@@ -15248,9 +15270,13 @@ function faint() {
 }
 addEventListener('touchstart', () => { heldPull(); }, { capture: true, passive: true }); addEventListener('mousedown', () => { heldPull(); }, true);
 // ---------------------------------------------------------------- his body while it is held, and when it gives way (from heroPose, before and after the bones are chained)
+const _hpM = new THREE.Matrix4(), _hpV = new THREE.Vector3();
 function heldPose(K, u) {
   const p = HP.by || HP.last, k = HP.k; if (HP.by) HP.last = HP.by; if (k <= 0.01 || !p) return; const J = K.J, armed = GUN.id && GUN.k > 0.3, S = 1, cy = Math.cos(HERO.yaw), sy = Math.sin(HERO.yaw), t = U.time.value, sh = 0.03 * Math.sin(t * 23) + 0.02 * Math.sin(t * 37);
   if (armed) return; const dx = p.pos.x - HERO.p.x, dz = p.pos.z - HERO.p.z, x0 = dx * cy - dz * sy, z0 = dx * sy + dz * cy, y0 = (FOLK.kinds[p.kind].J[7]) * p.scale + p.pos.y - HERO.p.y;
+  if (p.rowT === FOLK.now) {   // both palms against its chest, pushing it off
+    const D = FOLK.kinds[p.kind], g = D.girth, v = D.h / 1.75; for (const s of [1, -1]) { const y = g.chestY - (s > 0 ? 0.03 : 0.1) * v + 0.4 * sh * s, z = g.chestZ + 0.006, at = (dz) => { boneM(p.row, 2, _hpM); _hpV.set(-0.095 * s * v, y, z + dz).applyMatrix4(_hpM); _hpV.sub(HERO.body.pos).divideScalar(HERO.body.scale * (HERO.body.kscale || 1)); return [_hpV.x * cy - _hpV.z * sy, _hpV.y, _hpV.x * sy + _hpV.z * cy]; }, B = at(0), A = at(-0.1);
+      const G = palmAt(K, s, B, [A[0] - B[0], A[1] - B[1], A[2] - B[2]], [0.22 * s, 0.9, 0.2]); gripTo(J, s, G, G, 1, k, 0.55 * s, -0.8, -0.25); } return; }
   for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, tx = x0 + 0.14 * s, ty = y0 + (s > 0 ? 0.02 : -0.1) + sh, tz = z0 - 0.15; fIK(J, a, lerp(_fP[h * 3], tx, k), lerp(_fP[h * 3 + 1], ty, k), lerp(_fP[h * 3 + 2], tz, k), 0.7 * s, -0.6, -0.3); fFollow(h, -0.85 * k, -0.3 * s * k, 0); }
 }
 // =====================================================================================
@@ -15425,7 +15451,7 @@ const MPAGES = [
     flip('bloom', 'Glow', 'Bright things spill a little, as in a camera.', () => { bloomPass.enabled = SETTINGS.bloom; again(); }),
     ...(P().ao ? [flip('ao', 'Fine corner shadows', 'Costs a lot. For strong machines.', () => { buildComposer(); again(); })] : []),
     flip('grain', 'Film grain', '', again),
-    flip('showFps', 'Show the frame rate', 'With draw calls and triangles.', () => { $('fps').textContent = ''; })]],
+    flip('showFps', 'Show the frame rate', 'Pictures a second, how long the game works on one, the longest wait, and the sharpness.', () => { $('fps').textContent = ''; })]],
   ['controls', () => 'Controls', () => [
     slide('look', 'Look speed', 'How far the view turns for a move of the mouse, the thumb or the stick.', { lo: 0.2, hi: 3, step: 0.1, show: (v) => v.toFixed(1) }),
     slide('aimLook', 'Look speed, aiming', 'The same while he looks down the barrel.', { lo: 0.2, hi: 3, step: 0.1, show: (v) => v.toFixed(1) }),
@@ -15611,12 +15637,12 @@ const LABWADE = [
 ];
 const labMoves = () => (LAB.who === 'wade' ? LABWADE : LAB.who === 'drowned' ? LABWET : LABDO);
 const labWet = (st, o = {}) => (p) => Object.assign(p, { mode: 'drown', pose: drownPose, wet: 1, melt: 0, st, sp: 0, rec: 0, kn: 0, rch: 0, tilt: 0.2, pace: 0.8, arm: 0.6, tw: 0 }, o);
-const LABWET = [['Standing', labWet('come')], ['Coming', (p) => { labWalks(0.8)(p); labWet('come')(p); }], ['Lunging', (p) => { labWalks(2.2)(p); labWet('lunge', { rch: 1 })(p); }], ['Reaching', labWet('grab', { rch: 1 })], ['Hit', (p) => { labWet('come')(p); LAB.tick = (q) => { q.rec = Math.max(0, 1 - LAB.t % 2 * 1.4); }; }], ['Going down', (p) => { labWet('fall')(p); LAB.tick = (q) => { q.kn = Math.min(1.6, LAB.t % 3); q.melt = smooth(1.4, 3, LAB.t % 3); }; }]];
+const LABWET = [['Standing', labWet('come')], ['Coming', (p) => { labWalks(0.8)(p); labWet('come')(p); }], ['Lunging', (p) => { labWalks(2.2)(p); labWet('lunge', { rch: 1 })(p); }], ['Reaching', labWet('lunge', { rch: 1 })], ['Hit', (p) => { labWet('come')(p); LAB.tick = (q) => { q.rec = Math.max(0, 1 - LAB.t % 2 * 1.4); }; }], ['Going down', (p) => { labWet('fall')(p); LAB.tick = (q) => { q.kn = Math.min(1.6, LAB.t % 3); q.melt = smooth(1.4, 3, LAB.t % 3); }; }]];
 // ---------------------------------------------------------------- in, out, and what plays
 function labOpen() {
   if (LAB.on || !FOLK.on) return; if (DRIVE.on || DRIVE.act) driveQuit(); handyEnd(); gunGone(); sightEnd(); const H = HERO, L = LAB, S = STATE; L.on = true;
   L.keep = { p: [H.p.x, ME.y, H.p.z], yaw: H.yaw, cy: CAM.yaw, cp: CAM.pitch, view: H.view, show: H.show, lame: H.lame, old: H.old, game: JSON.stringify(GAME), st: { hour: S.hour, rain: S.rain, fogExtra: S.fogExtra, fogScale: S.fogScale, wet: S.wet, clockRun: S.clockRun }, kind: H.body?.kind, flash: flashOn, fov: camera.fov, mode: CAM.mode };
-  Object.assign(S, { hour: 13, rain: 0, fogExtra: 0, fogScale: 1, wet: 0.35, clockRun: false }); L.base.set(110, 0, 120); L.base.y = groundHeight(110, 120); H.view = 0; CAM.mode = 'walk'; document.body.classList.add('photo', 'lab'); $('lab').classList.remove('hidden'); FOREST.last.set(1e9, 0, 0); LIGHTS.timer = 0;
+  Object.assign(S, { hour: 13, rain: 0, fogExtra: 0, fogScale: 1, wet: 0.35, clockRun: false }); L.base.set(112, 0, 104); L.base.y = groundHeight(112, 104); H.view = 0; CAM.mode = 'walk'; document.body.classList.add('photo', 'lab'); $('lab').classList.remove('hidden'); FOREST.last.set(1e9, 0, 0); LIGHTS.timer = 0;
   if (!L.m) labMake(); labPick(L.who, L.act); for (let i = 0; i < 8; i++) labStep(0.4, true); labPick(L.who, L.act);
 }
 function labClose() {
@@ -15641,9 +15667,10 @@ function labStep(dt, blind = false) {   // one moment; blind: no picture is want
   else { L.tick?.(p); if (p.path) { const lap = p.path.lap; if (lap && p.s > lap * 1.3) p.s -= lap; } }
   // the camera goes round him and with him
   const e = 1 - Math.exp(-dt * (9 + 9 * (L.who === 'wade' ? HERO.speed : p.path ? p.v || 0 : 0))), back = p.path?.lap || L.who === 'wade' && labMoves()[L.act][1].round; L.eye.x += (p.pos.x - L.eye.x) * e; L.eye.z += (p.pos.z - L.eye.z) * e; L.eye.y = p.pos.y; if (back) L.turn += wrapA((L.who === 'wade' ? HERO.yaw : p.yaw) - L.turn) * (1 - Math.exp(-dt * 4)); labCamera();
-  if (!blind || L.t < 0.01) { applyTimeAndWeather(dt); updateEnvironment(false); updateLightPool(dt); updateForest(false, dt); updateChunks(dt); updateRain(dt); updateSunShadow(dt); if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt); if (gradePass) gradePass.uniforms.uTime.value = U.time.value; U.reflY.value = L.base.y; }
+  if (!blind || L.t < 0.01) labWorld(dt);
   updatePeople(dt); labLook(dt, !blind || Math.round(L.t * 60) % 5 === 0);
 }
+function labWorld(dt) { applyTimeAndWeather(dt); updateEnvironment(false); updateLightPool(dt); updateForest(false, dt); updateChunks(dt); updateRain(dt); updateSunShadow(dt); if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt); if (gradePass) gradePass.uniforms.uTime.value = U.time.value; U.reflY.value = LAB.base.y; }   // the land round the camera, also while he stands still
 function labCamera() { const L = LAB, y = (0.95 + 0.42 * clamp((2.4 - L.far) / 1.4, 0, 1)) * (L.p.scale || 1) * Math.min(1, (FOLK.kinds[L.p.kind]?.h || 1.75) / 1.7), a = L.yaw + L.turn, c = Math.cos(L.pitch); camera.position.set(L.eye.x + Math.sin(a) * c * L.far, Math.max(L.base.y + 0.12, L.eye.y + y + Math.sin(L.pitch) * L.far), L.eye.z + Math.cos(a) * c * L.far); if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); } camera.lookAt(L.eye.x, L.eye.y + y, L.eye.z); camera.updateMatrixWorld(); ME.copy(camera.position); readSight(); }
 // ---------------------------------------------------------------- what is wrong with it: the last pose is still in _fR and _fP
 function labArm(K) {   // the corners of both arms from below the shoulder to the fingers
@@ -15662,7 +15689,7 @@ function labLook(dt, skin = true) {
 const LABJ = [...Object.keys(FB), 'left fingers', 'right fingers', 'face'];
 function labScan(who, name, sec = 4, dt = 1 / 60) { const L = LAB; if (!L.on) labOpen(); L.who = who; const M = labMoves(), i = typeof name === 'number' ? name : M.findIndex((q) => q[0] === name); if (i < 0) return null; labPick(who, i); for (let t = 0; t < sec; t += dt) labStep(dt, true); return { who, what: M[i][0], ...L.worst }; }
 // ---------------------------------------------------------------- what is written on the screen, and the fingers
-function labFrame(dt) { const L = LAB; if (!L.stop) labStep(dt * L.rate); else if (L.one > 0) { L.one--; labStep(1 / 30); } else { labCamera(); updatePeople(1e-6); } renderFrame(dt); if ((L.said = (L.said || 0) - dt) < 0) { L.said = 0.2; labSay(); } }
+function labFrame(dt) { const L = LAB; if (!L.stop) labStep(dt * L.rate); else if (L.one > 0) { L.one--; labStep(1 / 30); } else { labCamera(); labWorld(dt); updatePeople(1e-6); } renderFrame(dt); if ((L.said = (L.said || 0) - dt) < 0) { L.said = 0.2; labSay(); } }
 function labSay() { const L = LAB, w = L.worst, q = L.now || [0, 0], f = (v) => v.toFixed(0); $('labSay').textContent = `In the body now: left ${f(q[0])} %, right ${f(q[1])} %  ·  most so far: ${f(Math.max(w.inL, w.inR))} %, ${w.deep.toFixed(1)} cm deep  ·  jumps: ${w.jumps}`; }
 function labUI() {
   const L = LAB, M = labMoves(), opt = (n, v) => { const o = document.createElement('option'); o.textContent = n; o.value = v; return o; }, a = $('labWho'), b = $('labDo'); if (!a.options.length) for (const k of LABWHO()) a.add(opt(LABNAMES[k], k)); a.value = L.who; if (b.dataset.of !== L.who) { b.dataset.of = L.who; b.length = 0; M.forEach((q, i) => b.add(opt(q[0], i))); } b.value = L.act; $('labStop').textContent = L.stop ? 'Play' : 'Pause'; $('labRate').textContent = { 1: 'Full speed', 0.5: 'Half speed', 0.2: 'Very slow' }[L.rate]; $('labRed').textContent = L.red ? 'Red: on' : 'Red: off';
@@ -18923,7 +18950,7 @@ function stationStep(st, N, dt) {
     const t = now - c.t0, L = c.S.notes; while (c.i < L.length && L[c.i][0] < t + 0.62) { const n = L[c.i++]; if (n[0] < t - 0.06 || (!RN.has(n[1] + n[2]) && BAND.job)) continue; st.live.push([songNote(n, c.t0 + n[0], N, c.S), c.t0 + n[0] + n[3] + 1]); }
   } else if (c.k === 'talk') {
     if (c.i >= c.ids.length) { if (now >= c.next) c.end = now; return; } const id = c.ids[c.i]; voiceLoad(id); if (c.i + 1 < c.ids.length) voiceLoad(c.ids[c.i + 1]); const b = RADIO.bufs.get(id); if (b === null || c.next > now + 0.14) return;
-    const at = Math.max(now + 0.03, c.next), who = RADIO_LINES[id]?.[0], nx = RADIO_LINES[c.ids[c.i + 1]]?.[0], len = b ? b.duration : lineLen(id); if (b) radioPlay(st, b, at, N.talk, N); else if (!speechOn() && RADIO_LINES[id]) st.live.push([mutter(N.talk, at, len, st.n === 3 ? 0.5 : 0.75, /^(caller|ruth|carol|doris|lorraine|june|joy|girl)$/.test(who) ? 1.22 : 1), at + len]); subSay(ON_AIR[who] ?? '', RADIO_LINES[id]?.[1] ?? '', RADIO_TIMES[id], len, at - now, true); c.i++; c.next = at + len + (nx && nx !== who ? 0.16 : 0.45);
+    const at = Math.max(now + 0.03, c.next), who = RADIO_LINES[id]?.[0], nx = RADIO_LINES[c.ids[c.i + 1]]?.[0], len = b ? b.duration : lineLen(id); if (b) radioPlay(st, b, at, N.talk, N); else if (!speechOn() && RADIO_LINES[id]) st.live.push([mutter(N.talk, at, len, st.n === 3 ? 0.25 : 0.36, /^(caller|ruth|carol|doris|lorraine|june|joy|girl)$/.test(who) ? 1.22 : 1), at + len]); subSay(ON_AIR[who] ?? '', RADIO_LINES[id]?.[1] ?? '', RADIO_TIMES[id], len, at - now, true); c.i++; c.next = at + len + (nx && nx !== who ? 0.16 : 0.45);
   } else if (c.k === 'jingle') { if (!c.i) { voiceLoad('J_KHLW'); const b = RADIO.bufs.get('J_KHLW'); if (b === null) { c.end = now + c.sec; return; } c.i = 1; if (b) { radioPlay(st, b, now + 0.05, N.dry, N); c.end = now + b.duration + 0.1; } else c.end = now; } }
   else if (c.k === 'steps') { if (!c.i) { c.i = 1; const g = DSND.x.gravel; if (g) for (let i = 0; i < 4; i++) { const t = now + 0.35 + i * 0.78 + Math.random() * 0.05, s = AUDIO.ctx.createBufferSource(), e = gn(0); s.buffer = g; s.playbackRate.value = 0.8 + 0.1 * Math.random(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.1 + i * 0.035, t + 0.03); e.gain.exponentialRampToValueAtTime(0.002, t + 0.26); chain(s, e, N.talk); s.start(t, Math.random()); s.stop(t + 0.3); } } }   // on the tape: somebody walks up behind him
   else if (c.k === 'end') { radioTo(RADIO.back); }
@@ -19421,7 +19448,7 @@ function loop(now) {
   if (GONE.on) return; if (LAB.on) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; labFrame(dt); requestAnimationFrame(loop); return; } if (LEDG.on || (MENU.on && !TITLE.on)) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; if (LEDG.on) ledgerFrame(dt); else menuFrame(dt); subStep(dt); stillFrame(); requestAnimationFrame(loop); return; }
   const ms = now - lastT, dt = Math.min(0.05, ms / 1000); if (ms < 10 && P().stillShadow) { requestAnimationFrame(loop); return; }   // a 120 Hz phone screen gets 60 pictures: the rest would only make it hot, and a hot phone slows down
   lastT = now; updateDres(ms, now);
-  stepReal(dt); renderFrame(dt); updateHUD(dt);
+  const t0 = performance.now(); stepReal(dt); renderFrame(dt); SPEED.n++; SPEED.ms += ms; SPEED.js += performance.now() - t0; SPEED.top = Math.max(SPEED.top, ms); updateHUD(dt);
   requestAnimationFrame(loop);
 }
 addEventListener('resize', () => onResize());

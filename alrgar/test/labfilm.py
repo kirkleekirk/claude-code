@@ -17,7 +17,7 @@ async def main():
             for t in times:
                 await ev(f"(() => {{ for (let t = {t0}; t < {t} - 0.001; t += 1 / 60) labStep(1 / 60, true); return 1; }})()"); t0 = t
                 for k, y in enumerate(yaws):
-                    await ev(f"(LAB.yaw = {y}, labCamera(), applyTimeAndWeather(0), updateEnvironment(false), updateLightPool(0.01), updateForest(false, 0), updateSunShadow(0), updatePeople(1e-6), labLook(0), renderFrame(1 / 60), 1)"); R[k].append(Image.open(io.BytesIO(await page.screenshot())).convert('RGB'))
+                    await ev(f"(LAB.yaw = {y}, labCamera(), labWorld(0.001), updatePeople(1e-6), labLook(0), renderFrame(1 / 60), 1)"); R[k].append(Image.open(io.BytesIO(await page.screenshot())).convert('RGB'))
             say = await ev("`${LAB.worst.inL.toFixed(0)}/${LAB.worst.inR.toFixed(0)} % ${LAB.worst.deep.toFixed(1)} cm, jumps ${LAB.worst.jumps}`"); rows.append((names[i] + '   ' + say, R))
         n = len(times); per = 1 if n * len(yaws) > 8 else len(yaws); W = Image.new('RGB', (n * per * (w + 2), len(rows) * (len(yaws) // per) * (h + 2) + len(rows) * 16), (0, 0, 0)); d = ImageDraw.Draw(W); y = 0
         for name, R in rows:
