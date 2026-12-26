@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  ALRGAR — Beta · Phase A · World Look
+  ALRGAR — Beta · Phase D · Prologue
   Engine: Three.js 0.187.0 (pinned, import map, jsDelivr)
   Changelog:
     A1 — Render pipeline (AgX, height fog, volumetric light glow, bloom, grade, wet surfaces,
@@ -2161,12 +2161,12 @@ function onlyOnChip(g) {   // once the graphics chip has these corners the page 
   if (TEST_MODE && QS.get('drop') !== '1') return g; if (!g.boundingSphere) g.computeBoundingSphere();   // three.js still asks for its middle later on
   for (const a of [g.index, ...Object.values(g.attributes)]) if (a) (a.data || a).onUpload(letGo); return g;
 }
-// Every sheet and scan goes to the chip behind the loading screen, so none is sent while you walk; then the page's own copies (canvases, bitmaps) go. Sheets of numbers that change during play (people, animals) are floats and stay.
+// Every sheet and scan goes to the chip behind the loading screen, so none is sent while you walk; then the page's own copies (canvases, bitmaps) go. Sheets of numbers that change during play (people, animals) are floats and stay; a picture that is painted on during play says so: userData.live.
 async function hangPictures(progress) {
   const all = new Set(), add = (t) => { if (Array.isArray(t)) t.forEach(add); else if (t && t.isTexture && t.version > 0 && !t.isRenderTargetTexture && !t.isDepthTexture && t.type === THREE.UnsignedByteType && t.image) all.add(t); }, props = renderer.properties;
   scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { for (const v of Object.values(m)) add(v); for (const u of [m.uniforms, props.has(m) && props.get(m).uniforms]) if (u) for (const v of Object.values(u)) add(v && v.value); } });
   let n = 0, px = 0; for (const t of all) { renderer.initTexture(t); px += (t.image.width || 0) * (t.image.height || 0); if (progress) progress(++n / all.size); if (px > 6e6) { px = 0; await nextFrame(); } }
-  if (!TEST_MODE || QS.get('drop') === '1') for (const src of new Set([...all].map((t) => t.source))) { const i = src.data; if (!i) continue; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 0; else if (i.data && !i.getContext) i.data = null; }
+  if (!TEST_MODE || QS.get('drop') === '1') for (const src of new Set([...all].filter((t) => !t.userData.live).map((t) => t.source))) { const i = src.data; if (!i) continue; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 0; else if (i.data && !i.getContext) i.data = null; }
   for (const t of all) if (t.mipmaps && t.mipmaps.length && (!TEST_MODE || QS.get('drop') === '1')) t.mipmaps = []; return all.size;
 }
 const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); if (g.index) s.setIndex(g.index); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw
@@ -13746,7 +13746,7 @@ function glassBuild() {
   R.rt = new THREE.WebGLRenderTarget(big ? 832 : 448, big ? 896 : 480, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, samples: big ? 4 : 0 }); R.cam = new THREE.PerspectiveCamera(); R.cam.matrixAutoUpdate = false; R.cam.matrixWorldAutoUpdate = false; for (const l of [2, 3, LAYER_GLASS]) R.cam.layers.enable(l);
   const p = [], uv = []; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(R.c[0] - a * R.hw, R.c[1] + b * R.hh, R.c[2]); uv.push(a * 0.5 + 0.5, b * 0.5 + 0.5); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
   const m = R.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: R.rt.texture, color: 0xb9c2bc, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.applyMatrix4(M.F.m); m.frustumCulled = false; m.visible = false; m.layers.set(LAYER_FINE); scene.add(m);
-  R.mask = new Uint8Array(R.N * R.N * 4).fill(255); R.tex = new THREE.DataTexture(R.mask, R.N, R.N, THREE.RGBAFormat); R.tex.minFilter = R.tex.magFilter = THREE.LinearFilter; R.tex.needsUpdate = true; M.fogMat.alphaMap = R.tex; M.fogMat.needsUpdate = true;
+  R.mask = new Uint8Array(R.N * R.N * 4).fill(255); R.tex = new THREE.DataTexture(R.mask, R.N, R.N, THREE.RGBAFormat); R.tex.minFilter = R.tex.magFilter = THREE.LinearFilter; R.tex.userData.live = true; R.tex.needsUpdate = true; M.fogMat.alphaMap = R.tex; M.fogMat.needsUpdate = true;
   const K = FOLK.on && FOLK.kinds.wade; if (K) { const s = K.meshes[0], q = new THREE.InstancedBufferGeometry(); for (const k in s.geometry.attributes) if (k !== 'aRow') q.setAttribute(k, s.geometry.attributes[k]); q.setIndex(s.geometry.index); q.setAttribute('aRow', new THREE.InstancedBufferAttribute(new Float32Array(1), 1)); q.instanceCount = 1; const w = R.man = new THREE.Mesh(q, s.material); w.frustumCulled = false; w.visible = false; w.receiveShadow = true; w.layers.set(LAYER_GLASS); scene.add(w);
     R.torch = ['torch', 'lens'].map((n) => { const t = FOLK.props[n], u = new THREE.InstancedMesh(t.geometry, t.material, 1); u.setColorAt(0, _white); u.frustumCulled = false; u.visible = false; u.layers.set(LAYER_GLASS); scene.add(u); return u; }); }
 }
@@ -16594,7 +16594,7 @@ function storyGo(m, part = 0, flow = false) {   // flow: straight from the part 
 function storySave() { STORY.snap = JSON.stringify(GAME); saveGame('check'); }   // a checkpoint: also what storyRetry goes back to
 function storyNext() {   // the part is over
   const S = STORY, M = MISSIONS[S.m]; if (S.part + 1 < M.parts.length) return storyGo(S.m, S.part + 1, true);
-  M.done?.(); GAME.story.done = Math.max(GAME.story.done, S.m + 1); if (S.m + 1 < MISSIONS.length) storyGo(S.m + 1, 0, !MISSIONS[S.m + 1].cut); else storyHalt(true);
+  M.done?.(); GAME.story.done = Math.max(GAME.story.done, S.m + 1); if (S.m + 1 < MISSIONS.length) storyGo(S.m + 1, 0, !MISSIONS[S.m + 1].cut); else { storyHalt(true); if (M.id === 'P4') setTimeout(() => { if (!STORY.on) tip('sofar', 'That is the story so far', 'June and the library come with the next piece. Until then the whole island is open, day and night.'); }, 4000); }   // goes when P5 is in
 }
 function storyHalt(free = true) {   // out of the story, and the island is his
   const S = STORY; if (!S.on && !S.scene) return; storyClean(); S.on = false; S.m = -1; S.blackTo = 0; S.blackV = 1; document.body.classList.remove('story', 'other', 'away'); S.away = false; playAs('wade'); S.who = 'wade'; LAW.hush = false; DROWN.wild = true; if (free) { GAME.story.at = -1; GAME.story.part = 0; STATE.clockRun = true; saveGame('check'); } syncUI();

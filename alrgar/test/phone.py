@@ -42,7 +42,7 @@ async def main():
                     if await ev(q): return True
                     await asyncio.sleep(0.5)
                 return False
-            is_('the first scene is on', await until("!!STORY.scene", 40), await ev("MISSIONS[STORY.m]?.id + ' part ' + STORY.part")); await asyncio.sleep(6); await shot('scene'); is_('somebody speaks', await until("$('subs').classList.contains('on')", 90), await page.evaluate("document.getElementById('subs').textContent")); await shot('words')
+            is_('the first scene is on', await until("!!STORY.scene", 40), await ev("MISSIONS[STORY.m]?.id + ' part ' + STORY.part")); await asyncio.sleep(6); await shot('scene'); is_('the first picture comes', await until("!!STORY.shot && STORY.black < 0.3", 90)); is_('the steam on the mirror can be wiped', await ev("!!GLASS.tex.image.data")); await shot('words')
             n = 0
             while n < 8 and await ev("!!STORY.scene"): await page.touchscreen.tap(200, 400); await asyncio.sleep(1.2); await page.touchscreen.tap(200, 400); await asyncio.sleep(4); n += 1
             await shot('after'); is_('two taps skip it', await ev("!STORY.scene"), f'{n} times'); is_('it says what to do', await until("$('goal').textContent.length > 3", 40), await page.evaluate("document.getElementById('goal').textContent"))

@@ -84,12 +84,12 @@ function onlyOnChip(g) {   // once the graphics chip has these corners the page 
   if (TEST_MODE && QS.get('drop') !== '1') return g; if (!g.boundingSphere) g.computeBoundingSphere();   // three.js still asks for its middle later on
   for (const a of [g.index, ...Object.values(g.attributes)]) if (a) (a.data || a).onUpload(letGo); return g;
 }
-// Every sheet and scan goes to the chip behind the loading screen, so none is sent while you walk; then the page's own copies (canvases, bitmaps) go. Sheets of numbers that change during play (people, animals) are floats and stay.
+// Every sheet and scan goes to the chip behind the loading screen, so none is sent while you walk; then the page's own copies (canvases, bitmaps) go. Sheets of numbers that change during play (people, animals) are floats and stay; a picture that is painted on during play says so: userData.live.
 async function hangPictures(progress) {
   const all = new Set(), add = (t) => { if (Array.isArray(t)) t.forEach(add); else if (t && t.isTexture && t.version > 0 && !t.isRenderTargetTexture && !t.isDepthTexture && t.type === THREE.UnsignedByteType && t.image) all.add(t); }, props = renderer.properties;
   scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) { for (const v of Object.values(m)) add(v); for (const u of [m.uniforms, props.has(m) && props.get(m).uniforms]) if (u) for (const v of Object.values(u)) add(v && v.value); } });
   let n = 0, px = 0; for (const t of all) { renderer.initTexture(t); px += (t.image.width || 0) * (t.image.height || 0); if (progress) progress(++n / all.size); if (px > 6e6) { px = 0; await nextFrame(); } }
-  if (!TEST_MODE || QS.get('drop') === '1') for (const src of new Set([...all].map((t) => t.source))) { const i = src.data; if (!i) continue; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 0; else if (i.data && !i.getContext) i.data = null; }
+  if (!TEST_MODE || QS.get('drop') === '1') for (const src of new Set([...all].filter((t) => !t.userData.live).map((t) => t.source))) { const i = src.data; if (!i) continue; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 0; else if (i.data && !i.getContext) i.data = null; }
   for (const t of all) if (t.mipmaps && t.mipmaps.length && (!TEST_MODE || QS.get('drop') === '1')) t.mipmaps = []; return all.size;
 }
 const shareGeo = (g) => { const s = new THREE.BufferGeometry(); for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k]); if (g.index) s.setIndex(g.index); return s; };   // the vertices stay in one buffer; the pieces only differ in what they draw

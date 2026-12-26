@@ -41,7 +41,7 @@ function storyGo(m, part = 0, flow = false) {   // flow: straight from the part 
 function storySave() { STORY.snap = JSON.stringify(GAME); saveGame('check'); }   // a checkpoint: also what storyRetry goes back to
 function storyNext() {   // the part is over
   const S = STORY, M = MISSIONS[S.m]; if (S.part + 1 < M.parts.length) return storyGo(S.m, S.part + 1, true);
-  M.done?.(); GAME.story.done = Math.max(GAME.story.done, S.m + 1); if (S.m + 1 < MISSIONS.length) storyGo(S.m + 1, 0, !MISSIONS[S.m + 1].cut); else storyHalt(true);
+  M.done?.(); GAME.story.done = Math.max(GAME.story.done, S.m + 1); if (S.m + 1 < MISSIONS.length) storyGo(S.m + 1, 0, !MISSIONS[S.m + 1].cut); else { storyHalt(true); if (M.id === 'P4') setTimeout(() => { if (!STORY.on) tip('sofar', 'That is the story so far', 'June and the library come with the next piece. Until then the whole island is open, day and night.'); }, 4000); }   // goes when P5 is in
 }
 function storyHalt(free = true) {   // out of the story, and the island is his
   const S = STORY; if (!S.on && !S.scene) return; storyClean(); S.on = false; S.m = -1; S.blackTo = 0; S.blackV = 1; document.body.classList.remove('story', 'other', 'away'); S.away = false; playAs('wade'); S.who = 'wade'; LAW.hush = false; DROWN.wild = true; if (free) { GAME.story.at = -1; GAME.story.part = 0; STATE.clockRun = true; saveGame('check'); } syncUI();
