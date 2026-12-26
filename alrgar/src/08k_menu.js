@@ -16,7 +16,8 @@ const MPAGES = [
     slide('vAll', 'Everything', 'All of it together.', { done: volSet }),
     slide('vWorld', 'The town', 'Rain, steps, engines, guns, and whatever is in the water.', { done: volSet }),
     slide('vMusic', 'Music', 'Songs on the car radio and Gus\u2019s tape.', { done: volSet }),
-    slide('vVoice', 'Voices', 'Everybody who speaks, on the air or behind you.', { done: volSet }),
+    flip('speech', 'Spoken voices', 'Made by a computer, and it shows. Off: people move their lips and you read what they say.', speechSet),
+    slide('vVoice', 'Voices', 'How loud everybody is who speaks, on the air or behind you.', { done: volSet }),
     flip('sound', 'Sound', 'Off means not a thing.', volSet)]],
   ['picture', () => 'Picture', () => [
     { k: 'pick', label: 'Quality', hint: 'Low is made for phones. A change needs a fresh start; the place and the hour are kept.', list: Object.entries(PRESET_NAMES), get: () => MENU.want ?? SETTINGS.preset, set: (v) => { MENU.want = v; menuBuild(); } },
@@ -40,7 +41,7 @@ const MPAGES = [
     { k: 'html', html: '<div class="mSample"><b>GUS</b> This is how large the words will be.</div>' }]],
   ['thanks', () => 'Credits', () => [{ k: 'html', html: `<div class="mText"><p>ALRGAR is made by Shneegle.</p>
     <p><i>Recordings from freesound.org.</i> Under CC BY 4.0, cut and mixed for the game: rain by Alex (alex36917), thunder by Digifish Music, surf by Luftrum. Free of any rights: wind by Felix Blume, running water by Gluckose, birds by Kevin Garlic, crickets by Lisa Redfern, the diner by stephan, the crow by davidworksonline, neon hum by kaligari.</p>
-    <p><i>Radio voices.</i> Kokoro, an open speech model. The radio hosts do not exist.</p><p><i>People.</i> Built with MakeHuman. <i>Scanned surfaces.</i> Poly Haven and ambientCG. <i>Drawn with</i> three.js.</p></div>` }]],
+    <p><i>Radio voices.</i> Kokoro, an open speech model. The radio hosts do not exist.</p><p><i>People.</i> Built with MakeHuman. How they walk, run and stand was recorded from real people: the data used in this project was obtained from mocap.cs.cmu.edu, the database was created with funding from NSF EIA-0196217. <i>Scanned surfaces.</i> Poly Haven and ambientCG. <i>Drawn with</i> three.js.</p></div>` }]],
   ['debug', () => 'Debug menu', null, () => !TITLE.on],
   ['quit', () => (MENU.sure ? (STORY.on ? 'Sure? The last checkpoint is saved' : 'Sure? It is saved') : 'Quit to the title'), null, () => !TITLE.on],
 ];

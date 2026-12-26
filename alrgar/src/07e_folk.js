@@ -4,7 +4,7 @@
 // texture, so a crowd costs a handful of draw calls. If the pack is missing the plain figures in
 // 07c_people.js take over.
 // =====================================================================================
-const FOLK = { thin: { value: 1 }, dash: { value: new THREE.Vector4() }, hold: [0, 0],   // how far the left and the right hand of whoever is drawn now are closed
+const FOLK = { dt: 0.016, now: 0, thin: { value: 1 }, dash: { value: new THREE.Vector4() }, hold: [0, 0],   // how far the left and the right hand of whoever is drawn now are closed
   on: false, kinds: {}, W: 69, rows: 0, used: 0, hats: {}, props: {}, prop() {} };
 const FB = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, uarmL: 5, farmL: 6, handL: 7, uarmR: 8, farmR: 9, handR: 10, thighL: 11, shinL: 12, footL: 13, thighR: 14, shinR: 15, footR: 16 };
 const FPAR = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15];
@@ -193,9 +193,13 @@ function folkPose(p, K, t) { // leaves every bone's turn in _fR and joint in _fP
   else if (mode === 'fish') { const r = [0.1, 0.6, 0.79], b = fOn(J, 2, -0.07 * u, g.waistY + 0.05 * u, g.bellyZ + 0.11 * u).slice(), at = (q) => b.map((v, i) => v + r[i] * q), R = tubeAt(K, -1, at(0.07), r, [0.1, -0.75, 0.6]), L = tubeAt(K, 1, at(0.225), r, [-0.25, -0.7, 0.62]); gripTo(J, -1, R, R, 1, 1, -0.7, -0.4, -0.7); gripTo(J, 1, L, L, 1, 1, 0.75, -0.7, -0.3); }
   else if (mode === 'flash') { torchHold(K, J, 1, _fP[24] - 0.03 * u, _fP[25] - 0.4 * u, _fP[26] + 0.3 * u, [0.05, -0.3, 0.95]); }
   else if (still) { /* arms hang */ }
-  else if (st === 2) { /* arms folded: one hand on the other arm, one tucked under */ const W = K.shape || { fo: 0.045, up: 0.055 }, y = lerp(g.waistY, g.chestY, 0.5), z = Math.max(g.bellyZ, g.chestZ) + W.fo * 0.7, br2 = 0.006 * Math.sin(t * 1.25 + k * 20);
-    const L = gripAt(K, 1, [0, 0, 0], GRIP.out, GRIP.curl, fOn(J, 2, -0.055 * u, y - 0.02 * u + br2, z).slice(), [-0.93, -0.05, -0.36], [-0.3, 0.1, -0.95]); gripTo(J, 1, L, L, 1, 1, 0.8, -0.75, 0.1);
-    const o = 5, el = fOn(J, o, J[18] * 0.98 + 0.01, lerp(J[16], J[19], 0.72), J[20] * 0.4 + W.up * 0.95 + 0.012).slice(), R = gripAt(K, -1, [0.02, -0.085, 0], GRIP.out, GRIP.curl, el, [0.93, 0.22, -0.28], [-0.25, -0.1, -0.96]); gripTo(J, -1, R, R, 1, 1, -0.8, -0.75, 0.15); FOLK.hold[0] = 0.15; FOLK.hold[1] = 0.45; }
+  else if (st === 2) { if (!FOLK.mix) foldArms(p, K, t); }
+}
+function foldArms(p, K, t) {   // arms folded: one hand on the other arm, one tucked under. p.fo: how far they are. They go there and back in front of him, one after the other, so it is laid on last, over standing and walking
+  const go = p.path && p.g ? p.g.go : 0, dt = Math.min(FOLK.dt || 0, 0.1); if (p.fo === undefined) p.fo = go < 0.1 ? 1 : 0; p.fo = clamp(p.fo + (go < 0.12 ? dt / 1.15 : -dt / 0.75), 0, 1); if (p.fo < 0.004) return;
+  const J = K.J, g = K.girth, u = K.h / 1.75, k = p.seedA || 0, W = K.shape || { fo: 0.045, up: 0.055 }, y = lerp(g.waistY, g.chestY, 0.5), z = Math.max(g.bellyZ, g.chestZ) + W.fo * 0.7, br2 = 0.006 * Math.sin(t * 1.25 + k * 20), wl = smooth(0, 0.72, p.fo), wr = smooth(0.24, 1, p.fo), al = Math.sin(Math.PI * wl), ar = Math.sin(Math.PI * wr);
+  const L = gripAt(K, 1, [0, 0, 0], GRIP.out, GRIP.curl, fOn(J, 2, (-0.055 + 0.16 * al) * u, y - 0.02 * u + br2, z + 0.1 * al * u).slice(), [-0.93, -0.05, -0.36], [-0.3, 0.1, -0.95]); if (wl > 0.004) gripTo(J, 1, L, L, 1, wl, 0.8, -0.75, 0.1);
+  if (wr > 0.004) { const o = 5, el = fOn(J, o, J[18] * 0.98 + 0.01, lerp(J[16], J[19], 0.72), J[20] * 0.4 + W.up * 0.95 + 0.012).slice(); el[0] -= 0.14 * ar * u; el[2] += 0.13 * ar * u; const R = gripAt(K, -1, [0.02, -0.085, 0], GRIP.out, GRIP.curl, el, [0.93, 0.22, -0.28], [-0.25, -0.1, -0.96]); gripTo(J, -1, R, R, 1, wr, -0.8, -0.75, 0.15); } FOLK.hold[0] = 0.15 * wl; FOLK.hold[1] = 0.45 * wr;
 }
 const _fc = new THREE.Color();
 const WEAR = {

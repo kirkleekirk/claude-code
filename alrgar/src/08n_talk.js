@@ -8,13 +8,25 @@
 // =====================================================================================
 const TALK = { L: null, i: 0, t: 0, id: null, who: null, at: {}, ask: null, sel: 0, bufs: new Map(), node: null, pan: null, vol: null, far: 1, end: null };
 const TALKERS = { wade: 'Wade', tapewade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman', june: 'June', rook: 'Rook', gus: 'Gus', lorraine: 'Lorraine', constance: 'Constance Ashgrove', caller: 'Caller', mollytape: '', mollyhush: '', mollyair: '', junesleepy: 'June', molly: 'Molly', dale: 'Dale Pruitt', arne: 'Arne', lois: 'Lois Finch', harold: 'Harold', lyle: 'Lyle', curtis: 'Curtis', lottie: 'Lottie', brenda: 'Brenda', celery: 'Man in the sweater', man: 'Man', oldtimer: 'Old man', lady: 'Woman', gran: 'Old woman' };
-const talkLen = (id) => RADIO_TIMES[id]?.[0] ?? Math.max(1.1, (LINES[id]?.[1].length ?? 20) / 14.5);
+// ---------------------------------------------------------------- spoken or read. The voices so far come out of a speech model and sound like it, so they are off until somebody wants them: mouths, hands and subtitles go on just the same.
+// What is left to hear is what one hears of people through a wall or a bad radio: MUTTER, breath shaped into syllables without a word in it
+const speechOn = () => SETTINGS.speech === true;
+function speechSet() { TALK.bufs.clear(); RADIO.bufs.clear(); HEAR.bufs = {}; }
+let _mutter = null;
+function mutterBuf() {
+  if (_mutter) return _mutter; const R = 16000, sec = 9, n = R * sec, b = AUDIO.ctx.createBuffer(1, n, R), o = b.getChannelData(0), F = [[320, 1900], [560, 1450], [700, 1150], [430, 2050], [390, 900], [620, 1700]]; let t = 0, end = 0, A = F[0], B = F[1], amp = 0, len = 1, at = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, left = 7;
+  for (let i = 0; i < n; i++) { if (i >= end) { at = i; A = B; B = F[Math.floor(Math.random() * F.length)]; if (--left < 0) { amp = 0; len = R * (0.35 + Math.random() * 0.6); left = 5 + Math.floor(Math.random() * 9); } else { amp = 0.55 + 0.45 * Math.random(); len = R * (0.11 + Math.random() * 0.13); } end = i + len; }
+    const k = (i - at) / len, e = amp * Math.sin(Math.PI * Math.min(1, k)) ** 0.7, w = Math.random() * 2 - 1, f1 = A[0] + (B[0] - A[0]) * k, f2 = A[1] + (B[1] - A[1]) * k, r1 = 0.965, r2 = 0.95, a = 2 * r1 * Math.cos(6.2832 * f1 / R) * y1 - r1 * r1 * y2 + w * 0.05, c = 2 * r2 * Math.cos(6.2832 * f2 / R) * z1 - r2 * r2 * z2 + w * 0.05; y2 = y1; y1 = a; z2 = z1; z1 = c; o[i] = (a + c * 0.8) * e * 0.55; }
+  return _mutter = b;
+}
+function mutter(to, at, sec, v, rate = 1) { const ctx = AUDIO.ctx, s = ctx.createBufferSource(), g = gn(0); s.buffer = mutterBuf(); s.loop = true; s.playbackRate.value = rate; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.12); g.gain.setValueAtTime(v, at + Math.max(0.15, sec - 0.2)); g.gain.linearRampToValueAtTime(0, at + sec); chain(s, g, to); s.start(at, Math.random() * 8); s.stop(at + sec + 0.05); return s; }
+const talkLen = (id) => speechOn() ? RADIO_TIMES[id]?.[0] ?? Math.max(1.1, (LINES[id]?.[1].length ?? 20) / 14.5) : Math.max(1.25, RADIO_TIMES[id]?.[0] ?? Math.max(1.1, (LINES[id]?.[1].length ?? 20) / 14.5));   // a word has to stand long enough to be read
 function talk(steps, o = {}) { if (TALK.L) talkStop(); const T = TALK; T.L = steps.slice(); T.i = -1; T.t = o.wait || 0; T.at = o.at || {}; T.end = o.end || null; T.face = null; for (const s of steps) { const id = Array.isArray(s) ? s[0] : s; if (typeof id === 'string') { lineReady(id); break; } } return true; }
 function talkStop(over = false) {   // over: it came to its end by itself
   const T = TALK, f = T.end; if (!T.L) return; T.L = null; T.id = T.who = T.body = T.cast = null; T.end = null; askShut(); if (T.node) { try { T.vol?.gain.setTargetAtTime(0, AUDIO.ctx.currentTime, 0.03); T.node.stop(AUDIO.ctx.currentTime + 0.15); } catch (e) { /* it is over already */ } T.node = null; } if (!over && SUBS.talk) subOff(); f?.(over);
 }
 function lineReady(id, then) {   // unpacks a recording a moment before it is needed
-  const T = TALK; if (T.bufs.has(id) || !AUDIO.ctx) return then?.(T.bufs.get(id) || null); const raw = packBytes('voice/' + id); if (!raw) { T.bufs.set(id, null); return then?.(null); }
+  const T = TALK; if (T.bufs.has(id) || !AUDIO.ctx) return then?.(T.bufs.get(id) || null); const raw = speechOn() && packBytes('voice/' + id); if (!raw) { T.bufs.set(id, null); return then?.(null); }
   AUDIO.ctx.decodeAudioData(raw.slice().buffer).then((b) => { T.bufs.set(id, b); if (T.bufs.size > 24) T.bufs.delete(T.bufs.keys().next().value); then?.(b); }, () => { T.bufs.set(id, null); then?.(null); });
 }
 const talkBody = (who) => { if (who === 'wade' && !(STORY.scene && TALK.at.wade)) return DRIVE.on && DRIVE.man || HERO.body; const a = TALK.at[who], q = typeof a === 'function' ? a() : a; return q && q.pos && FOLK.kinds[q.kind] ? q : null; };   // whose mouth moves

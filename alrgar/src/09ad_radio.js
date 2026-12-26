@@ -61,7 +61,7 @@ function radioNews(ids, every = 0) { const t = RADIO.told.get(ids[0]) ?? -1e9, n
 
 // ---------------------------------------------------------------- recordings of the voices
 function voiceLoad(id) {   // undefined: never asked, null: on its way, false: there is none
-  const R = RADIO; if (R.bufs.has(id)) return; R.bufs.set(id, null); let raw = R.raw.get(id); if (raw === undefined) { raw = packBytes('voice/' + id); R.raw.set(id, raw); } if (!raw) { R.bufs.set(id, false); return; }
+  const R = RADIO; if (R.bufs.has(id)) return; R.bufs.set(id, null); let raw = R.raw.get(id); if (raw === undefined) { raw = packBytes('voice/' + id); R.raw.set(id, raw); } if (!raw || !speechOn() && id[0] !== 'J') { R.bufs.set(id, false); return; }
   const done = (b) => { R.bufs.set(id, b); const old = [...R.bufs.keys()].filter((k) => R.bufs.get(k)); for (const k of old.slice(0, -7)) R.bufs.delete(k); }; AUDIO.ctx.decodeAudioData(raw.slice().buffer).then(done, () => done(false));
 }
 const lineLen = (id) => RADIO_TIMES[id]?.[0] ?? Math.max(1.2, (RADIO_LINES[id]?.[1].length ?? 20) / 14.5);
@@ -89,7 +89,7 @@ function stationStep(st, N, dt) {
     const t = now - c.t0, L = c.S.notes; while (c.i < L.length && L[c.i][0] < t + 0.62) { const n = L[c.i++]; if (n[0] < t - 0.06 || (!RN.has(n[1] + n[2]) && BAND.job)) continue; st.live.push([songNote(n, c.t0 + n[0], N, c.S), c.t0 + n[0] + n[3] + 1]); }
   } else if (c.k === 'talk') {
     if (c.i >= c.ids.length) { if (now >= c.next) c.end = now; return; } const id = c.ids[c.i]; voiceLoad(id); if (c.i + 1 < c.ids.length) voiceLoad(c.ids[c.i + 1]); const b = RADIO.bufs.get(id); if (b === null || c.next > now + 0.14) return;
-    const at = Math.max(now + 0.03, c.next), who = RADIO_LINES[id]?.[0], nx = RADIO_LINES[c.ids[c.i + 1]]?.[0], len = b ? b.duration : lineLen(id); if (b) radioPlay(st, b, at, N.talk, N); subSay(ON_AIR[who] ?? '', RADIO_LINES[id]?.[1] ?? '', RADIO_TIMES[id], len, at - now, true); c.i++; c.next = at + len + (nx && nx !== who ? 0.16 : 0.45);
+    const at = Math.max(now + 0.03, c.next), who = RADIO_LINES[id]?.[0], nx = RADIO_LINES[c.ids[c.i + 1]]?.[0], len = b ? b.duration : lineLen(id); if (b) radioPlay(st, b, at, N.talk, N); else if (!speechOn() && RADIO_LINES[id]) st.live.push([mutter(N.talk, at, len, st.n === 3 ? 0.5 : 0.75, /^(caller|ruth|carol|doris|lorraine|june|joy|girl)$/.test(who) ? 1.22 : 1), at + len]); subSay(ON_AIR[who] ?? '', RADIO_LINES[id]?.[1] ?? '', RADIO_TIMES[id], len, at - now, true); c.i++; c.next = at + len + (nx && nx !== who ? 0.16 : 0.45);
   } else if (c.k === 'jingle') { if (!c.i) { voiceLoad('J_KHLW'); const b = RADIO.bufs.get('J_KHLW'); if (b === null) { c.end = now + c.sec; return; } c.i = 1; if (b) { radioPlay(st, b, now + 0.05, N.dry, N); c.end = now + b.duration + 0.1; } else c.end = now; } }
   else if (c.k === 'steps') { if (!c.i) { c.i = 1; const g = DSND.x.gravel; if (g) for (let i = 0; i < 4; i++) { const t = now + 0.35 + i * 0.78 + Math.random() * 0.05, s = AUDIO.ctx.createBufferSource(), e = gn(0); s.buffer = g; s.playbackRate.value = 0.8 + 0.1 * Math.random(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.1 + i * 0.035, t + 0.03); e.gain.exponentialRampToValueAtTime(0.002, t + 0.26); chain(s, e, N.talk); s.start(t, Math.random()); s.stop(t + 0.3); } } }   // on the tape: somebody walks up behind him
   else if (c.k === 'end') { radioTo(RADIO.back); }

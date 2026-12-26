@@ -39,6 +39,10 @@ def lands(P, d, foot):   # the moments this foot comes down
         if down[i] and not down[i - 1] and x[i] > 0:
             f = (v[i - 1] - .45 * sp) / max(1e-6, v[i - 1] - v[i]); out.append(i - 1 + f)
     return out
+def turnBy(q, t):   # the same turn, only this part of it (x y z w)
+    q = q * np.where(q[..., 3:] < 0, -1, 1); a = np.arccos(np.clip(q[..., 3], -1, 1)); s = np.sin(a); k = np.where(s > 1e-6, np.sin(a * t) / np.maximum(s, 1e-6), t); return np.concatenate([q[..., :3] * k[..., None], np.cos(a * t)[..., None]], -1)
+def closed(m, end, h, hend):   # nobody steps the same twice: what is missing between the end of a stride and its beginning is spread over all of it, or he hitches once a stride
+    N = len(m); t = np.arange(N) / N - .5; D = M2Q(np.einsum('bij,bkj->bik', m[0], end)); W = Q2M(turnBy(np.tile(D, (N, 1, 1)), np.tile(t[:, None], (1, len(D)))).reshape(-1, 4)[:, [3, 0, 1, 2]]).reshape(N, -1, 3, 3); return W @ m, h + np.outer(t, h[0] - hend)
 def stride(clips, N=32):
     acc = []; info = []
     for k in clips:
@@ -48,7 +52,7 @@ def stride(clips, N=32):
         for own, other, mir in ((L, Rr, False), (Rr, L, True)):
             for a, b in zip(own, own[1:]):
                 if not .3 < (b - a) * .03 < 1.8: continue
-                t = a + (b - a) * np.arange(N) / N; i = np.minimum(t.astype(int), len(q) - 2); f = (t - i)[:, None, None]; m = Q2M(unit(q[i] * (1 - f) + q[i + 1] * f).reshape(-1, 4)[:, [3, 0, 1, 2]]).reshape(N, 11, 3, 3); h = hp[i] * (1 - f[:, 0]) + hp[i + 1] * f[:, 0]; h = h - h.mean(0)
+                t = a + (b - a) * np.arange(N + 1) / N; i = np.minimum(t.astype(int), len(q) - 2); f = (t - i)[:, None, None]; m = Q2M(unit(q[i] * (1 - f) + q[i + 1] * f).reshape(-1, 4)[:, [3, 0, 1, 2]]).reshape(N + 1, 11, 3, 3); h = hp[i] * (1 - f[:, 0]) + hp[i + 1] * f[:, 0]; m, h = closed(m[:-1], m[-1], h[:-1], h[-1]); h = h - h.mean(0)
                 if mir: m = S @ m @ S; m = m[:, [0, 1, 2, 3, 4, 8, 9, 10, 5, 6, 7]]; h = h * [-1, 1, 1]
                 acc.append((m, h)); info.append((k, sp / LEG(P), (b - a) * .03))
     m = np.stack([a[0] for a in acc]); h = np.mean([a[1] for a in acc], 0); O = np.array([[meanM(m[:, i, b]) for b in range(11)] for i in range(N)]); print(len(acc), 'strides; speed %.2f legs/s, one stride %.2f s' % (np.mean([x[1] for x in info]), np.mean([x[2] for x in info]))); return O, h
@@ -60,7 +64,7 @@ def clip(k, a, b, blend=0.9, turns=False):   # turns: he stepped round on the sp
     if turns: x = np.arange(-60, 61); k2 = np.exp(-(x * .03 / .45) ** 2 / 2); hu = unit(hd); d = unit(np.stack([np.convolve(np.pad(hu[:, c], 60, mode='edge'), k2 / k2.sum(), 'valid') for c in range(3)], 1))
     O, M = frames(P, R, d); q = M2Q(O).reshape(len(P), 11, 4)
     for i in range(1, len(q)): q[i] *= np.where((q[i] * q[i - 1]).sum(-1, keepdims=True) < 0, -1, 1)
-    q = smoothQ(q, 2); feet = (P[:, 4] + P[:, 9]) / 2; h = np.einsum('nij,nj->ni', M, P[:, 0] - feet * [1, 1, 0]) / LEG(P); h -= h.mean(0); t = np.arange(0, b - a - 1e-6, 1 / FPS); n = len(t)
+    q = smoothQ(q, 2); feet = (P[:, 4] + P[:, 9]) / 2; h = np.einsum('nij,nj->ni', M, P[:, 0] - feet * [1, 1, 0]) / LEG(P); g = np.exp(-(np.arange(-40, 41) * .03 / .3) ** 2 / 2); h = np.stack([np.convolve(np.pad(h[:, c], 40, mode='edge'), g / g.sum(), 'valid') for c in range(3)], 1); h -= h.mean(0); t = np.arange(0, b - a - 1e-6, 1 / FPS); n = len(t)   # his feet stepped about, ours stand: the hips only drift
     def at(t): x = np.minimum(t / .03, len(q) - 1.001); i = x.astype(int); f = (x - i)[:, None]; return unit(q[i] * (1 - f[..., None]) + q[i + 1] * f[..., None]), h[i] * (1 - f) + h[i + 1] * f
     A, ha = at(t); m = t < blend; B, hb = at(t[m] + b - a); w = (t[m] / blend); w = w * w * (3 - 2 * w); s = np.where((A[m] * B).sum(-1, keepdims=True) < 0, -1, 1); A[m] = unit(A[m] * w[:, None, None] + s * B * (1 - w)[:, None, None]); ha[m] = ha[m] * w[:, None] + hb * (1 - w)[:, None]
     return Q2M(A.reshape(-1, 4)[:, [3, 0, 1, 2]]).reshape(n, 11, 3, 3), ha
