@@ -207,18 +207,19 @@ function buildRoadIndex() {
   });
 }
 // nearest road to a point: {d, y, half, style, road, i, t}
-function nearestRoad(x, z) {
-  const list = ROAD_HASH.get(rkey(Math.floor(x / RH), Math.floor(z / RH))); let best = null;
-  if (!list) return null;
+const _rd = new Float64Array(4), _rdO = { road: null, i: 0 };   // what roadScan found: metres to the middle, height, half the width, how far along its piece; the road and the piece
+function roadScan(x, z) {
+  const O = _rdO, list = ROAD_HASH.get(rkey(Math.floor(x / RH), Math.floor(z / RH))); O.road = null; if (!list) return false; let over = Infinity;
   for (let k = 0; k < list.length; k += 2) {
     const r = ROADS[list[k]], i = list[k + 1], a = r.S[i], b = r.S[i + 1];
     const vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
     const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / l2, 0, 1), px = a.x + vx * t, pz = a.z + vz * t, d = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
-    let half = r.spec.half; if (r.spec.bulb && i >= r.S.length - 2 && t > 0.5) { const e = r.S[r.S.length - 1]; const db = Math.hypot(x - e.x, z - e.z); if (db < r.spec.bulb + 9) { const dd = db; if (!best || dd - r.spec.bulb < best.d - best.half) best = { d: dd, y: bulbAt(r, x, z).y, half: r.spec.bulb, style: r.spec.style, road: r, i, t }; continue; } }
-    if (!best || d - half < best.d - best.half) best = { d, y: lerp(a.y, b.y, t), half, style: r.spec.style, road: r, i, t };
+    if (r.spec.bulb && i >= r.S.length - 2 && t > 0.5) { const e = r.S[r.S.length - 1], db = Math.hypot(x - e.x, z - e.z); if (db < r.spec.bulb + 9) { if (db - r.spec.bulb < over) { over = db - r.spec.bulb; _rd[0] = db; _rd[1] = bulbAt(r, x, z).y; _rd[2] = r.spec.bulb; _rd[3] = t; O.road = r; O.i = i; } continue; } }
+    const half = r.spec.half; if (d - half < over) { over = d - half; _rd[0] = d; _rd[1] = lerp(a.y, b.y, t); _rd[2] = half; _rd[3] = t; O.road = r; O.i = i; }
   }
-  return best;
+  return O.road !== null;
 }
+function nearestRoad(x, z) { if (!roadScan(x, z)) return null; const r = _rdO.road; return { d: _rd[0], y: _rd[1], half: _rd[2], style: r.spec.style, road: r, i: _rdO.i, t: _rd[3] }; }
 const roadUnder = (r) => { if (r.under === undefined) { r.under = 0; for (const o of ROADS) { if (o === r) break; if (roadRank(o) !== roadRank(r) || !o.S || !o.S.some((a) => r.S.some((b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) < 8))) continue; r.under = Math.max(r.under, roadUnder(o) + 1); } } return r.under; };   // two streets of one kind meeting: how many lie over this one, so that their surfaces are never exactly level
 const roadRank = (r) => ({ hwy: 4, front: 3, rural: 3, res: 2, lane: 1, gravel: 0 })[r.spec.style] ?? 1;
 function bulbAt(r, x, z) {   // the turning circle at a road's end: level, but dipping to meet the road where it comes in. d: metres to the road's own centre line
@@ -264,9 +265,9 @@ function atPlace(list, x, z) {   // the floors or ramps whose bounds reach into 
 }
 function groundHeight(x, z, foot = Infinity) { // foot: the walker's current foot height, so a deck overhead isn't mistaken for the ground
   let h = drawnHeight(x, z);
-  const n = nearestRoad(x, z); if (n && n.d < n.half) h = Math.max(h, n.y + 0.05);
-  else if (n && n.style !== 'gravel' && n.d < n.half + 1.55) { const e = n.d - n.half, g = h + 0.035, a = Math.min(n.y + 0.015, Math.max(g, n.y - 0.07)), b = Math.min(n.y + 0.015, Math.max(g, n.y - 0.75)); h = Math.max(h, e < 0.15 ? lerp(n.y + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
-  if (n && n.road.spec.bulb) { const r = n.road, e = r.S[r.S.length - 1], R = r.spec.bulb, d = Math.hypot(x - e.x, z - e.z); if (d < R + 1.5) { const b = bulbAt(r, x, z); h = Math.max(h, d < R ? b.y + 0.05 : b.y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, d)); } }   // all of a turning circle, also the side where the road comes in
+  const n = roadScan(x, z), nr = _rdO.road, nd = _rd[0], ny = _rd[1], nh = _rd[2]; if (n && nd < nh) h = Math.max(h, ny + 0.05);
+  else if (n && nr.spec.style !== 'gravel' && nd < nh + 1.55) { const e = nd - nh, g = h + 0.035, a = Math.min(ny + 0.015, Math.max(g, ny - 0.07)), b = Math.min(ny + 0.015, Math.max(g, ny - 0.75)); h = Math.max(h, e < 0.15 ? lerp(ny + 0.03, a, e / 0.15) : e < 0.8 ? lerp(a, b, (e - 0.15) / 0.65) : b); }   // the gravel verge, as buildShoulders lays it
+  if (n && nr.spec.bulb) { const r = nr, e = r.S[r.S.length - 1], R = r.spec.bulb, d = Math.hypot(x - e.x, z - e.z); if (d < R + 1.5) { const b = bulbAt(r, x, z); h = Math.max(h, d < R ? b.y + 0.05 : b.y + 0.02 - 0.19 * smooth(R - 0.2, R + 1.5, d)); } }   // all of a turning circle, also the side where the road comes in
   { const az = Math.abs(z), ax = Math.abs(x); if (az < 216.6 && ax < 6.6) { const ms = WORLD.mainStreet, t = clamp((az - 204.5) / 12, 0, 1); if (ax < lerp(ms.roadHalf + 0.6, 3.55, t * t * (3 - 2 * t))) h = Math.max(h, 0.02); } }   // Main Street is laid flat, a little above the pressed ground
   for (const p of atPlace(PLATFORMS, x, z)) if (foot >= p.y - 1.3 && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && (p.ry === undefined || inObb(p, x, z))) h = Math.max(h, p.y);
   for (const p of atPlace(RAMPS, x, z)) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) { const y = p.f(x, z); if (foot >= y - 1.3) h = Math.max(h, y); }
@@ -358,7 +359,7 @@ function gridNode(G, i, j) {   // before the mesh exists its corners are worked 
 }
 function gridHeight(G, x, z) {   // the height of one ground mesh at a point, exactly as its triangles run; null outside it
   const fx = (x - G.x0) / G.cs, fz = (z - G.z0) / G.cs; if (fx < 0 || fz < 0 || fx >= G.n || fz >= (G.m ?? G.n)) return null;
-  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, H = (i, j) => (G.p ? G.p[(j * (G.n + 1) + i) * 3 + 1] : gridNode(G, i, j)); if (u + v <= 1) { const h = H(ix, iz); return h + (H(ix + 1, iz) - h) * u + (H(ix, iz + 1) - h) * v; } const h = H(ix + 1, iz + 1); return h + (H(ix, iz + 1) - h) * (1 - u) + (H(ix + 1, iz) - h) * (1 - v);
+  const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, P = G.p, o = (iz * (G.n + 1) + ix) * 3 + 1, q = o + (G.n + 1) * 3, h10 = P ? P[o + 3] : gridNode(G, ix + 1, iz), h01 = P ? P[q] : gridNode(G, ix, iz + 1); if (u + v <= 1) { const h = P ? P[o] : gridNode(G, ix, iz); return h + (h10 - h) * u + (h01 - h) * v; } const h = P ? P[q + 3] : gridNode(G, ix + 1, iz + 1); return h + (h01 - h) * (1 - u) + (h10 - h) * (1 - v);
 }
 function southPatch() { const cs = P().tex >= 1024 ? 3 : 4.5; return { x0: -750 + cs * Math.round(528 / cs), z0: 560, cs, n: 324 / cs, p: null }; }   // the last of Highway 9, south of the town grid and flush with its edge
 function landPatch() { const big = P().tex >= 1024, cs = big ? 3 : 300 / 72, k = big ? 230 : 166, n = big ? 116 : 84; return { x0: 512, z0: -650 - k * cs, cs, n, m: k + n, p: null }; }   // the mainland: the landing of the bridge and the coast road north of it

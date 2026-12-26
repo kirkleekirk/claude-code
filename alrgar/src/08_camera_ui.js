@@ -10,8 +10,15 @@ let flashOn = false;
 function setFlash(on) { flashOn = on; flashlight.intensity = on ? 330 : 0; FOGL.torch = on ? TORCH : null; FOGL.wait = 0; const t = document.getElementById('flashTog'); if (t) t.checked = on; document.getElementById('tFlash')?.classList.toggle('lit', on); }
 
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _mv = new THREE.Vector3();
-function collide(p, r = 0.35, foe = false) {   // guard: nothing to see, it only keeps the living from walking off the end of the dock
-  for (const c of COLLIDERS) {
+function solidsNear(x, z) {   // the footprints that reach to within 1.2 m of this 8 m square, in the order they were made; new ones are sorted in as the list grows
+  const G = COLLIDERS.grid || (COLLIDERS.grid = { n: 0, m: new Map() }), M = 1.2; while (G.n < COLLIDERS.length) { const c = COLLIDERS[G.n++]; for (let i = Math.floor((c.x0 - M) / 8); i <= Math.floor((c.x1 + M) / 8); i++) for (let j = Math.floor((c.z0 - M) / 8); j <= Math.floor((c.z1 + M) / 8); j++) { const k = i * 4096 + j, L = G.m.get(k); if (L) L.push(c); else G.m.set(k, [c]); } }
+  return G.m.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) || NOTHING;
+}
+function collide(p, r = 0.35, foe = false) {
+  const x = p.x, z = p.z; pushOut(p, r, foe, r < 0.6 ? solidsNear(x, z) : COLLIDERS); if (r < 0.6 && Math.abs(p.x - x) + Math.abs(p.z - z) > 0.6) { p.x = x; p.z = z; pushOut(p, r, foe, COLLIDERS); }   // pushed a long way (put down in the middle of something): then everything counts
+}
+function pushOut(p, r, foe, list) {   // guard: nothing to see, it only keeps the living from walking off the end of the dock
+  for (const c of list) {
     if (p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.z0 - r && p.z < c.z1 + r) {
       if (c.car || c.on && !c.on() || foe && c.guard) continue; if (c.above && p.y < c.above(p.x)) continue;   // a railing overhead stops nobody below it
       if (c.ry !== undefined) { // an oriented box (the motel follows the road): push out along its own axes

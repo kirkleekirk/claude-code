@@ -36,7 +36,7 @@ function sampleTOD(h) {
   }
   return o;
 }
-function isOnHours(h, on) { const [a, b] = on; return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); }
+function isOnHours(h, on) { const a = on[0], b = on[1]; return (h >= a && h < b) || (h + 24 >= a && h + 24 < b); }
 
 const LOOK = {}; // current derived look, used by other systems
 const ADAPT = { t: 0, A: 0, target: 0 };

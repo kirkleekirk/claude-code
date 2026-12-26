@@ -14,6 +14,8 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
+// The browser's own Math.hypot guards against numbers far beyond any metre, is slow about it and leaves garbage behind at every call. It is asked thousands of times a picture
+Math.hypot = (a = 0, b = 0, c = 0, d = 0) => Math.sqrt(a * a + b * b + c * c + d * d);
 
 const BUILD = 'Beta · Alrgar, October 1996';
 const QS = new URLSearchParams(location.search);

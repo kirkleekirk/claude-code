@@ -67,7 +67,7 @@ function labStep(dt, blind = false) {   // one moment; blind: no picture is want
   if (L.who === 'wade') { const M = labMoves()[L.act][1], H = HERO, [f, s, run] = M.step(L.t, dt); if (M.round) { if (f && !H.aimOn) L.way = (L.way || 0) + dt * Math.max(0.1, H.speed) / 3.6; } CAM.yaw = Math.PI + (L.way || 0); CAM.pitch = 0; camera.position.copy(H.cam); heroStep(dt, f, s, run); gunStep(dt); handyStep(dt); }
   else { L.tick?.(p); if (p.path) { const lap = p.path.lap; if (lap && p.s > lap * 1.3) p.s -= lap; } }
   // the camera goes round him and with him
-  const e = 1 - Math.exp(-dt * 9), back = p.path?.lap || L.who === 'wade' && labMoves()[L.act][1].round; L.eye.x += (p.pos.x - L.eye.x) * e; L.eye.z += (p.pos.z - L.eye.z) * e; L.eye.y = p.pos.y; if (back) L.turn += wrapA((L.who === 'wade' ? HERO.yaw : p.yaw) - L.turn) * (1 - Math.exp(-dt * 4)); labCamera();
+  const e = 1 - Math.exp(-dt * (9 + 9 * (L.who === 'wade' ? HERO.speed : p.path ? p.v || 0 : 0))), back = p.path?.lap || L.who === 'wade' && labMoves()[L.act][1].round; L.eye.x += (p.pos.x - L.eye.x) * e; L.eye.z += (p.pos.z - L.eye.z) * e; L.eye.y = p.pos.y; if (back) L.turn += wrapA((L.who === 'wade' ? HERO.yaw : p.yaw) - L.turn) * (1 - Math.exp(-dt * 4)); labCamera();
   if (!blind || L.t < 0.01) { applyTimeAndWeather(dt); updateEnvironment(false); updateLightPool(dt); updateForest(false, dt); updateChunks(dt); updateRain(dt); updateSunShadow(dt); if (fogLightPass && fogLightPass.enabled) updateFogLights(fogLightPass, dt); if (gradePass) gradePass.uniforms.uTime.value = U.time.value; U.reflY.value = L.base.y; }
   updatePeople(dt); labLook(dt, !blind || Math.round(L.t * 60) % 5 === 0);
 }
