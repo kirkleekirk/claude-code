@@ -79,8 +79,8 @@ function ioLay(b, F, k) {   // turn bone b toward the turn kept in F
   const o = b * 9, R = _fR; let x0 = lerp(R[o], F[o], k), x1 = lerp(R[o + 3], F[o + 3], k), x2 = lerp(R[o + 6], F[o + 6], k), y0 = lerp(R[o + 1], F[o + 1], k), y1 = lerp(R[o + 4], F[o + 4], k), y2 = lerp(R[o + 7], F[o + 7], k), l = 1 / (Math.hypot(y0, y1, y2) || 1); y0 *= l; y1 *= l; y2 *= l; const d = x0 * y0 + x1 * y1 + x2 * y2; x0 -= d * y0; x1 -= d * y1; x2 -= d * y2; l = 1 / (Math.hypot(x0, x1, x2) || 1); x0 *= l; x1 *= l; x2 *= l;
   R[o] = x0; R[o + 3] = x1; R[o + 6] = x2; R[o + 1] = y0; R[o + 4] = y1; R[o + 7] = y2; R[o + 2] = x1 * y2 - x2 * y1; R[o + 5] = x2 * y0 - x0 * y2; R[o + 8] = x0 * y1 - x1 * y0;
 }
-function ioReach(J, s, w, p, S, ex, ey, ez, rx, ry) {   // this hand goes to a point of the car
-  if (w < 0.004) return; const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S0 = a * 3, k = smooth(0, 1, w), q = DK.seat, x = (p[0] - q[0]) / S, y = (p[1] - q[1]) / S, z = (p[2] - q[2]) / S; let mx = Q[e] - (Q[S0] + Q[h]) / 2, my = Q[e + 1] - (Q[S0 + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S0 + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
+function ioReach(J, s, w, p, S, ex, ey, ez, rx, ry, sh = 'thin') {   // this hand goes to a point of the car, its fingers as sh says
+  if (w < 0.004) return; fgTo(FOLK.K, s > 0 ? 0 : 1, sh, sh, 1, w); const a = s > 0 ? 5 : 8, Q = _fP, e = (a + 1) * 3, h = (a + 2) * 3, S0 = a * 3, k = smooth(0, 1, w), q = DK.seat, x = (p[0] - q[0]) / S, y = (p[1] - q[1]) / S, z = (p[2] - q[2]) / S; let mx = Q[e] - (Q[S0] + Q[h]) / 2, my = Q[e + 1] - (Q[S0 + 1] + Q[h + 1]) / 2, mz = Q[e + 2] - (Q[S0 + 2] + Q[h + 2]) / 2; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l;
   fIK(J, a, lerp(Q[h], x, k), lerp(Q[h + 1], y, k), lerp(Q[h + 2], z, k), lerp(mx, ex, k), lerp(my, ey, k), lerp(mz, ez, k)); fFollow(a + 2, rx * k, ry * k, 0);
 }
 function ioPose(p, K, t) {
@@ -98,7 +98,7 @@ function ioPose(p, K, t) {
   for (const [F, s] of [[L, 1], [R, -1]]) { const a = s > 0 ? 11 : 14, k = smooth(1.3, 1.9, q), y = F[3]; fIK(J, a, F[0], F[1], F[2], lerp(Math.sin(y) + 0.09 * s, 0.16 * s, k), lerp(0.1, 1, k), lerp(Math.cos(y), 0.35, k)); fRot(a + 2, F[4], y, 0); for (let i = 0; i < 9; i++) _fR[(a + 2) * 9 + i] = _fL[(a + 2) * 9 + i]; }
   // ---- hands: the handle, the edge of the door, the pull inside; the right one looks for the wheel
   const o = _ioS, th = D.door; doorPoint([DOOR.out[0] + 0.05, DOOR.out[1] + 0.085, DOOR.out[2] - 0.035], th, o); ioReach(J, 1, IOT.h1(q), o, S, 0.55, -0.8, -0.3, 0.25, -0.5); doorPoint([DOOR.edge[0] - 0.1, DOOR.edge[1] - 0.015, DOOR.edge[2] - 0.035], th, o); ioReach(J, 1, IOT.h2(q), o, S, 0.35, -0.9, -0.5, -0.25, 0.5); doorPoint([DOOR.pull[0] - 0.05, DOOR.pull[1] + 0.05, DOOR.pull[2] - 0.07], th, o); ioReach(J, 1, IOT.h3(q), o, S, 0.4, -0.8, -0.6, 0.1, -0.3);
-  const wr = IOT.wheel(q); if (wr > 0 && wS < 1) { for (let i = 0; i < 3; i++) o[i] = seat[i] + IO.P[30 + i] * S; ioReach(J, -1, wr, o, S, -0.6, -0.9, -0.3, 0, 0); ioLay(10, IO.R, smooth(0.3, 1, wr)); }
+  const wr = IOT.wheel(q); if (wr > 0 && wS < 1) { for (let i = 0; i < 3; i++) o[i] = seat[i] + IO.P[30 + i] * S; ioReach(J, -1, wr, o, S, -0.6, -0.9, -0.3, 0, 0, 'rim'); ioLay(10, IO.R, smooth(0.3, 1, wr)); }
 }
 const IOE = {   // through his eyes: a calmer way than the head's own, first a look at the handle, then at where he is going to sit, then ahead; a glance at the door while it shuts
   x: ioTrack([[0, 1.45], [0.35, 1.38], [0.75, 1.42], [1.2, 1.3], [1.55, 1.02], [1.85, 0.64], [2.15, 0.41], [2.42, 0.4], [2.62, 0.42], [3.0, DK.eye[0]]]), y: ioTrack([[0, CAM.eye], [0.35, CAM.eye - 0.13], [0.75, CAM.eye - 0.02], [1.2, 1.62], [1.55, 1.36], [1.85, 1.13], [2.15, 1.11], [2.5, DK.eye[1]]]),

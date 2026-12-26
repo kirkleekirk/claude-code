@@ -136,7 +136,7 @@ function radioStep(dt) {   // every picture, from updateDeacon: hand, needle, ca
 const radioHand = () => { const t = RADIO.hand; return t > 0 ? smooth(0, 0.42, t) * (1 - smooth(0.82, 1.3, t)) : 0; };
 const _raF = new Float32Array(153);
 function radioArm(J, S, w) {   // the right hand leaves the rim backwards, goes round it and lies palm down on the push buttons, or on the cassette
-  const Q = _fP, q = DK.seat, deck = RADIO.deck, k = w, in3 = deck ? 0.03 * (1 - RADIO.tape) : 0, T = deck ? [0.005, 0.785 - in3 * 0.3, 0.245 + in3] : [0.037, 0.881, 0.295], C = [0.05, 0.99, 0.1], at = (i) => ((1 - k) * (1 - k) * (Q[30 + i] * S + q[i]) + 2 * k * (1 - k) * C[i] + k * k * T[i] - q[i]) / S;
+  const Q = _fP, q = DK.seat, deck = RADIO.deck, k = w, sh = deck ? 'coin' : 'tips'; fgTo(FOLK.K, 1, sh, sh, 1, w); const in3 = deck ? 0.03 * (1 - RADIO.tape) : 0, T = deck ? [0.005, 0.785 - in3 * 0.3, 0.245 + in3] : [0.037, 0.881, 0.295], C = [0.05, 0.99, 0.1], at = (i) => ((1 - k) * (1 - k) * (Q[30 + i] * S + q[i]) + 2 * k * (1 - k) * C[i] + k * k * T[i] - q[i]) / S;
   let mx = Q[27] - (Q[24] + Q[30]) / 2, my = Q[28] - (Q[25] + Q[31]) / 2, mz = Q[29] - (Q[26] + Q[32]) / 2; const l = Math.hypot(mx, my, mz) || 1; fIK(J, 8, at(0), at(1), at(2), lerp(mx / l, -0.45, k), lerp(my / l, -0.87, k), lerp(mz / l, -0.2, k));
   const f = deck ? [-0.12, -0.45, 0.885] : [-0.2, -0.15, 0.968], p = deck ? [0, -0.891, -0.453] : [0, -0.988, -0.153], z = [p[1] * -f[2] - p[2] * -f[1], p[2] * -f[0] - p[0] * -f[2], p[0] * -f[1] - p[1] * -f[0]]; for (let i = 0; i < 3; i++) { _raF[90 + i * 3] = p[i]; _raF[91 + i * 3] = -f[i]; _raF[92 + i * 3] = z[i]; } ioLay(10, _raF, smooth(0.1, 0.8, w));
 }

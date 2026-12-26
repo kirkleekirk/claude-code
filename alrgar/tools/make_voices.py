@@ -1,6 +1,7 @@
 # Speaks the lines of the game with Kokoro-82M v1.0, an open speech model (Apache 2.0), and packs them small.
 #   python tools/make_voices.py [ID,ID…]      -> assets/voice/<ID>.ogg   (all lines of the SCRIPTS below that have none yet, or the ones named)
 #   It also writes src/09ac_radio_times.js: how long each line is and when each of its sentences starts, for the subtitles.
+# ALRGAR_MOS=sig_bak_ovr.onnx (the DNSMOS model of Microsoft, in the pip package speechmos): three takes of every line of dialogue, the clearest is kept. Without it: one take.
 # Needs: pip install onnxruntime numpy soundfile pyworld misaki spacy num2words phonemizer-fork espeakng-loader "setuptools<81", ffmpeg, and in the folder ALRGAR_VOICE:
 #   kokoro.onnx, voices.bin (kokoro-onnx format), vocab.json (the "vocab" of the model's config.json) and spacy/ (the model en_core_web_sm, unpacked)
 import sys, os, re, io, json, zipfile, subprocess, pathlib
@@ -17,17 +18,17 @@ WHO = {
     'gus': ('am_santa*0.45+am_adam*0.55', 0.92, 0.9, 'tape'),
     'tapewade': ('am_michael*0.55+am_echo*0.45', 1.0, 0.94, 'machine'),   # Wade on his own answering machine, heard down the line
     'breath': ('af_nicole*0.8+af_sky*0.2', 0.8, 1.0, 'whisper'), 'danny': ('am_liam*0.7+am_puck*0.3', 0.84, 1.04, 'whisper'), 'low': ('am_onyx*0.6+am_adam*0.4', 0.78, 0.94, 'whisper'),   # nobody is there
-    'wade': ('am_michael*0.55+am_echo*0.45', 0.96, 0.94, 'near'), 'eli': ('am_puck*0.65+am_liam*0.35', 1.1, 1.06, 'near'), 'tallman': ('am_onyx*0.72+am_adam*0.28', 0.86, 0.93, 'near'),   # whoever stands in front of you
-    'man': ('am_fenrir*0.5+am_eric*0.5', 0.98, 0.97, 'near'), 'oldtimer': ('am_santa*0.55+am_onyx*0.45', 0.88, 0.95, 'near'), 'lady': ('af_kore*0.5+af_sarah*0.5', 1.0, 0.98, 'near'), 'gran': ('af_bella*0.5+af_nicole*0.5', 0.86, 0.9, 'near'),   # people in the street
+    'wade': ('am_michael*0.55+am_echo*0.45', 0.96, 0.94, 'near'), 'eli': ('am_puck*0.65+am_liam*0.35', 1.08, 1.05, 'near'), 'tallman': ('am_onyx*0.72+am_adam*0.28', 0.9, 0.94, 'near'),   # whoever stands in front of you
+    'man': ('am_fenrir*0.5+am_eric*0.5', 0.98, 0.97, 'near'), 'oldtimer': ('am_santa*0.55+am_onyx*0.45', 0.92, 0.95, 'near'), 'lady': ('af_kore*0.5+af_sarah*0.5', 1.0, 0.98, 'near'), 'gran': ('af_bella*0.5+af_nicole*0.5', 0.86, 0.9, 'near'),   # people in the street
     'arne': ('am_santa*0.35+am_fenrir*0.65', 0.9, 0.9, 'near'), 'lois': ('af_nicole*0.4+af_alloy*0.6', 0.88, 0.93, 'near'), 'lyle': ('am_eric*0.6+am_echo*0.4', 0.94, 0.98, 'near'), 'curtis': ('am_liam*0.6+am_puck*0.4', 1.04, 1.07, 'near'),
-    'celery': ('am_liam*0.3+am_echo*0.7', 0.86, 1.06, 'near'),   # the man in the Clearwater sweater at the counter
-    'molly': ('af_sky*0.55+af_bella*0.45', 0.86, 1.0, 'near'), 'mollytape': ('af_sky*0.55+af_bella*0.45', 0.86, 1.0, 'tape'), 'mollyhush': ('af_sky*0.55+af_bella*0.45', 0.8, 1.0, 'tapehush'),   # a girl of nine: a grown voice, its throat made shorter (see child)
-    'mollyair': ('af_sky*0.55+af_bella*0.45', 0.8, 1.0, 'air'), 'junesleepy': ('af_sarah*0.6+af_sky*0.4', 0.9, 0.96, 'phone'),   # through Gus's spirit box; June out of bed, down the line
+    'celery': ('am_liam*0.3+am_echo*0.7', 0.94, 1.03, 'near'),   # the man in the Clearwater sweater at the counter
+    'molly': ('af_nicole*0.35+af_sky*0.65', 0.9, 1.2, 'near'), 'mollytape': ('af_nicole*0.35+af_sky*0.65', 0.9, 1.2, 'tape'), 'mollyhush': ('af_sky*0.55+af_bella*0.45', 0.8, 1.0, 'tapehush'),   # a girl of nine: a grown voice, its throat made shorter (see child)
+    'mollyair': ('af_nicole*0.35+af_sky*0.65', 0.88, 1.2, 'air'), 'junesleepy': ('af_sarah*0.6+af_sky*0.4', 0.9, 0.96, 'phone'),   # through Gus's spirit box; June out of bed, down the line
     'constance': ('af_nicole*0.35+af_kore*0.65', 0.84, 0.9, 'near'), 'caller': ('am_eric*0.5+am_puck*0.5', 0.92, 0.97, 'phone'),
-    'lottie': ('af_sky*0.6+af_nicole*0.4', 0.9, 1.06, 'near'), 'brenda': ('af_jessica*0.5+af_nova*0.5', 1.06, 1.0, 'near'),
+    'lottie': ('af_sky*0.6+af_nicole*0.4', 0.96, 1.04, 'near'), 'brenda': ('af_jessica*0.5+af_nova*0.5', 1.06, 1.0, 'near'),
 }
 FX = {
-    'near': 'highpass=f=72,equalizer=f=230:t=q:w=0.9:g=1.5,equalizer=f=3200:t=q:w=0.9:g=1.5,acompressor=threshold=-22dB:ratio=2.6:attack=8:release=140:makeup=4dB',
+    'near': 'highpass=f=70,equalizer=f=190:t=q:w=0.9:g=2,equalizer=f=3400:t=q:w=0.9:g=1.5,acompressor=threshold=-24dB:ratio=3.2:attack=6:release=120:makeup=6dB',   # as on the radio, a little less of it
     'glass': 'highpass=f=150,lowpass=f=6400,equalizer=f=1150:t=q:w=1.0:g=4,equalizer=f=3000:t=q:w=0.9:g=2,acompressor=threshold=-24dB:ratio=3.2:attack=6:release=120:makeup=6dB',   # through the round grille in Lorraine's window
     'horn': 'highpass=f=430:p=2,lowpass=f=3500:p=2,equalizer=f=1250:t=q:w=1.4:g=7,equalizer=f=2500:t=q:w=1.6:g=4,acompressor=threshold=-32dB:ratio=9:attack=2:release=60:makeup=14dB,asoftclip=type=tanh:threshold=0.5,aecho=0.9:0.5:58|131:0.22|0.11',
     'mic': 'highpass=f=70,equalizer=f=190:t=q:w=0.9:g=2.5,equalizer=f=3400:t=q:w=0.9:g=2,acompressor=threshold=-24dB:ratio=3.5:attack=6:release=120:makeup=6dB',
@@ -53,13 +54,27 @@ class Voices:
         for p in d.split('+'):
             n, _, w = p.partition('*'); a = a + np.load(io.BytesIO(s.z.read(n + '.npy')), allow_pickle=False).astype(np.float32).reshape(510, 1, 256) * float(w or 1)
         return a
-    def say(s, text, voice, speed):
+    def say(s, text, voice, speed, row=0):   # row: a short line is spoken as if it were part of a longer one, or it sounds read out
         ph = s.g2p(text)[0]; ids = [s.vocab[c] for c in ph if c in s.vocab]; bad = [c for c in ph if c not in s.vocab]
         if bad: print('  cannot be spoken:', bad, 'in', text)
-        x = s.net.run(None, {'input_ids': np.array([[0, *ids, 0]], np.int64), 'style': s.style(voice)[min(509, len(ids))], 'speed': np.array([speed], np.float32)})[0]; return np.asarray(x).reshape(-1), ph
+        x = s.net.run(None, {'input_ids': np.array([[0, *ids, 0]], np.int64), 'style': s.style(voice)[min(509, max(row, len(ids)))], 'speed': np.array([speed], np.float32)})[0]; return np.asarray(x).reshape(-1), ph
 def trim(x, lead=0.03, tail=0.09, lvl=0.012):
     e = np.convolve(np.abs(x), np.ones(240) / 240, 'same'); k = np.nonzero(e > lvl * max(1e-6, e.max()))[0]
     return x[max(0, k[0] - int(lead * SR)):k[-1] + int(tail * SR)] if len(k) else x
+LIVE = ('near', 'glass', 'horn', 'phone', 'tape', 'air', 'machine')   # said by somebody in a scene. Whole sentences in one breath, three takes, the clearest one stays
+class Ear:   # how clear and natural speech is, 1 to 5: Microsoft's DNSMOS (MIT), out of the package speechmos; ALRGAR_MOS is its sig_bak_ovr.onnx. Without it the second take is used
+    net = None
+    def __call__(s, x):
+        if s.net is None:
+            import onnxruntime as ort
+            if not os.environ.get('ALRGAR_MOS'): return 0
+            s.net = ort.InferenceSession(os.environ['ALRGAR_MOS'])
+        n = 144160; y = np.interp(np.arange(0, len(x), SR / 16000), np.arange(len(x)), x).astype(np.float32); y = np.tile(np.concatenate([y, np.zeros(4000, np.float32)]), n // (len(y) + 4000) + 1)[:n]; return float(s.net.run(None, {s.net.get_inputs()[0].name: y[None]})[0][0][0])
+ear = Ear()
+def take(v, text, voice, speed):
+    T = [trim(v.say(text, voice, speed, r)[0]) for r in (110, 0, 180)]; m = [ear(x) + (0.08 if i == 0 else 0) for i, x in enumerate(T)]; return T[int(np.argmax(m))]
+def breaths(text):   # the marks for short stops go: the voice makes its own at commas and full stops. Only a long stop, one that is acted, parts a line
+    t = re.sub(r'\s*\|\s*', ' ', text); t = re.sub(r'\s*\[(\d*\.?\d+)\]\s*', lambda m: f' [{m[1]}] ' if float(m[1]) >= 0.4 else ' ', t); return t.strip()
 def child(x, up=1.34, throat=1.17, flat=0.55, hush=False):   # the same words out of a nine-year-old: the pitch goes up, the throat gets shorter (every resonance moves up), and the tune of the sentence is ironed flat
     import pyworld as pw
     x = x.astype(np.float64); f, t = pw.harvest(x, SR, f0_floor=90, f0_ceil=420); sp = pw.cheaptrick(x, f, t, SR); ap = pw.d4c(x, f, t, SR); n = sp.shape[1]; at = np.arange(n) / throat; i = np.floor(at).astype(int); w = at - i; j = np.minimum(i + 1, n - 1)
@@ -84,25 +99,28 @@ def whisper(x):   # the same mouth, but breath in place of the vocal cords
     import pyworld as pw
     x = x.astype(np.float64); f, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=420); sp = pw.cheaptrick(x, f, t, SR); y = pw.synthesize(np.zeros_like(f), sp, np.ones_like(sp), SR); n = min(len(x), len(y)); return (y[:n] / max(1e-6, np.abs(y).max()) * 0.8).astype(np.float32)
 def line(v, who, text, through=None):
-    voice, speed, pitch, fx = WHO[who]; fx = through or fx; out = []; marks = []; at = 0   # marks: letters spoken so far, seconds
+    voice, speed, pitch, fx = WHO[who]; fx = through or fx; live = fx in LIVE and v is not None and who not in RADIO; text = breaths(text) if live else text; out = []; marks = []; at = 0   # marks: letters spoken so far, seconds
     for bit in re.split(r'(\||\[\d*\.?\d+\])', text):
         bit = bit.strip()
         if not bit: continue
         if bit[0] == '~': b, *q = bit[1:].split(); out.append(hum(v, voice, [(None if n.split('/')[0] == '-' else float(n.split('/')[0]), float(n.split('/')[1])) for n in q], float(b))); marks += [(at, 0), (at + 99, len(out[-1]) / SR)]; at += 99; continue
         if bit == '|': out.append(np.zeros(int(0.22 * SR), np.float32)); continue
         if bit[0] == '[': out.append(np.zeros(int(float(bit[1:-1]) * SR), np.float32)); continue
-        x, _ = v.say(bit, voice, speed / pitch); x = trim(x); t = sum(map(len, out)) / SR / pitch; marks += [(at, t), (at + len(only(bit)), t + len(x) / SR / pitch)]; at += len(only(bit)); out.append(gravel(x) if who == 'gus' else gravel(x, 0.6) if who == 'lorraine' and fx != 'mic' else child(x, hush=True) if who == 'mollyhush' else child(x) if who.startswith('molly') else whisper(x) if fx == 'whisper' else x)
+        x = take(v, bit, voice, speed / pitch) if live else trim(v.say(bit, voice, speed / pitch)[0]); t = sum(map(len, out)) / SR / pitch; marks += [(at, t), (at + len(only(bit)), t + len(x) / SR / pitch)]; at += len(only(bit)); out.append(child(x, hush=True) if who == 'mollyhush' else whisper(x) if fx == 'whisper' else x)   # nothing else is done to a voice: every trick on it sounds like a machine
     return np.concatenate(out), pitch, fx, marks
 only = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
 def times(shown, marks, sec):   # when each sentence of the subtitle starts. Shown and spoken text have the same letters, so counting letters finds the place
     n = 0; out = []; total = len(only(shown))
     for q in re.split(r'(?<=[.!?])(?<!Mr\.)(?<!Mrs\.)(?<!Dr\.)\s+', shown): k = n / total * marks[-1][0]; i = max(j for j in range(0, len(marks), 2) if marks[j][0] <= k + 0.5); (a, t0), (b, t1) = marks[i], marks[i + 1]; out.append(round(t0 + (t1 - t0) * max(0, min(1, (k - a) / max(1, b - a))), 2)); n += len(only(q))
     return [round(sec, 2), *out]
-def write(k, x, pitch, fx, _=0, kbps=15):
+def write(k, x, pitch, fx, _=0, kbps=0):
+    live = k in SCENE; kbps = kbps or (26 if live else 15)
     flt = f'asetrate={int(SR * pitch)},aresample={SR},' if pitch != 1 else ''
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', flt + FX[fx], '-f', 'f32le', '-'], input=x.astype(np.float32).tobytes(), capture_output=True, check=True).stdout; y = np.frombuffer(raw, np.float32).copy()
     e = np.convolve(y ** 2, np.ones(2400) / 2400, 'same'); loud = np.sqrt(e[e > e.max() * 0.03].mean()); y *= 0.16 / loud; y = np.tanh(y * 1.02) * 0.98   # all lines equally loud while somebody speaks
-    f = OUT / f'{k}.ogg'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', f'{kbps}k', '-vbr', 'on', '-application', 'voip', '-cutoff', '8000', '-frame_duration', '60', '-map_metadata', '-1', '-fflags', '+bitexact', str(f)], input=y.astype(np.float32).tobytes(), check=True); return f.stat().st_size, len(y) / SR
+    f = OUT / f'{k}.ogg'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libopus', '-b:a', f'{kbps}k', '-vbr', 'on', '-application', 'audio' if live else 'voip', '-cutoff', '12000' if live else '8000', '-frame_duration', '60', '-map_metadata', '-1', '-fflags', '+bitexact', str(f)], input=y.astype(np.float32).tobytes(), check=True); return f.stat().st_size, len(y) / SR
+SCENE = set(json.loads((ROOT / 'src/08na_lines.js').read_text().split('/*JSON*/')[1]))   # what is said in scenes, not on the air
+RADIO = {'dale', 'merle', 'ruth', 'carol', 'doris', 'announcer', 'shouter', 'cola', 'olsen', 'rook', 'realtor', 'joy', 'todd', 'girl', 'caller'}
 if __name__ == '__main__':
     L = {k: q for f in SCRIPTS for k, q in json.loads((ROOT / f).read_text().split('/*JSON*/')[1]).items()}; OUT.mkdir(exist_ok=True); want = sys.argv[1].split(',') if len(sys.argv) > 1 else [k for k in L if not (OUT / f'{k}.ogg').exists()]; v = Voices(); size = sec = 0
     TF = ROOT / 'src/09ac_radio_times.js'; T = json.loads(TF.read_text().split('/*JSON*/')[1]) if TF.exists() else {}

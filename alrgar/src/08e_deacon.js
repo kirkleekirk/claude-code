@@ -206,8 +206,8 @@ function drivePose(p, K, t, lean = 0) {   // lean: out to the left, for the door
   fSolve(J, 0, hy, hz); const foot = (s, x, y, z, tip) => { const a = s > 0 ? 11 : 14, h = a + 2; fIK(J, a, x, y, z, 0.16 * s, 1, 0.35); fRot(h, tip, 0.08 * s, 0); for (let i = 0; i < 9; i++) _fR[h * 9 + i] = _fL[h * 9 + i]; }; for (const s of [1, -1]) { ioSeatFoot(s, K, _ioQ); foot(s, _ioQ[0], _ioQ[1], _ioQ[2], _ioQ[3]); }
   // the hands hold the rim: its tube lies in the hollow of the hand, the thumb runs along it toward the top, the wrist stays behind it. Hand over hand, each keeps to its own side
   const [wx, wy, wz, R, tilt] = DK.wheel, ct = Math.cos(tilt), st = Math.sin(tilt), slide = (a0, lo, hi) => { const n = hi - lo, q = (a0 - turn - lo) / n; return lo + (1 - Math.abs(1 - ((q % 2) + 2) % 2)) * n; };
-  const hold = (s, a) => { const ca = Math.cos(a), sa = Math.sin(a), Q = _fP, sh = (s > 0 ? 5 : 8) * 3, at = [(wx + ca * R - DK.seat[0]) / S, (wy + sa * R * ct - DK.seat[1]) / S, (wz + sa * R * st - DK.seat[2]) / S], A = tubeAt(K, s, at, [-sa * s, ca * ct * s, ca * st * s], [at[0] - Q[sh] - s * 0.12, at[1] - Q[sh + 1] + 0.47, at[2] - Q[sh + 2]]); gripTo(J, s, A, A, 1, 1, s * 0.7, -0.9, -0.3); };
-  hold(1, slide(0.5, -0.75, 1.45)); hold(-1, slide(Math.PI - 0.5, Math.PI - 1.45, Math.PI + 0.75)); { const free = D.run > 0 && D.run < 1 ? 1 : rad; FOLK.hold[0] = 1.8; FOLK.hold[1] = 1.8 - 0.8 * smooth(0, 0.3, free); }   // closed round the rim
+  const hold = (s, a) => { const ca = Math.cos(a), sa = Math.sin(a), Q = _fP, sh = (s > 0 ? 5 : 8) * 3, at = [(wx + ca * R - DK.seat[0]) / S, (wy + sa * R * ct - DK.seat[1]) / S, (wz + sa * R * st - DK.seat[2]) / S], A = tubeAt(K, s, at, [-sa * s, ca * ct * s, ca * st * s], [at[0] - Q[sh] - s * 0.12, at[1] - Q[sh + 1] + 0.47, at[2] - Q[sh + 2]], 'rim'); gripTo(J, s, A, A, 1, 1, s * 0.7, -0.9, -0.3); };
+  hold(1, slide(0.5, -0.75, 1.45)); hold(-1, slide(Math.PI - 0.5, Math.PI - 1.45, Math.PI + 0.75));
   if (D.run > 0 && D.run < 1) ioReach(J, -1, smooth(0, 0.16, D.run) * (1 - smooth(0.62, 0.95, D.run)), [0.17, 0.84, 0.25], S, -0.7, -0.8, -0.4, -0.5, 0.2);   // the key
   else if (rad > 0) radioArm(J, S, rad);
 }

@@ -130,7 +130,7 @@ function drownPose(p, K, t) {
   p.gk = (p.gk || 0) + ((p.st === 'grab' && DROWN.held === p ? 1 : 0) - (p.gk || 0)) * (1 - Math.exp(-(FOLK.dt || 0.016) * (p.st === 'grab' ? 13 : 7)));
   if (p.gk > 0.01 && HERO.row >= 0) for (const s of [1, -1]) {   // a hand on each of his shoulders, on the cloth and not in it, the fingers over the top
     const b = s > 0 ? 8 : 5, o = s > 0 ? -1 : 1, W = FOLK.kinds[HERO.body.kind], j = b * 3, k1 = 0.2, x = lerp(W.J[j], W.J[j + 3], k1), y = lerp(W.J[j + 1], W.J[j + 4], k1), z = lerp(W.J[j + 2], W.J[j + 5], k1), r = W.shape.up + 0.012; heroBone(b, x, y, z, _dwB); const A = into(_dwB); heroBone(b, x + 0.5 * o * r, y, z + 0.866 * r, _dwC); const B = into(_dwC);
-    const G = palmAt(K, s, B, [A[0] - B[0], A[1] - B[1], A[2] - B[2]], [0.15 * s, 0.5, 0.85]); gripTo(J, s, G, G, 1, p.gk, 0.6 * s, -0.7, -0.4); }
+    const G = palmAt(K, s, B, [A[0] - B[0], A[1] - B[1], A[2] - B[2]], [0.15 * s, 0.5, 0.85]); G.sh = 'claw'; gripTo(J, s, G, G, 1, p.gk, 0.6 * s, -0.7, -0.4); }
   if (C) for (const s of [1, -1]) { const a = s > 0 ? 5 : 8, h = a + 2, E = p.edge, w = smooth(s > 0 ? 0 : 0.22, s > 0 ? 0.5 : 0.75, C) * (1 - smooth(s > 0 ? 2.5 : 2.9, CLIMB, C)); if (w <= 0) continue; const o = 0.23 * s * S, inn = 0.07; _dwC.set(E.x + E.c * o + E.s * inn, E.y + 0.045, E.z - E.s * o + E.c * inn); const T = into(_dwC); fIK(J, a, lerp(_fP[h * 3], T[0], w), lerp(_fP[h * 3 + 1], T[1], w), lerp(_fP[h * 3 + 2], T[2], w), 0.8 * s, 0.15, -0.5); fFollow(h, -0.9 * w * smooth(1.2, 2.2, C), 0, 0); }
 }
 function climbLegs(p, K, u, C) {   // they hang, one knee comes up over the edge, then the other foot

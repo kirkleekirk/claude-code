@@ -573,6 +573,19 @@ def bake(o, c, w, h, G, M, r, brow, k):
         if np.ndim(mud): col = col * (1 - .55 * mud[..., None])
     return np.dstack([np.clip(srgb(col), 0, 1), al])
 
+def fingers(name):      # which finger every point of a hand belongs to and how far along it lies (0 the palm, 1 to 3 the bones of the finger), and where the joints of the left hand are, round which axis each bends, and the tips. The game bends them itself (07eg_fingers.js)
+    o = CAST[name]; bm, ba = load('base.pack'); tg = load('targets.pack'); P = shape(o, ba, tg); nb = len(bm['bones']); W = sparse.csr_matrix((ba['wVal'].astype(np.float64), ba['wBone'].astype(int), ba['wOff'].astype(int)), (len(P), nb)).tocsc(); P *= o['cm'] / 100 / np.ptp(P[:13380, 1]); P[:, 1] -= P[:13380, 1].min(); G, T, order_, jh, jt = pose_setup(P, bm); ix = {n: i for i, n in enumerate(order_)}; J0 = {k: P[v].mean(0) for k, v in bm['joints'].items()}; ho = {b['name']: J0[b['head']] for b in bm['bones']}; to = {b['name']: J0[b['tail']] for b in bm['bones']}; par = {b['name']: b['parent'] for b in bm['bones']}
+    z = dict(np.load(f'{CACHE}/{name}.npz')); lift = np.array([0, z['joints'][7][1] - jh['wrist.L'][1], 0]); V = skin(P[:13380], W.tocsr()[:13380], G, T) + lift; from scipy.spatial import cKDTree; tree = cKDTree(V); far = 0; col = lambda n: np.asarray(W[:13380, ix[n]].todense()).ravel(); F = np.zeros((13380, 5)); D = np.zeros((13380, 5))
+    for s in ('.L', '.R'):
+        for f in range(5): a, b, c = (col(f'finger{f + 1}-{k}{s}') for k in (1, 2, 3)); F[:, f] += a + b + c; D[:, f] += a + 2 * b + 3 * c
+    best = F.argmax(1); t = D[np.arange(13380), best]; best = np.where(t > .02, best + 1, 0)
+    for l in range(3): p = z[f'p{l}']; b = z[f'b{l}'][:, 0]; m = (z[f'r{l}'] == 4) & ((b == 7) | (b == 10)); d, i = tree.query(p); out = np.zeros((len(p), 2)); ok = m & (d < .004); far = max(far, int((m & (d >= .004)).sum())); out[ok, 0] = best[i[ok]]; out[ok, 1] = t[i[ok]]; z[f'f{l}'] = out
+    W0 = ho['finger3-1.L'] - ho['wrist.L']; side = ho['finger2-1.L'] - ho['finger5-1.L']; palm = np.cross(W0, side); palm = palm if palm[1] < 0 else -palm; palm /= np.linalg.norm(palm); tab = []; un = lambda v: v / np.linalg.norm(v)
+    for f in range(1, 6):
+        n = [f'finger{f}-{k}.L' for k in (1, 2, 3)]; q = G[ix[par[n[0]]]]; d = to[n[0]] - ho[n[0]]; pw = q @ palm; thumb = jh['finger1-1.L'] - jh['finger3-1.L']; way = lambda ax, to_: un(ax) * (1 if np.cross(un(ax), jt[n[2]] - jh[n[0]]) @ to_ > 0 else -1)      # which way each axis turns: joints toward the palm, the last two of the thumb toward the fingers and round in front of the palm, of a finger toward the thumb
+        tab.append([*(jh[k] + lift for k in n), jt[n[2]] + lift, *(way(G[ix[k]] @ np.cross(to[k] - ho[k], palm), pw) for k in n), way(q @ np.cross(d, W0), q @ W0) if f == 1 else way(pw, thumb), way(q @ W0, pw) if f == 1 else np.zeros(3)])
+    z['fing'] = np.array(tab); z['palm'] = un(G[ix['wrist.L']] @ palm); np.savez_compressed(f'{CACHE}/{name}.npz', **z); print(name, 'hand points', [int((z[f'f{l}'][:, 0] > 0).sum()) for l in range(3)], 'not found', far, 'finger lengths', np.round([sum(np.linalg.norm(r[k + 1] - r[k]) for k in range(3)) for r in tab], 3))
+
 def order(t):     # walk the surface from triangle to neighbouring triangle, then number the vertices as they appear
     e = {}
     for i, a in enumerate(t.tolist()):
@@ -598,16 +611,18 @@ def pack():
         nonlocal blob
         o = len(blob); b = a.tobytes(); blob += b + b'\0' * (-len(b) % 4); return o
     for i, n in enumerate(names):
-        z = np.load(f'{CACHE}/{n}.npz'); cx, cy, cw = spot[n]; at.paste(Image.open(f'{CACHE}/{n}.png'), (cx * CELL, cy * CELL)); e = dict(id=n, at=[cx, cy, cw], height=round(float(z['height']), 4), head=dict(zip(('brow', 'cz', 'hw', 'up', 'hd'), np.round(z['hat'], 4).tolist())), girth=dict(zip(('bellyZ', 'hipX', 'hipZ', 'seatZ', 'waistY', 'chestY', 'chestZ'), np.round(z['girth'], 4).tolist())), joints=np.round(z['joints'], 4).tolist(), ends=np.round(z['ends'], 4).tolist(), lods=[])
+        z = np.load(f'{CACHE}/{n}.npz'); cx, cy, cw = spot[n]; at.paste(Image.open(f'{CACHE}/{n}.png'), (cx * CELL, cy * CELL)); e = dict(id=n, at=[cx, cy, cw], height=round(float(z['height']), 4), head=dict(zip(('brow', 'cz', 'hw', 'up', 'hd'), np.round(z['hat'], 4).tolist())), girth=dict(zip(('bellyZ', 'hipX', 'hipZ', 'seatZ', 'waistY', 'chestY', 'chestZ'), np.round(z['girth'], 4).tolist())), joints=np.round(z['joints'], 4).tolist(), ends=np.round(z['ends'], 4).tolist(), fing=np.round(z['fing'], 4).tolist(), lods=[])
         for l in range(3):
-            gd = z[f'g{l}'] if f'g{l}' in z else np.zeros_like(z[f'p{l}']); p = z[f'p{l}']; nn = z[f'n{l}']; uv = z[f't{l}'].copy(); uv[:, 0] = (cx + cw * uv[:, 0]) / cols; uv[:, 1] = (cy + cw * uv[:, 1]) / rows; w = np.round(z[f'w{l}'] * 255).astype(int); w[:, 0] += 255 - w.sum(1)
+            gd = z[f'g{l}'] if f'g{l}' in z else np.zeros((len(z[f'p{l}']), 4)); gd = np.pad(gd, ((0, 0), (0, 4 - gd.shape[1]))); hand = gd[:, 3] == 0; ff = z[f'f{l}']; gd[hand] = 0; gd[hand, 0] = ff[hand, 0] * .08 / 127; gd[hand, 1] = ff[hand, 1] * 40 * .08 / 127; p = z[f'p{l}']; nn = z[f'n{l}']; uv = z[f't{l}'].copy(); uv[:, 0] = (cx + cw * uv[:, 0]) / cols; uv[:, 1] = (cy + cw * uv[:, 1]) / rows; w = np.round(z[f'w{l}'] * 255).astype(int); w[:, 0] += 255 - w.sum(1)
             vo, t = order(z[f'i{l}']); hw = 0; code = []
             for q in t.ravel().tolist():
                 code.append(hw - q); hw = max(hw, q + 1)
-            code = np.array(code); e['lods'].append(dict(n=len(vo), t=len(t), pos=put(delta(np.round(p * 8192).astype(int)[vo], 16)), nor=put(delta(np.round(nn * 127).astype(int)[vo], 8)), uv=put(delta(np.round(np.clip(uv, 0, 1) * 65535).astype(int)[vo], 16)), w=put(w[vo].astype('u1').T.ravel()), b=put(z[f'b{l}'][vo].astype('u1').T.ravel()), reg=put(z[f'r{l}'][vo].astype('u1')), **(dict(grip=put(delta(np.clip(np.round((gd if gd.shape[1] == 4 else np.pad(gd, ((0, 0), (0, 1)))) / [.08, .08, .08, 1] * 127), -127, 127).astype(int)[vo], 8))) if l < 2 else {}), idx=put(np.concatenate([(code & 255).astype('u1'), (code >> 8).astype('u1')]))))
+            code = np.array(code); e['lods'].append(dict(n=len(vo), t=len(t), pos=put(delta(np.round(p * 8192).astype(int)[vo], 16)), nor=put(delta(np.round(nn * 127).astype(int)[vo], 8)), uv=put(delta(np.round(np.clip(uv, 0, 1) * 65535).astype(int)[vo], 16)), w=put(w[vo].astype('u1').T.ravel()), b=put(z[f'b{l}'][vo].astype('u1').T.ravel()), reg=put(z[f'r{l}'][vo].astype('u1')), **(dict(grip=put(delta(np.clip(np.round(gd / [.08, .08, .08, 1] * 127), -127, 127).astype(int)[vo], 8))) if l < 2 else {}), idx=put(np.concatenate([(code & 255).astype('u1'), (code >> 8).astype('u1')]))))
         head['people'].append(e)
     os.makedirs(OUT, exist_ok=True); hj = json.dumps(head, separators=(',', ':')).encode(); hj += b' ' * (-len(hj) % 4); open(f'{OUT}/bodies.bin', 'wb').write(gzip.compress(struct.pack('<I', len(hj)) + hj + blob, 9)); at.save(f'{CACHE}/atlas.png'); at.save(f'{OUT}/atlas.webp', quality=80, method=6, alpha_quality=60); print('bodies', os.path.getsize(f'{OUT}/bodies.bin') // 1024, 'KB  atlas', at.size, os.path.getsize(f'{OUT}/atlas.webp') // 1024, 'KB')
 if MODE == 'pack': pack()
+elif MODE == 'fingers':
+    for n in sys.argv[4:] or CAST: fingers(n)
 else:
     for n in sys.argv[4:]:
         if n[:2] != '--': build(n)

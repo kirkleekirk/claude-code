@@ -8,9 +8,9 @@
 // =====================================================================================
 const TALK = { L: null, i: 0, t: 0, id: null, who: null, at: {}, ask: null, sel: 0, bufs: new Map(), node: null, pan: null, vol: null, far: 1, end: null };
 const TALKERS = { wade: 'Wade', tapewade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman', june: 'June', rook: 'Rook', gus: 'Gus', lorraine: 'Lorraine', constance: 'Constance Ashgrove', caller: 'Caller', mollytape: '', mollyhush: '', mollyair: '', junesleepy: 'June', molly: 'Molly', dale: 'Dale Pruitt', arne: 'Arne', lois: 'Lois Finch', harold: 'Harold', lyle: 'Lyle', curtis: 'Curtis', lottie: 'Lottie', brenda: 'Brenda', celery: 'Man in the sweater', man: 'Man', oldtimer: 'Old man', lady: 'Woman', gran: 'Old woman' };
-// ---------------------------------------------------------------- spoken or read. The voices so far come out of a speech model and sound like it, so they are off until somebody wants them: mouths, hands and subtitles go on just the same.
+// ---------------------------------------------------------------- spoken or read (Menu, Sound, Spoken voices). Without them mouths, hands and subtitles go on just the same.
 // What is left to hear is what one hears of people through a wall or a bad radio: MUTTER, breath shaped into syllables without a word in it
-const speechOn = () => SETTINGS.speech === true;
+const speechOn = () => SETTINGS.voices !== false;
 function speechSet() { TALK.bufs.clear(); RADIO.bufs.clear(); HEAR.bufs = {}; }
 let _mutter = null;
 function mutterBuf() {
@@ -31,10 +31,14 @@ function lineReady(id, then) {   // unpacks a recording a moment before it is ne
 }
 const talkBody = (who) => { if (who === 'wade' && !(STORY.scene && TALK.at.wade)) return DRIVE.on && DRIVE.man || HERO.body; const a = TALK.at[who], q = typeof a === 'function' ? a() : a; return q && q.pos && FOLK.kinds[q.kind] ? q : null; };   // whose mouth moves
 const talkPlace = (who) => { const a = TALK.at[who]; if (!a) return null; const q = typeof a === 'function' ? a() : a; return q ? q.pos || q : null; };
+function talkRoom() {   // walls round a voice: a third of a second of a small wooden room. Where the send for it goes
+  const x = AUDIO.ctx; if (TALK.room?.context === x) return TALK.room; const n = Math.floor(x.sampleRate * 0.34), b = x.createBuffer(2, n, x.sampleRate); for (let c = 0; c < 2; c++) { const o = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / x.sampleRate; l += (Math.random() * 2 - 1 - l) * (0.6 - 1.2 * Math.min(t, 0.34)); o[i] = l * Math.exp(-t * 15) * smooth(0.002, 0.011, t); } for (const [t, a] of [[0.0053, 0.8], [0.0091, -0.6], [0.0137, 0.5], [0.0212, -0.35]]) o[Math.floor((t + c * 0.0011) * x.sampleRate)] += a; }
+  const s = gn(1), cv = x.createConvolver(); cv.buffer = b; chain(s, cv, AUDIO.voice || AUDIO.master); return (TALK.room = s);
+}
 function lineSay(id) {   // one line: its subtitle, its voice from where the speaker stands; returns how long it takes
   const T = TALK, W = LINES[id]; if (!W) { console.warn('no line ' + id); return 0.1; } T.spy?.push(id); if (who_(W) && T.at[W[0]]) T.face = W[0]; const len = talkLen(id), who = W[0], q = who !== 'wade' && !STORY.scene && talkBody(who) !== HERO.body && !DRIVE.on && HERO.speed < 0.3 && !HERO.goal && !HOLD.a ? talkPlace(who) : null; if (q && Math.abs(wrapA(Math.atan2(q.x - HERO.p.x, q.z - HERO.p.z) - HERO.yaw)) > 0.5) HERO.toward = Math.atan2(q.x - HERO.p.x, q.z - HERO.p.z);   // he turns to whoever speaks to him
   T.id = id; T.who = who; T.node = null; T.body = talkBody(who); T.run = 0; T.t0 = null; mouthLine(id, null); if (T.body && who !== 'wade') (T.cast || (T.cast = new Set())).add(T.body); subSay(T.names?.[who] ?? TALKERS[who] ?? '', W[1], RADIO_TIMES[id], len); SUBS.talk = true;
-  if (audioOn()) lineReady(id, (b) => { if (!b || T.id !== id || !audioOn()) return; const ctx = AUDIO.ctx, s = ctx.createBufferSource(), v = gn(0), p = ctx.createStereoPanner ? ctx.createStereoPanner() : gn(1); s.buffer = b; chain(s, v, p, AUDIO.voice || AUDIO.master); if (AUDIO.send && talkPlace(who) && !STATE.indoor) { const w = gn(0.12); v.connect(w); w.connect(AUDIO.send); } T.node = s; T.vol = v; T.pan = p.pan || null; talkHear(true); s.start(); T.t0 = ctx.currentTime + (ctx.outputLatency || 0) * 0.8; mouthLine(id, b); s.onended = () => { if (T.node === s) T.node = null; }; });
+  if (audioOn()) lineReady(id, (b) => { if (!b || T.id !== id || !audioOn()) return; const ctx = AUDIO.ctx, s = ctx.createBufferSource(), v = gn(0), p = ctx.createStereoPanner ? ctx.createStereoPanner() : gn(1); s.buffer = b; chain(s, v, p, AUDIO.voice || AUDIO.master); if (AUDIO.send && talkPlace(who) && !STATE.indoor) { const w = gn(0.12); v.connect(w); w.connect(AUDIO.send); } if ((STATE.indoor || DRIVE.on) && !['phone', 'air', 'machine'].includes(W[3])) { const w = gn(STATE.indoor ? 0.2 : 0.08); v.connect(w); w.connect(talkRoom()); } T.node = s; T.vol = v; T.pan = p.pan || null; talkHear(true); s.start(); T.t0 = ctx.currentTime + (ctx.outputLatency || 0) * 0.8; mouthLine(id, b); s.onended = () => { if (T.node === s) T.node = null; }; });
   return len;
 }
 function talkHear(now) {   // louder up close, and from the right side
