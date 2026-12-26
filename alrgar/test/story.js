@@ -54,7 +54,7 @@
         const back = l.z < 0.3, to = T[1] < 0, q = !back && to && l.z > 2.9 ? (l.x < 0.3 && l.z > 3.5 ? [0.55, 3.8] : [0.5, 2.6]) : !back && to ? (Math.abs(l.x + 0.2) < 0.2 && l.z < 1.6 ? [-0.2, -0.9] : [-0.2, 1.4]) : back && to && l.z > -0.5 ? [-0.1, -1.0] : T[1] > 3.8 && l.z < 3.6 ? [0.5, 3.8] : [T[0], T[1]], p = cb(q[0], 0, q[1]), d = go(p.x, p.z); if (q[0] === T[0] && q[1] === T[1] && d < 0.5) { const o = cb(T[2], T[3], T[4]); keys({}); CAM.yaw = Math.atan2(o.x - H.p.x, o.z - H.p.z) + Math.PI; CAM.pitch = -0.35; if (label() === T[5]) { if (USE.a.hold) holdStart(USE.a, 'test'); else useIt(); } }
       },
       knocks() { if (!P4S.opened || HOLD.a) return keys({}); const l = H.p.clone().applyMatrix4(CABIN.F.m.clone().invert()), q = l.z < 3.4 ? cb(0.85, 0, 3.6) : cb(0.9, 0, 4.7), d = go(q.x, q.z); if (label() === 'Look at the steps' && d < 1.6) { keys({}); useIt(); } },
-      phone() { const l = H.p.clone().applyMatrix4(CABIN.F.m.clone().invert()), q = l.z > 3.9 ? cb(0.85, 0, 3.7) : cb(1.1, 0, 3.15), d = go(q.x, q.z); if (l.z < 3.9 && d < 0.5) { const o = cb(1.92, 0.7, 3.25); keys({}); CAM.yaw = Math.atan2(o.x - H.p.x, o.z - H.p.z) + Math.PI; if (label() === 'Call June') useIt(); } },
+      phone() { const l = H.p.clone().applyMatrix4(CABIN.F.m.clone().invert()), q = l.z > 4.1 ? cb(0.85, 0, 3.7) : cb(1.1, 0, 3.15), d = go(q.x, q.z); if (l.z < 4.1 && d < 0.5) { const o = cb(1.92, 0.7, 3.25); keys({}); CAM.yaw = Math.atan2(o.x - H.p.x, o.z - H.p.z) + Math.PI; if (label() === 'Call June') useIt(); } },
       go(m) {
         const F = CABIN.fir, D = DRIVE, f = (u, v) => [F.ax + F.dx * u - F.dz * v, F.az + F.dz * u + F.dx * v], w = (x, z) => { const q = cb(x, 0, z); return [q.x, q.z]; }, R = (s) => { const q = routeAt(P4S.rt, P4S.mark + s, {}); return [q.x, q.z]; }; if (D.act || D.on) return keys({}); m.fast = 1;
         m.H ||= [w(0.85, 3.6), w(0.85, 5.9), w(0.85, 8.6), w(0.85, 11), ...[120, 108, 96, 84, 72, 60, 48, 36, 24].map(R), f(0.2, 4), f(-2.35, 1.2), f(-2.35, -1.2), f(-0.6, -3.4), [D.p.x + 2.3 * Math.cos(D.yaw) + 2 * Math.sin(D.yaw), D.p.z - 2.3 * Math.sin(D.yaw) + 2 * Math.cos(D.yaw)], [D.p.x + 1.9 * Math.cos(D.yaw), D.p.z - 1.9 * Math.sin(D.yaw)]]; if (path(m, m.H) && !m.in) { m.in = 1; driveEnter(); }
@@ -75,7 +75,7 @@
       if (S.shot && S.black < 0.9) { if (S.shot !== shot) { shot = S.shot; r.shots++; } const c = camera.position; if (![c.x, c.y, c.z, camera.fov, camera.quaternion.x].every(Number.isFinite)) r.nan++; else if (c.y < drawnHeight(c.x, c.z) + 0.05) r.low++; }
       const st = [S.part, S.scene ? 1 : 0, S.run.map((f) => f.i).join('.'), S.goal?.goal || '', H.p.x.toFixed(0), H.p.z.toFixed(0), DRIVE.on ? DRIVE.p.x.toFixed(0) + DRIVE.p.z.toFixed(0) : '', said.length].join('|'); if (st === was) { same += dt; if (same > 75) { r.stuck = st; break; } } else { was = st; same = 0; }
     }
-    keys({}); r.said = said.slice(); r.pos = [H.p.x, H.p.z]; return r;
+    keys({}); if (DRIVE.on) stepReal(dt); r.said = said.slice(); r.pos = [H.p.x, H.p.z]; return r;
   };
   const tidy = () => { want('nobody left from the scene', S.cast.length, 0, 0); want('no scene, no black', yes(!S.scene && !S.shot && !S.kept) + yes(!document.body.classList.contains('scene')), 2, 2); want('he can move', yes(!H.locked), 1, 1); want('he stands on the ground', DRIVE.on ? 0 : Math.abs(H.p.y - groundHeight(H.p.x, H.p.z, H.p.y + 0.5)), 0, 0.12); };
   stepReal(0.05); stepReal(0.05);

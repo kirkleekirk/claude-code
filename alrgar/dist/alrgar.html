@@ -17566,9 +17566,9 @@ const knockScene = () => ({ scene: [
   cutC([0.98, 1.44, 1.0], face4(0, -0.06), 29, { to: [0.94, 1.44, 1.06], sec: 6, tall: { lens: 33 } }), () => { const p = P4S.wade; p.gaze = cbAt(-1.3, 0.1, -1.2); actTo(p, { lean: 0.02, nod: 0.12 }, 0.4); }, 0.9, () => { const p = P4S.wade; p.gaze = cbAt(0.4, 1.5, -3); actTo(p, { nod: 0 }, 0.5); }, 0.2, 'P4_WADE_01', 0.6,
   () => { CABIN.loud = 5; CABIN.keyR = 1; storySound('static', CABIN.radioPos, 1); const p = P4S.wade; p.yaw = cbYaw(-0.95); p.pos.copy(cb(-0.05, 0.012, 2.3)); p.gaze = cbAt(-1.29, 0.95, 3.3); Object.assign(p.mood, { brow: 0.45, lids: -0.12 }); },
   cutC([-0.62, 1.22, 2.55], [-1.32, 0.9, 3.36], 32, { to: [-0.78, 1.15, 2.72], sec: 7, tall: { lens: 36 } }), 1.1, { cue: [[1.75, () => cut4ear()], [4.9, () => cut4box()]] }, 'P4_MOLLY_01', 0.35,
-  () => { CABIN.loud = 0; STORY.hushTo = 1; STORY.hush = 1; storySound('stop', CABIN.radioPos, 0.7); }, cutC([-0.85, 1.42, 3.5], face4(0, -0.04), 28, { to: [-0.82, 1.42, 3.46], sec: 5, tall: { lens: 33 } }), 1.6,
+  () => { CABIN.loud = 0; STORY.hushTo = 1; STORY.hush = 1; storySound('stop', CABIN.radioPos, 0.7); }, cutC([-0.52, 1.42, 3.78], face4(0, -0.04), 26, { to: [-0.5, 1.42, 3.73], sec: 5, tall: { lens: 33 } }), 1.6,
 ], end() { const S = P4S; tickOn('house', houseStep); GAME.lamp = 1; S.bar = true; S.jolt = 0; CABIN.jolt = 0; CABIN.open = 0; CABIN.loud = 0; STORY.hushTo = 1; STORY.hush = 1; away4(0.1, 2.35, 0.25); STATE.hour = Math.max(STATE.hour, 22.5); } });
-const cut4ear = () => shotSet(cutC([-0.98, 1.38, 3.35], face4(0, -0.05), 29, { to: [-0.92, 1.38, 3.28], sec: 6, tall: { lens: 34 } }).shot), cut4box = () => shotSet(cutC([-0.95, 1.05, 2.9], [-1.33, 0.9, 3.4], 30, { to: [-1.0, 1.03, 2.98], sec: 5, tall: { lens: 34 } }).shot);
+const cut4ear = () => shotSet(cutC([-1.2, 1.4, 3.16], face4(0, -0.05), 27, { to: [-1.13, 1.4, 3.1], sec: 6, tall: { lens: 34 } }).shot), cut4box = () => shotSet(cutC([-0.95, 1.05, 2.9], [-1.33, 0.9, 3.4], 30, { to: [-1.0, 1.03, 2.98], sec: 5, tall: { lens: 34 } }).shot);
 
 // ---------------------------------------------------------------- half a minute
 function stillBegin() { const S = P4S; S.t = 0; S.still = true; S.opened = false; tickOn('still', stillStep); }
@@ -17663,7 +17663,7 @@ MISSIONS.push({
       () => { stillBegin(); }, { goal: 'Don’t open anything', sign: 'A', keep: true, till: () => P4S.opened }, { till: () => P4S.t > 33.5 || !CABIN.in, sec: 5 }, () => { if (!flashOn && GAME.cell > 0.02) setFlash(true); },
       { goal: 'See who knocked', at: cbAt(0.82, 0.3, 5.7), sign: 'A', up: 0.4, keep: true, till: () => !!GAME.seen.prints && !LOOKC.on && LOOKC.k <= 0 }, 0.7, watchScene(),
     ] },
-    { id: 'phone', hour: 22.85, fog: 0.6, set() { car4(); p4Things(); openNow(); STORY.hush = STORY.hushTo = 0; for (const k of ['prints', 'eyes']) if (!GAME.seen[k]) writePage(k); const q = cb(1.0, 0, 5.7); storyPut(q.x, q.z, cbYaw(Math.PI)); setFlash(GAME.cell > 0.02); }, steps: [
+    { id: 'phone', hour: 22.85, fog: 0.6, set() { car4(); p4Things(); GAME.lamp = 1; openNow(); STORY.hush = STORY.hushTo = 0; for (const k of ['prints', 'eyes']) if (!GAME.seen[k]) writePage(k); const q = cb(1.0, 0, 5.7); storyPut(q.x, q.z, cbYaw(Math.PI)); setFlash(GAME.cell > 0.02); }, steps: [
       () => { cabinCalm(); tickOn('idle4', cabinCalm); tickOff('still'); tickOff('house'); CABIN.dead = false; CABIN.slow = false; CABIN.open = null; CABIN.haunt = 1; CABIN.loud = 1; CABIN.sink = 1; P4S.bar = false; },
       { goal: 'Call June', at: () => CABIN.phoneF.P(0, 0.1, 0), sign: 'J', up: 0.35, keep: true, till: () => P4S.call }, callScene(),
     ] },
