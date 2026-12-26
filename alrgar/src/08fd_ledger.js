@@ -85,12 +85,12 @@ function noteStep(dt) {
   const N = CARD; if (!N.on) return; N.t += dt; if (!N.done && N.t > 0.45) { N.acc += dt * 92; const d = noteC.width / PW, g = noteC.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); let n = 0; while (N.i < N.ops.length && N.acc >= 0) { const o = N.ops[N.i]; if (o.k === 'sk' && N.wait) { N.acc = 0; break; } drawOp(g, o); N.acc -= o.n; if (o.k === 'w' && o.y > 530) N.line = Math.max(N.line, o.y); if (n++ < 2) penSound(o); N.i++; } if (N.i >= N.ops.length) noteEnd(); }
   const to = noteGoal(); if (Math.abs(to - N.y) > 0.3) { N.y += (to - N.y) * (1 - Math.exp(-dt * 3.2)); $('note').style.transform = `translateY(${N.y.toFixed(1)}px)`; }
 }
-function noteEnd() { const N = CARD; N.done = true; N.line = PH; for (const o of N.ops) if (o.k === 'w') N.last = o.y; N.line = Math.max(520, N.last || 0); $('lookHint').classList.add('on'); const id = N.id; if (TAKES[id]) takeThing(id); }
+function noteEnd() { const N = CARD; N.done = true; N.line = PH; for (const o of N.ops) if (o.k === 'w') N.last = o.y; N.line = Math.max(520, N.last || 0); $('lookHint').classList.add('on'); const id = N.id; if (TAKES[id] && !leftThere(id)) takeThing(id); }
 function noteHurry() { const N = CARD; if (!N.on || N.done) return false; if (N.t < 0.5) return true; const d = noteC.width / PW, g = noteC.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); while (N.i < N.ops.length) { const o = N.ops[N.i]; if (o.k === 'sk' && N.wait) { inkSheet(N.id).then((s) => { if (s && N.on) { noteC.width = 1; notePlace(); } }); } drawOp(g, o); N.i++; } noteEnd(); return true; }
 function noteAway() { const N = CARD; if (!N.on) return; N.on = false; $('note').classList.remove('on'); $('lookHint').classList.remove('on'); setTimeout(() => { if (!N.on) $('note').classList.add('hidden'); }, 420); GAME.read = Math.max(GAME.read, GAME.seen[N.id] ? GAME.seen[N.id][2] : 0); paperSound(0.9); }
 
 // ---------------------------------------------------------------- what he takes with him
-const TAKES = { key: () => DRIFT.nine, tape: () => DRIFT.nine, gun: () => CABIN.room, sack: () => CABIN.room };
+const TAKES = { key: () => DRIFT.nine, tape: () => DRIFT.nine, shears: () => DRIFT.nine, gun: () => CABIN.room, sack: () => CABIN.room };
 function takeThing(id) { if (GAME.took[id]) return; GAME.took[id] = 1; TAKES[id]().away(id); if (id === 'gun') { gunFound(); gunSound('open', 'gun'); } else takeSound(id); ledgerStale(); }
 function takenAway() { for (const id of Object.keys(TAKES)) { const R = TAKES[id](); if (R && R.away) R.away(id, !!GAME.took[id]); } if (SALT.mesh) saltBack(); }   // after a save has been read, or a new game begun
 

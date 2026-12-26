@@ -27,8 +27,9 @@ function r9Textures() {
     g.lineWidth = 3; for (const x of [34, 84, 140, 190, 228]) { g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x, 152); g.lineTo(x + (r() - 0.5) * 4, 152 + 22 + r() * 60); g.stroke(); }
     R.fogTex = toTex(c, { srgb: true, repeat: false }); }
   { const c = mkCanvas(64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); R.puff = toTex(c, { srgb: true, repeat: false }); }
-  { const c = mkCanvas(32, 128), g = c.getContext('2d'), r = mulberry32(3); g.clearRect(0, 0, 32, 128); for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(210,235,245,${0.25 + r() * 0.6})`; g.fillRect(r() * 32, r() * 128, 0.8 + r() * 1.2, 5 + r() * 14); }
-    R.rainTex = toTex(c, { srgb: true, repeat: true }); R.rainTex.wrapS = R.rainTex.wrapT = THREE.RepeatWrapping; R.rainTex.repeat.set(2, 1.5); }
+  { const W = 256, H = 512, c = mkCanvas(W, H), g = c.getContext('2d'), r = mulberry32(3); g.clearRect(0, 0, W, H);   // threads of water that thin out and break into drops
+    for (let i = 0; i < 150; i++) { const x = 2 + r() * (W - 4), y = r() * H, l = 26 + r() * r() * 190, w = 0.7 + r() * 1.1, a = 0.16 + r() * 0.5; for (const o of [0, -H]) { const q = g.createLinearGradient(0, y + o, 0, y + o + l); q.addColorStop(0, 'rgba(210,235,245,0)'); q.addColorStop(0.75, `rgba(214,236,245,${a})`); q.addColorStop(1, 'rgba(235,246,250,0)'); g.fillStyle = q; g.fillRect(x - w / 2, y + o, w, l); } }
+    R.rainTex = toTex(c, { srgb: true, repeat: true }); R.rainTex.wrapS = R.rainTex.wrapT = THREE.RepeatWrapping; R.rainTex.repeat.set(1, 1.1); }
   { const c = mkCanvas(64, 48), g = c.getContext('2d'), im = g.createImageData(64, 48), r = mulberry32(7); for (let i = 0; i < im.data.length; i += 4) { const v = 60 + r() * 150; im.data[i] = v * 0.95; im.data[i + 1] = v; im.data[i + 2] = v * 1.05; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
     R.snowTex = toTex(c, { srgb: true, repeat: true }); R.snowTex.wrapS = R.snowTex.wrapT = THREE.RepeatWrapping; R.snowTex.minFilter = THREE.NearestFilter; R.snowTex.magFilter = THREE.NearestFilter; }
 }
@@ -81,7 +82,8 @@ function buildRoom9(F, y0) {
   const BZ = IZ1; room9Inside(RF, R); bath9Inside(RF, R);
   R.lamp = addAnchor({ pos: RF.P(1.8, 1.0, -4.45), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.72, 0.4), power: 12, angle: 1.45, penumbra: 0.95, distance: 7, glow: 0.0, kind: 'lamp', group: 'blink' });
   R.tvA = addAnchor({ pos: R.tvPos, color: new THREE.Color(0.62, 0.78, 1.0), power: 4, distance: 5, glow: 0.0, kind: 'tv', group: 'blink', flicker: 0.5 });
-  R.bathA = addAnchor({ pos: RF.P(0.2, 2.3, BZ + 1.0), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1.0, 0.9, 0.72), power: 10, angle: 1.4, penumbra: 0.9, distance: 6, glow: 0.0, kind: 'fluor', group: 'blink' });
+  R.key = addAnchor({ pos: RF.P(0.35, 1.95, -1.9), color: new THREE.Color(1.0, 0.8, 0.55), power: 5.5, distance: 6, glow: 0.0, kind: 'lamp', group: 'blink' }); R.key.level = 0; R.key.first = true;   // only in scenes: somebody in the doorway
+  R.bathA = addAnchor({ pos: RF.P(0.2, 2.12, -6.12), dir: RF.D(0, -0.62, 0.78), color: new THREE.Color(1.0, 0.9, 0.72), power: 13, angle: 1.35, penumbra: 0.9, distance: 6, glow: 0.0, kind: 'fluor', group: 'blink' });
   colLow(RF, 0.18, hw, -3.99, -2.45, 0.66);   // the bed
   { // the curtain, and the water behind it
     R.curtain = (() => { const w = 1.34, hh = 1.48, g = new THREE.PlaneGeometry(w, hh, 60, 2), p = g.attributes.position, col = new Float32Array(p.count * 3);
@@ -89,7 +91,7 @@ function buildRoom9(F, y0) {
       g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
       const mt = new THREE.MeshStandardMaterial({ color: 0xb4cfd2, vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.86, emissive: 0x2a4a50, emissiveIntensity: 0.0 }); return dinerMesh(g, roomFill(mt), RF, 1.44, 1.22, BZ + 0.76, 0, false); })();
     R.waterMat = new THREE.MeshBasicMaterial({ map: R.rainTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, color: 0x8ab8c8 });
-    R.water = dinerMesh(cylGeo(0.05, 0.24, 1.35, 12, 1, true), R.waterMat, RF, 1.82, 1.2, BZ + 0.26, 0, false); R.water.visible = false;
+    R.water = dinerMesh(BGU.mergeGeometries([cylGeo(0.045, 0.23, 1.35, 20, 1, true), cylGeo(0.03, 0.13, 1.35, 14, 1, true).rotateY(1.3)]), R.waterMat, RF, 1.82, 1.2, BZ + 0.26, 0, false); R.water.visible = false;
     R.steam = []; for (let i = 0; i < 9; i++) { const m = new THREE.MeshBasicMaterial({ map: R.puff, transparent: true, depthWrite: false, opacity: 0, color: 0xdfe8ea }); const s = dinerMesh(new THREE.PlaneGeometry(0.9, 0.9), m, RF, 0.2 + (i % 3 - 1) * 0.5, 1.8, BZ + 0.6 + Math.floor(i / 3) * 0.55, 0, false); s.visible = false; R.steam.push({ mesh: s, mat: m, ph: i * 0.7, x0: s.position.clone() }); } }
   // the room's anchors and the inside test
   M.inside9 = obbOf(RF, -hw, hw, -D, 0); M.pos.room9 = RF.P(1.15, 0, 0.9);
@@ -131,21 +133,21 @@ function updateMotel(dt) {
     M.doorAng = lerp(M.doorAng, want, 1 - Math.exp(-dt * (want > 0 ? 5 : 2.5))); M.door.rotation.y = M.F.ry + M.doorAng; }
   // ---- Room 9
   if (R) {
-    const near = ME.distanceTo(R.doorPos), shut = room9Shut(), want = shut ? 0 : near < 3.2 ? -1.55 : -0.34; if (shut) R.doorAng = 0;
+    const near = ME.distanceTo(R.doorPos), shut = room9Shut(), want = shut ? 0 : M.hold9 ?? (near < 3.2 ? -1.55 : -0.34); if (shut) R.doorAng = 0;
     R.doorAng = lerp(R.doorAng, want, 1 - Math.exp(-dt * (want < -1 ? 2.2 : 0.9))); R.door.rotation.y = R.F.ry + R.doorAng;
     // the porch light over this door: it dies, and comes back, on its own time
     const pOn = lamps > 0.3 && isOnHours(h, [17.4, 30.9]) ? 1 : 0, ph = t * 0.37; let f = 1;
     const dead = (ph % 1) > 0.78 && (ph % 1) < 0.9, stut = Math.sin(t * 29) * Math.sin(t * 4.3) > 0.6; if (dead) f = Math.sin(t * 53) > 0.55 ? 0.6 : 0; else if (stut) f = 0.1;
     R.bulbMat.emissiveIntensity = pOn * f * 2.6; R.porch.level = pOn * f;
     // lamp, TV, the clock radio's red digits and the bathroom light never go off: nobody has been in to switch them
-    R.lamp.level = 1; R.bathA.level = 1; if (DRIFT.nine) DRIFT.nine.night = 0.8 + 0.25 * Math.sin(t * 13) * Math.sin(t * 3.1) + 0.15 * Math.sin(t * 29); R.tvA.level = 0.8 + 0.2 * Math.sin(t * 9); R.tvMat.emissiveIntensity = 0.7 + 0.5 * Math.sin(t * 13) * Math.sin(t * 3.1); R.snowTex.offset.set(Math.random(), Math.random());
+    const dim = M.dim ?? 1; R.lamp.level = dim; R.bathA.level = 1; if (DRIFT.nine) DRIFT.nine.level = dim; if (DRIFT.nine) DRIFT.nine.night = 0.8 + 0.25 * Math.sin(t * 13) * Math.sin(t * 3.1) + 0.15 * Math.sin(t * 29); R.tvA.level = 0.8 + 0.2 * Math.sin(t * 9); R.tvMat.emissiveIntensity = 0.7 + 0.5 * Math.sin(t * 13) * Math.sin(t * 3.1); R.snowTex.offset.set(Math.random(), Math.random());
     R.clockMat.emissiveIntensity = Math.sin(t * Math.PI) > 0 ? 1.6 : 0.25;
     // the shower: runs by itself at a quarter past seven and at three in the morning
-    const SH = M.shower, wantOn = SH.force != null ? SH.force : (isOnHours(h, [19.05, 19.6]) || isOnHours(h, [3.0, 3.25])) ? 1 : 0;
+    const SH = M.shower, wantOn = SH.force != null ? SH.force : room9Shut() ? 0 : (isOnHours(h, [19.05, 19.6]) || isOnHours(h, [3.0, 3.25])) ? 1 : 0;
     SH.on = lerp(SH.on, wantOn, 1 - Math.exp(-dt * 1.4)); SH.steam = lerp(SH.steam, wantOn, 1 - Math.exp(-dt * 0.25));
     R.water.visible = SH.on > 0.05; R.waterMat.opacity = SH.on * 0.55; R.rainTex.offset.y -= dt * 2.6; R.rainTex.offset.x += dt * 0.07;
-    R.fogMat.opacity = 0.62 + 0.3 * SH.steam;
-    for (const s of R.steam) { const k = (t * 0.12 + s.ph) % 1; s.mesh.visible = SH.steam > 0.03; s.mat.opacity = SH.steam * 0.16 * Math.sin(k * Math.PI); s.mesh.position.y = 1.2 + k * 1.2; s.mesh.rotation.z = s.ph + t * 0.05; s.mesh.scale.setScalar(0.8 + k * 1.0); }
+    glassStep(dt); R.fogMat.opacity = (0.62 + 0.3 * SH.steam) * GLASS.k;
+    for (const s of R.steam) { const k = (t * 0.12 + s.ph) % 1; s.mesh.visible = SH.steam > 0.03; s.mat.opacity = SH.steam * 0.16 * Math.sin(k * Math.PI) * (SH.steam > 0.03 ? 0.25 + 0.75 * smooth(0.35, 1.3, s.mesh.getWorldPosition(_b9v).distanceTo(camera.position)) : 1); s.mesh.position.y = 1.2 + k * 1.2; s.mesh.rotation.z = s.ph + t * 0.05; s.mesh.scale.setScalar(0.8 + k * 1.0); }
     // the sound of it, through the wall
     if (audioOn() && !M.audioFail) try {
       if (!M.showerNode || M.showerNode.context !== AUDIO.ctx) { const src = tsNoise(AUDIO.ctx, 3.0), g = gn(0); src.loop = true; chain(src, bq('bandpass', 3400, 0.5), bq('lowpass', 7600), g, AUDIO.master); src.start(); M.showerNode = g; }

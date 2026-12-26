@@ -8,7 +8,7 @@ const P2S = { sat: false, acting: false, folk: {}, june: null, wade: null, tall:
 const dn = (x, y, z) => DINER.F.P(x, y, z), dnAt = (x, y, z) => () => DINER.F.P(x, y, z), OUT_Y = Math.PI / 2, IN_Y = -Math.PI / 2;   // OUT_Y: facing the lot, IN_Y: facing the counter
 const STOOL = [-1.76, -7.98], NEXT_ = [-0.52, -7.98], TOPY = 1.084;   // his stool, the sheriff's, the counter
 const inDiner = (p = ME) => { const I = DINER.inside; return !!I && p.x > I.x0 && p.x < I.x1 && p.z > I.z0 && p.z < I.z1 && Math.abs(p.y - DINER.floorY - 1.3) < 2; };
-function room9Shut() { return STORY.on && !GAME.have.nine && !storyPast('P2'); }   // while the story runs, Room 9 stays locked until June's key
+function room9Shut() { return STORY.on && !storyPast('P3') && (!GAME.have.nine && !storyPast('P2') || !(storyIs('P3') && GAME.story.picks.r9)); }   // while the story runs, Room 9 stays locked until June's key turns in it (P3)
 
 // ---------------------------------------------------------------- the things on the counter
 function dinerProps(mk, turn, box, all, c) {   // from handyProps

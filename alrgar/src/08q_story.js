@@ -23,6 +23,7 @@ const STORY = { on: false, m: -1, part: 0, who: 'wade', run: [], wait: 0, hold: 
 const MISSIONS = [];
 function newStory() { return { at: -1, part: 0, done: 0, picks: {} }; }   // at: the mission that is on, -1: none. done: how many are behind him. picks: what he answered
 const missionNow = () => (STORY.on ? MISSIONS[STORY.m] : null), storyPast = (id) => GAME.story.done > MISSIONS.findIndex((m) => m.id === id);
+function storyIs(id) { return STORY.on && MISSIONS[STORY.m]?.id === id; }
 const storyOnly = () => STORY.on && STORY.who !== 'wade';   // somebody else is being played: no Ledger, no guns, only what the mission offers
 
 // ---------------------------------------------------------------- beginning, going on, leaving

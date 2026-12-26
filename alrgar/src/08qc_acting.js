@@ -6,11 +6,12 @@
 //   handTo(p, 1 or -1, 'mug', sec, arc)     the left (1) or right hand goes from what it does to that, over an arc so many metres high. '' lets the arm hang
 //   HOLDS[name](p, K, s, S)                 where that is, in his own space: { g: grip, e: which way the elbow points, c: how closed the hand is }. p.ac.at[name]: the place in the world it means (Vector3 or function)
 //   walkAlong(p, [[x, z], …], speed, then)  with real steps; storyStep moves him (wayGo)
+//   smokes(p, ±1)                           somebody with a cigarette in that hand, a drag every quarter of a minute; p.smk.wait = true keeps the hand down (they are talking)
 //   An elbow that would go through the counter (p.ac.desk: height, how far ahead its edge is) is lifted onto it; { edge: false } leaves that out
 //   heldM(p, row, s, 'cup')                 the matrix of what sits in that hand; thing(id, name, matrix) lays something down in the scene until thing(id)
 //   eyesOn(p)                               a function for gaze: into his eyes, wherever they are by now
 // =====================================================================================
-const ACV = { sit: 0, lean: 0, side: 0, turn: 0, look: 0, nod: 0, tilt: 0, shift: 0, sip: 0, pour: 0, bite: 0, lift: 0, up: 0 }, _acA = new THREE.Vector3(), _acM = new THREE.Matrix4(), _acN = new THREE.Matrix4(), _acQ = new THREE.Quaternion(), _acS = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
+const ACV = { sit: 0, lean: 0, side: 0, turn: 0, look: 0, nod: 0, tilt: 0, shift: 0, sip: 0, pour: 0, bite: 0, lift: 0, up: 0, drag: 0 }, _acA = new THREE.Vector3(), _acM = new THREE.Matrix4(), _acN = new THREE.Matrix4(), _acQ = new THREE.Quaternion(), _acS = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
 const sizeOf = (p) => p.scale * (p.kscale || 1);
 function acts(p, o = {}) { const v = { ...ACV }; for (const k in o) if (k in v) v[k] = o[k]; p.ac = { v, m: {}, h: [{ to: '', t: 1, sec: 1 }, { to: '', t: 1, sec: 1 }], at: o.at || {}, seat: o.seat ?? 0.45, rail: o.rail ?? 0, edge: o.edge, desk: o.desk || [0.77, 0.4], foot: o.foot ?? 0.5 }; p.pose = actPose; p.dg = p.g = null; return p; }
 function actTo(p, to, sec = 0.6) { const A = p.ac; for (const k in to) { if (sec > 0) A.m[k] = [A.v[k], to[k], 0, sec]; else { A.v[k] = to[k]; delete A.m[k]; } } }
@@ -31,6 +32,13 @@ const HOLDS = {
   hat: (p, K, s) => { const e = K.head, a = headAt(p, K, 0.13 * s, e.brow + 0.012, e.cz + e.hd * 1.02); return { g: gripAt(K, s, PHTIP, GRIP.tips, GRIP.up, a, headV(p, [-0.62 * s, 0.1, -0.78]), headV(p, [-0.3 * s, 0.93, 0.2])), e: [0.95 * s, -0.35, 0.2], c: 0.7 }; },
   fork: (p, K, s) => { const b = p.ac.v.bite, a = inHis(p, p.ac.at.fork), m = LIPS(K), l = headAt(p, K, 0.012 * s, m[1], m[2] + 0.012), k = b, P = a.map((q, i) => lerp(q, l[i], k)), U0 = [0.36 * s, 0.86, -0.36], U1 = [0.52 * s, -0.16, 0.84], U = U0.map((q, i) => lerp(q, U1[i], k)), n = Math.hypot(...U), up = U.map((q) => q / n), h = P.map((q, i) => q + up[i] * 0.118); h[2] += 0.05 * Math.sin(Math.PI * k); const T = [lerp(-0.5 * s, -0.5 * s, k), lerp(-0.62, 0.72, k), lerp(0.6, -0.48, k)]; p.ac.tine = up; return { g: gripAt(K, s, GRIP.cig, GRIP.cigD, GRIP.tips, h, up, T), e: [0.85 * s, -0.7, -0.2], c: 0.55 }; },
   stalk: (p, K, s) => { const b = p.ac.v.bite, a = inHis(p, p.ac.at.stalk), m = LIPS(K), l = headAt(p, K, 0.004 * s, m[1] - 0.004, m[2] + 0.004), P = a.map((q, i) => lerp(q, l[i], b)), U = [lerp(0.5, 0.42, b) * s, lerp(-0.1, -0.42, b), lerp(-0.6, 0.8, b)], n = Math.hypot(...U), up = U.map((q) => q / n), h = P.map((q, i) => q + up[i] * 0.085); return { g: gripAt(K, s, GRIP.cig, GRIP.cigD, GRIP.tips, h, up, [-0.55 * s, lerp(-0.5, 0.6, b), lerp(0.55, -0.35, b)]), e: [0.85 * s, -0.7, -0.2], c: 0.6 }; },
+  cig: (p, K, s) => {   // low beside her, or with `drag` at her lips
+    const u = K.h / 1.75, g = K.girth, k = p.ac.v.drag, q = p.ac.at.cig, a = q ? inHis(p, q) : fOn(K.J, 2, 0.225 * u * s, g.waistY + 0.2 * u, g.bellyZ + 0.17 * u).slice(), A = gripAt(K, s, GRIP.cig, GRIP.cigD, GRIP.tips, a, [-0.05 * s, 0.35, 0.93], [-0.55 * s, 0.75, 0.2]); if (k < 0.002) return { g: A, e: [0.7 * s, -0.9, -0.3], c: 0.5 };
+    const m = LIPS(K), B = gripAt(K, s, GRIP.cig, GRIP.cigD, GRIP.tips, headAt(p, K, m[0] * s, m[1], m[2]), headV(p, [-0.08 * s, -0.12, 0.99]), headV(p, [-0.5 * s, 0.86, 0.08])), z = 0.05 * Math.sin(Math.PI * k); return { g: { q: A.q.slerp(B.q, k), x: lerp(A.x, B.x, k), y: lerp(A.y, B.y, k), z: lerp(A.z, B.z, k) + z }, e: [0.8 * s, -0.85, -0.25], c: 0.5 }; },
+  knock: (p, K, s) => { const a = inHis(p, p.ac.at.knock), b = 0.09 * p.ac.v.lift; return { g: gripAt(K, s, [-0.036, -0.112, 0.036], GRIP.out, GRIP.curl, [a[0] - b * s, a[1], a[2] - b * 0.3], [0.86 * s, 0.22, 0.44], [0.1 * s, -0.95, 0.24]), e: [0.75 * s, -0.75, -0.35], c: 1 }; },   // knuckles against a door at her side
+  carry: (p, K, s) => { const u = K.h / 1.75, a = fOn(K.J, 2, -0.045 * s, K.girth.waistY + 0.07 * u, K.girth.bellyZ + 0.17 * u).slice(); return { g: gripAt(K, s, [0, 0, 0], GRIP.out, GRIP.curl, a, [-0.93 * s, 0.08, 0.3], [0.06 * s, 1, 0.02]), e: [0.9 * s, -0.6, -0.35], c: 0.25 }; },   // the forearm across her belly, palm up, under a pile of something
+  palm: (p, K, s) => ({ g: palmOn(K, s, inHis(p, p.ac.at.palm)), e: [0.8 * s, -0.5, -0.2], c: 0.15 }),
+  show: (p, K, s) => { const u = K.h / 1.75, a = fOn(K.J, 2, 0.2 * u * s, K.girth.chestY - 0.06 * u, K.girth.bellyZ + 0.3 * u).slice(); return { g: gripAt(K, s, GRIP.cig, GRIP.cigD, GRIP.tips, a, [-0.35 * s, 0.9, 0.2], [-0.5 * s, 0.1, 0.85]), e: [0.75 * s, -0.8, -0.3], c: 0.8 }; },   // holding up something small
   lap: (p, K, s, S) => { const u = K.h / 1.75; return { g: gripAt(K, s, [0, 0, 0], GRIP.out, GRIP.curl, [0.13 * s * u, _fP[1] + 0.105 * u, _fP[2] + K.thigh * 0.62], [-0.2 * s, -0.2, 0.95], [-0.3 * s, -0.9, -0.2]), e: [0.95 * s, -0.2, -0.8], c: 0.3 }; },
 };
 function actPose(p, K, t) {
@@ -48,6 +56,17 @@ function actPose(p, K, t) {
     FOLK.hold[s > 0 ? 0 : 1] = lerp(F ? F.c : 0, B ? B.c : 0, q);
     h.now = { g: { q: a.q.clone().slerp(b.q, k), x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) }, e: [0, 1, 2].map((i) => lerp(e0[i], e1[i], k)), c: FOLK.hold[s > 0 ? 0 : 1] };
   }
+}
+// ---------------------------------------------------------------- somebody who is never without one
+function smokes(p, s, every = 13) {
+  const q = p.smk = { t: 2 + 5 * (p.seedA || 0.5), n: 0, glow: 0.12, wait: false, s }, pose = p.pose; handTo(p, s, 'cig', 0); p.pose = (o, K, t) => { smokeOn(p, q, every, Math.min(FOLK.dt || 0.016, 0.1)); pose(o, K, t); };
+  p.after = (row) => { const h = p.ac?.h[s > 0 ? 0 : 1]; if (!h || h.to !== 'cig' && !(h.from && h.t < h.sec)) return; if (p.lod > 0) return; const m = heldM(p, row, s, 'cig'); FOLK.prop('cig', m); ember((q.tip || (q.tip = new THREE.Vector3())).set(0, 0, 0.076).applyMatrix4(m), q.glow); };
+}
+function smokeOn(p, q, every, dt) {
+  const near = p.lod === 0 && ME.distanceToSquared(p.pos) < 90; q.t -= dt; const at = (n, t, f) => { if (q.n === n && q.t < t) { q.n++; f(); } };
+  if (q.wait && q.n === 0) q.t = Math.max(q.t, 0.35); at(0, 0, () => actTo(p, { drag: 1 }, 0.95)); at(1, -1.0, () => { if (near) storySound('drag', eyesOnV(p), 1); }); if (q.n === 2) q.glow = Math.min(1, q.glow + dt * 1.6); else q.glow += (0.12 - q.glow) * Math.min(1, dt * 2.2); at(2, -1.9, () => actTo(p, { drag: 0 }, 1.05)); at(3, -2.9, () => { q.out = 1.15; if (near) storySound('blow', eyesOnV(p), 1); }); at(4, -4.4, () => { q.n = 0; q.t = every * (0.75 + 0.5 * Math.random()); });
+  if (q.out > 0) { q.out -= dt; if (near && (q.puff = (q.puff || 0) - dt) < 0 && p.headM) { q.puff = 0.08; const K = FOLK.kinds[p.kind], m = LIPS(K), a = _acA.set(0, m[1], m[2] + 0.01).applyMatrix4(p.headM), x = a.x, y = a.y, z = a.z, d = a.set(-0.12, -0.1, 0.98).transformDirection(p.headM), v = 0.6 + 0.25 * Math.random(); airPuff(x, y, z, d.x * v, d.y * v, d.z * v, 0.07, 2.8, 0.2); } }
+  if (near && q.tip && (q.wisp = (q.wisp || 0) - dt) < 0) { q.wisp = 0.16; airPuff(q.tip.x, q.tip.y + 0.004, q.tip.z, 0.03 * (Math.random() - 0.5), 0.17, 0.03 * (Math.random() - 0.5), 0.013, 2.4, 0.13); }
 }
 // ---------------------------------------------------------------- what they hold, and what lies about
 function boneM(row, b, out) { const D = FOLK.data, o = row * FOLK.W * 4 + b * 12; return out.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); }

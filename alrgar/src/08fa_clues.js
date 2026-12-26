@@ -8,16 +8,17 @@ const _lE = new THREE.Euler(), _lV = new THREE.Vector3(), _lQ = new THREE.Quater
 function clueAt(list, id) { const c = list.find((k) => k.id === id); return c && c.pos; }
 const lookIn = (F, p, q, fov = 42) => () => [F.P(...p), F.P(...q), fov];
 const nearestOf = (list, max) => { let b = null, bd = max * max; for (const e of list) { const q = e[0], d = (q.x - ME.x) ** 2 + (q.z - ME.z) ** 2 + ((q.y - ME.y) * 0.7) ** 2; if (d < bd) { bd = d; b = e; } } return b; };
+const _b9 = new THREE.Matrix4(), _b9v = new THREE.Vector3(); function inBath9(p) { const R = MOTEL.R9; return !!R && MOTEL.in9 && _b9v.copy(p).applyMatrix4(_b9.copy(R.F.m).invert()).z < -4.85; }   // beyond the wall with the board
 function buildClues() {
   const A = (id, o) => { CLUES[id] = { id, r: 1.6, label: 'Look', ...o }; }, R9 = MOTEL.R9.F, CF = CABIN.F, DF = DINER.F, m = (id) => clueAt(MOTEL.clues, id);
   // ---- Room 9
   A('salt', { at: m('salt'), look: lookIn(R9, [-0.55, 1.5, -0.68], [-0.74, 0.98, -0.07]), label: 'Look at the window', dim: 1 });
-  A('cork', { at: m('cork'), r: 1.9, look: lookIn(R9, [-1.12, 1.54, -3.42], [-1.2, 1.515, -5], 44), label: 'Look at the board' });
+  A('cork', { on: () => !inBath9(ME), at: m('cork'), r: 1.9, look: lookIn(R9, [-1.12, 1.54, -3.42], [-1.2, 1.515, -5], 44), label: 'Look at the board' });
   A('tape', { on: () => !GAME.took.tape, at: m('cassette'), look: lookIn(R9, [1.56, 1.02, -4.28], [1.84, 0.64, -4.53], 36), ev: -1.3, label: 'Look at the tape' });
   A('page', { at: m('page'), look: lookIn(R9, [1.52, 1.1, -4.4], [1.808, 0.6, -4.409], 34), ev: -1.7, label: 'Read the note' });
   A('key', { on: () => !GAME.took.key, at: m('tag'), look: lookIn(R9, [1.52, 1.66, -1.28], [2.1, 1.61, -1.35], 36), label: 'Look at the key' });
   A('book', { at: m('notebook'), look: lookIn(R9, [-0.42, 1.36, -1.92], [-0.72, 0.74, -1.38], 44), label: 'Look at his notes' });
-  A('mirror', { at: m('mirror'), look: lookIn(R9, [0.32, 1.62, -5.3], [0.2, 1.56, -6.4], 46), label: 'Look at the mirror' });
+  A('mirror', { on: () => !storyIs('P3') || !!GAME.seen.mirror, at: m('mirror'), look: lookIn(R9, [0.32, 1.62, -5.3], [0.2, 1.56, -6.4], 46), label: 'Look at the mirror' });
   { const T = MOTEL.truck, P = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(T.m); A('truck', { at: T.tail, r: 2.2, look: () => [P(0.42, 1.42, -4.1), P(-0.05, 0.86, -2.6), 42], label: 'Look at the tailgate', dim: 1 }); }
   // ---- the diner
   A('booth', { at: DF.P(1.6, 0.9, -1.1), r: 1.8, look: lookIn(DF, [0.86, 1.58, -0.28], [1.6, 0.78, -1.1], 44), label: 'Look at booth six' });
@@ -54,7 +55,7 @@ function lookAt(id) {
 function lookDone() { const L = LOOKC; if (!L.on || L.t < 0.5) return; if (L.card === 1 && noteHurry()) return; L.on = false; HERO.locked = false; document.body.classList.remove('look'); $('lookTap').classList.add('hidden'); $('lookHint').classList.remove('on'); if (L.card) { noteAway(); L.card = 0; ledgerHint(); saveGame(); } }
 function lookBack() { const L = LOOKC; if (!L.kept) return; L.kept = false; camera.position.copy(L.p); camera.quaternion.copy(L.q); if (camera.fov !== L.fov) { camera.fov = L.fov; camera.updateProjectionMatrix(); } }   // before anything moves: the camera as it was over his shoulder
 function lookOver(dt) {   // after everything has moved: from there to the thing itself
-  const L = LOOKC; if (!L.on && L.k <= 0) { L.dim = 0; return; } L.t += dt; if (L.on && !L.page && L.t > 1.3 && TAKES[L.id] && !GAME.took[L.id]) takeThing(L.id);   // a save from before it could be taken
+  const L = LOOKC; if (!L.on && L.k <= 0) { L.dim = 0; return; } L.t += dt; if (L.on && !L.page && L.t > 1.3 && TAKES[L.id] && !GAME.took[L.id] && !leftThere(L.id)) takeThing(L.id);   // a save from before it could be taken
   L.k = clamp(L.k + (L.on ? dt / 1.15 : -dt / 0.75), 0, 1); if (L.k <= 0) { L.dim = 0; return; } if (L.on && L.page && !L.card && L.t > 1.7) { L.card = 1; if (writePage(L.id)) nerveShock(SCARES[L.id] || 0); noteShow(L.id); }
   if (L.card) noteStep(dt);
   const e = L.k * L.k * L.k * (L.k * (L.k * 6 - 15) + 10), t = U.time.value; L.p.copy(camera.position); L.q.copy(camera.quaternion); L.fov = camera.fov; L.kept = true; camera.position.lerp(L.tp, e); camera.quaternion.slerp(L.tq, e);

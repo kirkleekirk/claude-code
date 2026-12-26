@@ -7,7 +7,7 @@
 //   talkStop() ends it at once. TALK.who is who is speaking right now. A line without a recording still shows its subtitle for as long as it takes to say.
 // =====================================================================================
 const TALK = { L: null, i: 0, t: 0, id: null, who: null, at: {}, ask: null, sel: 0, bufs: new Map(), node: null, pan: null, vol: null, far: 1, end: null };
-const TALKERS = { wade: 'Wade', tapewade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman', june: 'June', rook: 'Rook', gus: 'Gus', lorraine: 'Lorraine', molly: 'Molly', dale: 'Dale Pruitt', arne: 'Arne', lois: 'Lois Finch', harold: 'Harold', lyle: 'Lyle', curtis: 'Curtis', lottie: 'Lottie', brenda: 'Brenda', celery: 'Man in the sweater', man: 'Man', oldtimer: 'Old man', lady: 'Woman', gran: 'Old woman' };
+const TALKERS = { wade: 'Wade', tapewade: 'Wade', eli: 'Deputy Haskett', tallman: 'Sheriff Tallman', june: 'June', rook: 'Rook', gus: 'Gus', lorraine: 'Lorraine', constance: 'Constance Ashgrove', caller: 'Caller', mollytape: '', mollyhush: '', molly: 'Molly', dale: 'Dale Pruitt', arne: 'Arne', lois: 'Lois Finch', harold: 'Harold', lyle: 'Lyle', curtis: 'Curtis', lottie: 'Lottie', brenda: 'Brenda', celery: 'Man in the sweater', man: 'Man', oldtimer: 'Old man', lady: 'Woman', gran: 'Old woman' };
 const talkLen = (id) => RADIO_TIMES[id]?.[0] ?? Math.max(1.1, (LINES[id]?.[1].length ?? 20) / 14.5);
 function talk(steps, o = {}) { if (TALK.L) talkStop(); const T = TALK; T.L = steps.slice(); T.i = -1; T.t = o.wait || 0; T.at = o.at || {}; T.end = o.end || null; T.face = null; for (const s of steps) { const id = Array.isArray(s) ? s[0] : s; if (typeof id === 'string') { lineReady(id); break; } } return true; }
 function talkStop(over = false) {   // over: it came to its end by itself
@@ -57,6 +57,6 @@ function holdStart(a, by = 'key') { if (HANDY.kind) return false; if (GUN.id || 
 const holdDown = (by) => (by === 'key' ? CAM.keys.KeyE : by === 'pad' ? PAD.was[2] : by === 'touch' ? HOLD.finger : true);
 function holdEnd(done = false) { const H = HOLD, a = H.a; if (!a) return; if (a.stand) HERO.goal = null; H.a = null; $('use').classList.remove('held'); $('use').style.setProperty('--k', 0); if (done) a.run(); else a.stop?.(); }
 function holdStep(dt) {
-  const H = HOLD, a = H.a; workStep(dt); if (!a) return; if (HERO.goal) H.p = [ME.x, ME.z]; if (!holdDown(H.by) || HERO.locked || MENU.on || (USE.a !== a && !TEST_MODE) || Math.hypot(ME.x - H.p[0], ME.z - H.p[1]) > 0.5) return holdEnd();
+  const H = HOLD, a = H.a; workStep(dt); if (!a) return; if (HERO.goal) H.p = [ME.x, ME.z]; if (!holdDown(H.by) || HERO.locked || MENU.on || (USE.a !== a && !TEST_MODE && H.by !== 'auto') || Math.hypot(ME.x - H.p[0], ME.z - H.p[1]) > 0.5) return holdEnd();
   if (HERO.goal) return; const sec = typeof a.hold === 'function' ? a.hold() : a.hold; H.t += dt; H.k = a.prog ? a.prog() : Math.min(1, H.t / sec); $('use').style.setProperty('--k', H.k.toFixed(3)); a.during?.(H.k, dt); if (a.prog ? H.k >= 1 || H.t > 14 : H.t >= sec) holdEnd(true);
 }
