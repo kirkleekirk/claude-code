@@ -33,7 +33,7 @@ function saveButtons() {
   const go = $('enter'), again = $('again'), roam = $('roam'), fresh = () => { go.textContent = 'Begin'; $('savedAt').classList.add('hidden'); again.classList.add('hidden'); roam.classList.remove('hidden'); GAME.story.at = 0; roam.onclick = () => { GAME.story.at = -1; go.click(); }; }, d = SAVE.found = findSave(); if (!d) return fresh(); go.textContent = 'Continue'; const n = Object.keys(d.game.seen).length;
   const el = $('savedAt'); el.textContent = `${dateLine(d.game.day, true)}, ${fmtHour(d.place?.hour ?? 17.6)}  ·  ${n} page${n === 1 ? '' : 's'} in the Ledger`; el.classList.remove('hidden'); again.classList.remove('hidden');
   const yet = !(d.game.story && (d.game.story.at >= 0 || d.game.story.done > 0)), word = yet ? 'Begin the story' : 'Start over'; again.textContent = word;   // a save from before there was a story to begin
-  let sure = 0; again.onclick = () => { if (!sure) { again.textContent = 'Really? The Ledger will be empty.'; again.classList.add('sure'); sure = setTimeout(() => { sure = 0; again.textContent = word; again.classList.remove('sure'); }, 5000); return; } clearTimeout(sure); dropSave(); SAVE.found = null; fresh(); if (yet) go.click(); };
+  let sure = 0; again.onclick = () => { if (!sure) { again.textContent = 'Really? The Ledger will be empty.'; again.classList.add('sure'); sure = setTimeout(() => { sure = 0; again.textContent = word; again.classList.remove('sure'); }, 9000); return; } clearTimeout(sure); dropSave(); SAVE.found = null; fresh(); if (yet) go.click(); };
 }
 
 // ---------------------------------------------------------------- a bed: the way to the next morning, or to the night
