@@ -228,7 +228,7 @@ function drawFolk(p, t, d2) {
   if (p.mode === 'flash') drawTorch(tubeIn(K, -1, bm(10), 0.095), p.lamp ? p.lamp.level : 0);
   if (p.mode === 'fish') FOLK.prop('rod', tubeIn(K, -1, bm(10), 0.07));
   if (d2 < 1600 && p.mode !== 'sit' && !p.drive && !p.ghost) { const f = 1 - smooth(900, 1600, d2), y = p.pos.y; shadeSlope(p.pos.x, p.pos.z, y); layShade(p.pos.x, y, p.pos.z, p.yaw, 1.05 * s, 0.9 * s, 0.6 * f); if (d2 < 400) for (const b of [13, 16]) { at(b, J[b * 3], J[b * 3 + 1], J[b * 3 + 2] + 0.05, _V); const up = Math.max(0, _V.y - y - K.ankle * s - 0.01); layShade(_V.x, y - (_shN.x * (_V.x - p.pos.x) + _shN.z * (_V.z - p.pos.z)) / _shN.y, _V.z, p.yaw, 0.24 * s, 0.46 * s, 0.82 * f * clamp(1 - up * 7, 0, 1)); } }
-  if (p.dogRef) at(7, K.ends[0][0], K.ends[0][1] + 0.05, K.ends[0][2], p.hand || (p.hand = new THREE.Vector3())); if (p.ac) p.headM = boneM(row, 4, p.headM || new THREE.Matrix4()); p.after?.(row, t);   // what somebody holds is drawn once his bones are known
+  if (p.dogRef) at(7, K.J[21] + GRIP.tube[0] * K.h / 1.75, K.J[22] + GRIP.tube[1] * K.h / 1.75, K.J[23] + GRIP.tube[2] * K.h / 1.75, p.hand || (p.hand = new THREE.Vector3())); if (p.ac) p.headM = boneM(row, 4, p.headM || new THREE.Matrix4()); p.after?.(row, t);   // what somebody holds is drawn once his bones are known
 }
 function folkBegin() { FOLK.used = 0; FOLK.now = U.time.value; if (FOLK.sling) FOLK.sling.visible = false; for (const k in FOLK.kinds) { const n = FOLK.kinds[k].n; n[0] = n[1] = n[2] = 0; } for (const k in FOLK.hats) for (const H of FOLK.hats[k]) H.count = 0; for (const k in FOLK.props) FOLK.props[k].count = 0; }
 function folkEnd() {

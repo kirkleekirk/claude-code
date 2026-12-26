@@ -76,13 +76,14 @@ const HANDS = {
 function fgPlaces(K) {   // from buildFolk: where things lie in a hand, taken from its shapes
   const P = (f, n) => fgPts(K, f, handOf(K, n), f * 4).map((q) => q.slice()), sub = (a, b) => fgNorm([a[0] - b[0], a[1] - b[1], a[2] - b[2]]), a = P(1, 'cig'), b = P(2, 'cig'), d = sub(a[3], a[1]), mid = (k) => [0, 1, 2].map((i) => ((a[2][i] * k + a[3][i] * (1 - k)) + (b[2][i] * k + b[3][i] * (1 - k))) / 2);
   Object.assign(GRIP.cig, mid(0.75)); const l = Math.hypot(d[0], d[1]); { const c = Math.cos(0.34) / l, n = Math.sin(0.34) / l; GRIP.cigD.splice(0, 3, -d[1] * c - d[0] * n, d[0] * c - d[1] * n, 0); } GRIP.tips.splice(0, 3, d[0] / l, d[1] / l, 0); const p = P(1, 'point'); Object.assign(PHTIP, p[3]); Object.assign(PHDIR, sub(p[3], p[2])); const t = P(2, 'tips'); Object.assign(GRIP.end, t[3]);
+  for (const n of ['tube', 'thin', 'thick', 'trigger', 'trigRev', 'rim', 'mug', 'paper', 'can', 'zip', 'coin', 'drum']) handOf(K, n);   // his own while the game loads: each takes a few thousandths of a second
 }
 const handOf = (K, n) => (typeof n === 'string' ? K.hs[n] || (K.hs[n] = HANDS[n](K)) : n);
 function fgHold(K, v, t) { const A = handOf(K, v <= 1 ? 'loose' : 'half'), B = handOf(K, v <= 1 ? 'half' : 'fist'), k = v <= 1 ? v : Math.min(1, v - 1); for (let i = 0; i < 20; i++) t[i] = A[i] + (B[i] - A[i]) * k; }
 function fgBegin(K) { FG.on[0] = FG.on[1] = false; FOLK.K = K; }
 // from gripTo: from shape A to shape B (k), from whatever the hand did to that (w). It opens on the way and closes at the end
 function fgTo(K, i, A, B, k, w) {
-  if (!A && !B) return; const t = FG.t[i], O = handOf(K, 'open'); if (!FG.on[i]) { fgHold(K, 0.3, t); FG.on[i] = true; } A = handOf(K, A || B); B = handOf(K, B || A); const m = smooth(0.35, 0.8, k), gape = A === B ? 0 : 0.6 * Math.sin(Math.PI * clamp(k, 0, 1)), far = smooth(0.12, 0.55, w), near = smooth(0.7, 0.99, w);
+  if (!K || !A && !B) return; const t = FG.t[i], O = handOf(K, 'open'); if (!FG.on[i]) { fgHold(K, 0.3, t); FG.on[i] = true; } A = handOf(K, A || B); B = handOf(K, B || A); const m = smooth(0.35, 0.8, k), gape = A === B ? 0 : 0.6 * Math.sin(Math.PI * clamp(k, 0, 1)), far = smooth(0.12, 0.55, w), near = smooth(0.7, 0.99, w);
   for (let j = 0; j < 20; j++) { let v = A[j] + (B[j] - A[j]) * m; v += (O[j] - v) * gape; const o = v + (O[j] - v) * 0.6; t[j] += (o + (v - o) * near - t[j]) * far; }
 }
 function fgSend(p, K, D, o0, lod) {   // from drawFolk: into this person's row

@@ -5,7 +5,7 @@
 // The flashlight changes hands while a gun is out (GUN.side): in the left it lies along the barrels when he aims; otherwise the gun hangs in his right.
 // =====================================================================================
 function newArms() { return { on: '', has: {}, shell: 'salt', in: [0, 0], n: { salt: 0, iron: 0, buck: 0, rev: 0, flare: 0 }, drum: 0, tube: 0 }; }   // in: what lies in the two barrels; drum: rounds in the revolver; tube: a flare in the flare gun
-const GUN = { id: '', fist: 1.9, spent: [], want: '', k: 0, then: null, aim: 0, low: 0, side: 0, seq: null, i: 0, t: 0, sk: 0, rl: 0, open: 0, kick: 0, kv: 0, flash: 0, cool: 0, trig: 0, auto: 0, left: 0, cut: 0, by: 0, bn: 0, br: 0, bl: 0, hd: 0, far: 14, M: new THREE.Matrix4(), F: new THREE.Matrix4(), muz: new THREE.Vector3(), at: new THREE.Vector3(), lamp: null, on: false, drawn: false, shots: 0 };
+const GUN = { id: '', fist: 1.9, spent: [], want: '', k: 0, then: null, aim: 0, av: 0, rv: 0, lh: 0, lv: 0, pit: 1, slip: [0, 0, 0], low: 0, side: 0, seq: null, i: 0, t: 0, sk: 0, rl: 0, open: 0, kick: 0, kv: 0, flash: 0, cool: 0, trig: 0, auto: 0, left: 0, cut: 0, by: 0, bn: 0, br: 0, bl: 0, hd: 0, far: 14, M: new THREE.Matrix4(), F: new THREE.Matrix4(), muz: new THREE.Vector3(), at: new THREE.Vector3(), lamp: null, on: false, drawn: false, shots: 0 };
 const _gnA = new THREE.Vector3(), _gnB = new THREE.Vector3(), _gnC = new THREE.Vector3(), _gnM = new THREE.Matrix4(), _gnN = new THREE.Matrix4(), _gnW = new THREE.Matrix4(), _gnQ = new THREE.Quaternion(), _gnK = new THREE.Color();
 const gunFree = () => CAM.mode === 'walk' && !TITLE.on && !DRIVE.on && !DRIVE.act && !LOOKC.on && !LEDG.on;
 const gunOut = () => GUN.id !== '' && GUN.k > 0.98;
@@ -41,9 +41,10 @@ function gunStep(dt) {   // from step(), after he has moved
   if (S.auto > 0 && !S.held) { S.auto -= dt; if (S.auto <= 0) { S.auto = 0; H.aimOn = false; } }
   // ---- loading, one movement after the other
   if (S.seq) { const [w, len] = S.seq[S.i]; S.t += dt; S.sk = clamp(S.t / len, 0, 1); S.open = w === 'open' ? smooth(0.1, 0.9, S.sk) : w === 'shut' ? 1 - smooth(0.25, 0.8, S.sk) : w === 'up' ? 0 : 1; if (S.t >= len) { if (w === 'in1' || w === 'in2') gunPut(); if (w === 'open' && S.shots > 0) { S.shots = 0; gunEject(); } S.t = 0; S.sk = 0; S.i++; if (S.seq[S.i]?.[0] === 'shut') S.snap = true; if (!S.seq[S.i]) { S.seq = null; S.open = 0; } } if (S.snap && w === 'shut' && S.sk > 0.7) { S.snap = false; gunSound('shut', S.id); } }
-  S.rl += ((S.seq && S.seq[S.i][0] !== 'up' ? 1 : 0) - S.rl) * ex(13);
+  const ease = (k, v, to, w) => { const e = Math.exp(-w * dt), x = S[k] - to, j = (S[v] + w * x) * dt; S[v] = (S[v] - w * j) * e; S[k] = to + (x + j) * e; };   // like ex(), but it also starts softly: an arm has weight
+  ease('rl', 'rv', S.seq && S.seq[S.i][0] !== 'up' ? 1 : 0, 23); if (!S.seq && S.rl < 0.002) S.rl = S.rv = 0;
   // ---- where he aims, and whether somebody stands there
-  const aim = S.id && S.want && (!S.seq || S.seq[S.i][0] === 'up') ? H.aim : 0; S.aim = lerp(S.aim, aim, ex(16)); if (S.aim < 0.003) S.aim = 0; gunLook(dt); S.low = lerp(S.low, S.aim > 0 && S.friend ? 1 : 0, ex(S.friend ? 9 : 6));
+  const aim = S.id && S.want && (!S.seq || S.seq[S.i][0] === 'up') ? H.aim : 0; ease('aim', 'av', aim, 32); if (S.aim < 0.003 && aim === 0) S.aim = S.av = 0; ease('lh', 'lv', S.id && S.want && (S.seq && S.seq[S.i][0] !== 'up' || aim > 0.3 && !S.friend) ? 1 : 0, 14); if (S.lh < 0.002) S.lh = 0; gunLook(dt); S.low = lerp(S.low, S.aim > 0 && S.friend ? 1 : 0, ex(S.friend ? 9 : 6));
   // ---- the trigger
   if (S.trig > 0 && gunOut() && !S.seq && S.cool <= 0) { if (S.id === 'blade') { S.trig = 0; S.cool = 0.62; S.cut = 1; S.hit = false; gunSound('swing'); } else if (H.aim > 0.86 && S.aim > 0.8) { if (S.friend) S.trig = 0; else if (gunRounds(S.id) > 0) { S.trig = 0; gunFire(); } else { S.trig = 0; S.cool = 0.3; gunSound('click'); gunReload(); } } }
   // ---- the blow against his shoulder: a spring

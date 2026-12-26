@@ -74,7 +74,7 @@ function smokeOn(p, q, every, dt) {
 // ---------------------------------------------------------------- what they hold, and what lies about
 function boneM(row, b, out) { const D = FOLK.data, o = row * FOLK.W * 4 + b * 12; return out.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); }
 function heldM(p, row, s, how, out = _acM) {   // cup: something standing in the fist, its foot below. cig: something thin between the fingers, its far end the way the back of the hand looks. tube: through the fist
-  const K = FOLK.kinds[p.kind], u = K.h / 1.75, h = s > 0 ? 7 : 10, j = h * 3; boneM(row, h, out); if (how === 'tube') return tubeIn(K, s, out, 0); if (how === 'fork') return tubeIn(K, s, out, 0, GRIP.pen, GRIP.penD).multiply(_acN.makeRotationY(Math.PI)); if (how === 'cig') return cigInHand(K, s, out);
+  const K = FOLK.kinds[p.kind], u = K.h / 1.75, h = s > 0 ? 7 : 10, j = h * 3; boneM(row, h, out); if (how === 'tube') return tubeIn(K, s, out, 0); if (how === 'stalk') return tubeIn(K, s, out, 0).multiply(_acN.makeRotationY(Math.PI)); if (how === 'fork') return tubeIn(K, s, out, 0, GRIP.pen, GRIP.penD).multiply(_acN.makeRotationY(Math.PI)); if (how === 'cig') return cigInHand(K, s, out);
   const c = GRIP[how]; return out.multiply(_hdQ.makeBasis(_hdX.set(0, 1, 0), _hdY.set(0, 0, 1), _hdZ.set(1, 0, 0)).setPosition(K.J[j] + c[0] * u * s, K.J[j + 1] + c[1] * u, K.J[j + 2] + c[2] * u)).multiply(_acN.makeRotationY(-s * Math.PI / 2));
 }
 function thing(id, name = null, m = null) { if (!name) delete STORY.things[id]; else STORY.things[id] = { name, m: m.clone() }; }

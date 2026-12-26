@@ -34,7 +34,7 @@ function dinerProps(mk, turn, box, all, c) {   // from handyProps
 function regulars() {
   const F = P2S.folk; if (F.june || !DINER.F) return; const near = (kind, x, z) => PEOPLE.list.find((p) => p.kind === kind && Math.hypot(p.pos.x - dn(x, 0, z).x, p.pos.z - dn(x, 0, z).z) < 1);
   F.june = near('june', -3.2, -10.2); F.logger = near('logger', -8.38, -1.05); F.elder = near('elder', -7.02, -1.05); F.oldman = near('oldman', -2.98, -1.05); F.granny = near('granny', -1.62, -1.05); F.clear = near('clear', -4.24, -7.98);
-  if (F.june) F.june.when = () => !P2S.acting; const q = F.clear; if (q) { acts(q, { sit: 1, seat: 0.8, rail: 0.2, desk: [TOPY, 0.52], lean: 0.12, at: { stalk: dnAt(-4.06, TOPY + 0.13, -8.68) } }); const pose = q.pose; q.pose = (p, K, t) => { celery(p, t); pose(p, K, t); }; q.after = (row) => { if (q.lod === 0) FOLK.prop('stalk', heldM(q, row, -1, 'fork')); }; }
+  if (F.june) F.june.when = () => !P2S.acting; const q = F.clear; if (q) { acts(q, { sit: 1, seat: 0.8, rail: 0.2, desk: [TOPY, 0.52], lean: 0.12, at: { stalk: dnAt(-4.06, TOPY + 0.13, -8.68) } }); const pose = q.pose; q.pose = (p, K, t) => { celery(p, t); pose(p, K, t); }; q.after = (row) => { if (q.lod === 0) FOLK.prop('stalk', heldM(q, row, -1, 'stalk')); }; }
 }
 function celery(p, t) {   // a bite every eleven seconds, and he takes his time with it
   if (p.ac.h[0].to !== 'rest') { handTo(p, 1, 'rest', 0); handTo(p, -1, 'stalk', 0); p.next = t + 2; } const due = t - (p.next ?? 0); p.mood = p.mood || { smile: 0.12, brow: 0, lids: 0.1, mouth: 0 };

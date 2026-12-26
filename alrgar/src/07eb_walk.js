@@ -127,16 +127,17 @@ function poseMix(J, k) {   // from the kept pose (0) to the one in _fR (1): body
     R[o] = x0; R[o + 3] = x1; R[o + 6] = x2; R[o + 1] = y0; R[o + 4] = y1; R[o + 7] = y2; R[o + 2] = x1 * y2 - x2 * y1; R[o + 5] = x2 * y0 - x0 * y2; R[o + 8] = x0 * y1 - x1 * y0; }
   for (let i = 0; i < 3; i++) Q[i] = lerp(_hA[i], Q[i], k); for (let b = 1; b < 15; b++) { if (b > 11 && b < 14) continue; const a = FPAR[b] * 9, q = FPAR[b] * 3, dx = J[b * 3] - J[q], dy = J[b * 3 + 1] - J[q + 1], dz = J[b * 3 + 2] - J[q + 2]; for (let i = 0; i < 3; i++) Q[b * 3 + i] = Q[q + i] + R[a + i * 3] * dx + R[a + i * 3 + 1] * dy + R[a + i * 3 + 2] * dz; }
 }
+const leadHand = (K, at) => { const A = tubeAt(K, 1, at, [0.12, -0.25, 0.96], [0, -0.86, 0.5], 'thin'); gripTo(K.J, 1, A, A, 1, 1, 0.4, -0.2, -1); };   // the loop of the dog's lead in his fist
 function strollPose(p, K, t, g) {   // the upper body of somebody walking or jogging, and the hips
   const J = K.J, u = K.h / 1.75, G = K.girth, ph = g.ph * 6.2832, c = Math.cos(ph), s1 = Math.sin(ph), R = g.run, age = FOLKAGE[p.kind] || 0, A = clamp(0.3 + 0.5 * g.v, 0.35, 1.15) * (1 - 0.35 * age), k = p.seedA || 0, look = p.look || 0, carry = 1, own = 0.85 + 0.3 * ((k * 7.7) % 1), b = Math.sin(t * 1.25 + k * 20) * 0.012;
   if (MOVES.on) {   // recorded walkers above the hips: 07ee_moves.js
     fRot(0, 0.015 + 0.05 * R + 0.02 * age, 0, 0); fRot(1, 0.015 + 0.035 * age, 0, 0); fRot(2, 0.02 + 0.06 * R + 0.045 * age + b, 0, 0); fRot(3, -0.02 - 0.05 * age, look * 0.2, 0); fRot(4, -0.03 - 0.07 * R - 0.06 * age, look * 0.5 + Math.sin(t * 0.37 + k * 9) * 0.13, 0); for (let q = 5; q < 17; q++) fRot(q, 0, 0, 0, true);
     moveStride(movePhase(p, g, FOLK.dt || 0), g.v * own * (1 - 0.3 * age) * 0.87 / (legOf(K) * (p.scale || 1) * (p.kscale || 1)), R); fSolve(J, clamp(MOVES.h[0] * K.leg, -0.035, 0.035), walkHips(g, K) + g.drop, J[2]); moveOn(K);
-    if (p.dogRef) { const q = fOn(J, 0, K.shape.hip + 0.1, J[1] + 0.06, G.hipZ + 0.16); fIK(J, 5, q[0], q[1], q[2], 0.4, -0.2, -1); fFollow(7, 0, 0, 0); } return; }
+    if (p.dogRef) { leadHand(K, fOn(J, 0, K.shape.hip + 0.1, J[1], G.hipZ + 0.2).slice()); } return; }
   fRot(0, lerp(0.02, 0.08, R) + 0.02 * age, -0.085 * A * c, 0.032 * A * s1); fRot(1, 0.015 + 0.035 * age, 0.07 * A * c, -0.03 * A * s1); fRot(2, lerp(0.025, 0.08, R) + 0.045 * age + b, 0.12 * A * c * own, -0.018 * A * s1); fRot(3, -0.02 - 0.05 * age, -0.05 * A * c + look * 0.2, 0); fRot(4, lerp(-0.04, -0.1, R) - 0.06 * age + 0.012 * Math.cos(ph * 2 + 0.6), -0.05 * A * c + look * 0.5 + Math.sin(t * 0.37 + k * 9) * 0.13, 0);
   for (const s of [1, -1]) { const L = s > 0, lag = Math.cos(ph + (L ? 0 : Math.PI) - 0.25), sw = Math.cos(ph + (L ? 0 : Math.PI)); fRot(L ? 5 : 8, (lerp(0.29, 0.5, R) * A * sw * own + 0.05) * carry + 0.02, -0.12 * s, (-0.045 - 0.03 * R) * s, true); fRot(L ? 6 : 9, lerp(-0.24 - 0.27 * A * (0.5 - 0.5 * lag), -1.55 + 0.16 * lag, R), -0.16 * s, 0, true); fRot(L ? 7 : 10, -0.05 + 0.06 * A * lag, 0, 0, true); for (const q of L ? [11, 12, 13] : [14, 15, 16]) fRot(q, 0, 0, 0, true); }
   fSolve(J, 0.02 * A * Math.sin(ph) * (1 - 0.5 * R), walkHips(g, K) + g.drop, J[2]);
-  if (p.dogRef) { const q = fOn(J, 0, G.hipX * 1.25, J[1] + 0.06, G.hipZ + 0.18); fIK(J, 5, q[0], q[1], q[2], 0.4, -0.2, -1); fFollow(7, 0, 0, 0); }
+  if (p.dogRef) { leadHand(K, fOn(J, 0, G.hipX * 1.25, J[1], G.hipZ + 0.22).slice()); }
 }
 function townPose(p, K, t) {
   if (p.mode === 'sit' || !(p.path || p.dg)) { folkPose(p, K, t); return; } if (p.seedA === undefined) folkPose(p, K, t); const g = walkStep(p, K, FOLK.dt), go = g.go;

@@ -83,7 +83,7 @@ function handyPose(K, u) {   // from heroPose, in Wade's own space
     table: () => { const t = tableAt(K); return gripAt(K, 1, GRIP[S.how], GRIP.up, GRIP.out, t, [0, 1, 0], [-0.25, -0.1, 0.96]); },
     hold: () => gripAt(K, 1, GRIP[S.how], GRIP.up, GRIP.out, on(2, 0.085 * u, g.waistY + 0.1 * u, g.bellyZ + 0.2 * u), [0, 1, 0], [-0.45, 0.1, 0.88]),
     sip: () => { const t = 0.36 + 0.32 * (w0 === 'sip' ? k : w0 === 'sipdown' ? 1 : 0), U = [0, Math.cos(t), -Math.sin(t)], h = S.can ? 0.119 : S.item === 'cup' ? 0.097 : 0.092, r = S.can ? 0.026 : 0.0405, l = on(4, 0, m[1] - 0.008, m[2] + 0.004); return gripAt(K, 1, GRIP[S.how], GRIP.up, GRIP.out, [l[0], l[1] - U[1] * h + r * Math.sin(t), l[2] - U[2] * h + r * Math.cos(t)], U, [-0.58, 0.5, 0.6]); },
-    side: () => gripAt(K, 1, GRIP.cig, GRIP.cigD, GRIP.tips, on(2, 0.34 * u, g.waistY + 0.16 * u, g.bellyZ + 0.36 * u), [0.3, -0.2, 0.9], [-0.6, 0.5, 0.4]) };
+    side: () => gripAt(K, 1, GRIP.cig, GRIP.cigD, GRIP.tips, on(2, 0.34 * u, g.waistY + 0.16 * u, g.bellyZ + 0.36 * u), [0.55, 0.62, 0.25], [-0.25, -0.05, 0.95]) };
   const P = HANDY_WAY[w0]; if (!P) return; const [a, b, w] = P, W = w === 0 ? smooth(0, 1, S.k) : w === 1 ? 1 : w === -1 ? 1 - smooth(0, 1, S.k) : Math.sin(Math.PI * S.k) ** 2, A = G[a](), B = b === a ? A : G[b](); S.w = W; if (w0 === 'flick' || w0 === 'strike') { const j = 0.004 * Math.sin(S.jit * 30); A.y += j; if (B !== A) B.y += j; }
   if (b !== a) { const q = Math.sin(Math.PI * k) * 0.05; A.z += q; B.z += q; A.x += q * 0.5; B.x += q * 0.5; } const f = +HANDY_UP.has(a) * (1 - k) + HANDY_UP.has(b) * k; gripTo(J, 1, A, B, k, W, lerp(0.8, 0.5, f), lerp(-0.85, -1, f), lerp(-0.25, 0.1, f));   // with the hand at his face the elbow hangs in front of the ribs
 }
