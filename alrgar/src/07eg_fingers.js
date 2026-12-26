@@ -57,7 +57,7 @@ const HANDS = {
   point: fgSet([0.3, 0.55, 0.55, 0.35], [0.28, 0.3, 0.16, 0], [1.12, 1.3, 0.7, 0], [1.24, 1.36, 0.75, 0], [1.28, 1.3, 0.75, 0]),
   pinchRest: fgSet([0, 0, 0, 0], [0.7, 0.8, 0.4, 0], [0.85, 0.95, 0.5, 0], [0.98, 1.05, 0.55, 0], [1.05, 1.05, 0.55, -0.05]),
   tube: (K) => fgWrap(K, GRIP.tube, GRIP.tubeD, 0.0165), thin: (K) => fgWrap(K, GRIP.tube, GRIP.tubeD, 0.0095), thick: (K) => fgWrap(K, GRIP.tube, GRIP.tubeD, 0.021),
-  rim: (K) => fgWrap(K, GRIP.tube, GRIP.tubeD, 0.0125, { phi: [1.2, 1.7] }), drum: (K) => fgWrap(K, [GRIP.drum[0], GRIP.drum[1], 0], [0, 0, 1], 0.0415),   // the rim of a steering wheel; a fat round box
+  rim: (K) => fgWrap(K, GRIP.tube, GRIP.tubeD, 0.0125, { phi: [1.85, 2.15], z: 0.064 }), drum: (K) => fgWrap(K, [GRIP.drum[0], GRIP.drum[1], 0], [0, 0, 1], 0.0415),   // the rim of a steering wheel; a fat round box
   trigger: (K) => Object.assign(fgWrap(K, GRIP.tube, GRIP.tubeD, 0.018, { from: 2, phi: [2.3, 2.8, 3.3], z: 0.02 }), { 4: 0.45, 5: 0.8, 6: 0.35, 7: 0.1 }),   // a stock, the first finger at the trigger
   trigRev: (K) => { const a = Float32Array.from(handOf(K, 'tube')); a[4] = 0.62; a[5] = 0.8; a[6] = 0.35; a[7] = -0.32; return a; },   // the same on a handgun, where the trigger sits lower
   thumbUp: (K) => { const a = Float32Array.from(handOf(K, 'fist')); a[0] = -0.45; a[1] = -0.3; a[2] = -0.3; a[3] = -0.45; return a; }, claw: fgSet([-0.1, 0.35, 0.6, -0.3], [0.5, 0.8, 0.5, 0.1], [0.5, 0.85, 0.5, 0.02], [0.55, 0.85, 0.5, -0.05], [0.6, 0.8, 0.5, -0.14]),

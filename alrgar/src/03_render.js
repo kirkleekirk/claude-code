@@ -506,7 +506,7 @@ function sendPart(a, n) { const R = a.updateRanges; if (R.length === 1) { R[0].s
 function sendRows(M, more, n = M.count) { n = Math.min(n, M.instanceMatrix.count); M.visible = n > 0; if (!n) return; sendPart(M.instanceMatrix, n); if (M.instanceColor) sendPart(M.instanceColor, n); if (more) for (let i = 0; i < more.length; i++) sendPart(M.geometry.attributes[more[i]], n); }
 
 // ---------- light anchors and the dynamic light pool ----------
-const LIGHTS = { anchors: [], spots: [], points: [], rects: [], timer: 0 };
+const LIGHTS = { anchors: [], spots: [], points: [], rects: [], timer: 0, cut: 0 };   // cut: for so many pictures the real lamps change places at once: the film has cut to another place, and nothing there may fade in
 function addAnchor(o) {
   const a = Object.assign({ pos: new THREE.Vector3(), dir: null, color: new THREE.Color(1, 0.62, 0.3), power: 420, angle: 0.95, penumbra: 0.6, distance: 38, glow: 1.0, kind: 'sodium', group: 'street', level: 0, flicker: 0, phase: Math.random() * 10 }, o);
   LIGHTS.anchors.push(a); return a;
@@ -523,17 +523,17 @@ function anchorLevel(a) { // 0..1 on/off level including flicker
   return v;
 }
 const _cf = new THREE.Vector3();
-function assignPool(pool, anchors) {
+function assignPool(pool, anchors, cut) {
   const cp = camera.position; camera.getWorldDirection(_cf);
   const held = new Set(); for (const l of pool) if (l.userData.a && !l.userData.out) held.add(l.userData.a);
   const scored = anchors.filter((a) => a.level > 0.01).map((a) => { const dx = a.pos.x - cp.x, dy = a.pos.y - cp.y, dz = a.pos.z - cp.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); const front = (dx * _cf.x + dy * _cf.y + dz * _cf.z) / (d + 1e-3); return { a, s: a.first ? -1 : d * (front < -0.2 ? 1.8 : 1.0) * (held.has(a) ? 0.7 : 1.0) }; }).sort((x, y) => x.s - y.s).slice(0, pool.length).map((x) => x.a);
   const want = new Set(scored);
-  for (const l of pool) { const u = l.userData; if (!u.a) continue; if (want.has(u.a)) { u.out = false; want.delete(u.a); } else u.out = true; }   // a light that is no longer wanted dims out instead of snapping off
-  for (const a of want) { const l = pool.find((x) => !x.userData.a); if (!l) break; l.userData.a = a; l.userData.f = 0; l.userData.out = false; }
+  for (const l of pool) { const u = l.userData; if (!u.a) continue; if (want.has(u.a)) { u.out = false; want.delete(u.a); if (cut) u.f = 1; } else if (cut) { u.a = null; u.out = false; u.f = 0; } else u.out = true; }   // a light that is no longer wanted dims out instead of snapping off
+  for (const a of want) { const l = pool.find((x) => !x.userData.a); if (!l) break; l.userData.a = a; l.userData.f = cut ? 1 : 0; l.userData.out = false; }
 }
 function updateLightPool(dt) {
   LIGHTS.timer -= dt;
-  if (LIGHTS.timer <= 0) { LIGHTS.timer = 0.2; assignPool(LIGHTS.spots, LIGHTS.anchors.filter((a) => a.dir && a.kind !== 'tail')); assignPool(LIGHTS.points, LIGHTS.anchors.filter((a) => !a.dir && a.kind !== 'tail')); }
+  if (LIGHTS.timer <= 0 || LIGHTS.cut > 0) { const cut = LIGHTS.cut > 0; if (cut) LIGHTS.cut--; LIGHTS.timer = 0.2; assignPool(LIGHTS.spots, LIGHTS.anchors.filter((a) => a.dir && a.kind !== 'tail'), cut); assignPool(LIGHTS.points, LIGHTS.anchors.filter((a) => !a.dir && a.kind !== 'tail'), cut); }
   for (const l of [...LIGHTS.spots, ...LIGHTS.points]) {
     const u = l.userData, a = u.a; l.visible = true;   // never hidden: a changing light count would recompile every lit material
     if (!a) { l.intensity = 0; continue; }

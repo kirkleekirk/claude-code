@@ -67,7 +67,7 @@ function shiver(t, k) { return Math.sin(t * 31.7 + k * 9.1) * 0.5 + Math.sin(t *
 
 // his breath in the cold, and it is always colder near them
 const _nM = new THREE.Vector3();
-function heroMouth(out) { if (HERO.row >= 0 && FOLK.on) return heroBone(4, 0, FOLK.kinds[HERO.body.kind].ends[3][1] - 0.052, FOLK.kinds[HERO.body.kind].ends[3][2] + 0.03, out); const f = 0.3; return out.set(ME.x - Math.sin(CAM.yaw) * f, ME.y - 0.12, ME.z - Math.cos(CAM.yaw) * f); }
+function heroMouth(out) { if (HERO.row >= 0 && FOLK.on && HERO.view !== 2) return heroBone(4, 0, FOLK.kinds[HERO.body.kind].ends[3][1] - 0.052, FOLK.kinds[HERO.body.kind].ends[3][2] + 0.03, out); const f = 0.3; return out.set(ME.x - Math.sin(CAM.yaw) * f, ME.y - 0.12, ME.z - Math.cos(CAM.yaw) * f); }
 function coldBreath(dt) {
   const N = NERVE; if (DRIVE.on || DRIVE.act || LOOKC.k > 0 || HERO.view === 2 || (HANDY.kind && HANDY.lips)) return; const cold = (STATE.indoor ? 0 : 0.3 * smooth(0.55, 1, LOOK.night)) + 0.75 * smooth(0.22, 0.6, N.eerie); if (cold < 0.05) return;
   if ((N.breath -= dt * (1 + 0.9 * HERO.wind + 0.6 * N.low)) > 0) return; if (N.breath < -0.55) { N.breath = 3.1 + Math.random() * 0.8; return; } if ((N.puff = (N.puff || 0) - dt) > 0) return; N.puff = 0.07; heroMouth(_nM); const y = HERO.yaw + HERO.look * 0.8, v = 0.5 + 0.2 * Math.random(); airPuff(_nM.x + HERO.v.x * 0.02, _nM.y, _nM.z + HERO.v.z * 0.02, Math.sin(y) * v + HERO.v.x * 0.8, 0.02, Math.cos(y) * v + HERO.v.z * 0.8, 0.07, 1.5, 0.11 * cold);

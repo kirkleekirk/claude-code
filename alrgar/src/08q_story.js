@@ -125,7 +125,7 @@ function handBack(sec = 0) { const S = STORY; if (!S.shot) return; if (DRIVE.on 
 // ---------------------------------------------------------------- the camera of a scene: laid over the player's own, which goes on working underneath
 const _syA = new THREE.Vector3(), _syB = new THREE.Vector3(), _syE = new THREE.Euler();
 const spot3 = (v, out) => { const q = typeof v === 'function' ? v() : v; return Array.isArray(q) ? out.set(q[0], q[1], q[2]) : out.copy(q); };
-function shotSet(s) { const S = STORY, T = camera.aspect < 1 && s.tall ? { ...s, ...s.tall } : s; S.shot = { ...T, t: 0 }; if (!s.soft) EYE.snap = 2; HERO.snap = true; }
+function shotSet(s) { const S = STORY, T = camera.aspect < 1 && s.tall ? { ...s, ...s.tall } : s; S.shot = { ...T, t: 0 }; if (!s.soft) { EYE.snap = 2; LIGHTS.cut = 2; } HERO.snap = true; }
 const lensFor = (deg) => { const a = camera.aspect, t = Math.tan(deg * Math.PI / 360); return a >= 1.25 ? deg : Math.min(66, Math.atan(t * Math.pow(1.25 / a, 0.62)) * 360 / Math.PI); };   // an upright phone sees less to the sides, so it stands a little further back
 function storyBack() { const S = STORY; if (!S.kept) return; S.kept = false; camera.position.copy(S.p); camera.quaternion.copy(S.q); if (camera.fov !== S.fov) { camera.fov = S.fov; camera.updateProjectionMatrix(); } }   // before anything moves
 function storyShot(dt) {   // after everything has moved
