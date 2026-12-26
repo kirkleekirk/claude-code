@@ -1,4 +1,5 @@
 # phone.py : opens the built page like an Android phone would, under a hosted page's strict security rules, taps Enter, saves shots/phone.png, prints every message
+# phone.py story : taps Begin, watches the first scene, skips it with two taps and starts every mission once (shots/story_*.png). Every line must say "ok". Without it the test taps "Just look around"
 # phone.py play : also walks, runs, turns and taps every button with made-up fingers (shots/play_*.png)
 # phone.py drive : gets into the Deacon on Main Street, works the radio, drives off with thumbs on the pedals, steers, brakes, looks from the driver's seat and gets out (shots/drive_*.png)
 # phone.py save : reads a note and takes a key in Room 9 with a finger, opens the Ledger and turns pages, sleeps, reloads the page, goes on where it was, survives a broken save and starts over (shots/save_*.png). Every line must end in "ok"
@@ -10,9 +11,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import *
 CSP="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/ blob:; style-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/; font-src data: https://cdn.jsdelivr.net/npm/; img-src data: blob:; media-src data: blob:; connect-src 'self'; worker-src blob:"
 import http.server, threading
-ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HTML=open(os.environ.get('ALRGAR_HTML') or ROOT+'/dist/alrgar.html','rb').read()
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PAGE=os.environ.get('ALRGAR_HTML') or ROOT+'/dist/alrgar.html'; HTML=open(PAGE,'rb').read()
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        m=re.fullmatch(r'/(alrgar-\d\.txt)',self.path)   # what tools/make_page.py puts beside the page
+        if m: d=open(os.path.join(os.path.dirname(PAGE),m.group(1)),'rb').read(); self.send_response(200); self.send_header('content-type','text/plain; charset=utf-8'); self.end_headers(); self.wfile.write(d); return
         ok=self.path.startswith('/index.html'); self.send_response(200 if ok else 404); self.send_header('content-type','text/html; charset=utf-8'); self.send_header('content-security-policy',CSP); self.end_headers(); self.wfile.write(HTML if ok else b'')
     def log_message(self,*a): pass
 SRV=http.server.ThreadingHTTPServer(('127.0.0.1',0),H); threading.Thread(target=SRV.serve_forever,daemon=True).start()
@@ -29,9 +32,23 @@ async def main():
                 await asyncio.sleep(1)
                 if await page.evaluate("(()=>{const e=document.getElementById('enter');return !!e&&!e.classList.contains('hidden')})()"): break
             print('waited', k+1, 's', await page.evaluate("(document.getElementById('loadStatus')||{}).textContent"))
-        await ready()
-        await page.tap('#enter'); await asyncio.sleep(14)
+        await ready(); story = 'story' in sys.argv; await page.screenshot(path=ROOT+'/shots/phone_title.png', timeout=60000)
+        await page.tap('#enter' if story else '#roam'); await asyncio.sleep(14)
         await page.screenshot(path=ROOT+'/shots/phone.png', timeout=60000)
+        if story:   # Begin: the first scene plays with its words, two taps skip it, he can walk; shots/story_*.png
+            ev = lambda q: page.evaluate("async (s) => ALRGAR.ev(s)", q); shot = lambda n: page.screenshot(path=ROOT+f'/shots/story_{n}.png', timeout=60000); is_ = lambda n, v, x='': print(n.ljust(44), 'ok' if v else 'BAD', x)
+            async def until(q, n=60):
+                for k in range(n * 2):
+                    if await ev(q): return True
+                    await asyncio.sleep(0.5)
+                return False
+            is_('the first scene is on', await until("!!STORY.scene", 40), await ev("MISSIONS[STORY.m]?.id + ' part ' + STORY.part")); await asyncio.sleep(6); await shot('scene'); is_('somebody speaks', await until("$('subs').classList.contains('on')", 90), await page.evaluate("document.getElementById('subs').textContent")); await shot('words')
+            n = 0
+            while n < 8 and await ev("!!STORY.scene"): await page.touchscreen.tap(200, 400); await asyncio.sleep(1.2); await page.touchscreen.tap(200, 400); await asyncio.sleep(4); n += 1
+            await shot('after'); is_('two taps skip it', await ev("!STORY.scene"), f'{n} times'); is_('it says what to do', await until("$('goal').textContent.length > 3", 40), await page.evaluate("document.getElementById('goal').textContent"))
+            for i, m in enumerate(await ev("MISSIONS.map((m) => m.id)")):   # every mission can be started, and the first pictures of it come
+                if not i: continue
+                await ev(f"(storyJump({i}), 1)"); await asyncio.sleep(9); await shot(m); is_('starts ' + m, await ev(f"STORY.m === {i} && (!!STORY.scene || !!STORY.run.length)"), await ev("fmtHour(STATE.hour)"))
         if 'play' in sys.argv:   # plays with real fingers: left thumb walks, right thumb looks, every button is tapped once; shots/play_<step>.png
             cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/play_{n}.png', timeout=60000)
             async def touch(kind, pts): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in pts]})
@@ -99,8 +116,8 @@ async def main():
             t = await again(); await shot('title'); is_('the first screen', t.startswith('Continue') and '2 pages' in t and 'hidden' not in t, t); await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(3); now = await ev("JSON.stringify([Object.keys(GAME.seen), GAME.took, GAME.day, +HERO.p.x.toFixed(1), +HERO.p.z.toFixed(1)])"); await shot('back'); is_('going on', now == was, now)
             is_('the key stays gone', await ev("DRIFT.nine.taken.key.length > 0 && DRIFT.nine.taken.key.every((m) => m.layers.mask === 0)"))
             await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, '{\"v\":1,\"game\":{\"seen\":'); return 1; })()"); t = await again(); is_('a broken save falls back on the one before', t.startswith('Continue'), t)
-            await page.tap('#again'); await asyncio.sleep(1); sure = await page.evaluate("document.getElementById('again').textContent"); await shot('sure'); await page.tap('#again'); await until("!TITLE.on", 40); await asyncio.sleep(3); await shot('over'); is_('starting over', await ev("GAME.n === 0 && !GAME.took.key && GAME.day === 0"), sure + ' ' + await ev("JSON.stringify(GAME)"))
-            await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, 'rubbish'); localStorage.setItem(SAVE.key + '.before', '{\"v\":99}'); return 1; })()"); t = await again(); is_('nothing but rubbish', not t.startswith('Continue') and 'hidden' in t, t); await page.tap('#enter'); await until("!TITLE.on", 40); await asyncio.sleep(3); is_('and it still starts', await ev("GAME.n === 0"))
+            await page.tap('#again'); await asyncio.sleep(1); sure = await page.evaluate("document.getElementById('again').textContent"); await shot('sure'); await page.tap('#again'); await until("!TITLE.on", 40); await asyncio.sleep(3); await shot('over'); is_('starting over', await ev("GAME.n === 0 && !GAME.took.key && GAME.day === 0"), sure + ', the story: ' + str(await ev("STORY.m")))
+            await ev("(() => { SAVE.on = false; localStorage.setItem(SAVE.key, 'rubbish'); localStorage.setItem(SAVE.key + '.before', '{\"v\":99}'); return 1; })()"); t = await again(); is_('nothing but rubbish', not t.startswith('Continue') and 'hidden' in t, t); await page.tap('#roam'); await until("!TITLE.on", 40); await asyncio.sleep(3); is_('and it still starts', await ev("GAME.n === 0"))
         if 'trunk' in sys.argv:   # the Deacon's trunk and Rook's counter by finger; shots/trunk_*.png
             ev = lambda q: page.evaluate("async (s) => ALRGAR.ev(s)", q); shot = lambda n: page.screenshot(path=ROOT+f'/shots/trunk_{n}.png', timeout=60000); okay = lambda n, v: print(('ok  ' if v else 'BAD ') + n)
             async def until(q, n=60):

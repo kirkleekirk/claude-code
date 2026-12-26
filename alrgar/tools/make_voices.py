@@ -22,6 +22,7 @@ WHO = {
     'arne': ('am_santa*0.35+am_fenrir*0.65', 0.9, 0.9, 'near'), 'lois': ('af_nicole*0.4+af_alloy*0.6', 0.88, 0.93, 'near'), 'lyle': ('am_eric*0.6+am_echo*0.4', 0.94, 0.98, 'near'), 'curtis': ('am_liam*0.6+am_puck*0.4', 1.04, 1.07, 'near'),
     'celery': ('am_liam*0.3+am_echo*0.7', 0.86, 1.06, 'near'),   # the man in the Clearwater sweater at the counter
     'molly': ('af_sky*0.55+af_bella*0.45', 0.86, 1.0, 'near'), 'mollytape': ('af_sky*0.55+af_bella*0.45', 0.86, 1.0, 'tape'), 'mollyhush': ('af_sky*0.55+af_bella*0.45', 0.8, 1.0, 'tapehush'),   # a girl of nine: a grown voice, its throat made shorter (see child)
+    'mollyair': ('af_sky*0.55+af_bella*0.45', 0.8, 1.0, 'air'), 'junesleepy': ('af_sarah*0.6+af_sky*0.4', 0.9, 0.96, 'phone'),   # through Gus's spirit box; June out of bed, down the line
     'constance': ('af_nicole*0.35+af_kore*0.65', 0.84, 0.9, 'near'), 'caller': ('am_eric*0.5+am_puck*0.5', 0.92, 0.97, 'phone'),
     'lottie': ('af_sky*0.6+af_nicole*0.4', 0.9, 1.06, 'near'), 'brenda': ('af_jessica*0.5+af_nova*0.5', 1.06, 1.0, 'near'),
 }
@@ -35,6 +36,7 @@ FX = {
     'machine': 'highpass=f=360:p=2,lowpass=f=2900:p=2,equalizer=f=1300:t=q:w=0.8:g=4,vibrato=f=3.1:d=0.03,acompressor=threshold=-26dB:ratio=6:attack=4:release=90:makeup=9dB,asoftclip=type=tanh:threshold=0.7,volume=0.85',
     'whisper': 'highpass=f=420:p=2,equalizer=f=2700:t=q:w=0.9:g=4,equalizer=f=5200:t=q:w=0.9:g=3,acompressor=threshold=-28dB:ratio=3:attack=4:release=90:makeup=8dB',
     'tapehush': 'highpass=f=520:p=2,lowpass=f=5200:p=2,equalizer=f=2700:t=q:w=0.9:g=5,vibrato=f=4.5:d=0.02,acompressor=threshold=-28dB:ratio=4:attack=4:release=90:makeup=8dB',   # somebody small, close to the microphone
+    'air': 'highpass=f=430:p=2,lowpass=f=3100:p=2,equalizer=f=1700:t=q:w=0.8:g=5,tremolo=f=6.3:d=0.38,vibrato=f=2.3:d=0.05,acompressor=threshold=-28dB:ratio=6:attack=3:release=80:makeup=9dB,asoftclip=type=tanh:threshold=0.6,aecho=0.9:0.4:71|173:0.18|0.1',   # what a scanner picks up between two stations
     'tape': 'highpass=f=240:p=2,lowpass=f=3700:p=2,equalizer=f=900:t=q:w=0.9:g=3,vibrato=f=4.5:d=0.02,acompressor=threshold=-26dB:ratio=4:attack=5:release=110:makeup=7dB',
 }
 class Voices:

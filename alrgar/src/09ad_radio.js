@@ -6,7 +6,7 @@
 //   subSay() shows a line at the foot of the picture, sentence by sentence as it is spoken. Everything here also works without a single recording.
 // =====================================================================================
 const BANDS = [['Radio off', 0], ['88.1 The Hollow', 88.1], ['104.3 Clearwater', 104.3], ['Gus\u2019s tape', 0]];
-const ON_AIR = { dale: 'Dale Pruitt', merle: 'Merle', ruth: 'Caller', harold: 'Caller', carol: 'Caller', doris: 'Doris', announcer: 'Radio ad', shouter: 'Radio ad', cola: 'Radio ad', lorraine: 'Lorraine', olsen: 'Olsen', rook: 'Radio ad', june: 'June', realtor: 'Radio ad', joy: 'Clearwater', todd: 'Todd', girl: '\u2026', gus: 'Gus' };
+const ON_AIR = { dale: 'Dale Pruitt', caller: 'Caller', merle: 'Merle', ruth: 'Caller', harold: 'Caller', carol: 'Caller', doris: 'Doris', announcer: 'Radio ad', shouter: 'Radio ad', cola: 'Radio ad', lorraine: 'Lorraine', olsen: 'Olsen', rook: 'Radio ad', june: 'June', realtor: 'Radio ad', joy: 'Clearwater', todd: 'Todd', girl: '\u2026', gus: 'Gus' };
 const RADIO = { band: 1, back: 1, tune: 88.1, fade: 0, sig: 1, hand: 0, deck: false, tape: 1, idle: 0, jolt: 0, st: [], raw: new Map(), bufs: new Map(), news: [], walk: 0, told: new Map(), heard: 0, show: [], cue: 0, duck: 0 };   // show: what a mission wants on the air next, before anything else. cue: where on Gus's tape it starts. duck 1: turned down while people talk
 const stationOf = (n) => (RADIO.st[n] ??= { n, cur: null, live: [], said: new Map(), step: 0, song: null, part: '', heard: false, off: -1 });
 

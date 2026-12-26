@@ -362,9 +362,9 @@ function buildCheckpoint() {
   loosely('slide', () => edgeBlock(M, M.S.length - 7, 1)); ROADFIRS[ROADFIRS.length - 1].gate = 'slide';   // came down that night
 }
 const ROADFIRS = [];   // laid down with the forest (layFallen in 06_world_nature), which owns the trees
-function fallenTree(x, z, ang, len = 24) { // a fir across the road, roots torn up on one side
+function fallenTree(x, z, ang, len = 24, bare = 0) { // a fir across the road, roots torn up on one side
   const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)), a = new THREE.Vector3(x, 0, z).addScaledVector(dir, -len / 2), b = new THREE.Vector3(x, 0, z).addScaledVector(dir, len / 2);
-  a.y = groundHeight(a.x, a.z) + 0.85; b.y = groundHeight(b.x, b.z) + 0.55; ROADFIRS.push({ a, b, len });
+  a.y = groundHeight(a.x, a.z) + 0.85; b.y = groundHeight(b.x, b.z) + 0.55; ROADFIRS.push({ a, b, len, bare });   // bare: so many metres of trunk above the roots without green
   const n = Math.ceil(len / 1.5); for (let k = 0; k <= n; k++) { const p = new THREE.Vector3().lerpVectors(a, b, k / n); COLLIDERS.push({ x0: p.x - 0.7, x1: p.x + 0.7, z0: p.z - 0.7, z1: p.z + 0.7 }); }
 }
 function edgeBlock(road, i, dirSign) { // where the slice ends: a fallen fir and a barricade, the road closed past it

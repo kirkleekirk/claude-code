@@ -5,11 +5,12 @@
 //   s is always metres along P1S.rt: down the coast, over the bridge and on to Main Street.
 // =====================================================================================
 const P1S = { rt: null, mark: 0, sign: 0, girlS: 0, girl: null, eli: null, torch: null, key: null, cred: 0, tape: 0, wade: 0, out: '', t: 0, dark: 0, far: 0, astray: 0, jam: 0, print: null, breath: 0, end: 0, run: 0 };
+let LANE = P1S;   // whose route laneAt, carS, carAt and wayStep go by: { rt, far, astray, jam, girlS, wrong, last }. Another mission that drives puts its own state here in set(); P1's clean() puts it back
 const cabAt = (x, y, z) => () => carP(x, y, z, new THREE.Vector3());   // a spot in the Deacon, wherever it is by now
-function laneAt(s, off = 1.75) { const q = routeAt(P1S.rt, s, {}); return { x: q.x - q.dz * off, z: q.z + q.dx * off, yaw: Math.atan2(q.dx, q.dz) }; }   // off: metres to the right of the middle
+function laneAt(s, off = 1.75) { const q = routeAt(LANE.rt, s, {}); return { x: q.x - q.dz * off, z: q.z + q.dx * off, yaw: Math.atan2(q.dx, q.dz) }; }   // off: metres to the right of the middle
 const byRoad = (s, side, up) => () => { const q = laneAt(s, side); return [q.x, groundHeight(q.x, q.z) + up, q.z]; };
 const byMark = (x, y, z) => () => { const q = laneAt(P1S.mark), c = Math.cos(q.yaw), n = Math.sin(q.yaw); return [q.x + c * x + n * z, groundHeight(q.x, q.z) + y, q.z - n * x + c * z]; };   // measured like the car when it stands at the checkpoint: x to its left, z ahead
-const carS = () => routeNear(P1S.rt, DRIVE.p.x, DRIVE.p.z).s;
+const carS = () => routeNear(LANE.rt, DRIVE.p.x, DRIVE.p.z).s;
 function carAt(s, v, off = 1.75) {   // the Deacon is here now, on the road, this fast. Wade at the wheel
   const D = DRIVE, q = laneAt(s, off); if (!D.on) { storyPut(q.x, q.z, q.yaw); deaconPut(q.x, q.z, q.yaw); D.told = true; driveEnter(true); } else deaconPut(q.x, q.z, q.yaw);
   D.run = 1; D.v.set(Math.sin(q.yaw) * v, 0, Math.cos(q.yaw) * v); D.u = v; D.gear = v > 15 ? 3 : v > 8 ? 2 : 1; D.rpm = 1500; D.moved = true; D.lit = true; ME.set(D.p.x, D.p.y + CAM.eye, D.p.z); HERO.snap = true; HERO.quiet = 9; LIGHTS.timer = 0; FOREST.last.set(1e9, 0, 0);
@@ -49,9 +50,9 @@ function keyStep() {   // for faces in the car: a little of the grey sky that fa
   const S = P1S, a = S.key, s = STORY.shot; if (!a) return; a.level = lerp(a.level, s?.in ? S.keyK ?? 1 : 0, 0.35); if (a.level < 0.01) { a.level = 0; return; } carP(0.1, 1.3, 0.85, a.pos); a.dir.copy(carP(0.42, 0.98, -0.25, _p1K)).sub(a.pos).normalize();
 }
 function wayStep(dt) {   // he cannot get lost out here: far off the road, stuck for good or a long way back, and the picture goes dark and he is on it again
-  const S = P1S, D = DRIVE; if (STORY.scene || !D.on || HERO.locked) { S.astray = S.jam = 0; return; } const n = routeNear(S.rt, D.p.x, D.p.z), s = n.s, push = D.gas > 0.4 || D.brk > 0.4 && Math.abs(D.u) < 0.4; S.far = Math.max(S.far, s); const back = s < S.far - 170 || s < 6;
+  const S = LANE, D = DRIVE; if (STORY.scene || !D.on || HERO.locked) { S.astray = S.jam = 0; return; } const n = routeNear(S.rt, D.p.x, D.p.z), s = n.s, push = D.gas > 0.4 || D.brk > 0.4 && Math.abs(D.u) < 0.4; S.far = Math.max(S.far, s); const back = s < S.far - 170 || s < 6;
   S.astray = n.d > 15 || back ? S.astray + dt : 0; S.jam = push && Math.abs(D.u) < 0.5 && (n.d > 3.4 || Math.abs(wrapA(laneAt(s).yaw - D.yaw)) > 0.6) ? S.jam + dt : Math.max(0, S.jam - dt * 0.5); if (S.astray < 1.4 && S.jam < 4.5) return;
-  const to = clamp(back ? S.far : Math.min(s, S.far), 24, S.rt.len - 60); S.astray = S.jam = 0; inTheDark(() => { carAt(Math.min(to, S.girlS - 60 > to ? to : S.girlS - 60), 0); D.r = 0; EYE.snap = 3; }, 500); if (back) showToast('Alrgar is the other way');
+  const to = Math.min(clamp(back ? S.far : Math.min(s, S.far), 24, S.rt.len - 60), S.last ?? S.girlS - 60); S.astray = S.jam = 0; inTheDark(() => { carAt(to, 0); D.r = 0; EYE.snap = 3; }, 500); if (back) showToast(S.wrong || 'Alrgar is the other way');
 }
 const _p1K = new THREE.Vector3();
 const stopNear = () => { const S = P1S, D = DRIVE, d = S.mark - carS(); return d < D.u * D.u / 11 + 12 && d > -30; };
@@ -82,7 +83,7 @@ MISSIONS.push({
     S.torch = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -1, 0), color: new THREE.Color(1, 0.9, 0.72), power: 26, angle: 0.36, penumbra: 1, distance: 20, glow: 0.09, kind: 'flashlight', group: 'blink', first: true }); S.torch.level = 0;
     S.key = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), color: new THREE.Color(0.72, 0.84, 1.0), power: 3.4, angle: 0.8, penumbra: 1, distance: 3.2, glow: 0, kind: 'lamp', group: 'blink', first: true }); S.key.level = 0; if (CHECK.man) CHECK.man.when = () => !(STORY.on && MISSIONS[STORY.m].id === 'P1'); rearBuild();
   },
-  clean() { const S = P1S; if (!S.rt) return; spanClear(); DROPS.open = false; RADIO.show = []; RADIO.cue = 0; S.torch.level = S.key.level = 0; S.girl = S.eli = null; spanLamps(0); coastSet(false); STORY.stay = ''; },
+  clean() { const S = LANE = P1S; if (!S.rt) return; spanClear(); DROPS.open = false; RADIO.show = []; RADIO.cue = 0; S.torch.level = S.key.level = 0; S.girl = S.eli = null; spanLamps(0); coastSet(false); STORY.stay = ''; },
   done() { P1S.torch && (P1S.torch.level = P1S.key.level = 0); },
   parts: [
     { id: 'road', set() { const S = P1S; coastSet(true); spanLamps(0); tickOn('key', keyStep); tickOn('way', wayStep); Object.assign(S, { cred: 0, tape: 0, wade: 0, tip: 0, t: 0, out: '', top: 0, far: 0 }); GAME.tips.law = GAME.tips.law || 0; carAt(14, 15); STORY.stay = 'Not out here'; WIPES.wet = 1; RADIO.band = 1; RADIO.tune = 88.1; RADIO.tape = 1; DRIVE.auto = { rt: S.rt, v: 15 }; }, steps: [

@@ -201,5 +201,16 @@ const LINES = /*JSON*/{
 "P3_WADE_03": ["wade", "Wasn't me."],
 "P3_LOR_03": ["lorraine", "It never is. Room nine does that.", "It never is. [0.5] Room nine does that.", "near"],
 "P3_WADE_05": ["wade", "Found your scissors."],
-"P3_LOR_05": ["lorraine", "Well, I'll be. I take back about half of what I was thinking.", "Well, I'll be. [0.4] I take back about half of what I was thinking.", "near"]
+"P3_LOR_05": ["lorraine", "Well, I'll be. I take back about half of what I was thinking.", "Well, I'll be. [0.4] I take back about half of what I was thinking.", "near"],
+"P4_WADE_04": ["wade", "Don't you start."],
+"P4_WADE_05": ["wade", "Okay. I walk. You stay.", "Okay. [0.35] I walk. [0.2] You stay."],
+"P4_WADE_06": ["wade", "Gus? ...It's Wade. Don't shoot.", "Gus? [1.1] It's Wade. [0.3] Don't shoot."],
+"P4_WADE_07": ["wade", "What didn't you want them looking at, Gus?"],
+"P4_WADE_08": ["wade", "\"Salt the door, kid.\" ...Okay, old man.", "Salt the door, kid. [0.8] Okay, old man."],
+"P4_WADE_01": ["wade", "Okay. Okay. I'm not opening anything.", "Okay. [0.5] Okay. [0.35] I'm not opening anything."],
+"P4_MOLLY_01": ["mollyair", "...not you... it's not here for you... the bridge...", "not you. [1.0] It's not here for you. [1.3] The bridge."],
+"P4_WADE_02": ["wade", "Yeah. You too, buddy.", "Yeah. [0.45] You too, buddy."],
+"P4_JUNE_01": ["junesleepy", "It's eleven at night."],
+"P4_WADE_03": ["wade", "You got a key to the library?"],
+"P4_JUNE_02": ["junesleepy", "...Why do I feel like I'm about to be an accessory?", "[0.9] Why do I feel like I'm about to be an accessory?"]
 }/*JSON*/;

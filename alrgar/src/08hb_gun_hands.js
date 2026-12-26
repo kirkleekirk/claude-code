@@ -84,6 +84,10 @@ function slingMesh(K, mat, dm) {
 }
 // ---------------------------------------------------------------- drawn
 const _gnBody = new THREE.Matrix4(), GUNPARTS = { gun: 'gunBack', rev: 'rev', flare: 'flareGun', blade: 'blade' };
+function gunOnBack(p, row) {   // the same gun (and blade) on Wade when he only plays in a scene: from p.after, once his bones are final
+  const A = GAME.arms.has, K = FOLK.kinds[p.kind]; if (!K || !A.gun && !A.blade) return; _gnBody.makeRotationY(p.yaw).setPosition(p.pos); if (A.gun && FOLK.sling) { const m = FOLK.sling, a = m.geometry.attributes.aRow; m.visible = true; a.array[0] = row; a.needsUpdate = true; }
+  for (const id of ['gun', 'blade']) { if (!A[id]) continue; holdBasis(_gnN, GUNHOLD.back[id](gunCtx(K))); _gnW.multiplyMatrices(_gnBody, _gnN); if (id === 'blade') FOLK.prop('sheath', _gnW); gunParts(id, _gnW, 0); }
+}
 function gunDraw(K) {   // from drawHero, once his bones are known
   const S = GUN, H = HERO; _gnBody.makeRotationY(H.yaw).setPosition(H.p); S.drawn = false; if (FOLK.sling && GAME.arms.has.gun) { const m = FOLK.sling, a = m.geometry.attributes.aRow; m.visible = true; a.array[0] = H.row; a.needsUpdate = true; }
   if (GAME.arms.has.blade) { holdBasis(_gnN, GUNHOLD.back.blade(gunCtx(K))); FOLK.prop('sheath', _gnW.multiplyMatrices(_gnBody, _gnN)); }

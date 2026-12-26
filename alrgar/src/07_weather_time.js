@@ -125,7 +125,7 @@ function applyTimeAndWeather(dt) {
     gu.uShadowTint.value.set(...k.sh); gu.uHighTint.value.set(...k.hi); gu.uVignette.value = k.vig; gu.uGrain.value = SETTINGS.grain ? 0.04 : 0.0;
   }
   VOL.density = 0.06 * fogMul * (0.6 + k.night * 0.6) * (1 + rain * 0.4) * (STATE.indoor ? 0.3 : 1);
-  if (bloomPass) { bloomPass.strength = lerp(0.34, 0.6, k.night); bloomPass.threshold = lerp(1.15, 1.5, k.night); bloomPass.radius = 0.5; }
+  if (bloomPass) { bloomPass.strength = lerp(0.34, 0.6, k.night) * lampGlare(); bloomPass.threshold = lerp(1.15, 1.5, k.night); bloomPass.radius = 0.5; }
 }
 
 // ---------- rain streaks ----------

@@ -128,6 +128,6 @@ function strollPose(p, K, t, g) {   // the upper body of somebody walking or jog
 }
 function townPose(p, K, t) {
   if (p.mode === 'sit' || !(p.path || p.dg)) { folkPose(p, K, t); return; } if (p.seedA === undefined) folkPose(p, K, t); const g = walkStep(p, K, FOLK.dt), go = g.go;
-  if (go < 0.996) { folkPose(p, K, t); for (let b = 0; b < 17; b++) _fP[b * 3 + 1] += g.drop; if (go > 0.004) poseKeep(); } if (go > 0.004) { strollPose(p, K, t, g); if (go < 0.996) poseMix(K.J, go * go * (3 - 2 * go)); }
+  if (go < 0.996) { folkPose(p, K, t); for (let b = 0; b < 17; b++) _fP[b * 3 + 1] += g.drop; if (go > 0.004) poseKeep(); } if (go > 0.004) { strollPose(p, K, t, g); if (go < 0.996) poseMix(K.J, go * go * (3 - 2 * go)); if (p.mode === 'flash') { const u = K.h / 1.75; torchHold(K, K.J, 1, _fP[24] - 0.03 * u, _fP[25] - 0.4 * u, _fP[26] + 0.3 * u, [0.05, -0.3, 0.95]); } }   // the light stays up while he walks
   walkLegs(p, K, g);
 }

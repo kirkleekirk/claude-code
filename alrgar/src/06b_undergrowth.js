@@ -75,8 +75,10 @@ function stumpGeo(low) {
 }
 function nearGround(m, R, flutter, from = 0) { // shrink to nothing at the edge of the drawn ring instead of popping; a little movement in the wind
   const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey();
-  m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uNear = { value: new THREE.Vector4(R, flutter || 0, from, 0) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uNear;' + (sh.vertexShader.includes('uniform float uTime') ? '' : ' uniform float uTime, uWindS;'));
+  m.onBeforeCompile = (sh, r) => { prev(sh, r); sh.uniforms.uTime = U.time; sh.uniforms.uWindS = WINDU.strength; sh.uniforms.uNear = { value: new THREE.Vector4(R, flutter || 0, from, 0) }; sh.uniforms.uCarIn = U.carI;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uNear; uniform mat4 uCarIn;' + (sh.vertexShader.includes('uniform float uTime') ? '' : ' uniform float uTime, uWindS;'));
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec3 cq = ( uCarIn * ( modelMatrix * ( instanceMatrix * vec4( transformed, 1.0 ) ) ) ).xyz; if ( abs( cq.x ) < 0.97 && abs( cq.z ) < 2.66 && cq.y > 0.16 && cq.y < 1.9 ) { mvPosition.xyz -= viewMatrix[ 1 ].xyz * ( cq.y - 0.16 ); gl_Position = projectionMatrix * mvPosition; } }   /* what the Deacon stands on lies flat under it, instead of growing through its floor */`);
     sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec3 gi = instanceMatrix[ 3 ].xyz; transformed *= 1.0 - smoothstep( uNear.x * 0.7, uNear.x * 0.97, distance( gi.xz, cameraPosition.xz ) );${from ? ` transformed *= smoothstep( uNear.z * 0.7, uNear.z * 1.25, distance( gi.xz, cameraPosition.xz ) );` : ''}
       ${flutter ? `float gp = gi.x * 0.7 + gi.z * 0.5; transformed.xz += vec2( sin( uTime * 1.7 + gp + position.x * 2.0 ), cos( uTime * 1.3 + gp * 1.3 ) ) * position.y * position.y * uNear.y * ( 0.4 + uWindS );` : ''} }`); };

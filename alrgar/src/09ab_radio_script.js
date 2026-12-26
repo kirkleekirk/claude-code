@@ -72,5 +72,11 @@ const RADIO_LINES = /*JSON*/{
 "P1_DALE_02B": ["dale", "Then the woods didn't take him, honey. Next caller.", "Then the woods didn't take him, honey. [0.45] Next caller."],
 "P1_DALE_03": ["dale", "Storm warning for Hollow Sound tonight. County says the Widow's Span may close at five. If you're on the island, you're staying on the island. Sleep tight.", "Storm warning for Hollow Sound tonight. | County says the Widow's Span may close at five. | If you're on the island, you're staying on the island. [0.5] Sleep tight."],
 "P1_AD_01": ["joy", "...the Clearwater Fellowship. Your best self is waiting. Bring cash.", "the Clearwater Fellowship. | Your best self is waiting. [0.5] Bring cash."],
+"P4_DALE_01": ["dale", "Caller, you're on Night Owls."],
+"P4_CALLER_01": ["caller", "Dale, there's a man standing in my yard. He's been there since Tuesday.", "Dale, [0.25] there's a man standing in my yard. [0.4] He's been there since Tuesday."],
+"P4_DALE_02": ["dale", "Is he bothering you?"],
+"P4_CALLER_02": ["caller", "He's not doing anything. He's just standing.", "He's not doing anything. [0.45] He's just standing."],
+"P4_DALE_03": ["dale", "Then he's a better neighbor than mine. Next caller.", "Then he's a better neighbor than mine. [0.5] Next caller."],
+"P4_DALE_04": ["dale", "You're on Night Owls. ...Hello? ...Turn your radio down, friend, I can hear myself. ...You calling from a car?", "You're on Night Owls. [1.5] Hello? [1.3] Turn your radio down, friend, I can hear myself. [1.4] You calling from a car?"],
 "P1_DALE_04": ["dale", "Just in, folks, the Widow's Span is closed until further notice.", "Just in, folks. [0.25] The Widow's Span is closed, until further notice."]
 }/*JSON*/;

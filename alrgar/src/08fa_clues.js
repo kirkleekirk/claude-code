@@ -28,7 +28,7 @@ function buildClues() {
   A('frames', { at: CF.P(2.0, 1.5, 1.7), r: 2.0, look: lookIn(CF, [0.25, 1.56, 1.5], [2.5, 1.56, 1.75], 48), label: 'Look at the pictures', dim: 1 });
   A('gun', { at: clueAt(CABIN.clues, 'oldtestament'), r: 1.7, look: lookIn(CF, [-0.86, 1.22, 0.86], [-1.62, 0.28, 0.85], 46), label: 'Look in the footlocker', dim: 1 });
   A('radio', { at: CF.P(-1.29, 0.9, 3.3), r: 1.7, look: lookIn(CF, [-0.72, 1.44, 2.66], [-1.32, 0.8, 3.32], 44), label: 'Look at the radio', dim: 1 });
-  A('dial', { at: clueAt(CABIN.clues, 'phone'), r: 1.5, look: lookIn(CF, [1.52, 1.14, 3.24], [1.88, 0.775, 3.29], 34), label: 'Look at the telephone', dim: 1 });
+  A('dial', { on: () => !callDue(), at: clueAt(CABIN.clues, 'phone'), r: 1.5, look: lookIn(CF, [1.52, 1.14, 3.24], [1.88, 0.775, 3.29], 34), label: 'Look at the telephone', dim: 1 });
   A('prints', { at: CF.P(...CLUE_PORCH[1]), r: 2.4, on: () => CABIN.prints && CABIN.prints.visible, look: lookIn(CF, CLUE_PORCH[0], CLUE_PORCH[1], 48), label: 'Look at the steps', dim: 1 });
   A('eyes', { auto: true, look: () => [ME.clone(), CABIN.eyes.position.clone(), 30] });
   // ---- the town and what lies around it
