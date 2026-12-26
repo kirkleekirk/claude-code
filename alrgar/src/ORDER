@@ -52,6 +52,7 @@
 05k_world_motel_rooms.js
 05y_cabin.js
 05ya_cabin_inside.js
+05yb_boughs.js
 06_world_nature.js
 06b_undergrowth.js
 07_weather_time.js
@@ -63,6 +64,7 @@
 07ec_faces.js
 07f_animals.js
 07g_animals_live.js
+07h_deer.js
 07d_mystery.js
 08_camera_ui.js
 08a_player.js

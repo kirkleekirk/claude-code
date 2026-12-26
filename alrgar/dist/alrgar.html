@@ -2926,7 +2926,7 @@ function buildMaterials() {
   MATS.spur = wetMat({ color: 0x8f8069, tex: TEX.gravel, fray: 0.7, puddles: 0.45, reflect: refl, wetDark: 0.6, wetRough: 0.6, wetReflect: 0.18, normalScale: 0.9, polygonOffset: true });   // a logging road: old gravel gone to earth
   MATS.spurEdge = wetMat({ color: 0x867861, tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.66, wetRough: 0.74, wetReflect: 0.08, normalScale: 1.2, polygonOffset: true });
   MATS.rut = wetMat({ color: 0x6b5c49, tex: TEX.gravel, fray: 0.6, puddles: 1.25, reflect: refl, wetDark: 0.55, wetRough: 0.42, wetReflect: 0.3, normalScale: 0.6, polygonOffset: true }); MATS.rut.polygonOffsetUnits = -8;
-  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.42, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
+  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.31, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xe4dccd });
   MATS.concrete = wetMat({ tex: TEX.concrete, film: true, puddles: 0.35, reflect: refl, wetDark: 0.4, wetRough: 0.4, wetReflect: 0.42 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.44, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });
@@ -10328,6 +10328,49 @@ function cabinInside(F, q) {
   R.finish();
   // ---- the salt at the door and along both sills: 08og_salt.js (nobody has poured it since Gus)
 }
+// =====================================================================================
+// WORLD — the boughs over Spur 4. Nobody has driven a log truck up here for years, and the firs have reached across. They drag along whatever comes through:
+//   the Deacon's roof (a long scrape of needles), or Wade's shoulders. Each hangs from a tree that really stands there, is pushed along and lifted, and swings back.
+//   buildBoughs() after the forest, updateBoughs(dt) every step.
+// =====================================================================================
+const BOUGH = { im: null, list: [], L: 4.6, drop: 1.52, scrape: 0 };
+function spurFirs() {   // old firs close to the ruts, with high bare trunks, so that the way narrows after the gate
+  const road = ROADS.find((o) => o.spec.id === 'gus'), out = []; if (!road) return out; const R = road.S, r = mulberry32(4043); let side = 1;
+  for (const s of [30, 37.5, 43.5, 49.5, 65, 70.5, 77, 83]) { for (const [ds, sd, d] of [[0, side, 4.6], [0, side, 5.2], [1.5, side, 4.9], [0, -side, 4.8], [2, -side, 5.2]]) { const o = R[R.findIndex((q) => q.s >= s + ds)], u = d + (r() - 0.5) * 0.4, x = o.x - o.tz * u * sd, z = o.z + o.tx * u * sd, k = 0.9 + r() * 0.3; if (CLEARINGS.some((c) => (c.f ? c.f(x, z, k) : Math.hypot(c.x - x, c.z - z) < c.r + 0.7)) || COLLIDERS.some((c) => x > c.x0 - 0.8 && x < c.x1 + 0.8 && z > c.z0 - 0.8 && z < c.z1 + 0.8) || out.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5)) continue; out.push({ x, y: footOf(x, z, k), z, s: k, ry: r() * 6.28, kind: 1, spur: true }); side = -sd; break; } } return out;
+}
+function boughGeo() {
+  const r = mulberry32(404), pos = [], nor = [], uv = [], col = [], idx = [], S = [0, 0.3, 0.64, 1], L0 = BOUGH.L, sag = (t) => -L0 * (0.13 * t + 0.36 * t * t - 0.16 * t * t * t), parts = [];
+  const vert = (x, y, z, nx, ny, nz, u, v, c) => { pos.push(x, y, z); const l = Math.hypot(nx, ny, nz) || 1; nor.push(nx / l, ny / l, nz / l); uv.push(u, v); col.push(c, c, c); return pos.length / 3 - 1; };
+  const spray = (x0, y0, z0, a, L, W, e0, dr, hang, lo) => {   // one fan of twigs from (x0, y0, z0), pointing along a, with the curtain under it
+    const ca = Math.cos(a), sa = Math.sin(a), tint = 0.82 + r() * 0.34, twist = (r() - 0.5) * 0.6, P = S.map((t) => [t * L, y0 + L * (e0 * t - dr * t * t)]), shade = (t, low) => lerp(lo, 1.0, Math.pow(t, 0.75)) * tint * (low ? 0.8 : 1); let prev = null;
+    S.forEach((t, si) => { const [d, py] = P[si], w = W * (si ? 1 : 0.9), row = []; for (const q of [-1, 0, 1]) { const sx = -sa * q * w, sz = ca * q * w, yy = py + (q ? -W * (0.3 + 0.3 * t) + q * twist * W * 0.5 : W * 0.06); row.push(vert(x0 + ca * d + sx, yy, z0 + sa * d + sz, ca * 0.45 + sx * 0.5 / W, 1, sa * 0.45 + sz * 0.5 / W, t, 0.75 + q * 0.247, shade(t, q !== 0))); } if (prev) for (const q of [0, 1]) idx.push(prev[q], row[q], prev[q + 1], prev[q + 1], row[q], row[q + 1]); prev = row; });
+    const H = L * hang, lean = (r() - 0.5) * 0.9; prev = null; S.forEach((t, si) => { const [d, py] = P[si], row = [0.13, -0.87].map((h, hi) => { const off = lean * H * (hi ? 0.5 : -0.07); return vert(x0 + ca * d - sa * off, py + h * H * (hi ? 1 - 0.25 * t : 1), z0 + sa * d + ca * off, ca * 0.8 - sa * lean * 0.4, 0.75, sa * 0.8 + ca * lean * 0.4, t, hi ? 0.004 : 0.496, shade(t, true)); }); if (prev) idx.push(prev[0], prev[1], row[0], row[0], prev[1], row[1]); prev = row; });
+  };
+  for (let i = 0; i < 9; i++) { const t = 0.2 + i * 0.088 + r() * 0.03, s = i % 2 ? 1 : -1, l = L0 * lerp(0.42, 0.24, (t - 0.2) / 0.75) * (0.85 + r() * 0.3); spray(t * L0, sag(t), 0, s * (0.75 + r() * 0.35), l, l * 0.34, -0.12, 0.3, 0.26, lerp(0.4, 0.62, t)); }
+  spray(L0 * 0.68, sag(0.68), 0, 0.05, L0 * 0.36, L0 * 0.11, -0.3, 0.12, 0.28, 0.6);
+  { const pts = Array.from({ length: 7 }, (_, i) => new THREE.Vector3(i / 6 * L0 * 0.94, sag(i / 6 * 0.94), 0.03 * Math.sin(i * 1.7))), C3 = new THREE.CatmullRomCurve3(pts), g = new THREE.TubeGeometry(C3, 10, 0.05, 6, false), p = g.attributes.position, q = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const k = Math.floor(i / 7) / 10, c = C3.getPoint(k); q.fromBufferAttribute(p, i).sub(c).multiplyScalar(lerp(1, 0.16, k)).add(c); p.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); parts.push(setColor(g, new THREE.Color(0.62, 0.58, 0.52)).toNonIndexed()); }
+  const bark = BGU.mergeGeometries(parts.map((g) => new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setAttribute('normal', g.attributes.normal).setAttribute('uv', g.attributes.uv).setAttribute('color', g.attributes.color)), false), cards = new THREE.BufferGeometry(); cards.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cards.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); cards.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cards.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); cards.setIndex(idx); return BGU.mergeGeometries([bark, cards.toNonIndexed()], true);
+}
+function buildBoughs() {
+  const B = BOUGH, road = ROADS.find((o) => o.spec.id === 'gus'), hi = FOREST.hi && FOREST.hi[0]; if (!road || !hi) return; const R = road.S, r = mulberry32(4041), used = [], cand = []; let s = 0; const at = R.map((q, i) => { if (i) s += Math.hypot(q.x - R[i - 1].x, q.z - R[i - 1].z); return s; });
+  for (const p of FOREST.list) { if (!p.spur) continue; let b = -1, d = 8.2; for (let i = 0; i < R.length; i++) { if (at[i] < 17 || at[i] > 80) continue; const e = Math.hypot(R[i].x - p.x, R[i].z - p.z); if (e < d) { d = e; b = i; } } if (b > 0 && d > 3.1) cand.push([at[b], p, R[b], d]); } cand.sort((a, b) => a[0] - b[0]);
+  for (const [s0, p, q, d] of cand) { if (used.length >= 9 || used.some((u) => s0 - u < 5.2)) continue; used.push(s0); const over = 0.15 + r() * 0.75, reach = d + over, k = clamp(reach / B.L, 0.72, 1.7), dx = (q.x - p.x) / d, dz = (q.z - p.z) / d, tx = q.x - dx * (B.L * k - over), tz = q.z - dz * (B.L * k - over), y = q.y + 1.62 + r() * 0.16 + B.drop * k; B.list.push({ x: tx, y, z: tz, yaw: Math.atan2(-dz, dx), k, rx: q.x, rz: q.z, ux: dx, uz: dz, a: 0, v: 0, up: 0, vu: 0, hit: 0, roll: (r() - 0.5) * 0.3 }); }
+  if (!B.list.length) return; const im = B.im = new THREE.InstancedMesh(boughGeo(), hi.material, B.list.length); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; for (let i = 0; i < B.list.length; i++) im.setColorAt(i, new THREE.Color().setScalar(0.92 + r() * 0.16)); scene.add(im); B.list.forEach((_, i) => boughSet(i)); im.instanceMatrix.needsUpdate = true;
+}
+const _bgM = new THREE.Matrix4(), _bgQ = new THREE.Quaternion(), _bgE = new THREE.Euler(), _bgP = new THREE.Vector3(), _bgS = new THREE.Vector3();
+function boughSet(i) { const o = BOUGH.list[i]; _bgE.set(o.roll, o.yaw + o.a, o.up, 'YZX'); BOUGH.im.setMatrixAt(i, _bgM.compose(_bgP.set(o.x, o.y, o.z), _bgQ.setFromEuler(_bgE), _bgS.setScalar(o.k))); }
+function updateBoughs(dt) {
+  const B = BOUGH; if (!B.im) return; const c = B.list[Math.floor(B.list.length / 2)], dc = Math.hypot(ME.x - c.x, ME.z - c.z), D = DRIVE, near = dc < 75; B.im.visible = Math.hypot(camera.position.x - c.x, camera.position.z - c.z) < 110; if (!near) return; let moved = false;
+  for (let i = 0; i < B.list.length; i++) { const o = B.list[i], len = B.L * o.k; let ta = 0, tu = 0, hit = 0;
+    for (const who of [0, 1]) {   // the car, then the man on foot
+      const px = who ? HERO.p.x : D.p.x, pz = who ? HERO.p.z : D.p.z, top = who ? 1.8 : 1.4, half = who ? 0.35 : 2.75, wide = who ? 0.3 : 0.95; if (who ? D.on : !D.moved && !D.on) continue; const rx = px - o.x, rz = pz - o.z, u = rx * o.ux + rz * o.uz, w = rx * -o.uz + rz * o.ux;   // u: how far out along the bough, w: how far past it (its left)
+      if (Math.abs(w) > half + 0.3 || u < 0.5 || u - wide > len) continue; const vx = who ? HERO.v?.x || 0 : D.v.x, vz = who ? HERO.v?.z || 0 : D.v.z, go = vx * -o.uz + vz * o.ux, y0 = groundHeight(px, pz), t = clamp((u - wide * 0.3) / len, 0.15, 1), hang = o.y - B.L * o.k * (0.13 * t + 0.36 * t * t - 0.16 * t * t * t) - 0.16 * o.k, need = Math.max(0, y0 + top - hang); hit = 1; tu = Math.max(tu, Math.min(0.5, need / Math.max(0.8, u))); o.side = Math.abs(go) > 0.2 ? Math.sign(go) : o.side || 1; ta = -o.side * Math.min(0.42, 0.1 + Math.abs(go) * 0.045);
+    }
+    if (hit && !o.hit && D.on && Math.abs(D.u) > 0.8) storySound('scrape', { x: D.p.x, y: D.p.y + 1.3, z: D.p.z }, clamp(0.45 + Math.abs(D.u) / 12, 0.4, 1.2)); o.hit = hit; const k = hit ? 60 : 26, c2 = hit ? 13 : 2.6; if (!hit && Math.abs(o.a) + Math.abs(o.up) + Math.abs(o.v) + Math.abs(o.vu) < 0.002) continue; moved = true;
+    for (let n = Math.ceil(dt / 0.02), h = dt / n; n--;) { o.v += ((ta - o.a) * k - o.v * c2) * h; o.a += o.v * h; o.vu += ((tu - o.up) * k - o.vu * c2) * h; o.up += o.vu * h; } boughSet(i);
+  }
+  if (moved) B.im.instanceMatrix.needsUpdate = true;
+}
 
 // =====================================================================================
 // WORLD — Douglas fir forest: card-based near trees, jagged-cone mid trees, far silhouettes
@@ -10520,10 +10563,11 @@ function scatterForest() {
   occSettle();
   for (const f of FIR_SPOTS) pts.push({ x: f.x, y: Math.min(drawnHeight(f.x, f.z) - 0.2, footOf(f.x, f.z, f.s)), z: f.z, s: f.s, ry: r() * 6.28 });
   { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: Math.min(drawnHeight(px, pz) - 0.3, footOf(px, pz, s)), z: pz, s, ry }); } }   // the far shore goes on to the south-east
+  for (const f of spurFirs()) pts.push(f);   // last of all, so that no other tree changes
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
-  pts.forEach((p, i) => { const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = ROADSIGNS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 6.5 * p.s + 1.5) ? 1 : h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
+  pts.forEach((p, i) => { if (p.kind != null) return; const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = ROADSIGNS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 6.5 * p.s + 1.5) ? 1 : h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
   FOREST.list = pts; FOREST.mats = new Float32Array(pts.length * 16); FOREST.cols = new Float32Array(pts.length * 3);
   pts.forEach((p, i) => { const v = 0.82 + r() * 0.3; FOREST.cols[i * 3] = v * (0.92 + r() * 0.14); FOREST.cols[i * 3 + 1] = v * (0.95 + r() * 0.1); FOREST.cols[i * 3 + 2] = v * (0.9 + r() * 0.12); });
   pts.forEach((p, i) => { q.setFromAxisAngle(UP, p.ry); m.compose(pv.set(p.x, p.y, p.z), q, sv.set(p.s, p.s * (0.92 + (i % 7) * 0.025), p.s)); m.toArray(FOREST.mats, i * 16); });
@@ -11130,7 +11174,7 @@ function buildTraffic() {
   const r = mulberry32(777);
   TRAFFIC.pool.forEach((mesh, i) => {
     const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 420, angle: 0.5, penumbra: 0.75, distance: 40, glow: 0.12, kind: 'head', group: 'car' });
-    const tail = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1.0, 0.08, 0.04), power: 6, distance: 7, glow: 0.12, kind: 'tail', group: 'car' });
+    const tail = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.3, -1), angle: 1.45, penumbra: 0.5, color: new THREE.Color(1.0, 0.08, 0.04), power: 6, distance: 7, glow: 0.12, kind: 'tail', group: 'car' });
     const rt = (i % R.length);
     TRAFFIC.cars.push({ mesh, head, tail, rt, dir: r() < 0.5 ? 1 : -1, s: r() * R[rt].len, v: R[rt].speed, vmax: R[rt].speed * (0.85 + r() * 0.3), wait: 0, p: {} });
   });
@@ -11187,7 +11231,7 @@ function updateTraffic(dt) {
       c.brake = lerp(c.brake || 0, acc < -0.5 || c.turnT > 0 ? 1 : 0, Math.min(1, dt * 6)); rec.lamp[0] = lightsOn ? 4 : 0; rec.lamp[1] = (lightsOn ? 1.1 : 0) + c.brake * 2.4; rec.lamp[2] = (c.turnT > 0 || c.law?.haz) && U.time.value % 0.8 < 0.4 ? 2.6 : 0; }
     c.head.pos.set(x + dx * 2.7, y + 0.72, z + dz * 2.7); c.head.dir.set(dx, -0.12, dz).normalize();
     { const tx = cam.x - x, tz = cam.z - z, tl = Math.hypot(tx, tz) + 1e-3, face = smooth(0.55, 0.97, (tx * dx + tz * dz) / tl) * smooth(60, 14, tl); c.head.level = lightsOn ? 1 - 0.78 * face : 0; }   // dipped beams: an oncoming car dazzles, it does not flood the road white
-    c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
+    c.tail.dir.set(-dx * 0.96, -0.28, -dz * 0.96); c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
     if (c.sheriff) { const tt = U.time.value, flash = c.law ? c.law.flash : (LOOK.night ?? 0) > 0.4 && Math.floor(tt / 75) % 3 === 0, ph = Math.sin(tt * 11) > 0;
       c.barR.material.emissiveIntensity = flash && ph ? 8 : 0.0; c.barB.material.emissiveIntensity = flash && !ph ? 8 : 0.0;
       c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); const near = lerp(0.3, 1, smooth(2.5, 10, Math.hypot(ME.x - x, ME.z - z)));   // passing close by it must not dye a person red from head to foot
@@ -11255,7 +11299,7 @@ function zoneFromRoads(p) {
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt); updateRuin(); updateCrows();
+  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateBoughs(dt); updateKettle(dt); updateRooms(dt); updateRuin(); updateCrows();
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (audioOn()) harborSounds(dt);
 }
@@ -11458,7 +11502,7 @@ function buildTownsfolk() { buildPeopleMeshes(); buildCast(); buildFolk(); if (F
 // texture, so a crowd costs a handful of draw calls. If the pack is missing the plain figures in
 // 07c_people.js take over.
 // =====================================================================================
-const FOLK = { thin: { value: 1 }, hold: [0, 0],   // how far the left and the right hand of whoever is drawn now are closed
+const FOLK = { thin: { value: 1 }, dash: { value: new THREE.Vector4() }, hold: [0, 0],   // how far the left and the right hand of whoever is drawn now are closed
   on: false, kinds: {}, W: 69, rows: 0, used: 0, hats: {}, props: {}, prop() {} };
 const FB = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, uarmL: 5, farmL: 6, handL: 7, uarmR: 8, farmR: 9, handR: 10, thighL: 11, shinL: 12, footL: 13, thighR: 14, shinR: 15, footR: 16 };
 const FPAR = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15];
@@ -11539,7 +11583,7 @@ function folkLegs(D, K, o0, s) {
 }
 function folkPatch(m, depth) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uBones = { value: FOLK.tex }; sh.uniforms.uThin = FOLK.thin;
+    sh.uniforms.uBones = { value: FOLK.tex }; sh.uniforms.uThin = FOLK.thin; sh.uniforms.uDash = FOLK.dash;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       uniform highp sampler2D uBones; attribute vec4 aBone, aWgt, aNr, aGrip, aFist; attribute float aRow; vec4 fkA, fkB, fkC; vec3 fkPos; ${depth ? '' : 'varying vec4 vTint, vDr; varying vec3 vDq;'}`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -11553,7 +11597,8 @@ function folkPatch(m, depth) {
         if ( rg == 3 && tn.a > 0.1 ) { vec2 hz = vec2( 0.0, texelFetch( uBones, ivec2( 51, row ), 0 ).a ); float hu = smoothstep( tn.a - 0.03, tn.a + 0.01, position.y ); fkPos.xz = hz + ( position.xz - hz ) * mix( 1.0, 0.84, hu ); fkPos.y = min( position.y, tn.a + texelFetch( uBones, ivec2( 52, row ), 0 ).a ); } }`)
       .replace('#include <beginnormal_vertex>', depth ? '#include <beginnormal_vertex>' : 'vec3 objectNormal = vec3( dot( fkA.xyz, aNr.xyz ), dot( fkB.xyz, aNr.xyz ), dot( fkC.xyz, aNr.xyz ) );')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3( dot( fkA, vec4( fkPos, 1.0 ) ), dot( fkB, vec4( fkPos, 1.0 ) ), dot( fkC, vec4( fkPos, 1.0 ) ) );' + SKIRT + CREASE);
-    if (!depth) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint, vDr; varying vec3 vDq; uniform float uThin;').replace('#include <lights_physical_pars_fragment>', SOFT_LIGHT).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vTint.rgb; if ( abs( vTint.a - 0.6 ) > 0.01 ) diffuseColor.a = 1.0;   /* only hair has gaps to look through */\n  else if ( vDq.y < - 0.03 && vDq.z > - 0.06 ) { float bs = atan( vDq.x, vDq.z + 0.085 ) * 0.09, bw = bs * 5200.0 + 2.6 * sin( vDq.y * 95.0 + bs * 310.0 ), bk = 1.0 - smoothstep( 0.9, 2.4, fwidth( bw ) ), bn = 0.55 * sin( bw ) + 0.45 * sin( bw * 0.47 + 3.5 * sin( vDq.y * 52.0 + bs * 130.0 ) ); diffuseColor.a += 0.42 * bk * bn; diffuseColor.rgb *= 1.0 + 0.34 * bk * bn; }   /* a loose beard up close: single hairs, finer than the picture can hold */\n' + DROWNED + '  { float nd = length( vViewPosition ); if ( nd < 0.5 && uThin > 0.5 && smoothstep( 0.22, 0.5, nd ) < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard; }   /* whoever is right in front of the camera thins out instead of being cut open */\n').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vDr.x > 0.0 ? ( vDr.z > 0.5 ? 0.14 : abs( vTint.a - 0.56 ) <= 0.005 ? 0.55 : 0.78 - 0.2 * smoothstep( 0.45, 0.75, drM + 0.1 * sin( vDq.x * 170.0 + 3.0 * sin( vDq.y * 14.0 ) ) ) ) : vTint.a;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); { vec3 vd = normalize( vViewPosition ); float nv = dot( normal, vd ); if ( nv < 0.12 ) normal = normalize( normal + vd * ( 0.12 - nv ) ); } vec3 nonPerturbedNormal = normal;').replace('#include <opaque_fragment>', `if ( abs( vTint.a - 0.56 ) <= 0.005 ) outgoingLight -= totalSpecular * 0.95 * ( 1.0 - smoothstep( 0.012, 0.04, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) );   /* cropped hair and brows painted on the skin: no wet grey sheen */
+    if (!depth) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vTint, vDr; varying vec3 vDq; uniform float uThin; uniform vec4 uDash;').replace('#include <lights_physical_pars_fragment>', SOFT_LIGHT).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vTint.rgb; if ( abs( vTint.a - 0.6 ) > 0.01 ) diffuseColor.a = 1.0;   /* only hair has gaps to look through */\n  else if ( vDq.y < - 0.03 && vDq.z > - 0.06 ) { float bs = atan( vDq.x, vDq.z + 0.085 ) * 0.09, bw = bs * 5200.0 + 2.6 * sin( vDq.y * 95.0 + bs * 310.0 ), bk = 1.0 - smoothstep( 0.9, 2.4, fwidth( bw ) ), bn = 0.55 * sin( bw ) + 0.45 * sin( bw * 0.47 + 3.5 * sin( vDq.y * 52.0 + bs * 130.0 ) ); diffuseColor.a += 0.42 * bk * bn; diffuseColor.rgb *= 1.0 + 0.34 * bk * bn; }   /* a loose beard up close: single hairs, finer than the picture can hold */\n' + DROWNED + '  { float nd = length( vViewPosition ); if ( nd < 0.5 && uThin > 0.5 && smoothstep( 0.22, 0.5, nd ) < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard; }   /* whoever is right in front of the camera thins out instead of being cut open */\n').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vDr.x > 0.0 ? ( vDr.z > 0.5 ? 0.14 : abs( vTint.a - 0.56 ) <= 0.005 ? 0.55 : 0.78 - 0.2 * smoothstep( 0.45, 0.75, drM + 0.1 * sin( vDq.x * 170.0 + 3.0 * sin( vDq.y * 14.0 ) ) ) ) : vTint.a;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); { vec3 vd = normalize( vViewPosition ); float nv = dot( normal, vd ); if ( nv < 0.12 ) normal = normalize( normal + vd * ( 0.12 - nv ) ); } vec3 nonPerturbedNormal = normal;').replace('#include <opaque_fragment>', `if ( abs( vTint.a - 0.56 ) <= 0.005 ) outgoingLight -= totalSpecular * 0.95 * ( 1.0 - smoothstep( 0.012, 0.04, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) );   /* cropped hair and brows painted on the skin: no wet grey sheen */
+      if ( vDr.x < 0.0 ) { vec3 hid = reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular; outgoingLight += hid * vDr.x; vec3 dl = ( viewMatrix * vec4( uDash.xyz, 1.0 ) ).xyz + vViewPosition; float d2 = dot( dl, dl ); outgoingLight += diffuseColor.rgb * vec3( 0.80, 1.0, 0.84 ) * uDash.w * ( 0.25 + 0.75 * max( 0.0, dot( normalize( vNormal ), dl / sqrt( d2 + 0.0001 ) ) ) ) / ( 0.05 + d2 ); }   /* under the roof of a car at night: little of the sky, and the glow of the dials from below */
       if ( abs( vTint.a - 0.6 ) <= 0.01 ) { outgoingLight -= totalSpecular * ( 0.5 - 0.08 * smoothstep( 0.02, 0.2, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) ); outgoingLight *= mix( 0.62, 1.0, smoothstep( 0.03, 0.2, dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) ); outgoingLight /= 1.0 + dot( outgoingLight, vec3( 0.3, 0.6, 0.1 ) ) / ( 0.045 + 1.5 * dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) );   /* strands swallow a strong lamp overhead: brown hair must not light up like a bald head */ }   /* hair shines strand by strand, not like a helmet */
       else { vec3 gn = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); gn *= sign( dot( gn, vViewPosition ) ); outgoingLight *= mix( uThin > 0.5 ? 0.12 : 1.0, 1.0, smoothstep( - 0.05, 0.4, dot( normalize( vNormal ), gn / max( length( gn ), 1e-9 ) ) ) ); }   // cloth seen from inside, or pinched under an arm, lies in shade
       #include <opaque_fragment>`);   // cloth folded over itself keeps facing the way it was sewn, and never turns so far away that it mirrors the sky
@@ -11672,7 +11717,7 @@ function drawFolk(p, t, d2) {
   const K = FOLK.kinds[p.kind], row = FOLK.used++; if (row >= FOLK.rows) return; const G = FOLK.hold; G[0] = p.drive || p.dogRef ? 1 : 0; G[1] = p.drive ? 1 : 0; (p.pose || townPose)(p, K, t); headStep(p, K);
   const s = p.scale * (p.kscale || 1), thin = p.thin ? 0.8 : 1, cy = Math.cos(p.yaw) * s, sy = Math.sin(p.yaw) * s, D = FOLK.data, J = K.J, o0 = row * FOLK.W * 4;
   folkBones(D, J, o0, cy, sy, s, thin, p.pos.x, p.pos.y, p.pos.z); folkLegs(D, K, o0, s);
-  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; { const q = o0 + 55 * 4; D[q] = p.wet || 0; D[q + 1] = p.melt || 0; D[q + 2] = K.ends[3][1]; D[q + 3] = K.ends[3][2]; } D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; D[o + 15] = p.seedA || 0; }
+  const T = p.tint || (p.tint = folkTint(p, K)); for (let i = 0; i < 3; i++) { const o = o0 + (51 + i) * 4; D[o] = T[i][0]; D[o + 1] = T[i][1]; D[o + 2] = T[i][2]; } { const o = o0 + 51 * 4, e = K.head; { const q = o0 + 55 * 4; D[q] = p.wet || -(p.roof || 0); D[q + 1] = p.melt || 0; D[q + 2] = K.ends[3][1]; D[q + 3] = K.ends[3][2]; } D[o + 3] = e.cz; D[o + 7] = e.up * 0.93; D[o + 11] = p.hatKind ? e.brow : 0; D[o + 12] = p.kind === 'slicker' ? 0.42 : 0.94; const e2 = p.fist ? 1 - Math.exp(-(FOLK.dt || 0.016) * 14) : 1, f = p.fist || (p.fist = [0, 0]); for (let i = 0; i < 2; i++) D[o + 13 + i] = f[i] += (G[i] - f[i]) * e2; D[o + 15] = p.seedA || 0; }
   const near = P().tex >= 1024 ? 24 : 13, lod = d2 < near * near ? 0 : d2 < near * near * 11 ? 1 : 2, m = K.meshes[lod]; p.lod = lod; faceStep(p, K, D, o0, lod); if (p.ghost) deadRow(K, lod, row); else m.geometry.attributes.aRow.array[K.n[lod]++] = row;
   const at = (b, x, y, z, out) => { const o = o0 + b * 12; return out.set(D[o] * x + D[o + 1] * y + D[o + 2] * z + D[o + 3], D[o + 4] * x + D[o + 5] * y + D[o + 6] * z + D[o + 7], D[o + 8] * x + D[o + 9] * y + D[o + 10] * z + D[o + 11]); }, bm = (b) => { const o = o0 + b * 12; return _M.set(D[o], D[o + 1], D[o + 2], D[o + 3], D[o + 4], D[o + 5], D[o + 6], D[o + 7], D[o + 8], D[o + 9], D[o + 10], D[o + 11], 0, 0, 0, 1); };
   if (p.hatKind) { const H = (p.ghost ? DEAD : FOLK).hats[p.hatKind][lod ? 1 : 0], e = K.head, i = H.count; if (i < H.instanceMatrix.count) { bm(4); _M.multiply(_P.makeTranslation(0, e.brow, e.cz)).multiply(_P.makeScale(e.hw * (p.hatK ?? 1), e.up * (p.hatK ?? 1), e.hd * (p.hatK ?? 1))); H.setMatrixAt(i, _M); H.setColorAt(i, _C.setHex(p.hat ?? 0x2a2a2a).multiplyScalar(1.15)); H.count++; } }
@@ -12417,7 +12462,7 @@ function buildDogYards() {   // the back or side of a few lots on the edge of th
 const HOUNDS = { kinds: ['shep', 'labY', 'coll', 'beag', 'labB', 'coll'], list: [] };
 function newDog(id, o) { const D = ANIM.dogs[id], base = D.rig.pose[o.pose || 'stand']; return Object.assign({ id, D, pos: new THREE.Vector3(), yaw: 0, size: 1, q: { ...base }, amt: 0, ph: Math.random(), sp: 0, wag: 0, look: null, ly: 0, lp: 0, barkT: 9, bouts: 0, idle: 0, col: [0.3, 0.03, 0.03], state: 'stand', gaze: 0, t: Math.random() * 9 }, o); }
 function buildPack() {
-  buildDogs(); buildGlints(); const r = mulberry32(777), collars = [[0.32, 0.03, 0.03], [0.03, 0.06, 0.2], [0.05, 0.05, 0.05], [0.18, 0.1, 0.05], [0.04, 0.14, 0.07]];
+  buildDogs(); buildGlints(); buildDeer(); const r = mulberry32(777), collars = [[0.32, 0.03, 0.03], [0.03, 0.06, 0.2], [0.05, 0.05, 0.05], [0.18, 0.1, 0.05], [0.04, 0.14, 0.07]];
   PEOPLE.dogs.forEach((d, i) => { const o = { ...d }; Object.assign(d, newDog(HOUNDS.kinds[i % HOUNDS.kinds.length], { col: collars[i % 5], size: 0.95 + r() * 0.1, side: r() < 0.5 ? 1 : -1, mood: 'walk' }), { owner: o.owner, pos: o.pos, yaw: o.yaw }); HOUNDS.list.push(d); });
   for (const k of KENNELS) { const p = k.F.P(-0.15, 0, 1.55); const d = newDog(k.kind, { col: [0.05, 0.05, 0.05], mood: 'chain', kennel: k, pose: 'lie', size: 1 + r() * 0.05 }); d.pos.set(p.x, groundHeight(p.x, p.z), p.z); d.yaw = k.ang + 0.4; d.home = d.pos.clone(); d.hyaw = d.yaw; HOUNDS.list.push(d); }
   // porch dogs: beside the door, out of the rain
@@ -12479,6 +12524,7 @@ function updateDogs(dt) {
     if (d.mood === 'walk' && dc < 70 && d.owner.hand && d.owner.hand.distanceTo(d.ring) < 4) lead(d.owner.hand, d.ring);
     if (d.kennel && dc < 60 && d.ring) chainTo(d.kennel.stake, d.ring, 2.45);
   }
+  drawDeer(dt);
   for (const D of Object.values(ANIM.dogs)) for (const k of ['near', 'far', 'hair']) { const S = D[k], g = S.m.geometry; S.m.visible = S.n > 0; g.instanceCount = S.n; if (S.n) S.row.needsUpdate = true; } if (ANIM.used) ANIM.tex.needsUpdate = true; GLINT.m.visible = GLINT.n > 0; if (GLINT.n) { GLINT.m.geometry.setDrawRange(0, GLINT.n); GLINT.p.needsUpdate = GLINT.i.needsUpdate = true; GLINT.m.material.uniforms.uH.value = renderer.domElement.height; } ANIM.wet.value = clamp((STATE.wet - 0.5) * 1.2, 0, 0.8);
 }
 // which way the trees are, from here: the first direction with forest in it
@@ -12491,6 +12537,79 @@ function chainTo(S, B, len) {   // it lies on the grass in a loose curve and lif
   for (let i = 1; i <= n; i++) { const u = i / n, w = Math.sin(u * Math.PI) * Math.sin(u * 7.5 + 0.6) * loose * 0.6, x = lerp(S.x, B.x, u) - dz / l * w, z = lerp(S.z, B.z, u) + dx / l * w, g = drawnHeight(x, z) + 0.012, e = u < 0.5 ? smooth(0.16, 0, u) * (S.y - g) : Math.pow(clamp((u - 0.72) / 0.28, 0, 1), 1.7) * (B.y - g); _sB.set(x, lerp(g + Math.max(0, e), lerp(S.y, B.y, u) - 0.12 * Math.sin(u * Math.PI), taut), z); if (i === n) _sB.copy(B); strap(_sA, _sB, 1.0, i % 2 ? 0x6a665f : 0x4a4742); _sA.copy(_sB); }
 }
 function lead(hand, ring, len = 1.7, col = 0x7a2a24) { const d = hand.distanceTo(ring), sag = Math.sqrt(Math.max(0, len * len - d * d)) * 0.36, n = 8; _sA.copy(hand); for (let i = 1; i <= n; i++) { const u = i / n; _sB.lerpVectors(hand, ring, u); _sB.y -= sag * 4 * u * (1 - u) * 0.62; _sB.y = Math.max(_sB.y, ring.y - 0.62 + 0.03); strap(_sA, _sB, 1.25, col); _sA.copy(_sB); } }
+// =====================================================================================
+// DEER — black-tailed does where the woods meet the road. Lamps find their eyes long before they find the deer.
+//   deerHere([{ x, z, yaw, size }]) puts them there (missions), deerGone() takes them away. They lift their heads for a car, their eyes throw its light back,
+//   and when something comes too close they go, the way their kind goes: all four feet at once.
+//   One body, drawn with the dogs' skin (hidePatch) from the dogs' picture of bones (ANIM.data).
+// =====================================================================================
+const DEER = { list: [], set: null, max: 6, eye: [0.05, 1.214, 0.79], n: 10 };
+const EB = { body: 0, neck: 1, head: 2, earL: 3, earR: 4, fu: 5, fl: 6, hu: 7, hl: 8, tail: 9 };
+const EJ = { mid: [0, 0.72, -0.05], neck: [0, 0.82, 0.38], head: [0, 1.16, 0.68], ear: [0.042, 1.262, 0.685], fu: [0, 0.68, 0.3], fl: [0, 0.405, 0.302], hu: [0, 0.74, -0.42], hl: [0, 0.425, -0.565], tail: [0, 0.865, -0.575] };
+function deerGeo(cell) {
+  const F = new Flesh(), G = new Flesh(), H = new Hide(), b = EB, two = (n) => [n, n];
+  // ribs, belly drawn up toward the loin, withers, croup
+  F.egg(b.body, [0, 0.7, 0.17], [0.134, 0.2, 0.27], 0.07, { soft: 0.12 }).cone(b.body, [0, 0.745, 0.18], [0, 0.785, -0.26], 0.15, 0.112, 0.08, { sx: 0.8, soft: 0.12 }).egg(b.body, [0, 0.862, 0.24], [0.05, 0.062, 0.16], 0.06).egg(b.body, [0, 0.775, -0.42], [0.118, 0.148, 0.185], 0.06, { soft: 0.1 }).egg(b.body, [0, 0.66, 0.4], [0.085, 0.12, 0.1], 0.06, { soft: 0.1 });
+  F.cone(b.neck, [0, 0.8, 0.4], [0, 1.15, 0.665], 0.112, 0.056, 0.07, { sx: 0.76, soft: 0.1 }).cone(b.neck, [0, 0.7, 0.45], [0, 1.05, 0.65], 0.07, 0.05, 0.07, { sx: 0.8, soft: 0.09 });
+  // shoulder and forearm; thigh, stifle and the long tendon down to the hock
+  F.egg(two(b.fu), [0.088, 0.67, 0.3], [0.046, 0.125, 0.092], 0.05, { soft: 0.07 }).cone(two(b.fu), [0.09, 0.6, 0.285], [0.088, 0.4, 0.302], 0.05, 0.026, 0.035, { soft: 0.05 });
+  F.egg(two(b.hu), [0.082, 0.7, -0.4], [0.052, 0.165, 0.135], 0.05, { rot: [0.2, 0, 0], soft: 0.07 }).cone(two(b.hu), [0.09, 0.585, -0.375], [0.088, 0.44, -0.545], 0.066, 0.026, 0.04, { soft: 0.05 }).cone(two(b.hu), [0.084, 0.62, -0.51], [0.086, 0.43, -0.585], 0.034, 0.014, 0.04, { soft: 0.05 });
+  // head: skull, brow, cheek, a long narrow face
+  G.cone(b.neck, [0, 1.0, 0.56], [0, 1.15, 0.665], 0.074, 0.055, 0.04, { sx: 0.78, soft: 0.06 }).egg(b.head, [0, 1.212, 0.72], [0.054, 0.058, 0.082], 0.03, { rot: [0.35, 0, 0], soft: 0.04 }).cone(b.head, [0, 1.19, 0.77], [0, 1.107, 0.93], 0.046, 0.0235, 0.03, { soft: 0.04 }).egg([b.head, b.head], [0.03, 1.165, 0.745], [0.026, 0.04, 0.056], 0.03).egg(b.head, [0, 1.106, 0.944], [0.0235, 0.021, 0.02], 0.014).egg([b.head, b.head], [0.033, 1.237, 0.77], [0.021, 0.013, 0.03], 0.014);
+  G.cut([0.05, 1.214, 0.792], [0.013, 0.012, 0.017], 0.012);
+  const coat = lin(0x5b4a3a), back = lin(0x3a2f27), pale = lin(0xa89a86), white = lin(0xd2cabb), leg = lin(0x7a6046), black = lin(0x0d0b0a), grey = lin(0x6e655a), one = (n) => [[n, 1], [0, 0], [0, 0], [0, 0]];
+  const wob = (p, s) => fbm(p[0] * s + 3.1, p[1] * s + p[2] * s * 1.3, 3, 71) - 0.5;
+  H.add(F.skin([0.24, 0.385, 1.2, -0.68, 0.76], cell), (p, n) => {
+    const e = wob(p, 11) * 0.3; let c = mixc(mixc(coat, leg, 0.35 * smooth(0.5, -0.4, n[1])), back, clamp(smooth(0.3, 0.95, n[1]) * 0.8 + e * 1.4 + wob(p, 38) * 0.35, 0, 1)); c = mixc(c, pale, smooth(-0.35, -0.9, n[1]) * smooth(0.72, 0.6, p[1]) * 0.8); c = mixc(c, leg, smooth(0.6, 0.45, p[1]) * 0.8);
+    c = mixc(c, white, Math.max(smooth(-0.52, -0.6, p[2]) * smooth(0.075, 0.05, Math.abs(p[0])) * smooth(0.55, 0.66, p[1]) * smooth(-0.3, -0.75, n[2]), smooth(0.86, 0.94, p[1]) * smooth(0.5, 0.56, p[2]) * smooth(0.2, 0.75, n[2]) * smooth(0.05, 0.03, Math.abs(p[0])) * smooth(1.1, 1.02, p[1]))); return { bones: F.pull(...p), col: c, kind: 0 };
+  });
+  H.add(G.skin([0.09, 1.02, 1.3, 0.58, 0.98], cell * 0.56), (p, n) => {
+    const u = clamp((p[2] - 0.7) / 0.24, 0, 1), eye = Math.hypot(Math.abs(p[0]) - 0.05, p[1] - 1.214, p[2] - 0.79); let c = mixc(coat, grey, smooth(0.1, 0.7, u)); c = mixc(c, back, smooth(0.35, 0.8, n[1]) * smooth(0.5, 0.2, u) * smooth(1.17, 1.21, p[1]) * 0.8); c = mixc(c, white, Math.max(smooth(0.032, 0.02, eye) * 0.55, smooth(-0.25, -0.7, n[1]) * smooth(0.2, 0.5, u) * 0.8, smooth(0.78, 0.86, u) * smooth(0.98, 0.93, u) * 0.75));
+    c = mixc(c, black, Math.max(smooth(0.018, 0.0145, eye), smooth(0.948, 0.956, p[2]) * smooth(1.092, 1.1, p[1]))); return { bones: G.pull(...p), col: c, kind: p[2] > 0.95 && p[1] > 1.095 ? 1 : 0 };
+  });
+  for (const s of [1, -1]) {
+    H.add(ballSkin([DEER.eye[0] * s * 0.955, DEER.eye[1], DEER.eye[2]], 0.0152, 10), () => ({ bones: one(b.head), col: lin(0x120b07), kind: 2 }));
+    // ears nearly as long as the face: the kind is named for its tail, but known by these
+    { const E = [[0, 0.013, 0.012], [0.035, 0.026, 0.013], [0.085, 0.041, 0.011], [0.13, 0.038, 0.008], [0.17, 0.023, 0.006], [0.196, 0.005, 0.003]], d = [0.78 * s, 0.6, -0.16], X = [0.52 * s, -0.75, 0.42], Y = [0.3 * s, -0.36, -0.88]; H.add(ringSkin(E.map(([l, w, t]) => ({ c: d.map((v, i) => v * l + EJ.ear[i] * (i ? 1 : s)), X: X.map((v) => v * w), Y: Y.map((v) => v * t) })), 10), (p, n) => ({ bones: one(s > 0 ? b.earL : b.earR), col: mixc(mixc(coat, back, 0.4), lin(0x9a8878), smooth(0.2, 0.7, n[2])), kind: 0 })); }
+    // the thin lower legs, with knee, hock, dew claws and hoof
+    const f = [[0.088, 0.43, 0.302, 0.0255], [0.088, 0.39, 0.305, 0.0262], [0.088, 0.34, 0.3, 0.0185], [0.088, 0.2, 0.299, 0.0152], [0.088, 0.115, 0.302, 0.0172], [0.088, 0.075, 0.314, 0.0158], [0.088, 0.05, 0.325, 0.021]], h = [[0.088, 0.47, -0.545, 0.0265], [0.088, 0.43, -0.575, 0.0265], [0.088, 0.37, -0.567, 0.0205], [0.088, 0.22, -0.54, 0.0165], [0.088, 0.12, -0.522, 0.0185], [0.088, 0.078, -0.51, 0.0165], [0.088, 0.05, -0.5, 0.021]];
+    for (const [L, k] of [[f, b.fl], [h, b.hl]]) { const e = L[L.length - 1]; H.add(ropeSkin(L.map((q) => [q[0] * s, ...q.slice(1)]), 8), (p) => ({ bones: one(k), col: mixc(leg, back, smooth(0.14, 0.08, p[1]) * 0.6), kind: 0 }));
+      for (const o of [-0.0105, 0.0105]) H.add(ropeSkin([[e[0] * s + o, 0.058, e[2] - 0.004, 0.0125, 0.02], [e[0] * s + o, 0.022, e[2] + 0.012, 0.0138, 0.026], [e[0] * s + o * 0.9, 0.002, e[2] + 0.017, 0.0135, 0.029]], 7), () => ({ bones: one(k), col: lin(0x15110e), kind: 6 })); }
+  }
+  H.add(ropeSkin([[0, 0.865, -0.575, 0.026, 0.018], [0, 0.825, -0.622, 0.036, 0.02], [0, 0.755, -0.645, 0.036, 0.018], [0, 0.69, -0.652, 0.012, 0.008]], 8), (p, n) => ({ bones: one(b.tail), col: n[2] < 0.1 ? back : white, kind: 0 })); return H.geo();
+}
+function buildDeer() {
+  if (!ANIM.mats) return; const g = deerGeo(P().tex < 1024 ? 0.025 : 0.02), row = new THREE.InstancedBufferAttribute(new Float32Array(DEER.max * 2), 2); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', row); g.instanceCount = 0; const m = new THREE.Mesh(g, ANIM.mats.skin); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; scene.add(m); DEER.set = { m, row };
+  DEER.M = Array.from({ length: DEER.n }, () => new THREE.Matrix4());
+}
+function deerHere(list) { DEER.list = list.slice(0, DEER.max).map((q, i) => ({ pos: new THREE.Vector3(q.x, drawnHeight(q.x, q.z), q.z), yaw: q.yaw, size: q.size || 1, out: q.out ?? q.yaw, st: 'graze', k: 0, t: i * 1.7, ny: 0, up: 0, hop: 0, seed: i * 2.3 + 0.7, gone: 0, hold: !!q.hold, wait: 0.15 + i * 0.35 })); }
+function deerGone() { DEER.list.length = 0; }
+const _deW = new THREE.Matrix4(), _deQ = new THREE.Quaternion(), _deE = new THREE.Euler(), _deV = new THREE.Vector3(), _deS = new THREE.Vector3(), _deD = new THREE.Vector3();
+function drawDeer(dt) {   // called by updateDogs, which has just emptied the picture of bones
+  const D = DEER, set = D.set; if (!set) return; const car = DRIVE.on || DRIVE.lit, cx = DRIVE.on ? DRIVE.p.x : ME.x, cz = DRIVE.on ? DRIVE.p.z : ME.z; let n = 0;
+  for (const d of D.list) {
+    d.t += dt; if (d.gone) continue; const dx = cx - d.pos.x, dz = cz - d.pos.z, far = Math.hypot(dx, dz);
+    if (d.st === 'graze' && far < 62 && (d.wait -= dt) < 0) d.st = 'look'; if (d.st === 'look' && !d.hold && (far < (DRIVE.on ? 13 : 11) || D.scare)) { d.st = 'go'; d.wait = d.seed % 0.6; }
+    if (d.st === 'go' && (d.wait -= dt) < 0) { d.yaw = lerpAngle(d.yaw, d.out, 1 - Math.exp(-dt * 4)); d.hop += dt * 1.9; const air = Math.sin(Math.PI * (d.hop % 1)); d.v = lerp(d.v || 0, 7.2, 1 - Math.exp(-dt * 3)) * (air > 0.12 ? 1 : 0.8); d.pos.x += Math.sin(d.yaw) * d.v * dt; d.pos.z += Math.cos(d.yaw) * d.v * dt; if ((d.run = (d.run || 0) + d.v * dt) > 46) { d.gone = 1; continue; } }
+    d.pos.y = drawnHeight(d.pos.x, d.pos.z); if (far > 110 || n >= D.max || ANIM.used >= ANIM.rows || (far > 14 && !inSight(d.pos.x, d.pos.y + 0.7, d.pos.z, 2.5))) continue;
+    const look = d.st !== 'graze', want = look ? 1 : 0, s = 1 - Math.exp(-dt * (look ? 7 : 2)); d.up += (want - d.up) * s; const rel = clamp(wrapA(Math.atan2(dx, dz) - d.yaw), -1.5, 1.5) * (d.st === 'look' ? 1 : 0); d.ny += (rel - d.ny) * (1 - Math.exp(-dt * 5));
+    const go = d.v ? Math.min(1, d.v / 5) : 0, ph = d.hop % 1, air = go * Math.sin(Math.PI * ph), tip = go * Math.cos(Math.PI * ph) * 0.2, gz = 1 - d.up, chew = gz * 0.04 * Math.sin(d.t * 5.2 + d.seed), M = D.M, b = EB, J = EJ, ear = 0.16 * Math.max(0, Math.sin(d.t * 0.9 + d.seed)) * Math.sin(d.t * 13), fl = -1.0 * air, hl = 0.75 * air - 0.5 * go * Math.max(0, Math.cos(Math.PI * ph)) * 0.3;
+    turnAt(M[b.body], null, J.mid, -tip, 0, 0, 0, 0.62 * air); turnAt(M[b.neck], M[b.body], J.neck, 1.28 * gz + 0.32 * go + chew * 0.3, d.ny * 0.62, 0); turnAt(M[b.head], M[b.neck], J.head, 0.42 * gz - 0.25 * go + chew, d.ny * 0.42, 0.06 * Math.sin(d.t * 0.37 + d.seed) * d.up); for (const s2 of [1, -1]) turnAt(M[s2 > 0 ? b.earL : b.earR], M[b.head], [J.ear[0] * s2, J.ear[1], J.ear[2]], 0, (look ? -0.35 : 0.15) * s2 + ear * (s2 > 0 ? 1 : 0.4), 0);
+    turnAt(M[b.fu], M[b.body], J.fu, 0.55 * fl); turnAt(M[b.fl], M[b.fu], J.fl, 1.5 * air); turnAt(M[b.hu], M[b.body], J.hu, 0.9 * hl); turnAt(M[b.hl], M[b.hu], J.hl, 0.35 * air); turnAt(M[b.tail], M[b.body], J.tail, go * 1.9 + (look ? 0.12 : 0) + 0.25 * Math.max(0, Math.sin(d.t * 1.3 + d.seed) - 0.8) * Math.sin(d.t * 22), 0, 0);
+    { const e = 0.35, a = drawnHeight(d.pos.x + Math.sin(d.yaw) * e, d.pos.z + Math.cos(d.yaw) * e), c = drawnHeight(d.pos.x - Math.sin(d.yaw) * e, d.pos.z - Math.cos(d.yaw) * e); _deE.set(Math.atan2(c - a, 2 * e), d.yaw, 0, 'YXZ'); _deW.compose(_deV.set(d.pos.x, (a + c) / 2 - 0.012, d.pos.z), _deQ.setFromEuler(_deE), _deS.setScalar(d.size)); }
+    const row = ANIM.used++, A = ANIM.data; let o = row * ANIM.W * 4; for (let i = 0; i < D.n; i++) { const e = M[i].premultiply(_deW).elements; for (let r = 0; r < 3; r++) { A[o++] = e[r]; A[o++] = e[r + 4]; A[o++] = e[r + 8]; A[o++] = e[r + 12]; } } set.row.setXY(n++, row, 0);
+    if (far < 34) { shadeSlope(d.pos.x, d.pos.z, d.pos.y); layShade(d.pos.x, d.pos.y, d.pos.z, d.yaw, 0.7 * d.size, 1.5 * d.size, 0.55 * (1 - smooth(24, 34, far)) * (1 - air)); } deerEyes(d, M[b.head], car);
+  }
+  set.m.visible = n > 0; set.m.geometry.instanceCount = n; if (n) { set.row.needsUpdate = true; ANIM.tex.needsUpdate = true; } D.scare = false;
+}
+function deerEyes(d, H, car) {   // light goes back the way it came: seen by whoever sits, or hangs, near the lamps
+  const v = _deD, c = camera.position; for (const s of [1, -1]) {
+    if (GLINT.n >= GLINT.max) return; v.set(DEER.eye[0] * s, DEER.eye[1], DEER.eye[2]).applyMatrix4(H); const dx = c.x - v.x, dy = c.y - v.y, dz = c.z - v.z, l = Math.hypot(dx, dy, dz); let lit = 0;
+    if (car && DRIVE.lit) { const p = DRIVE.p, lx = v.x - p.x, lz = v.z - p.z, m = Math.hypot(lx, lz) || 1; lit = smooth(0.72, 0.93, (lx * Math.sin(DRIVE.yaw) + lz * Math.cos(DRIVE.yaw)) / m) * Math.exp(-m * 0.014) * smooth(0.9, 0.985, (-lx * dx - lz * dz) / (m * Math.hypot(dx, dz) || 1)); }
+    if (flashOn) { camera.getWorldDirection(_deV); lit = Math.max(lit, smooth(0.9, 0.975, -(dx * _deV.x + dy * _deV.y + dz * _deV.z) / l) * Math.exp(-l * 0.022)); } if (lit < 0.01) continue;
+    _deV.set(0.45 * s, 0, 1).transformDirection(H); const face = smooth(0.25, 0.75, (_deV.x * dx + _deV.y * dy + _deV.z * dz) / l), wink = (d.t * 0.31 + d.seed) % 1 < 0.035 ? 0 : 1; if (face * wink <= 0) continue; const n = GLINT.n++, k = 0.05 / l; GLINT.p.setXYZ(n, v.x + dx * k, v.y + dy * k, v.z + dz * k); GLINT.i.setX(n, 11 * lit * face);
+  }
+}
 
 // =====================================================================================
 // MYSTERY + TOWN SOUNDS — carved sigils, the street lamp on Spruce Lane that won't stay lit,
@@ -13200,9 +13319,10 @@ function drivePose(p, K, t, lean = 0) {   // lean: out to the left, for the door
 function seatTurn(A, o0, x, y, z) {   // from the seat's own space into the world, with the body of the car
   const e = _dM.copy(DRIVE.mb).multiply(_dN.makeTranslation(x, y, z)).elements; for (let b = 0; b < 17; b++) { const o = o0 + b * 12, m = []; for (let i = 0; i < 12; i++) m.push(A[o + i]); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) A[o + r * 4 + c] = e[r] * m[c] + e[4 + r] * m[4 + c] + e[8 + r] * m[8 + c] + (c === 3 ? e[12 + r] : 0); }
 }
+const _dashP = new THREE.Vector3();
 function wadeAtWheel(t) {   // drawn among the others, then turned with the body of the car
   riderDraw(t); const D = DRIVE, H = HERO, p = D.man; if (!p || !FOLK.on) return; const eyes = H.view === 2 && !STORY.shot; FOLK.thin.value = eyes ? 0 : 1; const off = wrapA(CAM.yaw - Math.PI - D.yaw); D.manLook = lerp(D.manLook || 0, STORY.shot ? D.manTo ?? 0 : D.back && D.u < -0.4 ? -1.1 : H.view === 2 ? clamp(off, -1.2, 1.2) : clamp(off, -0.9, 0.9) * (Math.abs(off) < 1.7 ? 0.8 : 0) + 0.12 * Math.sin(t * 0.31) * Math.sin(t * 0.17), 1 - Math.exp(-H.dt * 5));
-  if (D.act && !D.on) { const h = H.p; shadeSlope(h.x, h.z, h.y); layShade(h.x, h.y, h.z, H.yaw, 1.0, 0.9, 0.55); } carP(...DK.seat, p.pos); p.yaw = D.yaw; const row = D.row = FOLK.used; if (row >= FOLK.rows) return; drawFolk(p, t, p.pos.distanceToSquared(camera.position)); const K = FOLK.kinds[p.kind], A = FOLK.data, o0 = row * FOLK.W * 4; folkBones(A, K.J, o0, p.scale, 0, p.scale, 1, 0, 0, 0);
+  if (D.act && !D.on) { const h = H.p; shadeSlope(h.x, h.z, h.y); layShade(h.x, h.y, h.z, H.yaw, 1.0, 0.9, 0.55); } carP(...DK.seat, p.pos); p.yaw = D.yaw; { const n = smooth(0.1, 0.7, LOOK.night ?? 0), v = carP(0.36, 0.9, 0.5, _dashP), k = D.act && !D.on ? 0.5 : 1; p.roof = 0.72 * n * k; if (RIDE.man) RIDE.man.roof = 0.72 * n; FOLK.dash.value.set(v.x, v.y, v.z, D.lit ? 0.016 * n : 0); } const row = D.row = FOLK.used; if (row >= FOLK.rows) return; drawFolk(p, t, p.pos.distanceToSquared(camera.position)); const K = FOLK.kinds[p.kind], A = FOLK.data, o0 = row * FOLK.W * 4; folkBones(A, K.J, o0, p.scale, 0, p.scale, 1, 0, 0, 0);
   seatTurn(A, o0, ...DK.seat); folkLegs(A, K, o0, p.scale);   // the folds of knees and elbows are read from the bones where they really are, so they come last
   if (eyes && D.act) { const J = K.J, at = (b, r) => { const o = o0 + b * 12 + r * 4; return A[o] * J[b * 3] + A[o + 1] * J[b * 3 + 1] + A[o + 2] * J[b * 3 + 2] + A[o + 3]; }; for (let r = 0; r < 3; r++) { const l = at(6, r), q = at(9, r); for (let b = 0; b < 17; b++) { if (b === 6 || b === 7 || b === 9 || b === 10) continue; const o = o0 + b * 12 + r * 4; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = b === 8 ? q : l; } } }   // getting in or out: only his forearms; all the rest shrinks into the elbows, where nothing of it shows
   else if (eyes) for (let r = 0; r < 3; r++) { const o = o0 + 4 * 12 + r * 4, J = K.J; const x = A[o] * J[12] + A[o + 1] * J[13] + A[o + 2] * J[14] + A[o + 3]; A[o] = A[o + 1] = A[o + 2] = 0; A[o + 3] = x; }   // you look out of his head, so it is not in the way
@@ -18419,6 +18539,7 @@ function storySound(what, pos, k = 1) {
   else if (what === 'pick') { const a = line(); hit(0, 1100, 1, 1.1, 0.05, 'bandpass', 0.002, a); hit(0.16, 1700, 1, 0.8, 0.04, 'bandpass', 0.002, a); hit(0.2, 1400, 0.4, 0.09, 0.9, 'bandpass', 0.1, a); }
   else if (what === 'beep') { const a = line(), o = tone(0, 1000, 1000, 0.32, 0.62, 'sine', a, 0.01); hit(0.63, 1500, 1, 0.5, 0.03, 'bandpass', 0.002, a); return o; }
   else if (what === 'gravel') { const v = 1.5 * k; hit(0, 520, 0.8, 0.75 * v, 0.09, 'bandpass', 0.012); for (let i = 0; i < 26; i++) { const a = 0.012 + 0.3 * r() * r(); hit(a, 1500 + 3300 * r(), 2 + 4 * r(), (0.5 - a) * 0.8 * v * r(), 0.012 + 0.02 * r()); } for (let i = 0; i < 12; i++) hit(0.34 + 0.2 * r(), 1900 + 2600 * r(), 3, 0.18 * v * r(), 0.02); }
+  else if (what === 'scrape') { const d = 0.75 + 0.35 * r(), v = 0.5 * k; hit(0, 1500, 0.7, 0.55 * v, d, 'bandpass', 0.12); hit(0.05, 4300, 0.8, 0.4 * v, d * 0.8, 'bandpass', 0.16); hit(0, 260, 0.9, 0.5 * v, 0.16, 'bandpass', 0.02); for (let i = 0; i < 46; i++) { const a = 0.03 + d * r(); hit(a, 1800 + 4200 * r(), 3 + 4 * r(), 0.5 * v * r() * Math.sin(Math.PI * Math.min(1, a / d)), 0.008 + 0.016 * r()); } for (let i = 0; i < 3; i++) tone(0.12 + d * 0.6 * r(), 620 + 500 * r(), 540 + 380 * r(), 0.035 * v, 0.16, 'triangle'); }   // needles and twigs along sheet metal
   else if (what === 'pencil') { const n = Math.round(k * 5.2); for (let i = 0; i < n; i++) { const at = i / 5.2, d = 0.13 + 0.05 * r(); hit(at, 3400 + 900 * Math.sin(i * 1.7), 1.6, 0.085 + 0.03 * r(), d, 'bandpass', 0.05); hit(at, 780, 1.2, 0.05, d, 'bandpass', 0.05); } }
   else if (what === 'tick') { hit(0, 3900, 3, 0.6, 0.014); hit(0.004, 1300, 2, 0.45, 0.03); tone(0.0, 240, 60, 0.14, 0.12, 'sawtooth'); for (let i = 0; i < 5; i++) hit(0.3 + 0.35 * i + 0.2 * r(), 5200 + 800 * r(), 9, 0.05 / (1 + i), 0.02); }
   else if (what === 'relay') { hit(0, 1500, 2, 0.6, 0.03); hit(0.012, 3600, 3, 0.35, 0.02); for (const [f, v] of [[120, 0.09], [240, 0.05], [360, 0.035], [1080, 0.012]]) { const o = tone(0.03, f, f, v * k, 1.0, 'sawtooth'); o.detune.value = 6 * (r() - 0.5); } }
@@ -18633,7 +18754,7 @@ async function boot() {
     setLoad(0.5, 'Down at the harbor'); buildCannery(); buildMarina(); buildCemetery(); buildLandmarks(); buildHistory(); try { buildNorth(); } catch (e) { console.error('buildNorth failed', e.message, e.stack); } try { buildMotel(); } catch (e) { console.error('buildMotel failed', e.message, e.stack); } try { buildCabin(); } catch (e) { console.error('buildCabin failed', e.message, e.stack); } await nextFrame();
     setLoad(0.56, 'Building the houses'); buildNeighbourhoods(); buildBacks(); await nextFrame();
     setLoad(0.62, 'Planting the yards'); buildTerrain(); buildGreenery(); buildOctober(); buildSchoolGrounds(); buildDogYards(); buildYards(); finishTown(); finishCivic(); finishBoats(); finishNorth(); finishMotel(); finishGhosts(); finishOctober(); flushStatics(); scene.traverse((o) => { const k = o.material?.userData?.order; if (k) o.renderOrder = k; }); await nextFrame();
-    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); railWalls(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildSight(); buildShops(); buildEdge(); buildLaw(); buildBreakIn(); buildHello(); buildStrangers(); buildStory(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
+    setLoad(0.66, 'Growing the firs'); shopFloors(); buildForest(); buildBoughs(); railWalls(); buildUnder(); buildLife(); buildTownsfolk(); buildFleet(); buildDeacon(); buildMystery(); buildClues(); buildGuns(); buildBeds(); buildEerie(); buildDrowned(); buildSight(); buildShops(); buildEdge(); buildLaw(); buildBreakIn(); buildHello(); buildStrangers(); buildStory(); adoptMeshes(); holdStill(); sealPacks(); gatherWalls(); await nextFrame();
     setLoad(0.72, 'Calling the rain'); buildRain(); buildSpray(); initLightPool(); configureShadows(); buildComposer(); initUI();
     applyShot(QS.get('shot') || 'main-dusk');
     applyTimeAndWeather(0); updateEnvironment(true); updateLightPool(1); updateForest(true);

@@ -190,10 +190,11 @@ function scatterForest() {
   occSettle();
   for (const f of FIR_SPOTS) pts.push({ x: f.x, y: Math.min(drawnHeight(f.x, f.z) - 0.2, footOf(f.x, f.z, f.s)), z: f.z, s: f.s, ry: r() * 6.28 });
   { const q = mulberry32(1931); for (let z = -1000; z < 330; z += 10.5) for (let x = Math.max(1000, mainlandX(z) + 4); x < Math.min(1480, mainlandX(z) + 440); x += 10.5) { const px = x + (q() - 0.5) * 9, pz = z + (q() - 0.5) * 9, s = 0.86 + q() * 0.6, ry = q() * 6.28; if (q() < 0.2 || px < 1000 || px - mainlandX(pz) < 9) continue; pts.push({ x: px, y: Math.min(drawnHeight(px, pz) - 0.3, footOf(px, pz, s)), z: pz, s, ry }); } }   // the far shore goes on to the south-east
+  for (const f of spurFirs()) pts.push(f);   // last of all, so that no other tree changes
   // precompute matrices
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
   // which tree: open-grown at the edges and in town, tall bare-trunked ones inside the stand, hemlocks mixed in, a dead snag now and then
-  pts.forEach((p, i) => { const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = ROADSIGNS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 6.5 * p.s + 1.5) ? 1 : h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
+  pts.forEach((p, i) => { if (p.kind != null) return; const h = ((Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1 + 1) % 1, edge = Math.max(townMask(p.x, p.z), openAt(p.x, p.z)), nr = nearestRoad(p.x, p.z), side = nr ? 1 - smooth(nr.half + 7, nr.half + 22, nr.d) : 0, e = Math.max(edge, side * 0.75); p.kind = ROADSIGNS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 6.5 * p.s + 1.5) ? 1 : h > 0.978 && e < 0.5 ? 3 : h < 0.24 ? 2 : h < 0.24 + 0.76 * (0.12 + 0.88 * e) ? 0 : 1; });
   FOREST.list = pts; FOREST.mats = new Float32Array(pts.length * 16); FOREST.cols = new Float32Array(pts.length * 3);
   pts.forEach((p, i) => { const v = 0.82 + r() * 0.3; FOREST.cols[i * 3] = v * (0.92 + r() * 0.14); FOREST.cols[i * 3 + 1] = v * (0.95 + r() * 0.1); FOREST.cols[i * 3 + 2] = v * (0.9 + r() * 0.12); });
   pts.forEach((p, i) => { q.setFromAxisAngle(UP, p.ry); m.compose(pv.set(p.x, p.y, p.z), q, sv.set(p.s, p.s * (0.92 + (i % 7) * 0.025), p.s)); m.toArray(FOREST.mats, i * 16); });

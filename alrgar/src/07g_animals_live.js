@@ -107,7 +107,7 @@ function buildDogYards() {   // the back or side of a few lots on the edge of th
 const HOUNDS = { kinds: ['shep', 'labY', 'coll', 'beag', 'labB', 'coll'], list: [] };
 function newDog(id, o) { const D = ANIM.dogs[id], base = D.rig.pose[o.pose || 'stand']; return Object.assign({ id, D, pos: new THREE.Vector3(), yaw: 0, size: 1, q: { ...base }, amt: 0, ph: Math.random(), sp: 0, wag: 0, look: null, ly: 0, lp: 0, barkT: 9, bouts: 0, idle: 0, col: [0.3, 0.03, 0.03], state: 'stand', gaze: 0, t: Math.random() * 9 }, o); }
 function buildPack() {
-  buildDogs(); buildGlints(); const r = mulberry32(777), collars = [[0.32, 0.03, 0.03], [0.03, 0.06, 0.2], [0.05, 0.05, 0.05], [0.18, 0.1, 0.05], [0.04, 0.14, 0.07]];
+  buildDogs(); buildGlints(); buildDeer(); const r = mulberry32(777), collars = [[0.32, 0.03, 0.03], [0.03, 0.06, 0.2], [0.05, 0.05, 0.05], [0.18, 0.1, 0.05], [0.04, 0.14, 0.07]];
   PEOPLE.dogs.forEach((d, i) => { const o = { ...d }; Object.assign(d, newDog(HOUNDS.kinds[i % HOUNDS.kinds.length], { col: collars[i % 5], size: 0.95 + r() * 0.1, side: r() < 0.5 ? 1 : -1, mood: 'walk' }), { owner: o.owner, pos: o.pos, yaw: o.yaw }); HOUNDS.list.push(d); });
   for (const k of KENNELS) { const p = k.F.P(-0.15, 0, 1.55); const d = newDog(k.kind, { col: [0.05, 0.05, 0.05], mood: 'chain', kennel: k, pose: 'lie', size: 1 + r() * 0.05 }); d.pos.set(p.x, groundHeight(p.x, p.z), p.z); d.yaw = k.ang + 0.4; d.home = d.pos.clone(); d.hyaw = d.yaw; HOUNDS.list.push(d); }
   // porch dogs: beside the door, out of the rain
@@ -169,6 +169,7 @@ function updateDogs(dt) {
     if (d.mood === 'walk' && dc < 70 && d.owner.hand && d.owner.hand.distanceTo(d.ring) < 4) lead(d.owner.hand, d.ring);
     if (d.kennel && dc < 60 && d.ring) chainTo(d.kennel.stake, d.ring, 2.45);
   }
+  drawDeer(dt);
   for (const D of Object.values(ANIM.dogs)) for (const k of ['near', 'far', 'hair']) { const S = D[k], g = S.m.geometry; S.m.visible = S.n > 0; g.instanceCount = S.n; if (S.n) S.row.needsUpdate = true; } if (ANIM.used) ANIM.tex.needsUpdate = true; GLINT.m.visible = GLINT.n > 0; if (GLINT.n) { GLINT.m.geometry.setDrawRange(0, GLINT.n); GLINT.p.needsUpdate = GLINT.i.needsUpdate = true; GLINT.m.material.uniforms.uH.value = renderer.domElement.height; } ANIM.wet.value = clamp((STATE.wet - 0.5) * 1.2, 0, 0.8);
 }
 // which way the trees are, from here: the first direction with forest in it

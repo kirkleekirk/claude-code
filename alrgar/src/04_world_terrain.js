@@ -539,7 +539,7 @@ function buildMaterials() {
   MATS.spur = wetMat({ color: 0x8f8069, tex: TEX.gravel, fray: 0.7, puddles: 0.45, reflect: refl, wetDark: 0.6, wetRough: 0.6, wetReflect: 0.18, normalScale: 0.9, polygonOffset: true });   // a logging road: old gravel gone to earth
   MATS.spurEdge = wetMat({ color: 0x867861, tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.66, wetRough: 0.74, wetReflect: 0.08, normalScale: 1.2, polygonOffset: true });
   MATS.rut = wetMat({ color: 0x6b5c49, tex: TEX.gravel, fray: 0.6, puddles: 1.25, reflect: refl, wetDark: 0.55, wetRough: 0.42, wetReflect: 0.3, normalScale: 0.6, polygonOffset: true }); MATS.rut.polygonOffsetUnits = -8;
-  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.42, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xf6f2ea });
+  MATS.shoulder = wetMat({ tex: TEX.gravel, fray: 0.95, puddles: 0.35, reflect: refl, wetDark: 0.31, wetRough: 0.72, wetReflect: 0.1, normalScale: 1.2, polygonOffset: true, color: 0xe4dccd });
   MATS.concrete = wetMat({ tex: TEX.concrete, film: true, puddles: 0.35, reflect: refl, wetDark: 0.4, wetRough: 0.4, wetReflect: 0.42 });
   MATS.concreteV = wetMat({ grime: true, tex: TEX.cement, vcol: true, norm: 0.8, neutral: 0.6, color: SCAN.cement ? 0xffffff : new THREE.Color(2.9, 2.95, 3.1), wetDark: 0.7, wetRough: 0.6, wetScale: 0.6 });   // tints are the stone's own colour, like everywhere else
   MATS.gravel = wetMat({ tex: TEX.gravel, puddles: 0.7, reflect: refl, wetDark: 0.44, wetRough: 0.55, wetReflect: 0.25, normalScale: 1.2, vcol: true });

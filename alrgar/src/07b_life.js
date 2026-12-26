@@ -39,7 +39,7 @@ function buildTraffic() {
   const r = mulberry32(777);
   TRAFFIC.pool.forEach((mesh, i) => {
     const head = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.1, 1), color: new THREE.Color(1.0, 0.86, 0.62), power: 420, angle: 0.5, penumbra: 0.75, distance: 40, glow: 0.12, kind: 'head', group: 'car' });
-    const tail = addAnchor({ pos: new THREE.Vector3(), color: new THREE.Color(1.0, 0.08, 0.04), power: 6, distance: 7, glow: 0.12, kind: 'tail', group: 'car' });
+    const tail = addAnchor({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, -0.3, -1), angle: 1.45, penumbra: 0.5, color: new THREE.Color(1.0, 0.08, 0.04), power: 6, distance: 7, glow: 0.12, kind: 'tail', group: 'car' });
     const rt = (i % R.length);
     TRAFFIC.cars.push({ mesh, head, tail, rt, dir: r() < 0.5 ? 1 : -1, s: r() * R[rt].len, v: R[rt].speed, vmax: R[rt].speed * (0.85 + r() * 0.3), wait: 0, p: {} });
   });
@@ -96,7 +96,7 @@ function updateTraffic(dt) {
       c.brake = lerp(c.brake || 0, acc < -0.5 || c.turnT > 0 ? 1 : 0, Math.min(1, dt * 6)); rec.lamp[0] = lightsOn ? 4 : 0; rec.lamp[1] = (lightsOn ? 1.1 : 0) + c.brake * 2.4; rec.lamp[2] = (c.turnT > 0 || c.law?.haz) && U.time.value % 0.8 < 0.4 ? 2.6 : 0; }
     c.head.pos.set(x + dx * 2.7, y + 0.72, z + dz * 2.7); c.head.dir.set(dx, -0.12, dz).normalize();
     { const tx = cam.x - x, tz = cam.z - z, tl = Math.hypot(tx, tz) + 1e-3, face = smooth(0.55, 0.97, (tx * dx + tz * dz) / tl) * smooth(60, 14, tl); c.head.level = lightsOn ? 1 - 0.78 * face : 0; }   // dipped beams: an oncoming car dazzles, it does not flood the road white
-    c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
+    c.tail.dir.set(-dx * 0.96, -0.28, -dz * 0.96); c.tail.pos.set(x - dx * 2.8, y + 0.75, z - dz * 2.8); c.tail.level = lightsOn ? 1 : 0;
     if (c.sheriff) { const tt = U.time.value, flash = c.law ? c.law.flash : (LOOK.night ?? 0) > 0.4 && Math.floor(tt / 75) % 3 === 0, ph = Math.sin(tt * 11) > 0;
       c.barR.material.emissiveIntensity = flash && ph ? 8 : 0.0; c.barB.material.emissiveIntensity = flash && !ph ? 8 : 0.0;
       c.red.pos.set(x - dz * 0.3, y + 1.7, z + dx * 0.3); c.blue.pos.set(x + dz * 0.3, y + 1.7, z - dx * 0.3); const near = lerp(0.3, 1, smooth(2.5, 10, Math.hypot(ME.x - x, ME.z - z)));   // passing close by it must not dye a person red from head to foot
@@ -164,7 +164,7 @@ function zoneFromRoads(p) {
 }
 function updateLife(dt) {
   updateTraffic(dt); updateSmoke(dt); updateBirds(dt); updatePeople(dt); updateTownSounds(dt);
-  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateKettle(dt); updateRooms(dt); updateRuin(); updateCrows();
+  updateNorth(dt); updateMotel(dt); updateCabin(dt); updateBoughs(dt); updateKettle(dt); updateRooms(dt); updateRuin(); updateCrows();
   if (OCT.lanternMat) { const t = U.time.value; OCT.lanternMat.forEach((m, k) => { m.emissiveIntensity = (LOOK.lamps ?? 0) * (2.4 + 0.5 * Math.sin(t * (17 - k * 2.3) + k) * Math.sin(t * (7.3 + k))); }); }
   if (audioOn()) harborSounds(dt);
 }
