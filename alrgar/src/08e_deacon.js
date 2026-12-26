@@ -27,7 +27,7 @@ function deaconPut(x, z, yaw, y = null) {   // stand it down here, at rest
   const D = DRIVE; D.p.set(x, y ?? groundHeight(x, z), z); D.yaw = wrapA(yaw); D.v.set(0, 0, 0); D.u = D.w = D.r = D.sn = D.steer = D.gas = D.brk = D.vy = D.vpt = D.vrl = D.ax = D.ay = D.slip = D.spin = D.jolt = 0; D.back = false; D.gear = 1;
   for (let i = 0; i < 4; i++) { D.wy[i] = wheelGround(i, D.p.x, D.p.z, D.yaw, D.p.y + 0.3); D.fall[i] = 0; } wheelPlane(); D.y = D.py; D.pt = D.pp; D.rl = D.pr; carPose(); D.rec.hs = underCar(D.m, CARSYS.kinds.deacon); carParked();
 }
-function carParked() { const c = DRIVE.col, D = DRIVE; if (!c) return; const s = Math.abs(Math.sin(D.yaw)), k = Math.abs(Math.cos(D.yaw)), ax = 1.1 * k + 2.8 * s, az = 1.1 * s + 2.8 * k; Object.assign(c, { cx: D.p.x, cz: D.p.z, ry: D.yaw, x0: D.p.x - ax, x1: D.p.x + ax, z0: D.p.z - az, z1: D.p.z + az, top: D.p.y + 1.36 }); }
+function carParked() { const c = DRIVE.col, D = DRIVE; if (!c) return; const s = Math.abs(Math.sin(D.yaw)), k = Math.abs(Math.cos(D.yaw)), ax = 1.1 * k + 2.8 * s, az = 1.1 * s + 2.8 * k; Object.assign(c, { cx: D.p.x, cz: D.p.z, ry: D.yaw, x0: D.p.x - ax, x1: D.p.x + ax, z0: D.p.z - az, z1: D.p.z + az, top: D.p.y + 1.36, high: D.p.y + 1.36 }); }   // high: 04c_wall_heights.js works out every other height itself, and would take the Deacon for a wall
 function deaconDoor() { const s = _dA.subVectors(ME, DRIVE.p).dot(_dB.set(Math.cos(DRIVE.yaw), 0, -Math.sin(DRIVE.yaw))) >= 0 ? 1 : -1; return carP(s * 1.45, 1.2, DK.door, _dA); }   // the door on the side where you stand
 
 // ---------------------------------------------------------------- the ground under the four tyres (0 front left, 1 front right, 2 rear left, 3 rear right)

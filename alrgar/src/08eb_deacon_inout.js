@@ -12,14 +12,15 @@ function ioTrack(K) {   // a smooth line through keys [time, value], never beyon
   return (t) => { if (t <= K[0][0]) return K[0][1]; if (t >= K[n - 1][0]) return K[n - 1][1]; let i = 0; while (t > K[i + 1][0]) i++; const h = K[i + 1][0] - K[i][0], s = (t - K[i][0]) / h, q = s * s, c = q * s; return (2 * c - 3 * q + 1) * K[i][1] + (c - 2 * q + s) * h * m[i] + (3 * q - 2 * c) * K[i + 1][1] + (c - q) * h * m[i + 1]; };
 }
 const IOT = {   // the hips (metres in the car's space), which way he faces, how far he bends and tilts (toward the middle of the car), the door in degrees
-  x: ioTrack([[0, 1.45], [0.35, 1.31], [0.72, 1.42], [1.08, 1.35], [1.34, 1.267], [1.58, 1.129], [1.8, 0.765], [2.0, 0.536], [2.2, 0.435], [2.42, 0.37]]),
-  y: ioTrack([[0, 1.0], [0.35, 0.965], [0.72, 0.985], [1.08, 0.975], [1.34, 0.884], [1.58, 0.764], [1.8, 0.568], [2.0, 0.462], [2.2, 0.456], [2.42, 0.4663]]),
-  z: ioTrack([[0, -0.52], [0.35, -0.49], [0.72, -0.5], [1.08, -0.27], [1.34, -0.15], [1.58, -0.165], [1.8, -0.208], [2.0, -0.216], [2.2, -0.204], [2.42, -0.203]]),
-  yaw: ioTrack([[0, -1.08], [0.6, -0.98], [1.1, -0.5], [1.5, -0.2], [2.0, 0]]), bend: ioTrack([[0, 0.02], [0.34, 0.4], [0.72, 0.1], [1.1, 0.1], [1.4, 0.211], [1.66, 0.289], [1.86, 0.404], [2.1, 0.244], [2.5, 0]]), tilt: ioTrack([[1.2, 0], [1.4, -0.054], [1.6, 0.081], [1.83, 0.75], [2.06, 0.541], [2.35, 0]]),
-  duck: ioTrack([[1.35, 0], [1.7, 0.934], [1.95, 0.35], [2.3, 0]]), door: ioTrack([[0.38, 0], [0.5, 7], [0.74, 32], [1.0, 60], [1.24, 66], [2.4, 66], [2.62, 50], [2.82, 20], [2.93, 0]]), pull: ioTrack([[2.0, 0], [2.36, 0.64], [2.6, 0.48], [2.95, 0]]),
+  x: ioTrack([[0, 1.45], [0.35, 1.31], [0.72, 1.42], [1.08, 1.272], [1.34, 1.245], [1.58, 1.134], [1.8, 0.994], [2, 0.604], [2.2, 0.36], [2.42, 0.37]]),
+  y: ioTrack([[0, 1], [0.35, 0.965], [0.72, 0.985], [1.08, 0.929], [1.34, 0.853], [1.58, 0.644], [1.8, 0.535], [2, 0.516], [2.2, 0.463], [2.42, 0.466]]),
+  z: ioTrack([[0, -0.52], [0.35, -0.49], [0.72, -0.5], [1.08, -0.346], [1.34, -0.221], [1.58, -0.106], [1.8, -0.233], [2, -0.226], [2.2, -0.27], [2.42, -0.203]]),
+  yaw: ioTrack([[0, -1.08], [0.6, -0.98], [1.1, -0.692], [1.5, -0.155], [1.8, 0.151], [2, 0]]), bend: ioTrack([[0, 0.02], [0.34, 0.4], [0.72, 0.1], [1.1, 0.155], [1.4, 0.171], [1.66, 0.29], [1.86, 0.363], [2.1, 0.617], [2.5, 0]]), tilt: ioTrack([[1.2, 0], [1.4, 0.209], [1.6, 0.381], [1.83, 0.756], [2.06, 0.377], [2.35, 0]]),
+  duck: ioTrack([[1.2, 0], [1.4, -0.056], [1.7, -0.164], [1.95, -0.35], [2.3, 0]]), cant: ioTrack([[1.2, 0], [1.4, -0.261], [1.7, -0.485], [1.95, -0.779], [2.3, 0]]), door: ioTrack([[0.38, 0], [0.5, 7], [0.74, 32], [1.0, 60], [1.24, 66], [2.4, 66], [2.62, 50], [2.82, 20], [2.93, 0]]), pull: ioTrack([[2.0, 0], [2.36, 0.64], [2.6, 0.48], [2.95, 0]]),
   h1: ioTrack([[0.04, 0], [0.34, 1], [0.6, 1], [0.86, 0]]), h2: ioTrack([[0.86, 0], [1.24, 1], [1.5, 1], [1.98, 0]]), h3: ioTrack([[1.94, 0], [2.42, 1], [2.88, 1], [3.2, 0]]), wheel: ioTrack([[1.42, 0], [1.84, 1]]),
 };
 const _ioI = new THREE.Matrix4(), _ioM = new THREE.Matrix4(), _ioQ = [0, 0, 0], _ioS = [0, 0, 0], _ioV = new THREE.Vector3(), _ioW = new THREE.Vector3();
+const ioRate = (t, sg) => (sg > 0 ? 1.12 - 0.36 * (1 - smooth(0.15, 0.55, t)) : 1.18) - 0.42 * smooth(1.2, 1.5, t) * (1 - smooth(2.05, 2.4, t));   // how fast the movement runs: letting oneself down takes its time
 const ioScale = (t) => lerp(1, 0.94, smooth(1.2, 2.1, t));
 const ioDoor = (t) => IOT.door(t) * Math.PI / 180;
 function ioSeatFoot(s, K, out) {   // where his feet stand at the wheel (his own space, feet unscaled): left on the floor, right on the pedals
@@ -37,11 +38,14 @@ function ioStart() {
   const D = DRIVE, H = HERO; if (D.act || !ioRoom()) return false; const p = _ioV.copy(ME).applyMatrix4(_ioI.copy(D.mb).invert()), W = []; if (p.x < 1.2) { const e = p.x > 0 ? Math.sign(p.z || 1) : p.z + 0.5 > 0 ? 1 : -1; if (p.x < 0.9 && Math.abs(p.z) < 2.9) W.push([Math.min(p.x, -1.5), e * 3.15]); W.push([1.62, e * 3.15]); } W.push([1.46, IO.at[1]]);
   D.act = { kind: 'walk', t: 0, W, i: 0, held: true, age: 0, wait: 0 }; H.aimOn = false; USE.a = null; findUse(); return true;
 }
+function ioLook(dt) {   // the camera comes round so that the car never stands between him and us: it looks along the car toward the nose, from outside past whichever side he is on, and at last over his shoulder into the open door. Whoever turns the view himself keeps it
+  const H = HERO, C = CAM, A = DRIVE.act; if (H.view === 2 || dt <= 0) return; if (H.quiet < (A.quiet ?? 0)) A.own = true; A.quiet = H.quiet; if (A.own) return; const D = DRIVE, w = 3.4, x = (ME.x - D.p.x) * Math.cos(D.yaw) - (ME.z - D.p.z) * Math.sin(D.yaw), d = wrapA(D.yaw + Math.PI - 0.42 * clamp(x / 1.3, -0.8, 1) - C.yaw); A.cv = (A.cv || 0) + clamp(w * w * d - 2 * w * (A.cv || 0), -9, 9) * dt; A.cv = clamp(A.cv, -2.6, 2.6); C.yaw = wrapA(C.yaw + A.cv * dt); C.pitch += (-0.16 - C.pitch) * (1 - Math.exp(-dt * 1.6));
+}
 function ioWalk(dt, f, s) {   // the thumb rests: he goes by himself. Push again and he does as he is told
   const D = DRIVE, H = HERO, A = D.act, push = Math.hypot(f, s) > 0.45; A.age += dt; if (!push) A.held = false; else if (!A.held) { D.act = null; return [f, s, false]; } if (A.age > 7) { D.act = null; driveEnter(false, true); return [0, 0, false]; }
   carP(A.W[A.i][0], 0, A.W[A.i][1], _ioV); let dx = _ioV.x - ME.x, dz = _ioV.z - ME.z, d = Math.hypot(dx, dz); const last = A.i === A.W.length - 1; if (H.view === 2 && last && d < 1.6) { const k = 1 - Math.exp(-dt * 3.2); CAM.yaw = wrapA(CAM.yaw + wrapA(D.yaw + IO.yaw + Math.PI - CAM.yaw) * k); CAM.pitch += (-0.3 - CAM.pitch) * k; }
-  if (last && d < 0.2) { const want = D.yaw + IO.yaw, off = H.view === 2 ? 0 : wrapA(want - H.yaw); A.wait += dt; if (H.view !== 2) H.yaw = wrapA(H.yaw + clamp(off, -5.5 * dt, 5.5 * dt)); if ((Math.abs(off) < 0.5 && H.speed < 0.7) || A.wait > 0.7) ioBegin(); return [0, 0, false]; }
-  if (!last && d < 0.55) { A.i++; return ioWalk(0, 0, 0); } let far = d; for (let k = A.i; k < A.W.length - 1; k++) far += Math.hypot(A.W[k + 1][0] - A.W[k][0], A.W[k + 1][1] - A.W[k][1]); dx /= d; dz /= d; const m = last ? clamp(d * 1.5, 0.12, 1) : 1, fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw); return [(dx * fx + dz * fz) * m, (dz * fx - dx * fz) * m, far > 2.6];
+  if (last && d < 0.2) { ioLook(dt); const want = D.yaw + IO.yaw, off = H.view === 2 ? 0 : wrapA(want - H.yaw); A.wait += dt; if (H.view !== 2) H.yaw = wrapA(H.yaw + clamp(off, -5.5 * dt, 5.5 * dt)); if ((Math.abs(off) < 0.5 && H.speed < 0.7) || A.wait > 0.7) ioBegin(); return [0, 0, false]; }
+  if (!last && d < 0.55) { A.i++; return ioWalk(0, 0, 0); } ioLook(dt); let far = d; for (let k = A.i; k < A.W.length - 1; k++) far += Math.hypot(A.W[k + 1][0] - A.W[k][0], A.W[k + 1][1] - A.W[k][1]); dx /= d; dz /= d; const m = last ? clamp(d * 1.5, 0.12, 1) : 1, fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw); return [(dx * fx + dz * fz) * m, (dz * fx - dx * fz) * m, far > 2.6];
 }
 // ---------------------------------------------------------------- the feet: where they stand and when they move. On the ground a place in the world, in the car a place in the car
 const IOBALL = 0.13;   // from the ankle to the ball of the foot, over which the shoe rolls before it lifts
@@ -86,11 +90,11 @@ function ioReach(J, s, w, p, S, ex, ey, ez, rx, ry, sh = 'thin') {   // this han
 function ioPose(p, K, t) {
   const D = DRIVE, A = D.act, J = K.J, S = p.scale, q = A.t, seat = DK.seat, wS = smooth(IO.FREE, 2.56, q), lean = IOT.pull(q), sit = _ioH; drivePose(p, K, t, lean); IO.R.set(_fR); for (let i = 0; i < 51; i++) IO.P[i] = _fP[i];
   if (wS < 1) {
-    const fade = A.kind === 'in' ? 1 - smooth(0, 0.6, q) : 0, off = A.off, yaw = IOT.yaw(q) + off[3] * fade, bend = IOT.bend(q), tilt = IOT.tilt(q), duck = IOT.duck(q), up = A.up * (1 - smooth(1.2, 2.0, q));
-    fRot(0, bend * 0.38, yaw, tilt * 0.3); fRot(1, bend * 0.3, 0.05 * bend, tilt * 0.34); fRot(2, bend * 0.34, 0.12 * bend, tilt * 0.36); fRot(3, 0.02 - bend * 0.12 + 0.45 * duck, 0, -tilt * 0.2 + 0.4 * duck); fRot(4, -0.02 - bend * 0.2 + 0.25 * duck, 0, -tilt * 0.35 + 0.35 * duck);
+    const fade = A.kind === 'in' ? 1 - smooth(0, 0.6, q) : 0, off = A.off, yaw = IOT.yaw(q) + off[3] * fade, bend = IOT.bend(q), tilt = IOT.tilt(q), duck = IOT.duck(q), cant = IOT.cant(q), up = A.up * (1 - smooth(1.2, 2.0, q));
+    fRot(0, bend * 0.38, yaw, tilt * 0.3); fRot(1, bend * 0.3, 0.05 * bend, tilt * 0.34); fRot(2, bend * 0.34, 0.12 * bend, tilt * 0.36); fRot(3, 0.02 - bend * 0.12 + 0.45 * duck, 0, -tilt * 0.2 + 0.4 * cant); fRot(4, -0.02 - bend * 0.2 + 0.25 * duck, 0, -tilt * 0.35 + 0.35 * cant);
     for (const s of [1, -1]) { fRot(s > 0 ? 5 : 8, 0.03 - bend * 0.35, 0, -0.07 * s, true); fRot(s > 0 ? 6 : 9, -0.16 - bend * 0.25, -0.12 * s, 0, true); fRot(s > 0 ? 7 : 10, -0.06, 0, 0, true); for (const b of s > 0 ? [11, 12, 13] : [14, 15, 16]) fRot(b, 0, 0, 0, true); }
     sit[0] = (IOT.x(q) + off[0] * fade - seat[0]) / S; sit[1] = (IOT.y(q) + off[1] * fade + up - seat[1]) / S; sit[2] = (IOT.z(q) + off[2] * fade - seat[2]) / S; fSolve(J, sit[0], sit[1], sit[2]);
-    if (fade > 0 && q < 0.3) { _pA.set(IO.F.R); for (let i = 0; i < 3; i++) _hA[i] = IO.F.H[i]; poseMix(J, smooth(0, 0.3, q)); }
+    if (fade > 0 && q < 0.42) { _pA.set(IO.F.R); for (let i = 0; i < 3; i++) _hA[i] = IO.F.H[i]; poseMix(J, smooth(0, 0.42, q)); }
     if (wS > 0) { poseKeep(); _fR.set(IO.R); for (let i = 0; i < 51; i++) _fP[i] = IO.P[i]; poseMix(J, wS); }
   }
   // ---- legs over the feet; a foot that carries him pulls the hips down if it cannot reach
@@ -126,7 +130,7 @@ function ioDone() {   // back on his own feet beside the shut door; the first mo
 function ioStop() { const D = DRIVE; if (!D.act) return; D.act = null; if (D.man) { D.man.pose = drivePose; D.man.scale = 0.94; } }
 // ---------------------------------------------------------------- one picture of it
 function ioTick(dt) {   // the movement itself: time, door, sounds, and the two moments when the car takes over or gives back
-  const D = DRIVE, A = D.act, was = A.t, sg = A.kind === 'in' ? 1 : -1; A.t = clamp(A.t + sg * dt * ((sg > 0 ? 1.12 : 1.18) - 0.24 * smooth(1.3, 1.6, was) * (1 - smooth(1.9, 2.2, was))), 0, IO.T); const t = A.t, past = (x) => (was - x) * (t - x) <= 0 && was !== t; _ioI.copy(D.mb).invert(); D.man.scale = ioScale(t); D.door = ioDoor(t);
+  const D = DRIVE, A = D.act, was = A.t, sg = A.kind === 'in' ? 1 : -1; A.t = clamp(A.t + sg * dt * ioRate(was, sg), 0, IO.T); const t = A.t, past = (x) => (was - x) * (t - x) <= 0 && was !== t; _ioI.copy(D.mb).invert(); D.man.scale = ioScale(t); D.door = ioDoor(t);
   if (past(sg > 0 ? 0.36 : 2.93)) D.latch?.(false); if (past(sg > 0 ? 2.93 : 0.38)) { D.latch?.(true); D.vrl += 0.07; D.awake = true; if (sg > 0) { D.run = 0.01; D.click?.(); } } if (past(sg > 0 ? 1.86 : 1.75)) { D.vrl -= 0.16 * sg; D.vy -= 0.09 * sg; D.awake = true; }   // the springs take his weight
 }
 function ioStep(dt) {   // while he is not (or no longer) at the wheel: from updateCamera
@@ -134,7 +138,7 @@ function ioStep(dt) {   // while he is not (or no longer) at the wheel: from upd
   if (A.kind === 'in' && t >= IO.SIT) { driveSeat(); return driveStep(0, 0, 0); }
   if (A.kind === 'out' && t <= 0) { ioDone(); if (H.view !== 2) heroStep(dt, 0, 0, false); return true; }
   if (H.view === 2) { ioPose(D.man, FOLK.kinds[D.man.kind], U.time.value); ioView(dt); camBlend(dt); camera.updateMatrixWorld(); H.cam.copy(camera.position); heroTorch(); return true; }
-  heroCamera(dt); return true;
+  ioLook(dt); heroCamera(dt); return true;
 }
 function doorRest(dt) {   // nobody holds it: it falls shut. And his right foot travels between the pedals
   const D = DRIVE, e = 1 - Math.exp(-dt * 16), to = D.brk > D.gas ? 1 : D.gas > 0.02 ? 0 : D.toBrk; D.toBrk += clamp(to - D.toBrk, -7 * dt, 7 * dt); D.toe += (Math.max(D.gas, D.brk) - D.toe) * e; if (D.act && D.act.kind !== 'walk') { D.dome = lerp(D.dome || 0, D.door > 0.12 ? 1 : 0, 1 - Math.exp(-dt * (D.door > 0.12 ? 22 : 1.6))); return; } if (D.door > 0) { D.doorV = Math.min(3.4, (D.doorV || 0) + dt * 7); D.door -= D.doorV * dt; if (D.door <= 0) { D.door = 0; D.latch?.(true); D.vrl += 0.07; D.awake = true; } } else D.doorV = 0; D.dome = lerp(D.dome || 0, D.door > 0.12 ? 1 : 0, 1 - Math.exp(-dt * 1.6)); if (D.dome < 0.004) D.dome = 0;

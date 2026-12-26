@@ -53,6 +53,12 @@ function trunksNear(x, z, r, hit) {   // the firs whose trunk reaches into this 
   const G = UNDER.firs; if (!G) return; const i0 = Math.floor((x - 2) / 9), i1 = Math.floor((x + 2) / 9), j0 = Math.floor((z - 2) / 9), j1 = Math.floor((z + 2) / 9);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = G.get(i + ':' + j); if (L) for (const t of L) { const dx = x - t.x, dz = z - t.z, R = FIR_KINDS[t.kind].trunk * t.s * 1.02 + r, d2 = dx * dx + dz * dz; if (d2 < R * R) hit(t, dx, dz, Math.sqrt(d2), R); } }
 }
+const _edge = [0, 0];
+function offTheEdge(x, z, y, ux, uz, along) {   // stopping half on a curb: a few centimetres further, and he stands on one level with both feet. along: he walks (that way): only what draws him along the edge counts
+  const h = groundHeight(x, z, y), R = 0.24; let nx = 0, nz = 0, n = 0; _edge[0] = _edge[1] = 0; for (let k = 0; k < 8; k++) { const c = Math.cos(k * 0.7854), s = Math.sin(k * 0.7854), d = Math.abs(groundHeight(x + c * R, z + s * R, y) - h); if (d > 0.4) return false; if (d > 0.07) { nx -= c; nz -= s; n++; } } const l = Math.hypot(nx, nz); if (!n || l < 0.3) return false; nx /= l; nz /= l;
+  if (along && Math.abs(nx * ux + nz * uz) > 0.38) return false; let D = 0; for (D = 0.03; D < 0.27; D += 0.03) { let ok = true; for (let k = 0; k < 8 && ok; k++) ok = Math.abs(groundHeight(x + nx * D + Math.cos(k * 0.7854) * R, z + nz * D + Math.sin(k * 0.7854) * R, y) - h) < 0.07; if (ok) break; } if (D >= 0.27) return false;
+  const v = along ? 0.32 : clamp(D * 6, 0.26, 0.75); _edge[0] = nx * v; _edge[1] = nz * v; return true;
+}
 function heroStep(dt, f, s, run) {
   const H = HERO, C = CAM, ex = (r) => 1 - Math.exp(-dt * r); H.dt = dt;
   if (camera.position.distanceToSquared(H.cam) > 1e-5) heroAt(camera.position.x, camera.position.y, camera.position.z, C.yaw + Math.PI);
@@ -68,8 +74,9 @@ function heroStep(dt, f, s, run) {
   const back = Math.abs(off) > 1.9 && H.speed > 2.4; if (!strafe) want *= back ? 0.1 : 0.3 + 0.7 * Math.max(0, Math.cos(off)); const was = H.speed, up = lerp(5.2, 3.4, smooth(1.5, 4.5, H.speed)), dn = back ? 13 : lerp(6.5, 8.5, smooth(2, 5, H.speed)); H.speed += clamp(want - H.speed, -dn * dt, up * dt);
   if (strafe) { const l = Math.hypot(wx, wz) || 1; H.v.x = lerp(H.v.x, wx / l * want, ex(8)); H.v.z = lerp(H.v.z, wz / l * want, ex(8)); H.speed = Math.hypot(H.v.x, H.v.z); H.dir = H.speed > 0.08 ? wrapA(Math.atan2(H.v.x, H.v.z) - H.yaw) : 0; }
   else { H.v.set(Math.sin(H.yaw) * H.speed, 0, Math.cos(H.yaw) * H.speed); H.dir *= 1 - ex(10); }
+  { const v = H.speed, go = !HERO.goal && !SALT.way && !DRIVE.act && !H.locked && !HP.by && dt > 0, ux = v > 0.05 ? H.v.x / v : 0, uz = v > 0.05 ? H.v.z / v : 0, stop = on ? 0.3 * v : v * v / 14; if (!go || v > 3 || !offTheEdge(H.p.x + ux * stop, H.p.z + uz * stop, H.p.y + 0.3, ux, uz, on)) _edge[0] = _edge[1] = 0; const e = ex(on ? 9 : 16); H.ex = (H.ex || 0) + (_edge[0] - (H.ex || 0)) * e; H.ez = (H.ez || 0) + (_edge[1] - (H.ez || 0)) * e; if (Math.abs(H.ex) + Math.abs(H.ez) < 0.004) H.ex = H.ez = 0; }
   // ---- the step itself, and everything that is in the way
-  const ox = H.p.x, oz = H.p.z; ME.set(ox + H.v.x * dt, H.p.y + C.eye, oz + H.v.z * dt); bumpPeople(ME, 0.6);
+  const ox = H.p.x, oz = H.p.z; ME.set(ox + (H.v.x + H.ex) * dt, H.p.y + C.eye, oz + (H.v.z + H.ez) * dt); bumpPeople(ME, 0.6);
   for (let k = 0; k < 2; k++) { trunksNear(ME.x, ME.z, 0.27, (t, dx, dz, d, R) => { if (d > 1e-3) { ME.x = t.x + dx / d * R; ME.z = t.z + dz / d * R; } }); collide(ME, 0.33); }
   { const foot = H.p.y, edge = (x, z) => { const d = foot - groundHeight(x, z, foot); return d > 1.25 || (d > 0.45 && foot - d < WORLD.waterLevel + 0.15); }; if (edge(ME.x, ME.z)) { if (!edge(ME.x, oz)) ME.z = oz; else if (!edge(ox, ME.z)) ME.x = ox; else { ME.x = ox; ME.z = oz; } } }
   const went = Math.hypot(ME.x - ox, ME.z - oz); if (dt > 0) { const real = went / dt; if (real < H.speed * 0.8) H.speed = Math.max(real, Math.min(H.speed, real + 0.25)); H.anim = lerp(H.anim, Math.min(real, 6), ex(12)); }   // against a wall he stops walking instead of treading the air
@@ -113,7 +120,7 @@ function sameRoom(x, y, z, fx, fy, fz, dist, dt) {   // he is in the room: the c
 function heroCamera(dt) {
   const H = HERO, C = CAM, ex = (r) => 1 - Math.exp(-dt * r), a = smooth(0, 1, H.aim), run = smooth(2.6, 5, H.anim), tall = camera.aspect < 1 ? 1 : 0, t = U.time.value;
   // ---- on a touch screen or a pad the camera comes round behind him by itself, as long as the thumb leaves it alone
-  H.quiet += dt; if (C.soft && H.quiet > 1.1 && H.speed > 0.6 && !H.aimOn) { const d = wrapA(H.yaw + Math.PI - C.yaw); C.yaw += Math.sin(d) * 1.05 * dt * Math.min(1, H.speed / 2.2) * smooth(1.1, 2, H.quiet); C.pitch += (-0.1 - C.pitch) * dt * 0.35 * smooth(1.1, 2.5, H.quiet); }
+  H.quiet += dt; if (C.soft && H.quiet > 1.1 && H.speed > 0.6 && !H.aimOn && !DRIVE.act) { const d = wrapA(H.yaw + Math.PI - C.yaw); C.yaw += Math.sin(d) * 1.05 * dt * Math.min(1, H.speed / 2.2) * smooth(1.1, 2, H.quiet); C.pitch += (-0.1 - C.pitch) * dt * 0.35 * smooth(1.1, 2.5, H.quiet); }
   const lens = lerp(55, 41, a) + 3 * run; if (Math.abs(lens - H.lens) > 0.01) { H.lens = lerp(H.lens, lens, H.snap ? 1 : ex(7)); camera.fov = H.lens; camera.updateProjectionMatrix(); }
   const wide = Math.tan(H.lens * Math.PI / 360) * camera.aspect; const dist = lerp(H.view === 1 ? 4.0 : 2.75, 1.45 + 0.5 * tall, a) + 0.35 * run + tall * (1 - a) * 0.6, side = Math.min(lerp(H.view === 1 ? 0.5 : 0.5, 0.46, a), dist * wide * 0.4) * (STATE.indoor ? 0.75 : 1) + 0.13 * tall * GUN.aim, tight = 1 - smooth(0.5, 1.25, H.boom), up = lerp(1.6, 1.62, a) + (H.view === 1 ? 0.12 : 0) - 0.04 * run + 0.1 * tight;   // squeezed against a wall it looks past his shoulder
   const k = H.snap ? 1 : ex(13); H.piv.x = lerp(H.piv.x, H.p.x, k); H.piv.z = lerp(H.piv.z, H.p.z, k); H.piv.y = lerp(H.piv.y, H.p.y, H.snap ? 1 : ex(8)); H.side = lerp(H.side, lerp(side, 0.52, tight), H.snap ? 1 : ex(6));
