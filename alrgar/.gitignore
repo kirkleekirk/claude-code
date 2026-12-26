@@ -1,0 +1,8 @@
+# local test output (regenerate with the scripts in test/)
+shots/
+survey/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
