@@ -52,13 +52,13 @@ async def main():
         if 'play' in sys.argv:   # plays with real fingers: left thumb walks, right thumb looks, every button is tapped once; shots/play_<step>.png
             cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/play_{n}.png', timeout=60000)
             async def touch(kind, pts): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in pts]})
-            await touch('touchStart', [(1, 90, 640)]); await touch('touchMove', [(1, 90, 595)]); await asyncio.sleep(7); await shot('walk')
+            await touch('touchStart', [(1, 90, 640)]); await touch('touchMove', [(1, 90, 595)]); await asyncio.sleep(7); await shot('walk'); how = lambda: page.evaluate("document.getElementById('stick').className + ' ' + ALRGAR.ev('HERO.speed.toFixed(2)') + ' m/s'"); print('up to the ring:', await how())
             await touch('touchStart', [(1, 90, 595), (2, 300, 500)])
             for k in range(6): await touch('touchMove', [(1, 90, 540), (2, 300 - 12 * k, 500)]); await asyncio.sleep(0.4)
-            await touch('touchEnd', [(1, 90, 540)]); await asyncio.sleep(4); await shot('run_turn'); await touch('touchEnd', []); await asyncio.sleep(2)
-            for bt in ('tFlash', 'tView', 'tView', 'tView', 'tRun'):
+            print('past the ring:', await how()); await touch('touchMove', [(1, 90, 585), (2, 228, 500)]); await asyncio.sleep(3); print('back inside:', await how()); await touch('touchMove', [(1, 90, 540), (2, 228, 500)]); await asyncio.sleep(3); await shot('run_turn'); await touch('touchEnd', []); await asyncio.sleep(2)
+            for bt in ('tFlash', 'tView', 'tView', 'tView'):
                 vis = await page.evaluate("(id)=>{const e=document.getElementById(id),r=e.getBoundingClientRect();return [getComputedStyle(e).display,r.x,r.y,r.width,r.height].join()}", bt); print(bt, vis); await page.tap('#' + bt); await asyncio.sleep(3); await shot(bt + ('_' + str(await page.evaluate("document.getElementById('toast').textContent")) if bt == 'tView' else ''))
-            print('page:', await page.evaluate("document.body.className"), '| run button', await page.evaluate("document.getElementById('tRun').className"))
+            print('page:', await page.evaluate("document.body.className"), '| let go:', await how())
         if 'drive' in sys.argv:
             cdp = await ctx.new_cdp_session(page); shot = lambda n: page.screenshot(path=ROOT+f'/shots/drive_{n}.png', timeout=60000); car = lambda: page.evaluate("ALRGAR.car().map(v => typeof v === 'number' ? +v.toFixed(2) : v).join()")
             async def touch(kind, pts): await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in pts]})

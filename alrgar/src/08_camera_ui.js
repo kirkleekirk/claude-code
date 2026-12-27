@@ -35,7 +35,7 @@ function pushOut(p, r, foe, list) {   // guard: nothing to see, it only keeps th
   }
 }
 function updateCamera(dt) {
-  readPad(dt); const k = CAM.keys;
+  readPad(dt); thumbStep(dt); const k = CAM.keys;
   let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y + PAD.y;
   let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x + PAD.x;
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
@@ -184,27 +184,33 @@ const lookBy = (dx, dy) => { if (LOOKC.on || LEDG.on || MENU.on || STORY.shot) r
 addEventListener('mousemove', (e) => { if (!CAM.locked) return; CAM.soft = false; if (WHEEL.on) { wheelMove(e.movementX, e.movementY); return; } lookBy(e.movementX * 0.0022, e.movementY * 0.0022); });
 addEventListener('mousedown', (e) => { if (CAM.locked && STORY.scene) { if (e.button === 0 && !TALK.ask) sceneSkip(); return; } if (CAM.locked && e.button === 2) { GUN.auto = 0; HERO.aimOn = true; } if (CAM.locked && e.button === 0 && !WHEEL.on) fireKey(true); }); addEventListener('mouseup', (e) => { if (e.button === 2) HERO.aimOn = false; if (e.button === 0) fireKey(false); }); addEventListener('contextmenu', (e) => { if (e.target === canvasEl) e.preventDefault(); });
 addEventListener('blur', () => { CAM.keys = {}; HERO.aimOn = false; GUN.held = false; wheelClose(false); });
-// touch: left thumb stick, right thumb look
+// touch: the left thumb does all of the walking. Up to the inner ring he strolls to walks, past the outer ring he runs, and back inside it he
+// walks again. The rings come along when the thumb goes further. The right thumb looks.
+const THUMB = { id: null, x0: 0, y0: 0, x: 0, y: 0, DEAD: 6, WALK: 46, RUN: 74, BACK: 60, FAR: 88 };
+function thumbStep(dt) {   // a thumb trembles, and slides as it lifts: he takes a tenth of a second to follow it
+  const T = THUMB; if (T.id === null) return; let dx = T.x - T.x0, dy = T.y - T.y0, l = Math.hypot(dx, dy); const m = clamp((l - T.DEAD) / (T.WALK - T.DEAD), 0, 1) / (l || 1), k = 1 - Math.exp(-dt * 17); CAM.stick.x += (dx * m - CAM.stick.x) * k; CAM.stick.y += (-dy * m - CAM.stick.y) * k;
+}
 (function touchControls() {
   const tz = document.getElementById('touch'); if (IS_TOUCH) tz.classList.add('on'); else tz.querySelectorAll('.tbtn').forEach((b) => b.classList.add('hidden'));
-  const stick = document.getElementById('stick'), knob = stick.firstElementChild;
-  let sid = null, sx = 0, sy = 0, lid = null, lx = 0, ly = 0;
+  const stick = document.getElementById('stick'), knob = stick.querySelector('i');
+  let lid = null, lx = 0, ly = 0; const T = THUMB, there = (e, id) => { if (id !== null) for (const t of e.touches) if (t.identifier === id) return true; return false; };   // a second finger does not take over from the first
+  const place = () => { stick.style.left = T.x0 + 'px'; stick.style.top = T.y0 + 'px'; }, off = () => { T.id = null; CAM.stick.x = CAM.stick.y = 0; CAM.push = false; stick.className = ''; stick.style.left = stick.style.top = knob.style.transform = ''; };
   const sz = document.getElementById('stickZone'), lz = document.getElementById('lookZone');
-  sz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.style.display = 'block'; e.preventDefault(); }, { passive: false });
-  lz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; e.preventDefault(); }, { passive: false });
+  sz.addEventListener('touchstart', (e) => { e.preventDefault(); if (there(e, T.id)) return; const t = e.changedTouches[0]; T.id = t.identifier; T.x = T.x0 = t.clientX; T.y = T.y0 = t.clientY; CAM.push = false; stick.className = 'held'; place(); }, { passive: false });
+  lz.addEventListener('touchstart', (e) => { e.preventDefault(); if (there(e, lid)) return; const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: false });
   addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
-      if (t.identifier === sid) { let dx = t.clientX - sx, dy = t.clientY - sy; const l = Math.hypot(dx, dy), m = 50; CAM.push = l > m * 1.7; stick.classList.toggle('run', CAM.push || CAM.run); if (l > m) { dx *= m / l; dy *= m / l; } CAM.stick.x = dx / m; CAM.stick.y = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+      if (t.identifier === T.id) { T.x = t.clientX; T.y = t.clientY; let dx = T.x - T.x0, dy = T.y - T.y0; const l = Math.hypot(dx, dy); if (l > T.FAR) { const q = 1 - T.FAR / l; T.x0 += dx * q; T.y0 += dy * q; dx -= dx * q; dy -= dy * q; place(); } CAM.push = !DRIVE.on && l > (CAM.push ? T.BACK : T.RUN); stick.classList.toggle('run', CAM.push); knob.style.transform = `translate(${dx}px,${dy}px)`; }
       if (t.identifier === lid) { lookBy((t.clientX - lx) * 0.0055, (t.clientY - ly) * 0.0045); lx = t.clientX; ly = t.clientY; }
     }
   }, { passive: false });
-  const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; CAM.stick.x = CAM.stick.y = 0; CAM.push = false; stick.style.display = 'none'; knob.style.transform = ''; } if (t.identifier === lid) lid = null; } };
-  addEventListener('touchend', end); addEventListener('touchcancel', end);
+  const end = (e) => { for (const t of e.changedTouches) { if (t.identifier === T.id) off(); if (t.identifier === lid) lid = null; } };
+  addEventListener('touchend', end); addEventListener('touchcancel', end); addEventListener('blur', off);
   const hold = (id, v) => { const b = document.getElementById(id); b.addEventListener('touchstart', (e) => { CAM.upDown = v; e.preventDefault(); e.stopPropagation(); }, { passive: false }); b.addEventListener('touchend', () => { CAM.upDown = 0; }); };
   hold('tUp', 1); hold('tDown', -1);
   for (const [id, key, v] of [['tGas', 'gas', 1], ['tBrake', 'brk', 1], ['tHand', 'hand', true]]) { const b = document.getElementById(id), set = (on) => { DRIVE.touch[key] = on ? v : typeof v === 'number' ? 0 : false; b.classList.toggle('lit', on); }; b.addEventListener('touchstart', (e) => { set(true); e.preventDefault(); e.stopPropagation(); }, { passive: false }); for (const q of ['touchend', 'touchcancel']) b.addEventListener(q, () => set(false)); }
   const tap = (id, fn) => document.getElementById(id).addEventListener('touchstart', (e) => { fn(e.currentTarget); e.preventDefault(); e.stopPropagation(); }, { passive: false });
-  tap('tRun', (b) => { CAM.run = !CAM.run; b.classList.toggle('lit', CAM.run); }); tap('tFlash', lightKey); tap('tView', nextView); tap('tSight', sightKey); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); { const u = document.getElementById('use'); tap('use', () => { HOLD.finger = true; useIt('touch'); }); for (const q of ['touchend', 'touchcancel']) u.addEventListener(q, () => { HOLD.finger = false; }); u.addEventListener('mousedown', () => { HOLD.finger = true; if (USE.a?.hold) useIt('touch'); }); addEventListener('mouseup', () => { HOLD.finger = false; }); u.addEventListener('click', () => { if (!USE.a?.hold) useIt('touch'); }); } gunTouch(tap);
+  tap('tFlash', lightKey); tap('tView', nextView); tap('tSight', sightKey); tap('tWipe', wiperKey); tap('tSmoke', smokeKey); tap('tRadio', () => radioKey()); { const u = document.getElementById('use'); tap('use', () => { HOLD.finger = true; useIt('touch'); }); for (const q of ['touchend', 'touchcancel']) u.addEventListener(q, () => { HOLD.finger = false; }); u.addEventListener('mousedown', () => { HOLD.finger = true; if (USE.a?.hold) useIt('touch'); }); addEventListener('mouseup', () => { HOLD.finger = false; }); u.addEventListener('click', () => { if (!USE.a?.hold) useIt('touch'); }); } gunTouch(tap);
 })();
 
 // =====================================================================================
@@ -236,7 +242,7 @@ function initUI() {
   canvasEl.addEventListener('dblclick', () => document.body.classList.remove('photo'));
   $('flashTog').onchange = (e) => setFlash(e.target.checked);
   initMenu(); initDebug(); initBoot(); $('panelClose').onclick = () => togglePanel(false);
-  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, pull it far out to run · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · Esc menu';
+  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, past the outer ring he runs · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · Esc menu';
   setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
   syncUI();
 }

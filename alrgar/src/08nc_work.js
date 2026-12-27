@@ -8,6 +8,7 @@ const WORK = { kind: '', k: 0, t: 0, heave: 0, card: null, lay: null, bend: 0, t
 function walkTo(g) { HERO.goal = Object.assign({ t: 0, max: 6 }, g); return true; }
 function goalWalk(dt, f, s) {   // from the walking code: what the stick would have to say
   const H = HERO, G = H.goal; if (!G.firm && Math.hypot(f, s) > 0.35 || HP.by || HP.out || DRIVE.on || DRIVE.act) { H.goal = null; G.off?.(); return [f, s, false]; } G.t += dt; const dx = G.x - H.p.x, dz = G.z - H.p.z, d = Math.hypot(dx, dz);
+  if (H.view !== 2 && (H.dock?.of === G || d < 0.7)) { if (H.dock?.of !== G) H.dock = { x: G.x, z: G.z, yaw: G.yaw, of: G }; if (H.halt && (H.halt.t > 0 || d < 0.055 && H.speed < 0.5) && (G.yaw === undefined || Math.abs(wrapA(G.yaw - H.yaw)) < 0.1) || G.t > G.max + 1.5) { H.goal = H.dock = null; G.then?.(); } return [0, 0, false]; }
   if (d < 0.05 || G.near || G.t > G.max) { G.near = true; if (G.yaw !== undefined) { H.toward = G.yaw; if (H.view === 2) { const o = wrapA(G.yaw + Math.PI - CAM.yaw); CAM.yaw = wrapA(CAM.yaw + clamp(o, -3 * dt, 3 * dt)); } }   /* through his eyes the eyes turn */ if (H.speed < 0.12 && (G.yaw === undefined || Math.abs(wrapA(G.yaw - H.yaw)) < 0.1 || G.t > G.max + 1.5)) { H.goal = null; G.then?.(); } return [0, 0, false]; }
   const m = clamp(d * 1.5, 0.2, G.pace || 0.85) / d, fx = -Math.sin(CAM.yaw), fz = -Math.cos(CAM.yaw); return [(dx * fx + dz * fz) * m, (dz * fx - dx * fz) * m, false];
 }

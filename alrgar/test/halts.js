@@ -1,0 +1,11 @@
+// halts.js (with run_js.py): the townspeople are told to stop in the middle of a step, again and again, and to go on. Only those who are drawn count. How many steps they take after that, how far a foot comes back
+// against the way they walked, and how deep the hips dip. Pictures as uneven as a phone's.
+(() => { const out = [], F = {}; let q = 11; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; ALRGAR.set({ auto: false, hour: 13, rain: 0, fogExtra: 0 }); heroAt(8, 1.7, 60, 0); for (let i = 0; i < 20; i++) step(1 / 60);
+  for (const [hx, hz] of [[8, 60], [-8, -20]]) { heroAt(hx, 1.7, hz, 0); for (let i = 0; i < 20; i++) step(1 / 30);
+    const L = PEOPLE.list.filter((p) => p.path && p.active && p.g && !p.night && Math.hypot(p.pos.x - hx, p.pos.z - hz) < 45 && Math.hypot(p.pos.x - hx, p.pos.z - hz) > 6).slice(0, 14);
+    for (let k = 0; k < 6; k++) { for (const p of L) { p.wait = 0; p.browse = false; p.meet = 0; } for (let i = 0, n = 40 + Math.floor(r() * 25); i < n; i++) step(0.024 + 0.018 * r());
+      const S = L.filter((p) => p.v > 0.5 && p.g.on && U.time.value - p.g.now < 0.06).map((p) => { p.wait = 4; const g = p.g, l = Math.hypot(g.vx, g.vz) || 1; return { p, ux: g.vx / l, uz: g.vz / l, n: g.lands, far: [-9, -9], back: 0, x: p.pos.x, z: p.pos.z, v: p.v }; });
+      for (let t = 0; t < 1.7;) { const dt = 0.024 + 0.018 * r(); t += dt; step(dt); for (const s of S) if (U.time.value - s.p.g.now > 0.06) s.lost = true; else for (let i = 0; i < 2; i++) { const g = s.p.g, d = (g.x[i] - s.x) * s.ux + (g.z[i] - s.z) * s.uz; s.far[i] = Math.max(s.far[i], d); s.back = Math.max(s.back, s.far[i] - d); } }
+      for (const s of S) { if (s.lost) continue; const G = F[s.p.kind] || (F[s.p.kind] = { n: 0, steps: 0, back: 0, sum: 0 }); G.n++; G.steps += s.p.g.lands - s.n; G.back = Math.max(G.back, s.back); G.sum += s.back; } } }
+  let n = 0, st = 0, b = 0, w = 0; for (const k in F) { const G = F[k]; n += G.n; st += G.steps; b += G.sum; w = Math.max(w, G.back); out.push(`${k.padEnd(10)} ${G.n} stops, ${(G.steps / G.n).toFixed(1)} steps each, a foot comes back ${(G.sum / G.n * 100).toFixed(1)} cm, at most ${(G.back * 100).toFixed(0)}`); }
+  return `${n} stops, ${(st / n).toFixed(2)} steps each, a foot comes back ${(b / n * 100).toFixed(1)} cm on average, at most ${(w * 100).toFixed(0)}\n` + out.join('\n'); })()

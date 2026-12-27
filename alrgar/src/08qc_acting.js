@@ -80,9 +80,9 @@ function heldM(p, row, s, how, out = _acM) {   // cup: something standing in the
 function thing(id, name = null, m = null) { if (!name) delete STORY.things[id]; else STORY.things[id] = { name, m: m.clone() }; }
 const lying = (v, yaw = 0, k = 1) => new THREE.Matrix4().compose(v, new THREE.Quaternion().setFromAxisAngle(UPV, yaw), new THREE.Vector3(k, k, k));
 // ---------------------------------------------------------------- walking
-function walkAlong(p, pts, v = 1.2, then = null) { p.pose = undefined; p.ac = null; p.eyes = null; p.g = null; p.dg = [0, 0]; p.way = { L: pts, i: 0, v, u: 0, then }; const q = pts[0]; p.yaw = Math.atan2(q[0] - p.pos.x, q[1] - p.pos.z); }
+function walkAlong(p, pts, v = 1.2, then = null) { p.pose = undefined; p.ac = null; p.eyes = null; p.g = null; p.dg = [0, 0]; p.halt = null; p.way = { L: pts, i: 0, v, u: 0, then }; const q = pts[0]; p.yaw = Math.atan2(q[0] - p.pos.x, q[1] - p.pos.z); }
 function wayGo(p, dt) {   // from storyStep
   const W = p.way, q = W.L[W.i], dx = q[0] - p.pos.x, dz = q[1] - p.pos.z, d = Math.hypot(dx, dz), last = W.i === W.L.length - 1; let left = d; for (let i = W.i + 1; i < W.L.length; i++) left += Math.hypot(W.L[i][0] - W.L[i - 1][0], W.L[i][1] - W.L[i - 1][1]);
-  if (last ? left < 0.03 : d < 0.4) { if (!last) { W.i++; return; } p.way = null; W.then?.(); return; }
+  if (last ? left < 0.03 : d < 0.4) { if (!last) { W.i++; return; } p.way = null; p.halt = null; W.then?.(); return; } if (last && left < 0.55 && !p.halt) p.halt = { x: q[0], z: q[1] };
   const turn = wrapA(Math.atan2(dx, dz) - p.yaw), go = Math.min(W.v, Math.sqrt(2 * 0.9 * left) + 0.05) * Math.max(0.35, Math.cos(turn)); W.u += clamp(go - W.u, -2.2 * dt, 1.5 * dt); p.yaw = wrapA(p.yaw + clamp(turn * 4.5, -2.4, 2.4) * dt); const s = Math.min(d, W.u * dt); p.pos.x += dx / d * s; p.pos.z += dz / d * s;
 }
