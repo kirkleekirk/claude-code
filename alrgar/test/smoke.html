@@ -1,0 +1,14 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+const r = new THREE.WebGLRenderer({antialias:false});
+r.setSize(320,240); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x224466);
+const c = new THREE.PerspectiveCamera(60, 4/3, 0.1, 100); c.position.z = 3;
+const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({color:0xff8844}));
+m.rotation.set(0.5,0.6,0); s.add(m); s.add(new THREE.DirectionalLight(0xffffff, 3));
+r.render(s,c);
+window.__done = {webgl2: r.capabilities.isWebGL2 !== false, gl: r.getContext().getParameter(r.getContext().VERSION), renderer: r.getContext().getParameter(r.getContext().RENDERER)};
+</script></body></html>
