@@ -34,8 +34,13 @@ function pushOut(p, r, foe, list) {   // guard: nothing to see, it only keeps th
     }
   }
 }
+const HINT = { t: 0, walk: 0, run: 0, on: false };
+function hintStep(dt) {   // how to walk, once a game: from the first moment he can, until somebody has walked and run, or has had time to read it
+  const N = HINT, seen = GAME.tips.walk, may = !seen && CAM.mode === 'walk' && !TITLE.on && !STORY.scene && !(STORY.black > 0.5) && !DRIVE.on && !DRIVE.act && !HERO.locked && !TALK.L && !LOOKC.on && !MENU.on && !LEDG.on && (document.body.classList.contains('other') || !$('zone').classList.contains('show'));
+  if (may !== N.on) { N.on = may; $('hint').classList.toggle('on', may); } if (!may) return; N.t += dt; if (HERO.speed > 0.6) N.walk += dt; if (HERO.speed > 2.6) N.run += dt; if (N.t > 5 && N.walk > 2 && N.run > 0.7 || N.t > 20) GAME.tips.walk = 1;
+}
 function updateCamera(dt) {
-  readPad(dt); thumbStep(dt); const k = CAM.keys;
+  readPad(dt); thumbStep(dt); hintStep(dt); const k = CAM.keys;
   let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + CAM.stick.y + PAD.y;
   let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + CAM.stick.x + PAD.x;
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
@@ -242,8 +247,7 @@ function initUI() {
   canvasEl.addEventListener('dblclick', () => document.body.classList.remove('photo'));
   $('flashTog').onchange = (e) => setFlash(e.target.checked);
   initMenu(); initDebug(); initBoot(); $('panelClose').onclick = () => togglePanel(false);
-  $('hint').textContent = IS_TOUCH ? 'Left thumb walks, past the outer ring he runs · right thumb looks' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · Esc menu';
-  setTimeout(() => { $('hint').style.transition = 'opacity 2s'; $('hint').style.opacity = 0; }, 14000);
+  $('hint').textContent = IS_TOUCH ? 'Left thumb walks. Push past the outer ring and he runs. Right thumb looks round.' : 'Click to look · WASD walk · Shift run · F flashlight · V camera · J Ledger · Esc menu';
   syncUI();
 }
 // zone names, Rockstar style
