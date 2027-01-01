@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d17">
+  <title>After Hours</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d17'/%3E%3Cpath d='M16 5c5 7 8 10 8 14a8 8 0 0 1-16 0c0-4 3-7 8-14z' fill='%23ffb35c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <noscript><p class="noscript">After Hours needs JavaScript. It runs entirely on your device and makes no network requests.</p></noscript>
+
+  <div id="app">
+    <div id="stage" aria-hidden="true">
+      <div id="bg"></div>
+      <div id="rain"></div>
+      <div id="sprite"></div>
+      <div id="cg"></div>
+      <div id="vignette"></div>
+      <div id="fx"></div>
+    </div>
+
+    <header id="hud" hidden>
+      <div class="meter meter--bond">
+        <span class="meter__label">Bond</span>
+        <div class="meter__track" id="meter-bond" role="progressbar" aria-label="Bond" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <b class="meter__value" id="value-bond">0</b>
+      </div>
+      <div class="meter meter--heat">
+        <span class="meter__label">Heat</span>
+        <div class="meter__track" id="meter-heat" role="progressbar" aria-label="Heat" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <b class="meter__value" id="value-heat">0</b>
+      </div>
+      <div class="meter meter--tips">
+        <span class="meter__label">Tips</span>
+        <b class="meter__value" id="value-tips">$0</b>
+      </div>
+    </header>
+
+    <div id="plate" hidden>
+      <div class="plate__text">
+        <strong id="plate-name"></strong>
+        <span id="plate-sub"></span>
+      </div>
+      <button type="button" id="btn-menu" class="icon-btn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <main>
+      <section id="screen-title" class="screen" hidden></section>
+      <section id="screen-shift" class="screen" hidden></section>
+
+      <section id="screen-play" class="screen" hidden>
+        <div id="choices" role="group" aria-label="Choices"></div>
+        <div id="dialogue" tabindex="-1">
+          <div id="nametag" hidden></div>
+          <p id="line" aria-hidden="true"></p>
+          <div class="dialogue__foot">
+            <div class="quick">
+              <button type="button" id="btn-skip" aria-pressed="false">Skip seen</button>
+              <button type="button" id="btn-save">Save</button>
+            </div>
+            <span id="next-mark" aria-hidden="true"></span>
+          </div>
+          <div id="line-live" class="sr-only" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="screen-wrap" class="screen" hidden></section>
+      <section id="screen-ending" class="screen" hidden></section>
+      <section id="screen-gallery" class="screen" hidden></section>
+      <section id="screen-endings" class="screen" hidden></section>
+    </main>
+
+    <div id="fade" aria-hidden="true"></div>
+  </div>
+
+  <div id="modals"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="js/data.manifest.js"></script>
+  <script src="js/data.scenes.js"></script>
+  <!-- Adult layer hook. Add js/data.adult.js, then uncomment the next line. See HANDOFF.md. -->
+  <!-- <script src="js/data.adult.js"></script> -->
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
